@@ -21,7 +21,11 @@ import io.github.worldsmiths.core.Log;
 import io.github.worldsmiths.core.Scenes;
 import io.github.worldsmiths.core.Textures;
 import io.github.worldsmiths.core.Ui;
+import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.d3.D3;
+import io.github.worldsmiths.core.pipeline.Pipeline;
+import io.github.worldsmiths.core.pipeline.PipelineHook;
+import io.github.worldsmiths.core.pipeline.PipelineStage;
 import io.github.worldsmiths.core.ui.DefaultUiKit;
 import io.github.worldsmiths.core.ui.UiKit;
 
@@ -72,6 +76,7 @@ public final class GdxEngineServices {
                 createLog(gdxAppLogging()),
                 new DefaultUiKit(),
                 new DefaultScenes(files, textures),
+                new PendingPipeline(),
                 new EngineServices.Extensions());
     }
 
@@ -215,6 +220,7 @@ public final class GdxEngineServices {
                 null,
                 null,
                 null,
+                null,
                 new EngineServices.Extensions());
     }
 
@@ -246,6 +252,7 @@ public final class GdxEngineServices {
         private final Log log;
         private final UiKit uiKit;
         private final Scenes scenes;
+        private final Pipeline pipeline;
         private final Extensions extensions;
 
         Bag(
@@ -264,6 +271,7 @@ public final class GdxEngineServices {
                 Log log,
                 UiKit uiKit,
                 Scenes scenes,
+                Pipeline pipeline,
                 Extensions extensions) {
             this.input = input;
             this.actions = actions;
@@ -280,6 +288,7 @@ public final class GdxEngineServices {
             this.log = log;
             this.uiKit = uiKit;
             this.scenes = scenes;
+            this.pipeline = pipeline;
             this.extensions = extensions;
         }
 
@@ -354,8 +363,31 @@ public final class GdxEngineServices {
         }
 
         @Override
+        public Pipeline pipeline() {
+            return pipeline;
+        }
+
+        @Override
         public Extensions extensions() {
             return extensions;
         }
+    }
+
+    /**
+     * Temporary bag placeholder until {@code GdxPipeline} (FBO / stock tint) lands. Stable
+     * non-null identity for {@link EngineServices#pipeline()}; methods are no-ops.
+     */
+    private static final class PendingPipeline implements Pipeline {
+        @Override
+        public void setStockTint(float r, float g, float b, float a) {}
+
+        @Override
+        public void addHook(PipelineStage stage, PipelineHook hook) {}
+
+        @Override
+        public void runFrame(WorldsmithsGame game, float delta) {}
+
+        @Override
+        public void onResize(int width, int height) {}
     }
 }
