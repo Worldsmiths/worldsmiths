@@ -46,6 +46,13 @@ public interface WorldsmithsGame {
     default void renderOverlay() {}
 
     /**
+     * Logical window size change after the host applied viewport policy. Default no-op. Backends
+     * invoke this via the shared resize helper with positive logical width/height only; authors
+     * typically update cameras / UiKit here.
+     */
+    default void resize(int width, int height) {}
+
+    /**
      * Releases game-owned GPU / native resources. Platform listeners call this on shutdown before
      * disposing their own renderers. Default is empty — most games no-op; samples that allocate
      * Models / ModelBatch override and free them here.

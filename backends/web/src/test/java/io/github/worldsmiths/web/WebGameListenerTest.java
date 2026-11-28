@@ -92,14 +92,27 @@ class WebGameListenerTest {
         WebGameListener listener = new WebGameListener(game, null, fake);
         listener.create();
         pipeline.clear();
+        fake.viewport().clear();
+        game.calls.clear();
 
         listener.resize(1280, 720);
 
+        assertEquals(1280, fake.graphics().getWidth());
+        assertEquals(720, fake.graphics().getHeight());
+        assertEquals(1, fake.viewport().commands().size());
+        assertEquals(
+                io.github.worldsmiths.core.viewport.FakeViewport.Command.Kind.WINDOW_RESIZE,
+                fake.viewport().commands().get(0).kind);
+        assertEquals(1280, fake.viewport().logicalWidth());
+        assertEquals(720, fake.viewport().logicalHeight());
+        assertEquals(1280, fake.viewport().renderWidth());
+        assertEquals(720, fake.viewport().renderHeight());
         List<FakePipeline.Command> commands = pipeline.commands();
         assertEquals(1, commands.size());
         assertEquals(FakePipeline.Command.Kind.RESIZE_RECREATE, commands.get(0).kind);
         assertEquals(1280, commands.get(0).width);
         assertEquals(720, commands.get(0).height);
+        assertEquals(Arrays.asList("resize:1280x720"), game.calls);
     }
 
     @Test
@@ -228,6 +241,11 @@ class WebGameListenerTest {
         @Override
         public void render() {
             calls.add("render");
+        }
+
+        @Override
+        public void resize(int width, int height) {
+            calls.add("resize:" + width + "x" + height);
         }
 
         @Override

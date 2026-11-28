@@ -4,12 +4,13 @@ import io.github.worldsmiths.core.d3.FakeD3;
 import io.github.worldsmiths.core.particles.FakeParticles;
 import io.github.worldsmiths.core.pipeline.FakePipeline;
 import io.github.worldsmiths.core.ui.FakeUiKit;
+import io.github.worldsmiths.core.viewport.FakeViewport;
 
 /**
  * Always-non-null services bag for unit tests and headless game harnesses. Exposes typed fakes so
  * tests can set key/pointer/actions/clock/graphics/files/audio/ui/textures/log/assets/scenes
- * /pipeline/particles state and assert Draw2D / D3 / Audio / Ui / Textures / Log / Assets / Scenes /
- * Pipeline / Particles recordings without a display.
+ * /pipeline/particles/viewport state and assert Draw2D / D3 / Audio / Ui / Textures / Log / Assets /
+ * Scenes / Pipeline / Particles / Viewport recordings without a display.
  */
 public final class FakeEngineServices implements EngineServices {
     /** Shared held/edge port for {@link #input()} keys and {@link #actions()} Control polls. */
@@ -33,6 +34,7 @@ public final class FakeEngineServices implements EngineServices {
     /** Shares {@link #textures} so create fails closed on missing particle texture paths. */
     private final FakeParticles particles = new FakeParticles(textures);
     private final FakePipeline pipeline = new FakePipeline(particles);
+    private final FakeViewport viewport = new FakeViewport();
     private final Extensions extensions = new Extensions();
 
     @Override
@@ -113,6 +115,11 @@ public final class FakeEngineServices implements EngineServices {
     @Override
     public FakeParticles particles() {
         return particles;
+    }
+
+    @Override
+    public FakeViewport viewport() {
+        return viewport;
     }
 
     @Override

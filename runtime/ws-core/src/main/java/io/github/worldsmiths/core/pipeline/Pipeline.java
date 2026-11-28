@@ -37,6 +37,10 @@ public interface Pipeline {
         runFrame(game, delta, null);
     }
 
-    /** Back-buffer size change — recreate opaque offscreen targets (Fake records without GPU). */
+    /**
+     * Render-target size change — recreate opaque offscreen targets (Fake records without GPU).
+     * Dimensions are the policy <em>render</em> size from {@code services.viewport()} (display-matched
+     * or fixed render resolution), not necessarily the logical window size.
+     */
     void onResize(int width, int height);
 }

@@ -9,6 +9,7 @@ import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.gdx.GdxEngineServices;
 import io.github.worldsmiths.core.gdx.GdxPipelineFrames;
 import io.github.worldsmiths.core.gdx.GdxRetainedSceneDraw;
+import io.github.worldsmiths.core.gdx.GdxViewportResize;
 
 /**
  * LibGDX {@link ApplicationListener} that drives a {@link WorldsmithsGame}, clears the framebuffer
@@ -68,7 +69,7 @@ public final class WebGameListener implements ApplicationListener {
     @Override
     public void resize(int width, int height) {
         if (services != null) {
-            services.pipeline().onResize(width, height);
+            GdxViewportResize.resize(services, game, width, height);
         }
     }
 

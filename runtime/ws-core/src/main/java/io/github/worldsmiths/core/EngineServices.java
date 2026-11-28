@@ -4,6 +4,7 @@ import io.github.worldsmiths.core.d3.D3;
 import io.github.worldsmiths.core.particles.Particles;
 import io.github.worldsmiths.core.pipeline.Pipeline;
 import io.github.worldsmiths.core.ui.UiKit;
+import io.github.worldsmiths.core.viewport.Viewport;
 
 /**
  * Services bag passed to {@link WorldsmithsGame#create(EngineServices)}. Fixed getters cover the D9
@@ -84,6 +85,14 @@ public interface EngineServices {
      * billboard adapters when assembled.
      */
     Particles particles();
+
+    /**
+     * Viewport / scale-mode facade ({@link Viewport#setScaleMode} / {@link
+     * Viewport#onWindowResize} / present rect). Fake bags wire a recording {@link
+     * io.github.worldsmiths.core.viewport.FakeViewport}; the GDX bag wires {@link
+     * io.github.worldsmiths.core.viewport.DefaultViewport} when assembled.
+     */
+    Viewport viewport();
 
     /** Unused in D9 — empty stub for a future plugin/ECS escape hatch. */
     Extensions extensions();

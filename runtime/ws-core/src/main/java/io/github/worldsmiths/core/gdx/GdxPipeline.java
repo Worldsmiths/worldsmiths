@@ -140,6 +140,10 @@ final class GdxPipeline implements Pipeline {
                 afterPostHooks);
     }
 
+    /**
+     * Stores the policy <em>render</em> target size (from the shared resize helper / viewport), then
+     * ensures opaque FBO size when stock tint is enabled.
+     */
     @Override
     public void onResize(int width, int height) {
         targetWidth = width;

@@ -9,8 +9,9 @@ import java.util.List;
 
 /**
  * Recording {@link Pipeline} for headless tests. Captures ordered pass/post/resize kinds without
- * touching GL. When constructed with {@link Particles}, ticks live emitters after {@code update}
- * via the shared {@link PipelineFrameSchedule}.
+ * touching GL. {@link #onResize} / {@link Command.Kind#RESIZE_RECREATE} dimensions are the policy
+ * <em>render</em> target size (not necessarily the logical window). When constructed with {@link
+ * Particles}, ticks live emitters after {@code update} via the shared {@link PipelineFrameSchedule}.
  */
 public final class FakePipeline implements Pipeline {
     private final List<Command> commands = new ArrayList<Command>();

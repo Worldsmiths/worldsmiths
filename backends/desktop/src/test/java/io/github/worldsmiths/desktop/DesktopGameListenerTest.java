@@ -96,14 +96,49 @@ class DesktopGameListenerTest {
         DesktopGameListener listener = new DesktopGameListener(game, null, fake);
         listener.create();
         pipeline.clear();
+        fake.viewport().clear();
+        game.calls.clear();
 
         listener.resize(1280, 720);
 
+        assertEquals(1280, fake.graphics().getWidth());
+        assertEquals(720, fake.graphics().getHeight());
+        assertEquals(1, fake.viewport().commands().size());
+        assertEquals(
+                io.github.worldsmiths.core.viewport.FakeViewport.Command.Kind.WINDOW_RESIZE,
+                fake.viewport().commands().get(0).kind);
+        assertEquals(1280, fake.viewport().logicalWidth());
+        assertEquals(720, fake.viewport().logicalHeight());
+        assertEquals(1280, fake.viewport().renderWidth());
+        assertEquals(720, fake.viewport().renderHeight());
         List<FakePipeline.Command> commands = pipeline.commands();
         assertEquals(1, commands.size());
         assertEquals(FakePipeline.Command.Kind.RESIZE_RECREATE, commands.get(0).kind);
         assertEquals(1280, commands.get(0).width);
         assertEquals(720, commands.get(0).height);
+        assertEquals(Arrays.asList("resize:1280x720"), game.calls);
+    }
+
+    @Test
+    void resizeIgnoresNonPositiveWindowSize() {
+        RecordingGame game = new RecordingGame();
+        FakeEngineServices fake = new FakeEngineServices();
+        FakePipeline pipeline = fake.pipeline();
+        DesktopGameListener listener = new DesktopGameListener(game, null, fake);
+        listener.create();
+        listener.resize(1280, 720);
+        pipeline.clear();
+        fake.viewport().clear();
+        game.calls.clear();
+
+        listener.resize(0, 720);
+        listener.resize(1280, 0);
+
+        assertEquals(1280, fake.graphics().getWidth());
+        assertEquals(720, fake.graphics().getHeight());
+        assertTrue(fake.viewport().commands().isEmpty());
+        assertTrue(pipeline.commands().isEmpty());
+        assertTrue(game.calls.isEmpty());
     }
 
     @Test
@@ -264,6 +299,11 @@ class DesktopGameListenerTest {
         @Override
         public void render() {
             calls.add("render");
+        }
+
+        @Override
+        public void resize(int width, int height) {
+            calls.add("resize:" + width + "x" + height);
         }
 
         @Override

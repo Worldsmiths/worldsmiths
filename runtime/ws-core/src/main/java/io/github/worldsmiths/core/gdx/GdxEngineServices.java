@@ -26,6 +26,8 @@ import io.github.worldsmiths.core.particles.Particles;
 import io.github.worldsmiths.core.pipeline.Pipeline;
 import io.github.worldsmiths.core.ui.DefaultUiKit;
 import io.github.worldsmiths.core.ui.UiKit;
+import io.github.worldsmiths.core.viewport.DefaultViewport;
+import io.github.worldsmiths.core.viewport.Viewport;
 
 /**
  * Factory for a GDX-backed {@link EngineServices} bag with a TeaVM-safe cooperative assets path.
@@ -77,6 +79,7 @@ public final class GdxEngineServices {
                 new DefaultScenes(files, textures),
                 new GdxPipeline(particles),
                 particles,
+                new DefaultViewport(),
                 new EngineServices.Extensions());
     }
 
@@ -231,6 +234,7 @@ public final class GdxEngineServices {
                 null,
                 null,
                 particles,
+                null,
                 new EngineServices.Extensions());
     }
 
@@ -272,6 +276,7 @@ public final class GdxEngineServices {
         private final Scenes scenes;
         private final Pipeline pipeline;
         private final Particles particles;
+        private final Viewport viewport;
         private final Extensions extensions;
 
         Bag(
@@ -292,6 +297,7 @@ public final class GdxEngineServices {
                 Scenes scenes,
                 Pipeline pipeline,
                 Particles particles,
+                Viewport viewport,
                 Extensions extensions) {
             this.input = input;
             this.actions = actions;
@@ -310,6 +316,7 @@ public final class GdxEngineServices {
             this.scenes = scenes;
             this.pipeline = pipeline;
             this.particles = particles;
+            this.viewport = viewport;
             this.extensions = extensions;
         }
 
@@ -391,6 +398,11 @@ public final class GdxEngineServices {
         @Override
         public Particles particles() {
             return particles;
+        }
+
+        @Override
+        public Viewport viewport() {
+            return viewport;
         }
 
         @Override
