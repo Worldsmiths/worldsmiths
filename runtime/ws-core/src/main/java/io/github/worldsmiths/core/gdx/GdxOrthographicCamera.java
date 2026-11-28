@@ -2,13 +2,20 @@ package io.github.worldsmiths.core.gdx;
 
 import io.github.worldsmiths.core.d3.OrthographicCamera;
 import io.github.worldsmiths.core.d3.Ray;
+import io.github.worldsmiths.core.viewport.Viewport;
 
 /** GDX-backed {@link OrthographicCamera}. Not part of the author-facing API. */
 final class GdxOrthographicCamera implements OrthographicCamera {
     private final com.badlogic.gdx.graphics.OrthographicCamera camera;
+    private final Viewport viewport;
 
     GdxOrthographicCamera(com.badlogic.gdx.graphics.OrthographicCamera camera) {
+        this(camera, null);
+    }
+
+    GdxOrthographicCamera(com.badlogic.gdx.graphics.OrthographicCamera camera, Viewport viewport) {
         this.camera = camera;
+        this.viewport = viewport;
     }
 
     @Override
@@ -37,13 +44,19 @@ final class GdxOrthographicCamera implements OrthographicCamera {
     }
 
     @Override
+    public void setViewportSize(float viewportWidth, float viewportHeight) {
+        camera.viewportWidth = viewportWidth;
+        camera.viewportHeight = viewportHeight;
+    }
+
+    @Override
     public void update() {
         camera.update();
     }
 
     @Override
     public Ray getPickRay(float screenX, float screenY) {
-        return GdxPickRays.fromGdxCamera(camera, screenX, screenY);
+        return GdxPickRays.fromGdxCamera(camera, screenX, screenY, viewport);
     }
 
     com.badlogic.gdx.graphics.OrthographicCamera delegate() {

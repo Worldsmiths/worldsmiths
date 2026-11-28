@@ -26,6 +26,7 @@ Package: `io.github.worldsmiths.core`.
 | `scenes()` | [`Scenes`](scene-flow.md) | Replace-only scene flow (`load` / `switchTo` / `unload` / `current`) |
 | `pipeline()` | [`Pipeline`](pipeline.md) | Ordered frame driver (world → post → overlay); stock tint + stage hooks |
 | `particles()` | [`Particles`](particles.md) | CPU particle emitters (2D / thin 3D billboard); engine ticks after `update`; GPU sim → **12b** |
+| `viewport()` | [`Viewport`](viewport.md) | Scale modes + present rect + window↔content remap (stub; full page in 05d T5) |
 | `extensions()` | `EngineServices.Extensions` | Empty stub; unused in D9 |
 
 Frame contract: backends call `pipeline().runFrame(game, delta, …)` each frame — **update → particle tick → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. **Footgun:** with stock tint on, UI in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. See [Pipeline](pipeline.md) and [`samples/postfx`](../../samples/postfx/).

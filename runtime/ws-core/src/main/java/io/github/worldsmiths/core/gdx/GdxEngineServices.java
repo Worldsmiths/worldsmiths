@@ -70,7 +70,7 @@ public final class GdxEngineServices {
                 new GdxGraphics(),
                 new GdxDraw2D(),
                 files,
-                new GdxD3(meshes),
+                new GdxD3(meshes, viewport),
                 new GdxAudio(),
                 new GdxUi(),
                 textures,
