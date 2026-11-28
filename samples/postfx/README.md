@@ -1,12 +1,28 @@
 # Postfx sample
 
-Stock **pipeline tint** proof for ticket 05b: `create` enables a cool-blue stock tint via
-`services.pipeline().setStockTint(...)`, `render()` draws a bright world panel (receives the
-tint), and `renderOverlay()` draws a sharp white HUD bar (after post — stays untinted).
+Stock **pipeline tint** proof for ticket 05b, plus a **viewport human-AT** vehicle for ticket
+**05d**: `create` enables cool-blue stock tint, starts in **FIT** with logical 1280×720, draws a
+bright world panel + magenta corner markers in **logical** space (receives tint / present scale),
+and a sharp white HUD bar in `renderOverlay()` at **full display** (stays untinted).
+
+**Keys (desktop):**
+
+| Key | Policy |
+| --- | --- |
+| `1` | FIT + logical 1280×720 (letterbox) |
+| `2` | FILL (crop) |
+| `3` | STRETCH (nonuniform) |
+| `4` | EXTEND (grow logical) |
+| `5` | FIT + fixed render 960×540 (upscale) |
+| `T` | Toggle stock tint ↔ identity (`a=0`) for tint-off present check |
+| Click | Green flash = content hit; red = letterbox gutter miss (`windowToContent`) |
+
+Window title shows mode, tint, logical/render sizes.
 
 **Migration note:** if an existing game enables stock tint and keeps HUD / UiKit in
 `render()`, that UI will be graded with the world. Move sharp UI to `renderOverlay()`
-(as this sample does). See [Pipeline](../../docs/guide/pipeline.md).
+(as this sample does). See [Pipeline](../../docs/guide/pipeline.md) and
+[Viewport](../../docs/guide/viewport.md).
 
 Desktop, browser (TeaVM / gdx-teavm), Android, and iOS share the same `:game` sources. Game
 sources must not import `com.badlogic.gdx` — enforced by `PostfxGameNoGdxImportTest`.
@@ -25,49 +41,51 @@ This sample is a nested Gradle project with bare `includeBuild` of the monorepo 
 ./gradlew -p samples/postfx :game:test
 ```
 
-Covers FakePipeline world → post → overlay order after tint configure, Draw2D world/overlay
-draws, and the no-GDX import gate.
+Covers FakePipeline world → post → overlay order after tint configure, FIT viewport on create,
+Draw2D world/overlay draws, and the no-GDX import gate.
 
-## Manual validation (desktop + web) — AC3 / V3
+## Manual validation (desktop + web)
 
 From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat` instead of `./gradlew`.
-
-### Desktop (required)
+Prefer the T5 worktree tip when validating 05d:
 
 ```bash
-./gradlew -p samples/postfx :desktop:run
+cd .worktrees/viewport-resize-scale-t5
+./gradlew.bat -p samples/postfx :desktop:run
 ```
 
-**UAT checklist (desktop):**
+### Desktop — postfx tint (05b)
 
-1. Window opens titled `Postfx`.
-2. A large **yellow/gold** world panel is visible in the center and clearly shows a **cool-blue
-   stock tint** (panel looks bluish / cooler, not raw gold and not solid green from a multiply).
-3. A **sharp white** HUD bar near the top-left stays **untinted** (no blue grade on the bar).
-4. Close the window cleanly.
+1. Window opens (title includes `Viewport AT`).
+2. Yellow/gold world panel shows **cool-blue stock tint**; magenta corners visible.
+3. **Sharp white** HUD bar (top-left) stays **untinted**.
 
-Compile-only: `./gradlew -p samples/postfx :desktop:compileJava`
+### Desktop — viewport modes (05d human AT)
+
+1. Start at FIT — resize to a tall/wide aspect → **letterbox bars**; magenta corners stay inside content.
+2. Press `2` FILL → content fills; edges **cropped** (corners may clip).
+3. Press `3` STRETCH → content fills with **nonuniform** stretch.
+4. Press `4` EXTEND → framing **grows** (more world); title logical size changes.
+5. Press `5` → soft/upscaled world; white HUD stays sharp at full display.
+6. Press `T` → tint off; resize — world still letterboxed/presented (not ignored 1:1).
+7. Under FIT, click **content centre** → **green** flash; click a **gutter bar** → **red** flash.
+8. Sign [`docs/guide/viewport-human-at-checklist.md`](../../docs/guide/viewport-human-at-checklist.md).
+
+Compile-only: `./gradlew.bat -p samples/postfx :desktop:compileJava`
 
 ### Web (if easy)
 
 ```bash
-./gradlew -p samples/postfx :web:gdx_teavm_web_js_build :web:gdx_teavm_web_wasm_build
-./gradlew -p samples/postfx :web:gdx_teavm_web_js_run
+./gradlew.bat -p samples/postfx :web:gdx_teavm_web_js_build :web:gdx_teavm_web_wasm_build
+./gradlew.bat -p samples/postfx :web:gdx_teavm_web_js_run
 ```
 
-Open the URL Gradle prints (usually `http://localhost:8080`).
+Open the URL Gradle prints. Repeat FIT + fixed-res smoke if easy.
 
-**UAT checklist (web):**
-
-1. Canvas loads; world panel shows the same cool-blue tint as desktop.
-2. White HUD bar remains sharp / untinted.
-3. Stop the server with Ctrl+C.
-
-**CI compile/test ≠ play confirmation.** There is no GPU / screenshot CI for this sample;
-`:game:test` asserts FakePipeline order and the import gate headlessly.
+**CI compile/test ≠ play confirmation.**
 
 ## Build / compile (no window)
 
 ```bash
-./gradlew -p samples/postfx :desktop:compileJava :game:test
+./gradlew.bat -p samples/postfx :desktop:compileJava :game:test
 ```

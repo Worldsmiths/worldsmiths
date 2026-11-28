@@ -10,6 +10,7 @@ Default policy is **raw 1:1** (no scale mode): present fills the window; render 
 display-matched window. Scale modes and fixed resolutions are opt-in.
 
 Human acceptance checklist: [`viewport-human-at-checklist.md`](viewport-human-at-checklist.md).
+Desktop vehicle: [`samples/postfx`](../../samples/postfx/README.md) (keys `1`–`5`, `T`, click pick).
 
 ## Configure
 

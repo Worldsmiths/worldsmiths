@@ -3,15 +3,32 @@ package io.github.worldsmiths.samples.postfx;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.DrawMode;
 import io.github.worldsmiths.core.EngineServices;
+import io.github.worldsmiths.core.Input;
+import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.viewport.ScaleMode;
+import io.github.worldsmiths.core.viewport.Viewport;
 
 /**
- * Stock-tint proof for ticket 05b: enables {@code pipeline().setStockTint}, draws clear world content
- * in {@link #render()}, and sharp UI/HUD in {@link #renderOverlay()}. Game sources stay free of
- * LibGDX types.
+ * Stock-tint + viewport human-AT vehicle: cool-blue world panel, sharp overlay HUD, and keys to
+ * switch scale modes / fixed-res for letterbox / crop / stretch / extend / upscale. Game sources
+ * stay free of LibGDX types.
+ *
+ * <p>Keys: {@code 1} FIT, {@code 2} FILL, {@code 3} STRETCH, {@code 4} EXTEND, {@code 5} FIT +
+ * fixed render 960×540, {@code 0} raw 1:1 (clears fixed res + needs process restart if a mode was
+ * set — prefer close/reopen for true raw), {@code T} toggle stock tint. Click: green HUD flash =
+ * content hit, red = letterbox gutter miss.
  */
 public final class PostfxGame implements WorldsmithsGame {
+
+    /** Design / logical size used for FIT/FILL/STRETCH/EXTEND demos. */
+    static final int DESIGN_W = 1280;
+    static final int DESIGN_H = 720;
+
+    /** Fixed world/post RT for upscale demo (key 5). */
+    static final int FIXED_RENDER_W = 960;
+    static final int FIXED_RENDER_H = 540;
 
     /** Stock tint RGBA grade (cool blue) — visible on world, not on overlay. */
     static final float TINT_R = 0.2f;
@@ -22,6 +39,16 @@ public final class PostfxGame implements WorldsmithsGame {
     private EngineServices services;
     private boolean drewWorld;
     private boolean drewOverlay;
+    private boolean tintOn = true;
+    private String modeLabel = "FIT";
+    private float pickFlashSeconds;
+    private boolean lastPickHit;
+    private boolean prev1;
+    private boolean prev2;
+    private boolean prev3;
+    private boolean prev4;
+    private boolean prev5;
+    private boolean prevT;
 
     @Override
     public void create(EngineServices services) {
@@ -30,13 +57,30 @@ public final class PostfxGame implements WorldsmithsGame {
         }
         this.services = services;
         services.scenes().switchTo(new Scene("postfx"));
-        services.graphics().setTitle("Postfx");
         services.pipeline().setStockTint(TINT_R, TINT_G, TINT_B, TINT_A);
+        tintOn = true;
+        applyFit();
+        refreshTitle();
+    }
+
+    @Override
+    public void resize(int w, int h) {
+        refreshTitle();
     }
 
     @Override
     public void update(float delta) {
-        // Static demo — tint + draws only.
+        if (services == null) {
+            return;
+        }
+        pollKeys();
+        pollPick();
+        if (pickFlashSeconds > 0f) {
+            pickFlashSeconds -= delta;
+            if (pickFlashSeconds < 0f) {
+                pickFlashSeconds = 0f;
+            }
+        }
     }
 
     @Override
@@ -44,20 +88,28 @@ public final class PostfxGame implements WorldsmithsGame {
         if (services == null) {
             return;
         }
-        float w = services.graphics().getWidth();
-        float h = services.graphics().getHeight();
+        Viewport vp = services.viewport();
+        float w = vp.logicalWidth();
+        float h = vp.logicalHeight();
         if (w <= 0f) {
-            w = 800f;
+            w = DESIGN_W;
         }
         if (h <= 0f) {
-            h = 600f;
+            h = DESIGN_H;
         }
         Draw2D g = services.draw2d();
         g.setOrtho2D(0f, 0f, w, h);
         g.begin(DrawMode.FILLED);
-        // Bright world panel — stock tint should visibly grade this.
+        // Bright world panel — stock tint grades this; aspect makes FIT/FILL/STRETCH obvious.
         g.setColor(1f, 0.85f, 0.2f, 1f);
         g.rect(w * 0.2f, h * 0.25f, w * 0.6f, h * 0.5f);
+        // Magenta corner markers — crop (FILL) vs stretch vs letterbox are easy to spot.
+        g.setColor(1f, 0f, 1f, 1f);
+        float m = Math.min(w, h) * 0.04f;
+        g.rect(0f, 0f, m, m);
+        g.rect(w - m, 0f, m, m);
+        g.rect(0f, h - m, m, m);
+        g.rect(w - m, h - m, m, m);
         g.end();
         drewWorld = true;
     }
@@ -78,9 +130,20 @@ public final class PostfxGame implements WorldsmithsGame {
         Draw2D g = services.draw2d();
         g.setOrtho2D(0f, 0f, w, h);
         g.begin(DrawMode.FILLED);
-        // Sharp white HUD bar after post — must remain untinted.
+        // Sharp white HUD bar after post — must remain untinted / full display.
         g.setColor(1f, 1f, 1f, 1f);
         g.rect(16f, h - 48f, 220f, 28f);
+        // Mode chip (second bar) — length encodes mode index roughly; stays sharp.
+        g.setColor(0.15f, 0.9f, 0.4f, 1f);
+        g.rect(16f, h - 88f, 28f + modeLabel.length() * 12f, 28f);
+        if (pickFlashSeconds > 0f) {
+            if (lastPickHit) {
+                g.setColor(0.1f, 1f, 0.2f, 1f);
+            } else {
+                g.setColor(1f, 0.15f, 0.1f, 1f);
+            }
+            g.rect(w - 64f, h - 64f, 48f, 48f);
+        }
         g.end();
         drewOverlay = true;
     }
@@ -100,5 +163,129 @@ public final class PostfxGame implements WorldsmithsGame {
     /** Package-visible for headless tests. */
     boolean drewOverlay() {
         return drewOverlay;
+    }
+
+    /** Package-visible for headless tests. */
+    String modeLabel() {
+        return modeLabel;
+    }
+
+    private void pollKeys() {
+        Input in = services.input();
+        boolean k1 = in.isKeyDown(Key.NUM_1);
+        boolean k2 = in.isKeyDown(Key.NUM_2);
+        boolean k3 = in.isKeyDown(Key.NUM_3);
+        boolean k4 = in.isKeyDown(Key.NUM_4);
+        boolean k5 = in.isKeyDown(Key.NUM_5);
+        boolean kT = in.isKeyDown(Key.T);
+        if (k1 && !prev1) {
+            applyFit();
+        }
+        if (k2 && !prev2) {
+            applyFill();
+        }
+        if (k3 && !prev3) {
+            applyStretch();
+        }
+        if (k4 && !prev4) {
+            applyExtend();
+        }
+        if (k5 && !prev5) {
+            applyFixedFit();
+        }
+        if (kT && !prevT) {
+            tintOn = !tintOn;
+            if (tintOn) {
+                services.pipeline().setStockTint(TINT_R, TINT_G, TINT_B, TINT_A);
+            } else {
+                services.pipeline().setStockTint(0f, 0f, 0f, 0f);
+            }
+            refreshTitle();
+        }
+        prev1 = k1;
+        prev2 = k2;
+        prev3 = k3;
+        prev4 = k4;
+        prev5 = k5;
+        prevT = kT;
+    }
+
+    private void pollPick() {
+        Input in = services.input();
+        if (!in.justTouched()) {
+            return;
+        }
+        float[] out = new float[2];
+        lastPickHit = services.viewport().windowToContent(in.getX(), in.getY(), out);
+        pickFlashSeconds = 0.6f;
+    }
+
+    private void applyFit() {
+        Viewport vp = services.viewport();
+        vp.clearRenderResolution();
+        vp.setLogicalResolution(DESIGN_W, DESIGN_H);
+        vp.setScaleMode(ScaleMode.FIT);
+        modeLabel = "FIT";
+        refreshTitle();
+    }
+
+    private void applyFill() {
+        Viewport vp = services.viewport();
+        vp.clearRenderResolution();
+        vp.setLogicalResolution(DESIGN_W, DESIGN_H);
+        vp.setScaleMode(ScaleMode.FILL);
+        modeLabel = "FILL";
+        refreshTitle();
+    }
+
+    private void applyStretch() {
+        Viewport vp = services.viewport();
+        vp.clearRenderResolution();
+        vp.setLogicalResolution(DESIGN_W, DESIGN_H);
+        vp.setScaleMode(ScaleMode.STRETCH);
+        modeLabel = "STRETCH";
+        refreshTitle();
+    }
+
+    private void applyExtend() {
+        Viewport vp = services.viewport();
+        vp.clearRenderResolution();
+        vp.setLogicalResolution(DESIGN_W, DESIGN_H);
+        vp.setScaleMode(ScaleMode.EXTEND);
+        modeLabel = "EXTEND";
+        refreshTitle();
+    }
+
+    private void applyFixedFit() {
+        Viewport vp = services.viewport();
+        vp.setLogicalResolution(DESIGN_W, DESIGN_H);
+        vp.setRenderResolution(FIXED_RENDER_W, FIXED_RENDER_H);
+        vp.setScaleMode(ScaleMode.FIT);
+        modeLabel = "FIT+960x540";
+        refreshTitle();
+    }
+
+    private void refreshTitle() {
+        if (services == null) {
+            return;
+        }
+        Viewport vp = services.viewport();
+        String tint = tintOn ? "tintON" : "tintOFF";
+        services
+                .graphics()
+                .setTitle(
+                        "Viewport AT — "
+                                + modeLabel
+                                + " | "
+                                + tint
+                                + " | L"
+                                + vp.logicalWidth()
+                                + "x"
+                                + vp.logicalHeight()
+                                + " R"
+                                + vp.renderWidth()
+                                + "x"
+                                + vp.renderHeight()
+                                + " | keys 1-5 T, click pick");
     }
 }

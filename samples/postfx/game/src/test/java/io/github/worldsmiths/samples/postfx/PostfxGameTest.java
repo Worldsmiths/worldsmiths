@@ -25,6 +25,15 @@ class PostfxGameTest {
 
         FakePipeline pipeline = services.pipeline();
         assertTrue(pipeline.stockTintEnabled(), "create should enable stock tint");
+        assertEquals("FIT", game.modeLabel(), "create should start in FIT for viewport AT");
+        assertEquals(
+                io.github.worldsmiths.core.viewport.ScaleMode.FIT,
+                services.viewport().scaleMode(),
+                "viewport should be FIT");
+        // Policy applies once a window size exists (listener / helper).
+        services.viewport().onWindowResize(800, 600);
+        assertEquals(PostfxGame.DESIGN_W, services.viewport().logicalWidth());
+        assertEquals(PostfxGame.DESIGN_H, services.viewport().logicalHeight());
         List<FakePipeline.Command> afterCreate = pipeline.commands();
         assertEquals(FakePipeline.Command.Kind.SET_STOCK_TINT, afterCreate.get(0).kind);
 

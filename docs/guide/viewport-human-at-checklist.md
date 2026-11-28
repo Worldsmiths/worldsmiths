@@ -4,15 +4,19 @@
 **Ticket:** `05d-viewport-resize-scale`  
 **Guide:** [`viewport.md`](viewport.md)
 
-Use a desktop sample or scratch game that configures `services.viewport()` and updates the camera
-(and UiKit if used) on `WorldsmithsGame.resize`. Stock tint may be on or off — non-1:1 present must
-still work with tint off. No dedicated demo sample is required; any game that can switch policy at
-create-time (or via a debug key) is enough.
+**Prepared sample:** [`samples/postfx`](../../samples/postfx/README.md) — starts in FIT @
+1280×720, keys `1`–`5` / `T`, click pick flash. From the T5 worktree:
+
+```bash
+./gradlew.bat -p samples/postfx :desktop:run
+```
+
+Stock tint may be on or off (`T`) — non-1:1 present must still work with tint off.
 
 ## Setup
 
-- [ ] Build and run a desktop configuration that can switch viewport policy at create-time (or via a debug key).
-- [ ] Window starts at a known size (e.g. 1280×720) and can be freely resized.
+- [ ] Run postfx desktop (`:desktop:run` from `samples/postfx` on the 05d tip).
+- [ ] Window title shows `Viewport AT`; window can be freely resized.
 
 ## Visible scale modes
 
