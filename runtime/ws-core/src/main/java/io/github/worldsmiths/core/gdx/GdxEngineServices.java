@@ -61,6 +61,7 @@ public final class GdxEngineServices {
         DeviceState devices = new DeviceState();
         GdxActionDevices actionDevices = new GdxActionDevices(devices, defaultGamepadSource());
         GdxParticles particles = new GdxParticles(textures);
+        DefaultViewport viewport = new DefaultViewport();
         return new Bag(
                 new GdxInput(devices),
                 new DefaultActions(devices),
@@ -69,7 +70,7 @@ public final class GdxEngineServices {
                 new GdxGraphics(),
                 new GdxDraw2D(),
                 files,
-                new GdxD3(meshes),
+                new GdxD3(meshes, viewport),
                 new GdxAudio(),
                 new GdxUi(),
                 textures,
@@ -79,7 +80,7 @@ public final class GdxEngineServices {
                 new DefaultScenes(files, textures),
                 new GdxPipeline(particles),
                 particles,
-                new DefaultViewport(),
+                viewport,
                 new EngineServices.Extensions());
     }
 

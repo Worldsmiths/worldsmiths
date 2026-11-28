@@ -181,6 +181,12 @@ public final class FakeD3 implements D3 {
         }
 
         @Override
+        public void setViewportSize(float viewportWidth, float viewportHeight) {
+            commands.add(
+                    Command.xy(Command.Kind.CAMERA_SET_VIEWPORT_SIZE, viewportWidth, viewportHeight));
+        }
+
+        @Override
         public void update() {
             commands.add(Command.of(Command.Kind.CAMERA_UPDATE));
         }
@@ -390,6 +396,7 @@ public final class FakeD3 implements D3 {
             CAMERA_POSITION,
             CAMERA_UP,
             CAMERA_LOOK_AT,
+            CAMERA_SET_VIEWPORT_SIZE,
             CAMERA_UPDATE,
             CAMERA_PICK_RAY,
             CREATE_ENVIRONMENT,
@@ -585,6 +592,11 @@ public final class FakeD3 implements D3 {
         static Command xyz(Kind kind, float x, float y, float z) {
             return new Command(
                     kind, x, y, z, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0, 0, null);
+        }
+
+        static Command xy(Kind kind, float x, float y) {
+            return new Command(
+                    kind, x, y, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0, 0, null);
         }
 
         static Command rgba(Kind kind, float r, float g, float b, float a) {

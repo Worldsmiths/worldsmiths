@@ -2,13 +2,20 @@ package io.github.worldsmiths.core.gdx;
 
 import io.github.worldsmiths.core.d3.PerspectiveCamera;
 import io.github.worldsmiths.core.d3.Ray;
+import io.github.worldsmiths.core.viewport.Viewport;
 
 /** GDX-backed {@link PerspectiveCamera}. Not part of the author-facing API. */
 final class GdxPerspectiveCamera implements PerspectiveCamera {
     private final com.badlogic.gdx.graphics.PerspectiveCamera camera;
+    private final Viewport viewport;
 
     GdxPerspectiveCamera(com.badlogic.gdx.graphics.PerspectiveCamera camera) {
+        this(camera, null);
+    }
+
+    GdxPerspectiveCamera(com.badlogic.gdx.graphics.PerspectiveCamera camera, Viewport viewport) {
         this.camera = camera;
+        this.viewport = viewport;
     }
 
     @Override
@@ -37,13 +44,19 @@ final class GdxPerspectiveCamera implements PerspectiveCamera {
     }
 
     @Override
+    public void setViewportSize(float viewportWidth, float viewportHeight) {
+        camera.viewportWidth = viewportWidth;
+        camera.viewportHeight = viewportHeight;
+    }
+
+    @Override
     public void update() {
         camera.update();
     }
 
     @Override
     public Ray getPickRay(float screenX, float screenY) {
-        return GdxPickRays.fromGdxCamera(camera, screenX, screenY);
+        return GdxPickRays.fromGdxCamera(camera, screenX, screenY, viewport);
     }
 
     com.badlogic.gdx.graphics.PerspectiveCamera delegate() {

@@ -9,21 +9,29 @@ import io.github.worldsmiths.core.d3.ModelInstance;
 import io.github.worldsmiths.core.d3.OrthographicCamera;
 import io.github.worldsmiths.core.d3.PerspectiveCamera;
 import io.github.worldsmiths.core.d3.D3;
+import io.github.worldsmiths.core.viewport.Viewport;
 
 /**
  * GDX-backed {@link D3} factory. Not part of the author-facing API — backends assemble this via
  * {@link GdxEngineServices}. Authors own dispose of {@link Model} / {@link ModelBatch} they create;
- * this factory itself needs no dispose.
+ * this factory itself needs no dispose. Cameras share the bag {@link Viewport} for content-rect
+ * pick.
  */
 final class GdxD3 implements D3 {
     private final GdxMeshes meshes;
+    private final Viewport viewport;
 
     GdxD3() {
-        this(new GdxMeshes());
+        this(new GdxMeshes(), null);
     }
 
     GdxD3(GdxMeshes meshes) {
+        this(meshes, null);
+    }
+
+    GdxD3(GdxMeshes meshes, Viewport viewport) {
         this.meshes = meshes;
+        this.viewport = viewport;
     }
 
     @Override
@@ -31,13 +39,15 @@ final class GdxD3 implements D3 {
             float fieldOfViewY, float viewportWidth, float viewportHeight) {
         return new GdxPerspectiveCamera(
                 new com.badlogic.gdx.graphics.PerspectiveCamera(
-                        fieldOfViewY, viewportWidth, viewportHeight));
+                        fieldOfViewY, viewportWidth, viewportHeight),
+                viewport);
     }
 
     @Override
     public OrthographicCamera createOrthographicCamera(float viewportWidth, float viewportHeight) {
         return new GdxOrthographicCamera(
-                new com.badlogic.gdx.graphics.OrthographicCamera(viewportWidth, viewportHeight));
+                new com.badlogic.gdx.graphics.OrthographicCamera(viewportWidth, viewportHeight),
+                viewport);
     }
 
     @Override

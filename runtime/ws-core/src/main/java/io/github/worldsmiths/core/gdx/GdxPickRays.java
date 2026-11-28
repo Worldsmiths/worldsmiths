@@ -5,21 +5,49 @@ import com.badlogic.gdx.math.Vector3;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.d3.Ray;
 import io.github.worldsmiths.core.d3.Vec3;
+import io.github.worldsmiths.core.viewport.PresentRect;
+import io.github.worldsmiths.core.viewport.Viewport;
 
 /**
  * Application-free pick-ray copy from a LibGDX camera. Matches LibGDX {@code Camera.unproject} /
- * {@code getPickRay} Input top-left semantics when {@code pixelHeight} equals the graphics height
- * used by that path (full-screen viewport). Package-private — not author API.
+ * {@code getPickRay} Input top-left semantics. When a bag {@link Viewport} has a positive present
+ * rect, window pointers are remapped through {@link Viewport#windowToContent} (same present rect as
+ * blit); letterbox gutter → {@link EngineException}. Package-private — not author API.
  */
 final class GdxPickRays {
     private GdxPickRays() {}
 
     /**
-     * Pick through a live {@link Gdx#graphics} surface. Throws {@link EngineException} when graphics
-     * is missing (no pixel size for unproject).
+     * Pick through a live {@link Gdx#graphics} surface using the full window (legacy / unset
+     * present). Throws {@link EngineException} when graphics is missing.
      */
     static Ray fromGdxCamera(
             com.badlogic.gdx.graphics.Camera camera, float screenX, float screenY) {
+        return fromGdxCamera(camera, screenX, screenY, null);
+    }
+
+    /**
+     * Pick using {@code viewport}'s present/content rect when it has a positive size; otherwise
+     * falls back to full {@link Gdx#graphics} size. Letterbox gutter (outside present) throws
+     * {@link EngineException}.
+     */
+    static Ray fromGdxCamera(
+            com.badlogic.gdx.graphics.Camera camera,
+            float screenX,
+            float screenY,
+            Viewport viewport) {
+        if (viewport != null) {
+            PresentRect present = viewport.presentRect();
+            if (present != null && present.width > 0 && present.height > 0) {
+                float[] out = new float[2];
+                if (!viewport.windowToContent(screenX, screenY, out)) {
+                    throw new EngineException(
+                            "pick outside present rect (letterbox gutter → miss)");
+                }
+                return fromCamera(
+                        camera, out[0], out[1], viewport.logicalWidth(), viewport.logicalHeight());
+            }
+        }
         if (Gdx.graphics == null) {
             throw new EngineException("Gdx.graphics required for Camera.getPickRay");
         }
@@ -31,8 +59,8 @@ final class GdxPickRays {
      * Builds an immutable engine {@link Ray} for the given Input-space screen pixel through {@code
      * camera}'s current {@code invProjectionView}.
      *
-     * @param pixelWidth screen / graphics width in pixels
-     * @param pixelHeight screen / graphics height in pixels
+     * @param pixelWidth screen / content width in pixels
+     * @param pixelHeight screen / content height in pixels
      */
     static Ray fromCamera(
             com.badlogic.gdx.graphics.Camera camera,

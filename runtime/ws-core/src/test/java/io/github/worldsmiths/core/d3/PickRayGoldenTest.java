@@ -9,7 +9,9 @@ import org.junit.jupiter.api.Test;
  * Headless Input-space ortho pick golden (no display, no LibGDX natives).
  *
  * <p>Pose: orthographic world viewport {@code 12×12}, eye {@code (0,0,10)} looking at origin with
- * up {@code (0,1,0)}, {@code near=1}. Screen pixels {@code 800×600}, Input top-left (Y down).
+ * up {@code (0,1,0)}, {@code near=1}. Screen pixels {@code 800×600}, Input top-left (Y down) —
+ * content-space size after {@code Viewport.windowToContent} (full window when raw 1:1). Peer:
+ * {@code GdxPickRaysTest} / {@code GdxPickRaysContentRectTest} (FIT remap + letterbox miss).
  *
  * <p>Epsilon {@link #EPS} is the accepted absolute error on direction/origin components for this
  * case. For this axis-aligned pose the expected ray is closed-form: direction {@code (0,0,-1)};

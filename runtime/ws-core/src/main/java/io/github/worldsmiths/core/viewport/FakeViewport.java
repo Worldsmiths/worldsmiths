@@ -121,20 +121,14 @@ public final class FakeViewport implements Viewport {
 
     @Override
     public boolean windowToContent(float windowX, float windowY, float[] outXy) {
-        if (outXy == null || outXy.length < 2) {
-            throw new IllegalArgumentException("outXy must hold at least 2 floats");
-        }
-        if (presentRect.width <= 0 || presentRect.height <= 0) {
-            return false;
-        }
-        if (!presentRect.contains(windowX, windowY)) {
-            return false;
-        }
-        float u = (windowX - presentRect.x) / (float) presentRect.width;
-        float v = (windowY - presentRect.y) / (float) presentRect.height;
-        outXy[0] = u * logicalWidth;
-        outXy[1] = v * logicalHeight;
-        return true;
+        return ViewportRemap.windowToContent(
+                mode, presentRect, logicalWidth, logicalHeight, windowX, windowY, outXy);
+    }
+
+    @Override
+    public boolean contentToWindow(float contentX, float contentY, float[] outXy) {
+        return ViewportRemap.contentToWindow(
+                mode, presentRect, logicalWidth, logicalHeight, contentX, contentY, outXy);
     }
 
     public List<Command> commands() {

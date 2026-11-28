@@ -54,8 +54,16 @@ public interface Viewport {
 
     /**
      * Maps a window pointer into content (logical) space using the present rect. Returns {@code
-     * false} when the point lies outside the present rect (letterbox gutter → miss). On hit,
-     * writes content X/Y into {@code outXy[0]} / {@code outXy[1]}.
+     * false} when the point lies outside the present rect (letterbox gutter → miss). Under {@link
+     * ScaleMode#FILL}, maps onto the visible crop of logical space. On hit, writes content X/Y
+     * into {@code outXy[0]} / {@code outXy[1]}.
      */
     boolean windowToContent(float windowX, float windowY, float[] outXy);
+
+    /**
+     * Inverse of {@link #windowToContent}. Returns {@code false} when the content point is outside
+     * the visible region (e.g. FILL crop). On hit, writes window X/Y into {@code outXy[0]} / {@code
+     * outXy[1]}.
+     */
+    boolean contentToWindow(float contentX, float contentY, float[] outXy);
 }
