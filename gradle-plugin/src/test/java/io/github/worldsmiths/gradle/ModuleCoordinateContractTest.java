@@ -59,6 +59,7 @@ class ModuleCoordinateContractTest {
         assertBareIncludeBuild(readEngine("samples/rollball/settings.gradle.kts"));
         assertBareIncludeBuild(readEngine("samples/minimal/settings.gradle.kts"));
         assertBareIncludeBuild(readEngine("samples/relay/settings.gradle.kts"));
+        assertBareIncludeBuild(readEngine("samples/postfx/settings.gradle.kts"));
         assertBareIncludeBuild(readEngine("fixtures/ios-phase0/settings.gradle.kts"));
     }
 

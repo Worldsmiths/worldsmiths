@@ -1,0 +1,54 @@
+# Pipeline
+
+Bag-owned ordered frame driver via `EngineServices.pipeline()`. Package:
+`io.github.worldsmiths.core.pipeline`. Authors configure stock tint and stage hooks;
+backends call `runFrame` / `onResize`. Game sources never see LibGDX `FrameBuffer` or
+`ShaderProgram`.
+
+Proof sample: [`samples/postfx`](../../samples/postfx/) — stock tint on world Draw2D,
+sharp HUD in `renderOverlay()`.
+
+## Frame contract
+
+Each displayed frame (listener → `pipeline().runFrame(game, delta)`):
+
+1. **update** — `game.update(delta)`
+2. **world** — `game.render()` then retained scene (backend `setWorldPassExtra`)
+3. **post** — optional stock fullscreen tint when enabled
+4. **overlay** — `game.renderOverlay()` then `AFTER_POST` hooks
+
+Put HUD / UiKit in `renderOverlay()` so they stay untinted. Stretch / letterbox / fixed
+render resolution is out of this facade (**05j**).
+
+## Stock tint
+
+```java
+services.pipeline().setStockTint(0.2f, 0.4f, 1.0f, 0.35f); // enable + RGBA grade
+```
+
+- Repeated calls replace params.
+- Fail-closed: when the adapter cannot build the effect, throws `EngineException` and
+  enable does not stick (no sticky post on later frames).
+- When post is disabled, the frame still runs world then overlay (no tint pass).
+
+## Stage hooks
+
+```java
+services.pipeline().addHook(PipelineStage.AFTER_POST, ctx -> {
+  // overlay-safe work after stock post; Fake records with PASS_OVERLAY stage
+});
+```
+
+Multiple hooks at the same stage **append** in registration order.
+
+## Resize
+
+Backends call `pipeline().onResize(width, height)` when the back-buffer size changes.
+The GDX adapter recreates opaque offscreen targets; Fake records `RESIZE_RECREATE`
+without a GPU.
+
+## Tests
+
+`FakeEngineServices.pipeline()` returns a recording `FakePipeline`. Assert command-index
+order (`PASS_WORLD` → `POST_TINT` → `PASS_OVERLAY`) after `runFrame` with tint enabled —
+see `samples/postfx` `:game:test` and `FakePipelineTest`.

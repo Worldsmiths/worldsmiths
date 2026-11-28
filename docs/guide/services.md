@@ -24,10 +24,10 @@ Package: `io.github.worldsmiths.core`.
 | `log()` | [`Log`](log.md) | Portable debug / info / warn / error |
 | `uiKit()` | [`UiKit`](uikit.md) | Session widgets — layout, hit, focus, draw |
 | `scenes()` | [`Scenes`](scene-flow.md) | Replace-only scene flow (`load` / `switchTo` / `unload` / `current`) |
-| `pipeline()` | `Pipeline` | Ordered frame driver (world → post → overlay); stock tint + stage hooks |
+| `pipeline()` | [`Pipeline`](pipeline.md) | Ordered frame driver (world → post → overlay); stock tint + stage hooks |
 | `extensions()` | `EngineServices.Extensions` | Empty stub; unused in D9 |
 
-Frame contract: backends call `pipeline().runFrame(game, delta)` each frame — **update → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. Put HUD / UiKit in `renderOverlay()`.
+Frame contract: backends call `pipeline().runFrame(game, delta)` each frame — **update → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. Put HUD / UiKit in `renderOverlay()`. See [Pipeline](pipeline.md) and [`samples/postfx`](../../samples/postfx/).
 
 ## Honesty limits
 
