@@ -1,10 +1,13 @@
 package io.github.worldsmiths.core.pipeline;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.WorldsmithsGame;
@@ -53,6 +56,32 @@ class FakePipelineTest {
         assertEquals(4, commands.size());
         assertEquals(Arrays.asList("update", "render", "renderOverlay"), game.calls);
         assertTrue(hookRan.get());
+    }
+
+    @Test
+    void forceFailConfigureThrowsEngineExceptionAndDoesNotStickPostOnLaterRunFrame() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePipeline pipeline = services.pipeline();
+        RecordingGame game = new RecordingGame();
+
+        pipeline.forceStockTintConfigureFailure(true);
+
+        assertThrows(
+                EngineException.class, () -> pipeline.setStockTint(0.2f, 0.4f, 1.0f, 0.35f));
+        assertFalse(pipeline.stockTintEnabled());
+        assertTrue(pipeline.commands().isEmpty());
+
+        pipeline.runFrame(game, 1f / 60f);
+
+        List<FakePipeline.Command> commands = pipeline.commands();
+        assertEquals(FakePipeline.Command.Kind.PASS_WORLD, commands.get(0).kind);
+        assertEquals(FakePipeline.Command.Kind.PASS_OVERLAY, commands.get(1).kind);
+        assertEquals(2, commands.size());
+        for (FakePipeline.Command command : commands) {
+            assertFalse(
+                    command.kind == FakePipeline.Command.Kind.POST_TINT,
+                    "failed configure must not leave sticky POST");
+        }
     }
 
     @Test
