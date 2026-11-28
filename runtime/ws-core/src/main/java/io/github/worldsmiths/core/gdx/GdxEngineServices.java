@@ -22,6 +22,7 @@ import io.github.worldsmiths.core.Scenes;
 import io.github.worldsmiths.core.Textures;
 import io.github.worldsmiths.core.Ui;
 import io.github.worldsmiths.core.d3.D3;
+import io.github.worldsmiths.core.particles.Particles;
 import io.github.worldsmiths.core.pipeline.Pipeline;
 import io.github.worldsmiths.core.ui.DefaultUiKit;
 import io.github.worldsmiths.core.ui.UiKit;
@@ -57,6 +58,7 @@ public final class GdxEngineServices {
         GdxFiles files = new GdxFiles();
         DeviceState devices = new DeviceState();
         GdxActionDevices actionDevices = new GdxActionDevices(devices, defaultGamepadSource());
+        GdxParticles particles = new GdxParticles();
         return new Bag(
                 new GdxInput(devices),
                 new DefaultActions(devices),
@@ -73,7 +75,8 @@ public final class GdxEngineServices {
                 createLog(gdxAppLogging()),
                 new DefaultUiKit(),
                 new DefaultScenes(files, textures),
-                new GdxPipeline(),
+                new GdxPipeline(particles),
+                particles,
                 new EngineServices.Extensions());
     }
 
@@ -218,6 +221,7 @@ public final class GdxEngineServices {
                 null,
                 null,
                 null,
+                null,
                 new EngineServices.Extensions());
     }
 
@@ -254,6 +258,7 @@ public final class GdxEngineServices {
         private final UiKit uiKit;
         private final Scenes scenes;
         private final Pipeline pipeline;
+        private final Particles particles;
         private final Extensions extensions;
 
         Bag(
@@ -273,6 +278,7 @@ public final class GdxEngineServices {
                 UiKit uiKit,
                 Scenes scenes,
                 Pipeline pipeline,
+                Particles particles,
                 Extensions extensions) {
             this.input = input;
             this.actions = actions;
@@ -290,6 +296,7 @@ public final class GdxEngineServices {
             this.uiKit = uiKit;
             this.scenes = scenes;
             this.pipeline = pipeline;
+            this.particles = particles;
             this.extensions = extensions;
         }
 
@@ -366,6 +373,11 @@ public final class GdxEngineServices {
         @Override
         public Pipeline pipeline() {
             return pipeline;
+        }
+
+        @Override
+        public Particles particles() {
+            return particles;
         }
 
         @Override

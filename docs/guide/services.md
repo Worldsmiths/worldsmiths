@@ -25,9 +25,11 @@ Package: `io.github.worldsmiths.core`.
 | `uiKit()` | [`UiKit`](uikit.md) | Session widgets — layout, hit, focus, draw |
 | `scenes()` | [`Scenes`](scene-flow.md) | Replace-only scene flow (`load` / `switchTo` / `unload` / `current`) |
 | `pipeline()` | [`Pipeline`](pipeline.md) | Ordered frame driver (world → post → overlay); stock tint + stage hooks |
+| `particles()` | `Particles` | CPU particle emitters (2D / thin 3D); engine ticks after `update` — dedicated guide in a later slice |
 | `extensions()` | `EngineServices.Extensions` | Empty stub; unused in D9 |
 
-Frame contract: backends call `pipeline().runFrame(game, delta, …)` each frame — **update → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. **Footgun:** with stock tint on, UI in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. See [Pipeline](pipeline.md) and [`samples/postfx`](../../samples/postfx/).
+Frame contract: backends call `pipeline().runFrame(game, delta, …)` each frame — **update → particle tick → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. **Footgun:** with stock tint on, UI in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. See [Pipeline](pipeline.md) and [`samples/postfx`](../../samples/postfx/).
+
 
 ## Honesty limits
 

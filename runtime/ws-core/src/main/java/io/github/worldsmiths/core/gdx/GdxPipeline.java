@@ -10,6 +10,7 @@ import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.Matrix4;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.particles.Particles;
 import io.github.worldsmiths.core.pipeline.Pipeline;
 import io.github.worldsmiths.core.pipeline.PipelineFrameSchedule;
 import io.github.worldsmiths.core.pipeline.PipelineHook;
@@ -24,6 +25,7 @@ import java.util.List;
  */
 final class GdxPipeline implements Pipeline {
     private final Gpu gpu;
+    private final Particles particles;
     private final List<PipelineHook> afterPostHooks = new ArrayList<PipelineHook>();
     private boolean stockTintEnabled;
     private float tintR;
@@ -34,15 +36,24 @@ final class GdxPipeline implements Pipeline {
     private int targetHeight;
 
     GdxPipeline() {
-        this(new LibGdxGpu());
+        this(new LibGdxGpu(), null);
+    }
+
+    GdxPipeline(Particles particles) {
+        this(new LibGdxGpu(), particles);
     }
 
     /** Package-visible for headless tests that inject a recording / force-fail {@link Gpu}. */
     GdxPipeline(Gpu gpu) {
+        this(gpu, null);
+    }
+
+    GdxPipeline(Gpu gpu, Particles particles) {
         if (gpu == null) {
             throw new IllegalArgumentException("gpu must be non-null");
         }
         this.gpu = gpu;
+        this.particles = particles;
     }
 
     @Override
@@ -78,11 +89,20 @@ final class GdxPipeline implements Pipeline {
         if (tint) {
             ensureTargetsFromBackbufferIfNeeded();
         }
+        final Particles tickTarget = particles;
         PipelineFrameSchedule.run(
                 game,
                 delta,
                 worldPassExtra,
                 tint,
+                tickTarget == null
+                        ? null
+                        : new Runnable() {
+                            @Override
+                            public void run() {
+                                tickTarget.tickAll(delta);
+                            }
+                        },
                 tint
                         ? new Runnable() {
                             @Override

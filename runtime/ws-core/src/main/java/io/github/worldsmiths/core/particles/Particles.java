@@ -1,0 +1,38 @@
+package io.github.worldsmiths.core.particles;
+
+/**
+ * Bag-owned particle/emitter facade. Authors create 2D/3D emitters; the engine ticks live emitters
+ * once per {@code pipeline().runFrame} after {@code update}. Create/bind fails closed with {@link
+ * io.github.worldsmiths.core.EngineException}; emit over cap is best-effort.
+ */
+public interface Particles {
+
+    /**
+     * Soft global live-particle budget across emitters. Default is {@link #DEFAULT_MAX_PARTICLES}.
+     * Emit past the budget does not throw.
+     */
+    int DEFAULT_MAX_PARTICLES = 1024;
+
+    /** Soft global live-emitter budget. Create past the budget fails closed. */
+    int DEFAULT_MAX_EMITTERS = 64;
+
+    Emitter2D createEmitter2D(Emitter2DConfig config);
+
+    Emitter3D createEmitter3D(Emitter3DConfig config);
+
+    /** Configurable global live-particle cap (best-effort emit when exceeded). */
+    void setMaxParticles(int maxParticles);
+
+    int maxParticles();
+
+    /** Configurable global live-emitter cap (fail-closed create when exceeded). */
+    void setMaxEmitters(int maxEmitters);
+
+    int maxEmitters();
+
+    /**
+     * Engine-owned advance of live emitters. Invoked once per frame after {@code update} by the
+     * shared pipeline schedule — authors do not call this.
+     */
+    void tickAll(float delta);
+}

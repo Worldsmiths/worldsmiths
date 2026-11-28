@@ -1,0 +1,159 @@
+package io.github.worldsmiths.core.particles;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.EngineServices;
+import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.WorldsmithsGame;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class FakeParticlesTest {
+
+    @Test
+    void createEmitRunFrameRecordsEmitThenUpdateByIndexThenDieDispose() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/spark.png");
+
+        Emitter2D sparks =
+                particles.createEmitter2D(
+                        new Emitter2DConfig()
+                                .texture("textures/spark.png")
+                                .pass(ParticlePass.WORLD)
+                                .maxParticles(16));
+        sparks.setPosition(10f, 20f);
+        sparks.emit();
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        sparks.stop();
+        sparks.dispose();
+
+        List<FakeParticles.Command> commands = particles.commands();
+        assertEquals(FakeParticles.Command.Kind.CREATE_EMITTER_2D, commands.get(0).kind);
+        assertEquals("textures/spark.png", commands.get(0).path);
+        assertEquals(ParticlePass.WORLD, commands.get(0).pass);
+        assertEquals(FakeParticles.Command.Kind.EMIT, commands.get(1).kind);
+        assertEquals(FakeParticles.Command.Kind.UPDATE, commands.get(2).kind);
+        assertEquals(1f / 60f, commands.get(2).delta, 1e-5f);
+        assertEquals(FakeParticles.Command.Kind.DIE, commands.get(3).kind);
+        assertEquals(FakeParticles.Command.Kind.DISPOSE, commands.get(4).kind);
+        assertEquals(5, commands.size());
+    }
+
+    @Test
+    void createMissingTextureFailsClosedWithNoStickyEmitterCommands() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+
+        assertThrows(
+                EngineException.class,
+                () ->
+                        particles.createEmitter2D(
+                                new Emitter2DConfig().texture("textures/missing.png")));
+
+        assertTrue(particles.commands().isEmpty());
+    }
+
+    @Test
+    void secondDisposeIsIdempotentAndDoesNotDoubleRecord() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/spark.png");
+
+        Emitter2D sparks =
+                particles.createEmitter2D(
+                        new Emitter2DConfig().texture("textures/spark.png"));
+        sparks.emit();
+        sparks.dispose();
+        int sizeAfterFirst = particles.commands().size();
+
+        sparks.dispose();
+
+        assertEquals(sizeAfterFirst, particles.commands().size());
+        assertEquals(
+                FakeParticles.Command.Kind.DISPOSE,
+                particles.commands().get(sizeAfterFirst - 1).kind);
+    }
+
+    @Test
+    void emitOverCapDoesNotThrow() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/spark.png");
+        particles.setMaxParticles(1);
+
+        Emitter2D sparks =
+                particles.createEmitter2D(
+                        new Emitter2DConfig()
+                                .texture("textures/spark.png")
+                                .maxParticles(8));
+        sparks.emit();
+        sparks.emit();
+
+        assertEquals(1, countKind(particles.commands(), FakeParticles.Command.Kind.EMIT));
+    }
+
+    @Test
+    void createEmitter3DRecordsCreateKind() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/smoke.png");
+
+        Emitter3D smoke =
+                particles.createEmitter3D(
+                        new Emitter3DConfig()
+                                .texture("textures/smoke.png")
+                                .pass(ParticlePass.OVERLAY)
+                                .billboard());
+        smoke.emit();
+
+        List<FakeParticles.Command> commands = particles.commands();
+        assertEquals(FakeParticles.Command.Kind.CREATE_EMITTER_3D, commands.get(0).kind);
+        assertEquals(ParticlePass.OVERLAY, commands.get(0).pass);
+        assertEquals(FakeParticles.Command.Kind.EMIT, commands.get(1).kind);
+        assertFalse(commands.isEmpty());
+    }
+
+    @Test
+    void capsApiIsConfigurable() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+
+        assertEquals(Particles.DEFAULT_MAX_PARTICLES, particles.maxParticles());
+        assertEquals(Particles.DEFAULT_MAX_EMITTERS, particles.maxEmitters());
+        particles.setMaxParticles(32);
+        particles.setMaxEmitters(4);
+        assertEquals(32, particles.maxParticles());
+        assertEquals(4, particles.maxEmitters());
+    }
+
+    private static int countKind(List<FakeParticles.Command> commands, FakeParticles.Command.Kind kind) {
+        int count = 0;
+        for (int i = 0; i < commands.size(); i++) {
+            if (commands.get(i).kind == kind) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static final class IdleGame implements WorldsmithsGame {
+        @Override
+        public void create(EngineServices services) {}
+
+        @Override
+        public void update(float delta) {}
+
+        @Override
+        public void render() {}
+
+        @Override
+        public void renderOverlay() {}
+    }
+}

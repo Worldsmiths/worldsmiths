@@ -2,19 +2,30 @@ package io.github.worldsmiths.core.pipeline;
 
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.particles.Particles;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
  * Recording {@link Pipeline} for headless tests. Captures ordered pass/post/resize kinds without
- * touching GL.
+ * touching GL. When constructed with {@link Particles}, ticks live emitters after {@code update}
+ * via the shared {@link PipelineFrameSchedule}.
  */
 public final class FakePipeline implements Pipeline {
     private final List<Command> commands = new ArrayList<Command>();
     private final List<PipelineHook> afterPostHooks = new ArrayList<PipelineHook>();
+    private final Particles particles;
     private boolean stockTintEnabled;
     private boolean forceStockTintConfigureFailure;
+
+    public FakePipeline() {
+        this(null);
+    }
+
+    public FakePipeline(Particles particles) {
+        this.particles = particles;
+    }
 
     @Override
     public void setStockTint(float r, float g, float b, float a) {
@@ -45,11 +56,20 @@ public final class FakePipeline implements Pipeline {
 
     @Override
     public void runFrame(WorldsmithsGame game, float delta, Runnable worldPassExtra) {
+        final Particles tickTarget = particles;
         PipelineFrameSchedule.run(
                 game,
                 delta,
                 worldPassExtra,
                 stockTintEnabled,
+                tickTarget == null
+                        ? null
+                        : new Runnable() {
+                            @Override
+                            public void run() {
+                                tickTarget.tickAll(delta);
+                            }
+                        },
                 new Runnable() {
                     @Override
                     public void run() {

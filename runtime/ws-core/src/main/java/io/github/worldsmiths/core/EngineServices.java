@@ -1,6 +1,7 @@
 package io.github.worldsmiths.core;
 
 import io.github.worldsmiths.core.d3.D3;
+import io.github.worldsmiths.core.particles.Particles;
 import io.github.worldsmiths.core.pipeline.Pipeline;
 import io.github.worldsmiths.core.ui.UiKit;
 
@@ -74,6 +75,14 @@ public interface EngineServices {
      * GdxPipeline} (opaque FBO / stock tint) when assembled.
      */
     Pipeline pipeline();
+
+    /**
+     * Particle / emitter facade ({@link Particles#createEmitter2D} / {@link
+     * Particles#createEmitter3D}). Fake bags wire a recording {@link
+     * io.github.worldsmiths.core.particles.FakeParticles}; the GDX bag wires a CPU particle adapter
+     * when assembled (T2/T3).
+     */
+    Particles particles();
 
     /** Unused in D9 — empty stub for a future plugin/ECS escape hatch. */
     Extensions extensions();

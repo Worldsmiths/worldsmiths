@@ -1,0 +1,320 @@
+package io.github.worldsmiths.core.particles;
+
+import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.FakeTextures;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Recording {@link Particles} for headless tests. Seed textures via the shared {@link FakeTextures}
+ * (or {@link #putTexture}), then assert ordered CREATE/EMIT/UPDATE/DIE/DISPOSE kinds without GPU.
+ */
+public final class FakeParticles implements Particles {
+    private final FakeTextures textures;
+    private final List<Command> commands = new ArrayList<Command>();
+    private final List<LiveEmitter> live = new ArrayList<LiveEmitter>();
+    private int maxParticles = DEFAULT_MAX_PARTICLES;
+    private int maxEmitters = DEFAULT_MAX_EMITTERS;
+    private int liveParticleCount;
+
+    public FakeParticles(FakeTextures textures) {
+        if (textures == null) {
+            throw new IllegalArgumentException("textures must be non-null");
+        }
+        this.textures = textures;
+    }
+
+    /** Marks an internal path as bindable for create (delegates to {@link FakeTextures#putTexture}). */
+    public void putTexture(String internalPath) {
+        textures.putTexture(internalPath);
+    }
+
+    @Override
+    public Emitter2D createEmitter2D(Emitter2DConfig config) {
+        if (config == null || config.texture() == null || config.texture().isEmpty()) {
+            throw new EngineException("Emitter2D requires a texture path");
+        }
+        if (live.size() >= maxEmitters) {
+            throw new EngineException("Emitter cap exceeded: " + maxEmitters);
+        }
+        try {
+            textures.resolve(config.texture());
+        } catch (EngineException e) {
+            throw new EngineException("Missing or unloadable particle texture: " + config.texture(), e);
+        }
+        commands.add(Command.createEmitter2D(config.texture(), config.pass()));
+        FakeEmitter2D emitter = new FakeEmitter2D(config);
+        live.add(emitter);
+        return emitter;
+    }
+
+    @Override
+    public Emitter3D createEmitter3D(Emitter3DConfig config) {
+        if (config == null || config.texture() == null || config.texture().isEmpty()) {
+            throw new EngineException("Emitter3D requires a texture path");
+        }
+        if (live.size() >= maxEmitters) {
+            throw new EngineException("Emitter cap exceeded: " + maxEmitters);
+        }
+        try {
+            textures.resolve(config.texture());
+        } catch (EngineException e) {
+            throw new EngineException("Missing or unloadable particle texture: " + config.texture(), e);
+        }
+        commands.add(Command.createEmitter3D(config.texture(), config.pass()));
+        FakeEmitter3D emitter = new FakeEmitter3D(config);
+        live.add(emitter);
+        return emitter;
+    }
+
+    @Override
+    public void setMaxParticles(int maxParticles) {
+        this.maxParticles = Math.max(0, maxParticles);
+    }
+
+    @Override
+    public int maxParticles() {
+        return maxParticles;
+    }
+
+    @Override
+    public void setMaxEmitters(int maxEmitters) {
+        this.maxEmitters = Math.max(0, maxEmitters);
+    }
+
+    @Override
+    public int maxEmitters() {
+        return maxEmitters;
+    }
+
+    @Override
+    public void tickAll(float delta) {
+        for (int i = 0; i < live.size(); i++) {
+            LiveEmitter emitter = live.get(i);
+            if (emitter.isEmitting()) {
+                commands.add(Command.update(emitter.texturePath(), delta));
+            }
+        }
+    }
+
+    public List<Command> commands() {
+        return Collections.unmodifiableList(commands);
+    }
+
+    public void clear() {
+        commands.clear();
+    }
+
+    private boolean tryReserveParticle() {
+        if (liveParticleCount >= maxParticles) {
+            return false;
+        }
+        liveParticleCount++;
+        return true;
+    }
+
+    private void releaseParticle() {
+        if (liveParticleCount > 0) {
+            liveParticleCount--;
+        }
+    }
+
+    private interface LiveEmitter {
+        boolean isEmitting();
+
+        String texturePath();
+    }
+
+    private final class FakeEmitter2D implements Emitter2D, LiveEmitter {
+        private final String texturePath;
+        private final ParticlePass pass;
+        private final int maxParticles;
+        private int particleCount;
+        private boolean emitting;
+        private boolean disposed;
+
+        FakeEmitter2D(Emitter2DConfig config) {
+            this.texturePath = config.texture();
+            this.pass = config.pass();
+            this.maxParticles = config.maxParticles();
+        }
+
+        @Override
+        public void setPosition(float x, float y) {
+            // Fake records lifecycle only; position is author state for later GDX adapters.
+        }
+
+        @Override
+        public void emit() {
+            if (disposed) {
+                return;
+            }
+            if (particleCount >= maxParticles || !tryReserveParticle()) {
+                return;
+            }
+            particleCount++;
+            emitting = true;
+            commands.add(Command.emit(texturePath, pass));
+        }
+
+        @Override
+        public void stop() {
+            if (disposed || !emitting) {
+                return;
+            }
+            emitting = false;
+            commands.add(Command.die(texturePath));
+        }
+
+        @Override
+        public void dispose() {
+            if (disposed) {
+                return;
+            }
+            disposed = true;
+            if (emitting) {
+                emitting = false;
+                commands.add(Command.die(texturePath));
+            }
+            while (particleCount > 0) {
+                particleCount--;
+                releaseParticle();
+            }
+            live.remove(this);
+            commands.add(Command.dispose(texturePath));
+        }
+
+        @Override
+        public boolean isEmitting() {
+            return emitting && !disposed;
+        }
+
+        @Override
+        public String texturePath() {
+            return texturePath;
+        }
+    }
+
+    private final class FakeEmitter3D implements Emitter3D, LiveEmitter {
+        private final String texturePath;
+        private final ParticlePass pass;
+        private final int maxParticles;
+        private int particleCount;
+        private boolean emitting;
+        private boolean disposed;
+
+        FakeEmitter3D(Emitter3DConfig config) {
+            this.texturePath = config.texture();
+            this.pass = config.pass();
+            this.maxParticles = config.maxParticles();
+        }
+
+        @Override
+        public void setPosition(float x, float y, float z) {}
+
+        @Override
+        public void emit() {
+            if (disposed) {
+                return;
+            }
+            if (particleCount >= maxParticles || !tryReserveParticle()) {
+                return;
+            }
+            particleCount++;
+            emitting = true;
+            commands.add(Command.emit(texturePath, pass));
+        }
+
+        @Override
+        public void stop() {
+            if (disposed || !emitting) {
+                return;
+            }
+            emitting = false;
+            commands.add(Command.die(texturePath));
+        }
+
+        @Override
+        public void dispose() {
+            if (disposed) {
+                return;
+            }
+            disposed = true;
+            if (emitting) {
+                emitting = false;
+                commands.add(Command.die(texturePath));
+            }
+            while (particleCount > 0) {
+                particleCount--;
+                releaseParticle();
+            }
+            live.remove(this);
+            commands.add(Command.dispose(texturePath));
+        }
+
+        @Override
+        public boolean isEmitting() {
+            return emitting && !disposed;
+        }
+
+        @Override
+        public String texturePath() {
+            return texturePath;
+        }
+    }
+
+    /** One recorded Particles / Emitter call. */
+    public static final class Command {
+        public enum Kind {
+            CREATE_EMITTER_2D,
+            CREATE_EMITTER_3D,
+            EMIT,
+            UPDATE,
+            DIE,
+            DISPOSE,
+            /** Stub for T2 world-pass draw. */
+            DRAW_WORLD,
+            /** Stub for T2 overlay-pass draw. */
+            DRAW_OVERLAY,
+            /** Stub for T3 3D draw. */
+            DRAW_3D
+        }
+
+        public final Kind kind;
+        public final String path;
+        public final ParticlePass pass;
+        public final float delta;
+
+        private Command(Kind kind, String path, ParticlePass pass, float delta) {
+            this.kind = kind;
+            this.path = path;
+            this.pass = pass;
+            this.delta = delta;
+        }
+
+        static Command createEmitter2D(String path, ParticlePass pass) {
+            return new Command(Kind.CREATE_EMITTER_2D, path, pass, 0f);
+        }
+
+        static Command createEmitter3D(String path, ParticlePass pass) {
+            return new Command(Kind.CREATE_EMITTER_3D, path, pass, 0f);
+        }
+
+        static Command emit(String path, ParticlePass pass) {
+            return new Command(Kind.EMIT, path, pass, 0f);
+        }
+
+        static Command update(String path, float delta) {
+            return new Command(Kind.UPDATE, path, null, delta);
+        }
+
+        static Command die(String path) {
+            return new Command(Kind.DIE, path, null, 0f);
+        }
+
+        static Command dispose(String path) {
+            return new Command(Kind.DISPOSE, path, null, 0f);
+        }
+    }
+}

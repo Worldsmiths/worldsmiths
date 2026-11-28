@@ -30,6 +30,7 @@ class EngineServicesTest {
         assertNotNull(services.assets());
         assertNotNull(services.scenes());
         assertNotNull(services.pipeline());
+        assertNotNull(services.particles());
         assertNotNull(services.extensions());
         assertSame(services.input(), services.input());
         assertSame(services.actions(), services.actions());
@@ -46,10 +47,12 @@ class EngineServicesTest {
         assertSame(services.assets(), services.assets());
         assertSame(services.scenes(), services.scenes());
         assertSame(services.pipeline(), services.pipeline());
+        assertSame(services.particles(), services.particles());
         assertTrue(services.actions() instanceof FakeActions);
         assertTrue(services.assets() instanceof FakeAssets);
         assertTrue(services.scenes() instanceof FakeScenes);
         assertTrue(services.pipeline() instanceof io.github.worldsmiths.core.pipeline.FakePipeline);
+        assertTrue(services.particles() instanceof io.github.worldsmiths.core.particles.FakeParticles);
     }
 
     @Test

@@ -4,21 +4,24 @@ import io.github.worldsmiths.core.WorldsmithsGame;
 import java.util.List;
 
 /**
- * Shared frame order for Fake and GDX pipeline adapters: update → world (author + retained extra) →
- * optional post → overlay ({@link WorldsmithsGame#renderOverlay()} + AFTER_POST hooks).
+ * Shared frame order for Fake and GDX pipeline adapters: update → particle tick → world (author +
+ * retained extra) → optional post → overlay ({@link WorldsmithsGame#renderOverlay()} + AFTER_POST
+ * hooks).
  */
 public final class PipelineFrameSchedule {
     private PipelineFrameSchedule() {}
 
     /**
-     * Drives one frame. {@code onPassWorld} / {@code onPost} / {@code onPassOverlay} are optional
-     * recording or GPU hooks around the fixed author callbacks.
+     * Drives one frame. {@code onAfterUpdate} ticks live particles; {@code onPassWorld} / {@code
+     * onPost} / {@code onPassOverlay} are optional recording or GPU hooks around the fixed author
+     * callbacks.
      */
     public static void run(
             WorldsmithsGame game,
             float delta,
             Runnable worldPassExtra,
             boolean stockTintEnabled,
+            Runnable onAfterUpdate,
             Runnable onPassWorld,
             Runnable onPost,
             Runnable onPassOverlay,
@@ -27,6 +30,9 @@ public final class PipelineFrameSchedule {
             throw new IllegalArgumentException("game must be non-null");
         }
         game.update(delta);
+        if (onAfterUpdate != null) {
+            onAfterUpdate.run();
+        }
         if (onPassWorld != null) {
             onPassWorld.run();
         }

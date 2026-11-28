@@ -1,14 +1,15 @@
 package io.github.worldsmiths.core;
 
 import io.github.worldsmiths.core.d3.FakeD3;
+import io.github.worldsmiths.core.particles.FakeParticles;
 import io.github.worldsmiths.core.pipeline.FakePipeline;
 import io.github.worldsmiths.core.ui.FakeUiKit;
 
 /**
  * Always-non-null services bag for unit tests and headless game harnesses. Exposes typed fakes so
  * tests can set key/pointer/actions/clock/graphics/files/audio/ui/textures/log/assets/scenes
- * /pipeline state and assert Draw2D / D3 / Audio / Ui / Textures / Log / Assets / Scenes /
- * Pipeline recordings without a display.
+ * /pipeline/particles state and assert Draw2D / D3 / Audio / Ui / Textures / Log / Assets / Scenes /
+ * Pipeline / Particles recordings without a display.
  */
 public final class FakeEngineServices implements EngineServices {
     /** Shared held/edge port for {@link #input()} keys and {@link #actions()} Control polls. */
@@ -29,7 +30,9 @@ public final class FakeEngineServices implements EngineServices {
     private final FakeLog log = new FakeLog();
     /** Shares {@link #files} and {@link #textures} for path load + Sprite key preload. */
     private final FakeScenes scenes = new FakeScenes(files, textures);
-    private final FakePipeline pipeline = new FakePipeline();
+    /** Shares {@link #textures} so create fails closed on missing particle texture paths. */
+    private final FakeParticles particles = new FakeParticles(textures);
+    private final FakePipeline pipeline = new FakePipeline(particles);
     private final Extensions extensions = new Extensions();
 
     @Override
@@ -105,6 +108,11 @@ public final class FakeEngineServices implements EngineServices {
     @Override
     public FakePipeline pipeline() {
         return pipeline;
+    }
+
+    @Override
+    public FakeParticles particles() {
+        return particles;
     }
 
     @Override
