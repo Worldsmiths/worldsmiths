@@ -70,8 +70,8 @@ public interface EngineServices {
 
     /**
      * Ordered frame pipeline (world → optional stock post → overlays/hooks). Fake bags wire a
-     * recording {@link io.github.worldsmiths.core.pipeline.FakePipeline}; the GDX bag wires a
-     * platform-backed impl when assembled.
+     * recording {@link io.github.worldsmiths.core.pipeline.FakePipeline}; the GDX bag wires {@code
+     * GdxPipeline} (opaque FBO / stock tint) when assembled.
      */
     Pipeline pipeline();
 
