@@ -169,6 +169,32 @@ class FakeParticlesTest {
     }
 
     @Test
+    void worldTaggedEmitter3DRecordsDraw3DDuringRunFrame() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/smoke.png");
+        particles.setActiveCamera(services.d3().createPerspectiveCamera(60f, 800f, 600f));
+
+        Emitter3D smoke =
+                particles.createEmitter3D(
+                        new Emitter3DConfig()
+                                .texture("textures/smoke.png")
+                                .pass(ParticlePass.WORLD)
+                                .billboard());
+        smoke.emit();
+        particles.clear();
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        List<FakeParticles.Command> commands = particles.commands();
+        assertEquals(FakeParticles.Command.Kind.UPDATE, commands.get(0).kind);
+        assertEquals(FakeParticles.Command.Kind.DRAW_3D, commands.get(1).kind);
+        assertEquals(ParticlePass.WORLD, commands.get(1).pass);
+        assertEquals(0, countKind(commands, FakeParticles.Command.Kind.DRAW_WORLD));
+        assertEquals(0, countKind(commands, FakeParticles.Command.Kind.DRAW_OVERLAY));
+    }
+
+    @Test
     void capsApiIsConfigurable() {
         FakeEngineServices services = new FakeEngineServices();
         FakeParticles particles = services.particles();

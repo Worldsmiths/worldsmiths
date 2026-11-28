@@ -1,12 +1,16 @@
 # Particles sample
 
 CPU **particle facade** proof for ticket 05c: `create` enables stock tint, starts a **world**-tagged
-2D emitter (grades with the world) and an **overlay**-tagged emitter (stays sharp after post). The
-engine ticks and auto-draws emitters inside `pipeline().runFrame` — game code never spams one
-Sprite per particle.
+2D emitter (grades with the world), an **overlay**-tagged emitter (stays sharp after post), and a
+thin **3D billboard** world emitter via the same `particles()` facade. The engine ticks and
+auto-draws emitters inside `pipeline().runFrame` — game code never spams one Sprite / ModelInstance
+per particle.
 
 Desktop, browser (TeaVM / gdx-teavm), Android, and iOS share the same `:game` sources. Game sources
 must not import `com.badlogic.gdx` — enforced by `ParticlesGameNoGdxImportTest`.
+
+See the author guide: [`docs/guide/particles.md`](../../docs/guide/particles.md). **CPU-only** —
+GPU/compute sim is ticket **12b**.
 
 ## Requirements
 
@@ -22,28 +26,32 @@ This sample is a nested Gradle project with bare `includeBuild` of the monorepo 
 ./gradlew -p samples/particles :game:test
 ```
 
-Covers FakeParticles emit → update → DRAW_WORLD / DRAW_OVERLAY by pass tag, DIE/DISPOSE, and the
-no-GDX import gate.
+Covers FakeParticles emit → update → DRAW_WORLD / DRAW_OVERLAY / DRAW_3D by pass tag, DIE/DISPOSE,
+and the no-GDX import gate. **Fake ≠ visual AC.**
 
-## Manual validation (desktop + web) — draft smoke checklist
+## Manual validation (desktop + web) — smoke checklist
 
 From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat` instead of `./gradlew`.
 
-### Desktop (required)
+### Desktop (required for visual AC)
 
 ```bash
 ./gradlew -p samples/particles :desktop:run
 ```
 
-**UAT checklist (desktop) — draft for T2; complete human smoke in T3:**
+**UAT checklist (desktop):**
 
 1. Window opens titled `Particles`.
 2. A large **yellow/gold** world panel shows a **cool-blue stock tint**.
 3. **World sparks** near the panel participate in the tinted look (not raw white).
-4. **Overlay sparks** (upper-right) and the **sharp white** HUD bar stay **untinted**.
-5. Close the window cleanly.
+4. **3D billboard** sparks / smoke are visible in the world (camera-facing quads) and participate in
+   the tinted world look.
+5. **Overlay sparks** (upper-right) and the **sharp white** HUD bar stay **untinted**.
+6. Close the window cleanly.
 
 Compile-only: `./gradlew -p samples/particles :desktop:compileJava`
+
+**Remaining for QA:** human visual confirmation of items 2–5 (not claimed by Fake alone).
 
 ### Web (if easy)
 
@@ -54,11 +62,13 @@ Compile-only: `./gradlew -p samples/particles :desktop:compileJava`
 
 Open the URL Gradle prints (usually `http://localhost:8080`).
 
-**UAT checklist (web) — draft:**
+**UAT checklist (web):**
 
-1. Canvas loads; world panel + world sparks show the cool-blue tint.
+1. Canvas loads; world panel + world 2D/3D FX show the cool-blue tint.
 2. Overlay sparks and white HUD bar remain sharp / untinted.
 3. Stop the server with Ctrl+C.
+
+**Remaining for QA:** human visual confirmation on web (same as desktop items 2–5).
 
 **CI compile/test ≠ play confirmation.** There is no GPU / screenshot CI for this sample;
 `:game:test` asserts FakeParticles lifecycle/draw kinds and the import gate headlessly.

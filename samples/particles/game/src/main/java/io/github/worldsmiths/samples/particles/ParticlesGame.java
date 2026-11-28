@@ -5,14 +5,17 @@ import io.github.worldsmiths.core.DrawMode;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.d3.PerspectiveCamera;
 import io.github.worldsmiths.core.particles.Emitter2D;
 import io.github.worldsmiths.core.particles.Emitter2DConfig;
+import io.github.worldsmiths.core.particles.Emitter3D;
+import io.github.worldsmiths.core.particles.Emitter3DConfig;
 import io.github.worldsmiths.core.particles.ParticlePass;
 
 /**
- * Particle facade proof for ticket 05c T2: creates world- and overlay-tagged 2D emitters via {@code
- * particles()}, enables stock tint so world FX grade with the world while overlay sparks stay
- * sharp. Engine ticks and draws — no per-frame sprite spam. Game sources stay free of LibGDX.
+ * Particle facade proof for ticket 05c: world- and overlay-tagged 2D emitters plus a thin 3D
+ * billboard emitter via {@code particles()}, with stock tint so world FX grade while overlay sparks
+ * stay sharp. Engine ticks and draws — no per-frame sprite spam. Game sources stay free of LibGDX.
  */
 public final class ParticlesGame implements WorldsmithsGame {
 
@@ -27,6 +30,8 @@ public final class ParticlesGame implements WorldsmithsGame {
     private EngineServices services;
     private Emitter2D worldSparks;
     private Emitter2D overlaySparks;
+    private Emitter3D worldSmoke;
+    private PerspectiveCamera particlesCamera;
 
     @Override
     public void create(EngineServices services) {
@@ -68,11 +73,36 @@ public final class ParticlesGame implements WorldsmithsGame {
                                         .maxParticles(64));
         overlaySparks.setPosition(w * 0.7f, h * 0.75f);
         overlaySparks.emit();
+
+        particlesCamera = services.d3().createPerspectiveCamera(55f, w, h);
+        particlesCamera.setNear(0.1f);
+        particlesCamera.setFar(100f);
+        particlesCamera.setPosition(0f, 1.2f, 3.5f);
+        particlesCamera.setUp(0f, 1f, 0f);
+        particlesCamera.lookAt(0f, 0.5f, 0f);
+        particlesCamera.update();
+        services.particles().setActiveCamera(particlesCamera);
+
+        worldSmoke =
+                services
+                        .particles()
+                        .createEmitter3D(
+                                new Emitter3DConfig()
+                                        .texture(SPARK_TEXTURE)
+                                        .pass(ParticlePass.WORLD)
+                                        .billboard()
+                                        .maxParticles(64));
+        worldSmoke.setPosition(0.6f, 0.4f, 0f);
+        worldSmoke.emit();
     }
 
     @Override
     public void update(float delta) {
         // Emitters are engine-ticked inside pipeline.runFrame after update.
+        if (particlesCamera != null) {
+            particlesCamera.update();
+            services.particles().setActiveCamera(particlesCamera);
+        }
     }
 
     @Override
@@ -129,9 +159,15 @@ public final class ParticlesGame implements WorldsmithsGame {
             overlaySparks.dispose();
             overlaySparks = null;
         }
+        if (worldSmoke != null) {
+            worldSmoke.dispose();
+            worldSmoke = null;
+        }
         if (services != null) {
+            services.particles().setActiveCamera(null);
             services.draw2d().dispose();
         }
+        particlesCamera = null;
     }
 
     /** Package-visible for headless tests. */
@@ -142,5 +178,10 @@ public final class ParticlesGame implements WorldsmithsGame {
     /** Package-visible for headless tests. */
     Emitter2D overlaySparks() {
         return overlaySparks;
+    }
+
+    /** Package-visible for headless tests. */
+    Emitter3D worldSmoke() {
+        return worldSmoke;
     }
 }

@@ -78,9 +78,10 @@ public interface EngineServices {
 
     /**
      * Particle / emitter facade ({@link Particles#createEmitter2D} / {@link
-     * Particles#createEmitter3D}). Fake bags wire a recording {@link
-     * io.github.worldsmiths.core.particles.FakeParticles}; the GDX bag wires a CPU particle adapter
-     * when assembled (T2/T3).
+     * Particles#createEmitter3D}); bag-level {@link
+     * io.github.worldsmiths.core.particles.Particles#setActiveCamera} for thin 3D draw. Fake bags wire a recording {@link
+     * io.github.worldsmiths.core.particles.FakeParticles}; the GDX bag wires CPU 2D + thin 3D
+     * billboard adapters when assembled.
      */
     Particles particles();
 

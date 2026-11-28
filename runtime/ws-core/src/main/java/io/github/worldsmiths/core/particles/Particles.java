@@ -1,5 +1,7 @@
 package io.github.worldsmiths.core.particles;
 
+import io.github.worldsmiths.core.d3.Camera;
+
 /**
  * Bag-owned particle/emitter facade. Authors create 2D/3D emitters; the engine ticks live emitters
  * once per {@code pipeline().runFrame} after {@code update}. Create/bind fails closed with {@link
@@ -19,6 +21,12 @@ public interface Particles {
     Emitter2D createEmitter2D(Emitter2DConfig config);
 
     Emitter3D createEmitter3D(Emitter3DConfig config);
+
+    /**
+     * Bag-level camera used when drawing thin 3D (billboard) emitters. Null skips 3D GPU submit.
+     * Prefer this over borrowing the last author {@code ModelBatch.begin} camera.
+     */
+    void setActiveCamera(Camera camera);
 
     /** Configurable global live-particle cap (best-effort emit when exceeded). */
     void setMaxParticles(int maxParticles);

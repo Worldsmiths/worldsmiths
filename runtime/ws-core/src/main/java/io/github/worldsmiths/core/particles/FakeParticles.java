@@ -2,6 +2,7 @@ package io.github.worldsmiths.core.particles;
 
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeTextures;
+import io.github.worldsmiths.core.d3.Camera;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -14,6 +15,7 @@ public final class FakeParticles implements Particles {
     private final FakeTextures textures;
     private final List<Command> commands = new ArrayList<Command>();
     private final List<LiveEmitter> live = new ArrayList<LiveEmitter>();
+    private Camera activeCamera;
     private int maxParticles = DEFAULT_MAX_PARTICLES;
     private int maxEmitters = DEFAULT_MAX_EMITTERS;
     private int liveParticleCount;
@@ -69,6 +71,16 @@ public final class FakeParticles implements Particles {
     }
 
     @Override
+    public void setActiveCamera(Camera camera) {
+        this.activeCamera = camera;
+    }
+
+    /** Package/test helper: last camera passed to {@link #setActiveCamera}. */
+    public Camera activeCamera() {
+        return activeCamera;
+    }
+
+    @Override
     public void setMaxParticles(int maxParticles) {
         this.maxParticles = Math.max(0, maxParticles);
     }
@@ -112,7 +124,12 @@ public final class FakeParticles implements Particles {
         for (int i = 0; i < live.size(); i++) {
             LiveEmitter emitter = live.get(i);
             if (emitter.isEmitting() && emitter.pass() == pass) {
-                commands.add(Command.draw(kind, emitter.texturePath(), pass));
+                if (emitter.is3D()) {
+                    // Thin 3D still participates in the pass window; DRAW_3D is the 3D oracle.
+                    commands.add(Command.draw(Command.Kind.DRAW_3D, emitter.texturePath(), pass));
+                } else {
+                    commands.add(Command.draw(kind, emitter.texturePath(), pass));
+                }
             }
         }
     }
@@ -145,6 +162,8 @@ public final class FakeParticles implements Particles {
         String texturePath();
 
         ParticlePass pass();
+
+        boolean is3D();
     }
 
     private final class FakeEmitter2D implements Emitter2D, LiveEmitter {
@@ -220,6 +239,11 @@ public final class FakeParticles implements Particles {
         public ParticlePass pass() {
             return pass;
         }
+
+        @Override
+        public boolean is3D() {
+            return false;
+        }
     }
 
     private final class FakeEmitter3D implements Emitter3D, LiveEmitter {
@@ -293,6 +317,11 @@ public final class FakeParticles implements Particles {
         public ParticlePass pass() {
             return pass;
         }
+
+        @Override
+        public boolean is3D() {
+            return true;
+        }
     }
 
     /** One recorded Particles / Emitter call. */
@@ -304,11 +333,11 @@ public final class FakeParticles implements Particles {
             UPDATE,
             DIE,
             DISPOSE,
-            /** World-pass draw for world-tagged emitters. */
+            /** World-pass draw for world-tagged 2D emitters. */
             DRAW_WORLD,
-            /** Overlay-pass draw for overlay-tagged emitters. */
+            /** Overlay-pass draw for overlay-tagged 2D emitters. */
             DRAW_OVERLAY,
-            /** Stub for T3 3D draw. */
+            /** Thin 3D billboard draw (pass field is WORLD or OVERLAY). */
             DRAW_3D
         }
 

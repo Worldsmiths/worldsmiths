@@ -13,9 +13,10 @@ sharp HUD in `renderOverlay()`.
 Each displayed frame (listener → `pipeline().runFrame(game, delta, worldPassExtra)`):
 
 1. **update** — `game.update(delta)`
-2. **world** — `game.render()` then retained scene (backend per-frame `worldPassExtra`)
-3. **post** — optional stock fullscreen tint when enabled
-4. **overlay** — `game.renderOverlay()` then `AFTER_POST` hooks
+2. **particle tick** — engine advances live [`particles()`](particles.md) emitters (after update)
+3. **world** — `game.render()` then retained scene (backend per-frame `worldPassExtra`), then world-tagged particle draw
+4. **post** — optional stock fullscreen tint when enabled
+5. **overlay** — `game.renderOverlay()` then overlay-tagged particle draw / `AFTER_POST` hooks
 
 ### HUD / sharp UI (do not miss)
 

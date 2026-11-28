@@ -12,8 +12,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Headless particles sample: create emits world + overlay emitters; Fake {@code runFrame} records
- * UPDATE then DRAW by pass tag; stop/dispose records DIE/DISPOSE.
+ * Headless particles sample: create emits world + overlay 2D emitters and a world 3D billboard;
+ * Fake {@code runFrame} records UPDATE then DRAW by pass tag / DRAW_3D; stop/dispose records
+ * DIE/DISPOSE.
  */
 class ParticlesGameTest {
 
@@ -28,7 +29,9 @@ class ParticlesGameTest {
 
         assertNotNull(game.worldSparks());
         assertNotNull(game.overlaySparks());
+        assertNotNull(game.worldSmoke());
         assertTrue(services.pipeline().stockTintEnabled(), "create should enable stock tint");
+        assertNotNull(services.particles().activeCamera(), "3D proof binds bag-level camera");
 
         FakeParticles particles = services.particles();
         List<FakeParticles.Command> afterCreate = particles.commands();
@@ -38,6 +41,9 @@ class ParticlesGameTest {
         assertEquals(FakeParticles.Command.Kind.CREATE_EMITTER_2D, afterCreate.get(2).kind);
         assertEquals(ParticlePass.OVERLAY, afterCreate.get(2).pass);
         assertEquals(FakeParticles.Command.Kind.EMIT, afterCreate.get(3).kind);
+        assertEquals(FakeParticles.Command.Kind.CREATE_EMITTER_3D, afterCreate.get(4).kind);
+        assertEquals(ParticlePass.WORLD, afterCreate.get(4).pass);
+        assertEquals(FakeParticles.Command.Kind.EMIT, afterCreate.get(5).kind);
 
         particles.clear();
         FakePipeline pipeline = services.pipeline();
@@ -47,15 +53,20 @@ class ParticlesGameTest {
         List<FakeParticles.Command> frame = particles.commands();
         int update0 = indexOf(frame, FakeParticles.Command.Kind.UPDATE, 0);
         int update1 = indexOf(frame, FakeParticles.Command.Kind.UPDATE, update0 + 1);
+        int update2 = indexOf(frame, FakeParticles.Command.Kind.UPDATE, update1 + 1);
         int drawWorld = indexOf(frame, FakeParticles.Command.Kind.DRAW_WORLD, 0);
+        int draw3d = indexOf(frame, FakeParticles.Command.Kind.DRAW_3D, 0);
         int drawOverlay = indexOf(frame, FakeParticles.Command.Kind.DRAW_OVERLAY, 0);
         assertTrue(update0 >= 0, "expected UPDATE for live emitters");
-        assertTrue(update1 >= 0, "expected UPDATE for both emitters");
-        assertTrue(drawWorld >= 0, "expected DRAW_WORLD for world-tagged emitter");
+        assertTrue(update1 >= 0, "expected UPDATE for both 2D emitters");
+        assertTrue(update2 >= 0, "expected UPDATE for 3D emitter");
+        assertTrue(drawWorld >= 0, "expected DRAW_WORLD for world-tagged 2D emitter");
+        assertTrue(draw3d >= 0, "expected DRAW_3D for world-tagged 3D emitter");
         assertTrue(drawOverlay >= 0, "expected DRAW_OVERLAY for overlay-tagged emitter");
         assertTrue(update0 < drawWorld, "tick before world draw");
-        assertTrue(drawWorld < drawOverlay, "world draw before overlay draw");
+        assertTrue(drawWorld < drawOverlay || draw3d < drawOverlay, "world draws before overlay");
         assertEquals(ParticlePass.WORLD, frame.get(drawWorld).pass);
+        assertEquals(ParticlePass.WORLD, frame.get(draw3d).pass);
         assertEquals(ParticlePass.OVERLAY, frame.get(drawOverlay).pass);
 
         List<FakePipeline.Command> pipe = pipeline.commands();
@@ -67,11 +78,12 @@ class ParticlesGameTest {
 
         game.worldSparks().stop();
         game.overlaySparks().stop();
+        game.worldSmoke().stop();
         game.dispose();
 
         List<FakeParticles.Command> afterDispose = particles.commands();
-        assertTrue(countKind(afterDispose, FakeParticles.Command.Kind.DIE) >= 2);
-        assertTrue(countKind(afterDispose, FakeParticles.Command.Kind.DISPOSE) >= 2);
+        assertTrue(countKind(afterDispose, FakeParticles.Command.Kind.DIE) >= 3);
+        assertTrue(countKind(afterDispose, FakeParticles.Command.Kind.DISPOSE) >= 3);
     }
 
     private static int indexOf(List<FakeParticles.Command> commands, FakeParticles.Command.Kind kind, int from) {
