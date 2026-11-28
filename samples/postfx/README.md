@@ -4,6 +4,10 @@ Stock **pipeline tint** proof for ticket 05b: `create` enables a cool-blue stock
 `services.pipeline().setStockTint(...)`, `render()` draws a bright world panel (receives the
 tint), and `renderOverlay()` draws a sharp white HUD bar (after post — stays untinted).
 
+**Migration note:** if an existing game enables stock tint and keeps HUD / UiKit in
+`render()`, that UI will be graded with the world. Move sharp UI to `renderOverlay()`
+(as this sample does). See [Pipeline](../../docs/guide/pipeline.md).
+
 Desktop, browser (TeaVM / gdx-teavm), Android, and iOS share the same `:game` sources. Game
 sources must not import `com.badlogic.gdx` — enforced by `PostfxGameNoGdxImportTest`.
 

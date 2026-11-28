@@ -13,7 +13,6 @@ import java.util.List;
 public final class FakePipeline implements Pipeline {
     private final List<Command> commands = new ArrayList<Command>();
     private final List<PipelineHook> afterPostHooks = new ArrayList<PipelineHook>();
-    private Runnable worldPassExtra;
     private boolean stockTintEnabled;
     private boolean forceStockTintConfigureFailure;
 
@@ -45,12 +44,7 @@ public final class FakePipeline implements Pipeline {
     }
 
     @Override
-    public void setWorldPassExtra(Runnable extra) {
-        this.worldPassExtra = extra;
-    }
-
-    @Override
-    public void runFrame(WorldsmithsGame game, float delta) {
+    public void runFrame(WorldsmithsGame game, float delta, Runnable worldPassExtra) {
         PipelineFrameSchedule.run(
                 game,
                 delta,

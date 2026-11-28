@@ -10,15 +10,21 @@ sharp HUD in `renderOverlay()`.
 
 ## Frame contract
 
-Each displayed frame (listener → `pipeline().runFrame(game, delta)`):
+Each displayed frame (listener → `pipeline().runFrame(game, delta, worldPassExtra)`):
 
 1. **update** — `game.update(delta)`
-2. **world** — `game.render()` then retained scene (backend `setWorldPassExtra`)
+2. **world** — `game.render()` then retained scene (backend per-frame `worldPassExtra`)
 3. **post** — optional stock fullscreen tint when enabled
 4. **overlay** — `game.renderOverlay()` then `AFTER_POST` hooks
 
-Put HUD / UiKit in `renderOverlay()` so they stay untinted. Stretch / letterbox / fixed
-render resolution is out of this facade (**05j**).
+### HUD / sharp UI (do not miss)
+
+With stock tint enabled, **everything drawn in `render()` is captured and tinted** —
+including HUD, UiKit, and debug labels if you put them there. Sharp / untinted UI
+**must** use `renderOverlay()` (after the post slot). Drawing UI only in `render()` is
+the common footgun; migrate HUD there when enabling tint. See [`samples/postfx`](../../samples/postfx/).
+
+Stretch / letterbox / fixed render resolution is out of this facade (**05j**).
 
 ## Stock tint
 

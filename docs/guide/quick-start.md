@@ -6,7 +6,7 @@ Minimal lifecycle with portable services. Snake and rollball are GDX-free (input
 2. In `create(EngineServices)`, establish the first scene via `services.scenes().load(...)` or `switchTo(...)` — there is no `createScene`.
 3. Receive portable services in `create(EngineServices)` — store the bag; use `input()` / `clock()` / `graphics()` / `draw2d()` / `files()` / `d3()` / `audio()` / `ui()` / `textures()` / `assets()` / `log()` / `scenes()` / `pipeline()`.
 4. Prefer engine facades over `com.badlogic.gdx` in game sources.
-5. Frame contract (listeners call `pipeline().runFrame`): **update → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay` + AFTER_POST hooks)**. Put HUD / UiKit in `renderOverlay()` so they stay untinted. Optional: `pipeline().setStockTint(r, g, b, a)` in `create`.
+5. Frame contract (listeners call `pipeline().runFrame`): **update → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay` + AFTER_POST hooks)**. **Footgun:** with stock tint on, UI drawn in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. Optional: `pipeline().setStockTint(r, g, b, a)` in `create`.
 
 ```java
 public final class MyGame implements WorldsmithsGame {

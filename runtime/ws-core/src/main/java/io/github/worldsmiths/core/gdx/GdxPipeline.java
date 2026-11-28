@@ -25,7 +25,6 @@ import java.util.List;
 final class GdxPipeline implements Pipeline {
     private final Gpu gpu;
     private final List<PipelineHook> afterPostHooks = new ArrayList<PipelineHook>();
-    private Runnable worldPassExtra;
     private boolean stockTintEnabled;
     private float tintR;
     private float tintG;
@@ -74,12 +73,7 @@ final class GdxPipeline implements Pipeline {
     }
 
     @Override
-    public void setWorldPassExtra(Runnable extra) {
-        this.worldPassExtra = extra;
-    }
-
-    @Override
-    public void runFrame(WorldsmithsGame game, float delta) {
+    public void runFrame(WorldsmithsGame game, float delta, Runnable worldPassExtra) {
         final boolean tint = stockTintEnabled;
         if (tint) {
             ensureTargetsFromBackbufferIfNeeded();

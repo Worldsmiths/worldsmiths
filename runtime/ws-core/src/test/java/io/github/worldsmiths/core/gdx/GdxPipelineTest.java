@@ -70,13 +70,6 @@ class GdxPipelineTest {
         final List<String> timeline = new ArrayList<String>();
 
         pipeline.setStockTint(1f, 0f, 0f, 0.5f);
-        pipeline.setWorldPassExtra(
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        timeline.add("worldExtra");
-                    }
-                });
         pipeline.addHook(
                 PipelineStage.AFTER_POST,
                 ctx -> {
@@ -106,7 +99,13 @@ class GdxPipelineTest {
                         timeline.add("renderOverlay");
                     }
                 },
-                1f / 60f);
+                1f / 60f,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        timeline.add("worldExtra");
+                    }
+                });
 
         assertEquals(
                 Arrays.asList("update", "render", "worldExtra", "renderOverlay", "hook"), timeline);

@@ -10,8 +10,9 @@ package io.github.worldsmiths.core;
  * switchTo}).
  *
  * <p>Frame contract (bag {@code pipeline().runFrame}): update → world ({@link #render()} + retained
- * scene) → optional stock post → overlay ({@link #renderOverlay()} + AFTER_POST hooks). Put HUD /
- * UiKit in {@link #renderOverlay()} so they stay untinted.
+ * scene) → optional stock post → overlay ({@link #renderOverlay()} + AFTER_POST hooks). Footgun:
+ * with stock tint enabled, UI drawn in {@link #render()} is tinted — sharp HUD / UiKit must use
+ * {@link #renderOverlay()}.
  */
 public interface WorldsmithsGame {
 

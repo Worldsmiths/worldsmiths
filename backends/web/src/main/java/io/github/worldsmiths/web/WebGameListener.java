@@ -7,13 +7,13 @@ import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.gdx.GdxEngineServices;
+import io.github.worldsmiths.core.gdx.GdxPipelineFrames;
 import io.github.worldsmiths.core.gdx.GdxRetainedSceneDraw;
-import io.github.worldsmiths.core.pipeline.Pipeline;
 
 /**
  * LibGDX {@link ApplicationListener} that drives a {@link WorldsmithsGame}, clears the framebuffer
- * each frame, and delegates the frame to {@link Pipeline#runFrame} (world + retained scene → post →
- * overlay).
+ * each frame, and delegates the frame to {@link GdxPipelineFrames#runFrame} (world + retained scene →
+ * post → overlay).
  */
 public final class WebGameListener implements ApplicationListener {
 
@@ -80,24 +80,25 @@ public final class WebGameListener implements ApplicationListener {
     }
 
     /**
-     * Pumps assets then delegates one frame to {@code services.pipeline().runFrame}. Package-visible
+     * Pumps assets then delegates one frame via {@link GdxPipelineFrames#runFrame}. Package-visible
      * so unit tests can exercise the lifecycle without starting TeaVM. Null current scene yields an
      * empty retained draw (no NPE).
      */
     void updateAndRender(float delta) {
         GdxEngineServices.pumpAssets(services);
-        Pipeline pipeline = services.pipeline();
-        pipeline.setWorldPassExtra(
-                new Runnable() {
+        GdxPipelineFrames.runFrame(
+                services.pipeline(),
+                game,
+                delta,
+                services,
+                new GdxPipelineFrames.RetainedScenePass() {
                     @Override
-                    public void run() {
-                        Scene current = services == null ? null : services.scenes().current();
+                    public void draw(Scene current) {
                         if (sceneRenderer != null) {
                             sceneRenderer.render(current);
                         }
                     }
                 });
-        pipeline.runFrame(game, delta);
     }
 
     private void ensureSceneRenderer() {

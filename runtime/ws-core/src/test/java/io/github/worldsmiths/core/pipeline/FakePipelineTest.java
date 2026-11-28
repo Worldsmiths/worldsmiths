@@ -59,6 +59,78 @@ class FakePipelineTest {
     }
 
     @Test
+    void runFrameWorldPassExtraRunsAfterRenderBeforeOverlayWithoutStickySetter() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePipeline pipeline = services.pipeline();
+        final List<String> timeline = new ArrayList<String>();
+
+        pipeline.runFrame(
+                new WorldsmithsGame() {
+                    @Override
+                    public void create(EngineServices services) {}
+
+                    @Override
+                    public void update(float delta) {
+                        timeline.add("update");
+                    }
+
+                    @Override
+                    public void render() {
+                        timeline.add("render");
+                    }
+
+                    @Override
+                    public void renderOverlay() {
+                        timeline.add("renderOverlay");
+                    }
+                },
+                1f / 60f,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        timeline.add("worldExtra");
+                    }
+                });
+
+        assertEquals(
+                Arrays.asList("update", "render", "worldExtra", "renderOverlay"), timeline);
+
+        pipeline.runFrame(
+                new WorldsmithsGame() {
+                    @Override
+                    public void create(EngineServices services) {}
+
+                    @Override
+                    public void update(float delta) {
+                        timeline.add("update2");
+                    }
+
+                    @Override
+                    public void render() {
+                        timeline.add("render2");
+                    }
+
+                    @Override
+                    public void renderOverlay() {
+                        timeline.add("overlay2");
+                    }
+                },
+                0.016f,
+                null);
+
+        assertEquals(
+                Arrays.asList(
+                        "update",
+                        "render",
+                        "worldExtra",
+                        "renderOverlay",
+                        "update2",
+                        "render2",
+                        "overlay2"),
+                timeline);
+    }
+
+    @Test
     void forceFailConfigureThrowsEngineExceptionAndDoesNotStickPostOnLaterRunFrame() {
         FakeEngineServices services = new FakeEngineServices();
         FakePipeline pipeline = services.pipeline();

@@ -27,7 +27,7 @@ Package: `io.github.worldsmiths.core`.
 | `pipeline()` | [`Pipeline`](pipeline.md) | Ordered frame driver (world → post → overlay); stock tint + stage hooks |
 | `extensions()` | `EngineServices.Extensions` | Empty stub; unused in D9 |
 
-Frame contract: backends call `pipeline().runFrame(game, delta)` each frame — **update → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. Put HUD / UiKit in `renderOverlay()`. See [Pipeline](pipeline.md) and [`samples/postfx`](../../samples/postfx/).
+Frame contract: backends call `pipeline().runFrame(game, delta, …)` each frame — **update → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. **Footgun:** with stock tint on, UI in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. See [Pipeline](pipeline.md) and [`samples/postfx`](../../samples/postfx/).
 
 ## Honesty limits
 
