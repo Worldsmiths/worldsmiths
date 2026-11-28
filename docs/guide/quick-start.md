@@ -1,11 +1,12 @@
 # Quick start
 
-Minimal lifecycle with portable services. Snake and rollball are GDX-free (input / graphics / Draw2D / D3 via the bag). Multi-scene hops: see [Scene flow](scene-flow.md) and the [`samples/flow`](../../samples/flow/) demo.
+Minimal lifecycle with portable services. Snake and rollball are GDX-free (input / graphics / Draw2D / D3 via the bag). Multi-scene hops: see [Scene flow](scene-flow.md) and the [`samples/flow`](../../samples/flow/) demo. Stock tint + sharp HUD: see [Pipeline](pipeline.md) and [`samples/postfx`](../../samples/postfx/).
 
 1. Implement `WorldsmithsGame` with a no-arg constructor (launchers keep `new Game()`).
 2. In `create(EngineServices)`, establish the first scene via `services.scenes().load(...)` or `switchTo(...)` — there is no `createScene`.
-3. Receive portable services in `create(EngineServices)` — store the bag; use `input()` / `clock()` / `graphics()` / `draw2d()` / `files()` / `d3()` / `audio()` / `ui()` / `textures()` / `assets()` / `log()` / `scenes()`.
+3. Receive portable services in `create(EngineServices)` — store the bag; use `input()` / `clock()` / `graphics()` / `draw2d()` / `files()` / `d3()` / `audio()` / `ui()` / `textures()` / `assets()` / `log()` / `scenes()` / `pipeline()`.
 4. Prefer engine facades over `com.badlogic.gdx` in game sources.
+5. Frame contract (listeners call `pipeline().runFrame`): **update → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay` + AFTER_POST hooks)**. **Footgun:** with stock tint on, UI drawn in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. Optional: `pipeline().setStockTint(r, g, b, a)` in `create`.
 
 ```java
 public final class MyGame implements WorldsmithsGame {
@@ -16,6 +17,7 @@ public final class MyGame implements WorldsmithsGame {
     this.services = services;
     services.scenes().load("scenes/menu.json"); // or switchTo(new Scene())
     services.graphics().setTitle("My game"); // best-effort; Android may ignore
+    services.pipeline().setStockTint(0.2f, 0.4f, 1.0f, 0.35f); // optional world grade
   }
 
   @Override
@@ -26,6 +28,7 @@ public final class MyGame implements WorldsmithsGame {
 
   @Override
   public void render() {
+    // World pass (receives stock post when enabled)
     Draw2D g = services.draw2d();
     g.setOrtho2D(0f, 0f, services.graphics().getWidth(), services.graphics().getHeight());
     g.begin(DrawMode.LINE);
@@ -35,10 +38,15 @@ public final class MyGame implements WorldsmithsGame {
   }
 
   @Override
+  public void renderOverlay() {
+    // HUD / UiKit after post — stays untinted
+  }
+
+  @Override
   public void dispose() {
     services.draw2d().dispose();
   }
 }
 ```
 
-Headless tests: pass `new FakeEngineServices()` into `create`. See [Services](services.md), [Scene flow](scene-flow.md), [Input](input.md), [Clock](clock.md), [Graphics](graphics.md), [Draw2D](draw2d.md), [Files](files.md), [D3](d3.md), [Audio](audio.md), [Ui](ui.md), [Textures](textures.md), [Assets](assets.md), [Log](log.md).
+Headless tests: pass `new FakeEngineServices()` into `create`. See [Services](services.md), [Pipeline](pipeline.md), [Scene flow](scene-flow.md), [Input](input.md), [Clock](clock.md), [Graphics](graphics.md), [Draw2D](draw2d.md), [Files](files.md), [D3](d3.md), [Audio](audio.md), [Ui](ui.md), [Textures](textures.md), [Assets](assets.md), [Log](log.md).

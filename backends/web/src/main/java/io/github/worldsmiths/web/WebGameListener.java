@@ -7,12 +7,13 @@ import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.gdx.GdxEngineServices;
+import io.github.worldsmiths.core.gdx.GdxPipelineFrames;
 import io.github.worldsmiths.core.gdx.GdxRetainedSceneDraw;
 
 /**
  * LibGDX {@link ApplicationListener} that drives a {@link WorldsmithsGame}, clears the framebuffer
- * each frame, and draws visible scene sprites via {@link SceneShapeRenderer} (colored rects and
- * textured quads).
+ * each frame, and delegates the frame to {@link GdxPipelineFrames#runFrame} (world + retained scene →
+ * post → overlay).
  */
 public final class WebGameListener implements ApplicationListener {
 
@@ -66,7 +67,9 @@ public final class WebGameListener implements ApplicationListener {
 
     @Override
     public void resize(int width, int height) {
-        // No-op until Scene / viewport work in later milestones.
+        if (services != null) {
+            services.pipeline().onResize(width, height);
+        }
     }
 
     @Override
@@ -77,20 +80,25 @@ public final class WebGameListener implements ApplicationListener {
     }
 
     /**
-     * Forwards one update/render tick to the game, then draws {@code scenes().current()}.
-     * Package-visible so unit tests can exercise the lifecycle without starting TeaVM. Runs after
-     * {@code game.render()} so author {@code Draw2D} batches are expected to be ended. Null current
-     * yields an empty draw (no NPE).
+     * Pumps assets then delegates one frame via {@link GdxPipelineFrames#runFrame}. Package-visible
+     * so unit tests can exercise the lifecycle without starting TeaVM. Null current scene yields an
+     * empty retained draw (no NPE).
      */
     void updateAndRender(float delta) {
         GdxEngineServices.pumpAssets(services);
-        game.update(delta);
-        game.render();
-        Scene current = services == null ? null : services.scenes().current();
-        if (sceneRenderer != null) {
-            // Null current (e.g. after unload) records an empty draw — no NPE, no stale sprites.
-            sceneRenderer.render(current);
-        }
+        GdxPipelineFrames.runFrame(
+                services.pipeline(),
+                game,
+                delta,
+                services,
+                new GdxPipelineFrames.RetainedScenePass() {
+                    @Override
+                    public void draw(Scene current) {
+                        if (sceneRenderer != null) {
+                            sceneRenderer.render(current);
+                        }
+                    }
+                });
     }
 
     private void ensureSceneRenderer() {

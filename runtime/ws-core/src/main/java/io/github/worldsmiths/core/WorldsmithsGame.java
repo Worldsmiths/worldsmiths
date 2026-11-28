@@ -4,9 +4,15 @@ package io.github.worldsmiths.core;
  * Public contract for a Worldsmiths {@code gameClass}. Game modules implement this interface;
  * backends drive the lifecycle without exposing platform types to game code.
  *
- * <p>Games receive {@link #create(EngineServices)} / {@link #update(float)} / {@link #render()} for
- * setup and per-frame logic. The first scene is established inside {@link #create(EngineServices)}
- * via {@link EngineServices#scenes()} ({@code load} or {@code switchTo}).
+ * <p>Games receive {@link #create(EngineServices)} / {@link #update(float)} / {@link #render()} /
+ * {@link #renderOverlay()} for setup and per-frame logic. The first scene is established inside
+ * {@link #create(EngineServices)} via {@link EngineServices#scenes()} ({@code load} or {@code
+ * switchTo}).
+ *
+ * <p>Frame contract (bag {@code pipeline().runFrame}): update → world ({@link #render()} + retained
+ * scene) → optional stock post → overlay ({@link #renderOverlay()} + AFTER_POST hooks). Footgun:
+ * with stock tint enabled, UI drawn in {@link #render()} is tinted — sharp HUD / UiKit must use
+ * {@link #renderOverlay()}.
  */
 public interface WorldsmithsGame {
 
@@ -26,8 +32,18 @@ public interface WorldsmithsGame {
      */
     void update(float delta);
 
-    /** Called each frame to draw game-owned content (engine draws {@code scenes().current()} separately). */
+    /**
+     * World pass: author-owned draw that should receive stock post (3D / Draw2D world content).
+     * Retained scene is drawn by the engine after this during the same world pass. Overlays / HUD
+     * belong in {@link #renderOverlay()}.
+     */
     void render();
+
+    /**
+     * Overlay pass after stock post (HUD / UiKit / sharp UI). Default no-op. Invoked by {@code
+     * pipeline().runFrame} after the post slot.
+     */
+    default void renderOverlay() {}
 
     /**
      * Releases game-owned GPU / native resources. Platform listeners call this on shutdown before

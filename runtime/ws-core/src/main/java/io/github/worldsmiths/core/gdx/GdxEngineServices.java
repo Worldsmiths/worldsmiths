@@ -22,6 +22,7 @@ import io.github.worldsmiths.core.Scenes;
 import io.github.worldsmiths.core.Textures;
 import io.github.worldsmiths.core.Ui;
 import io.github.worldsmiths.core.d3.D3;
+import io.github.worldsmiths.core.pipeline.Pipeline;
 import io.github.worldsmiths.core.ui.DefaultUiKit;
 import io.github.worldsmiths.core.ui.UiKit;
 
@@ -72,6 +73,7 @@ public final class GdxEngineServices {
                 createLog(gdxAppLogging()),
                 new DefaultUiKit(),
                 new DefaultScenes(files, textures),
+                new GdxPipeline(),
                 new EngineServices.Extensions());
     }
 
@@ -215,6 +217,7 @@ public final class GdxEngineServices {
                 null,
                 null,
                 null,
+                null,
                 new EngineServices.Extensions());
     }
 
@@ -225,8 +228,12 @@ public final class GdxEngineServices {
      */
     public static void disposeTextures(EngineServices services) {
         if (services instanceof Bag) {
-            ((Bag) services).gdxAssets.dispose();
-            ((Bag) services).gdxTextures.dispose();
+            Bag bag = (Bag) services;
+            bag.gdxAssets.dispose();
+            bag.gdxTextures.dispose();
+            if (bag.pipeline instanceof GdxPipeline) {
+                ((GdxPipeline) bag.pipeline).dispose();
+            }
         }
     }
 
@@ -246,6 +253,7 @@ public final class GdxEngineServices {
         private final Log log;
         private final UiKit uiKit;
         private final Scenes scenes;
+        private final Pipeline pipeline;
         private final Extensions extensions;
 
         Bag(
@@ -264,6 +272,7 @@ public final class GdxEngineServices {
                 Log log,
                 UiKit uiKit,
                 Scenes scenes,
+                Pipeline pipeline,
                 Extensions extensions) {
             this.input = input;
             this.actions = actions;
@@ -280,6 +289,7 @@ public final class GdxEngineServices {
             this.log = log;
             this.uiKit = uiKit;
             this.scenes = scenes;
+            this.pipeline = pipeline;
             this.extensions = extensions;
         }
 
@@ -354,8 +364,14 @@ public final class GdxEngineServices {
         }
 
         @Override
+        public Pipeline pipeline() {
+            return pipeline;
+        }
+
+        @Override
         public Extensions extensions() {
             return extensions;
         }
     }
+
 }

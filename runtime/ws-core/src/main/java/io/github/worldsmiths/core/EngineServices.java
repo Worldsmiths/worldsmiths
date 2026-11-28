@@ -1,6 +1,7 @@
 package io.github.worldsmiths.core;
 
 import io.github.worldsmiths.core.d3.D3;
+import io.github.worldsmiths.core.pipeline.Pipeline;
 import io.github.worldsmiths.core.ui.UiKit;
 
 /**
@@ -66,6 +67,13 @@ public interface EngineServices {
      * GDX bag wires a platform-backed impl when assembled.
      */
     Scenes scenes();
+
+    /**
+     * Ordered frame pipeline (world → optional stock post → overlays/hooks). Fake bags wire a
+     * recording {@link io.github.worldsmiths.core.pipeline.FakePipeline}; the GDX bag wires {@code
+     * GdxPipeline} (opaque FBO / stock tint) when assembled.
+     */
+    Pipeline pipeline();
 
     /** Unused in D9 — empty stub for a future plugin/ECS escape hatch. */
     Extensions extensions();

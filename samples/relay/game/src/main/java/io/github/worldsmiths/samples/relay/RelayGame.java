@@ -183,6 +183,10 @@ public final class RelayGame implements WorldsmithsGame {
         modelBatch.render(activeGateInstance, environment);
         modelBatch.render(agentInstance, environment);
         modelBatch.end();
+    }
+
+    @Override
+    public void renderOverlay() {
         drawHud();
         drawUiKitPanel();
     }
