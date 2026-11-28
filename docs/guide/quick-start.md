@@ -4,8 +4,9 @@ Minimal lifecycle with portable services. Snake and rollball are GDX-free (input
 
 1. Implement `WorldsmithsGame` with a no-arg constructor (launchers keep `new Game()`).
 2. In `create(EngineServices)`, establish the first scene via `services.scenes().load(...)` or `switchTo(...)` — there is no `createScene`.
-3. Receive portable services in `create(EngineServices)` — store the bag; use `input()` / `clock()` / `graphics()` / `draw2d()` / `files()` / `d3()` / `audio()` / `ui()` / `textures()` / `assets()` / `log()` / `scenes()`.
+3. Receive portable services in `create(EngineServices)` — store the bag; use `input()` / `clock()` / `graphics()` / `draw2d()` / `files()` / `d3()` / `audio()` / `ui()` / `textures()` / `assets()` / `log()` / `scenes()` / `pipeline()`.
 4. Prefer engine facades over `com.badlogic.gdx` in game sources.
+5. Frame contract (listeners call `pipeline().runFrame`): **update → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay` + AFTER_POST hooks)**. Put HUD / UiKit in `renderOverlay()` so they stay untinted.
 
 ```java
 public final class MyGame implements WorldsmithsGame {
@@ -26,12 +27,18 @@ public final class MyGame implements WorldsmithsGame {
 
   @Override
   public void render() {
+    // World pass (receives stock post when enabled)
     Draw2D g = services.draw2d();
     g.setOrtho2D(0f, 0f, services.graphics().getWidth(), services.graphics().getHeight());
     g.begin(DrawMode.LINE);
     g.setColor(1f, 1f, 1f, 1f);
     g.line(0f, 0f, 100f, 0f);
     g.end();
+  }
+
+  @Override
+  public void renderOverlay() {
+    // HUD / UiKit after post — stays untinted
   }
 
   @Override
