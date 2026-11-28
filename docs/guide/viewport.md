@@ -57,17 +57,20 @@ After each applied resize, read:
 Backends call a shared helper on positive window size changes (non-positive width/height is
 ignored — no fan-out, prior sizes unchanged):
 
-1. `viewport().onWindowResize(logicalW, logicalH)` — recompute policy sizes + present rect
+1. `viewport().onWindowResize(windowW, windowH)` — recompute policy sizes + present rect
 2. Fake graphics `setSize` when testing under `FakeEngineServices`
-3. `pipeline().onResize(renderW, renderH)` — **render-target** dims (not raw window when fixed-res / policy differs)
-4. `WorldsmithsGame.resize(logicalW, logicalH)` — author hook
+3. `pipeline().onResize(renderW, renderH)` — **render-target** dims (**breaking vs 05b:** not always
+   window; see [Pipeline](pipeline.md) resize migrate note)
+4. `WorldsmithsGame.resize(windowW, windowH)` — author hook with **window** ints
 
-Cameras and UiKit are **author-owned** — the engine does not auto-track:
+Cameras and UiKit are **author-owned** — the engine does not auto-track. Under `EXTEND`, world size
+is `viewport().logicalWidth()` / `logicalHeight()` (may grow beyond the window); pass those to
+`camera.setViewportSize`, not the resize callback ints alone:
 
 ```java
 @Override
 public void resize(int w, int h) {
-  // Prefer logical size from the callback (or viewport().logicalWidth/Height under EXTEND).
+  // w/h are window size; cameras under EXTEND need grown logical size from the viewport.
   int lw = services.viewport().logicalWidth();
   int lh = services.viewport().logicalHeight();
   camera.setViewportSize(lw, lh);

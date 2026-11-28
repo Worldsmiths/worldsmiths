@@ -46,9 +46,12 @@ public interface WorldsmithsGame {
     default void renderOverlay() {}
 
     /**
-     * Logical window size change after the host applied viewport policy. Default no-op. Backends
-     * invoke this via the shared resize helper with positive logical width/height only; authors
-     * typically update cameras / UiKit here.
+     * Window size change after the host applied viewport policy. {@code width}/{@code height} are
+     * the <strong>window</strong> dimensions (same ints the platform resize delivered), not the
+     * EXTEND-grown world size — read {@code services.viewport().logicalWidth()}/{@code
+     * logicalHeight()} when updating cameras under EXTEND. Default no-op. Backends invoke this via
+     * the shared resize helper with positive width/height only; authors typically update cameras /
+     * UiKit here.
      */
     default void resize(int width, int height) {}
 

@@ -14,24 +14,27 @@ public final class GdxViewportResize {
     private GdxViewportResize() {}
 
     /**
-     * Applies a logical window resize. Non-positive width or height is ignored (no fan-out). On
-     * success: {@link Viewport#onWindowResize} → {@link FakeGraphics#setSize} when graphics is Fake
-     * → {@code pipeline().onResize(renderW, renderH)} → {@link WorldsmithsGame#resize}(logical).
+     * Applies a <strong>window</strong> resize (platform logical-pixel width/height). Non-positive
+     * width or height is ignored (no fan-out). On success: {@link Viewport#onWindowResize} → {@link
+     * FakeGraphics#setSize} when graphics is Fake → {@code pipeline().onResize(renderW, renderH)}
+     * with policy <em>render</em> size → {@link WorldsmithsGame#resize}(windowW, windowH). Under
+     * EXTEND, world size is {@link Viewport#logicalWidth()}/{@link Viewport#logicalHeight()} after
+     * the policy step — not these window ints.
      */
     public static void resize(
-            EngineServices services, WorldsmithsGame game, int logicalWidth, int logicalHeight) {
+            EngineServices services, WorldsmithsGame game, int windowWidth, int windowHeight) {
         if (services == null || game == null) {
             throw new IllegalArgumentException("services and game must be non-null");
         }
-        if (logicalWidth <= 0 || logicalHeight <= 0) {
+        if (windowWidth <= 0 || windowHeight <= 0) {
             return;
         }
         Viewport viewport = services.viewport();
-        viewport.onWindowResize(logicalWidth, logicalHeight);
+        viewport.onWindowResize(windowWidth, windowHeight);
         if (services.graphics() instanceof FakeGraphics) {
-            ((FakeGraphics) services.graphics()).setSize(logicalWidth, logicalHeight);
+            ((FakeGraphics) services.graphics()).setSize(windowWidth, windowHeight);
         }
         services.pipeline().onResize(viewport.renderWidth(), viewport.renderHeight());
-        game.resize(logicalWidth, logicalHeight);
+        game.resize(windowWidth, windowHeight);
     }
 }

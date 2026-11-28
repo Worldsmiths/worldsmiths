@@ -13,7 +13,10 @@ import java.util.Queue;
 /**
  * Recording {@link D3} for headless tests. Captures camera, lights, primitive builds, and batch
  * commands without touching GL. Seed pick-ray returns via {@link #seedPickRay} before {@link
- * Camera#getPickRay}; an empty seed queue throws {@link EngineException}.
+ * Camera#getPickRay}. When no seed is queued, cameras that have applied a viewport via {@link
+ * Camera#setViewportSize} + {@link Camera#update} return a portable orthographic pick through that
+ * frustum (world size = content pixels = applied viewport); otherwise an empty seed queue throws
+ * {@link EngineException}.
  */
 public final class FakeD3 implements D3 {
     private final FakeAssets assets;
@@ -39,13 +42,13 @@ public final class FakeD3 implements D3 {
     public PerspectiveCamera createPerspectiveCamera(
             float fieldOfViewY, float viewportWidth, float viewportHeight) {
         commands.add(Command.createCamera(fieldOfViewY, viewportWidth, viewportHeight));
-        return new FakePerspectiveCamera();
+        return new FakePerspectiveCamera(viewportWidth, viewportHeight);
     }
 
     @Override
     public OrthographicCamera createOrthographicCamera(float viewportWidth, float viewportHeight) {
         commands.add(Command.createOrthoCamera(viewportWidth, viewportHeight));
-        return new FakeOrthographicCamera();
+        return new FakeOrthographicCamera(viewportWidth, viewportHeight);
     }
 
     @Override
@@ -154,7 +157,30 @@ public final class FakeD3 implements D3 {
                 new Vec3(seeded.direction.x, seeded.direction.y, seeded.direction.z));
     }
 
+    /**
+     * Input-space ortho pick: world half-extents = {@code viewport/2}, content pixels = viewport
+     * (Fake 1:1). Same Y-flip as documented Input-space unproject (top-left origin).
+     */
+    private static Ray orthoPickThroughAppliedViewport(
+            float screenX, float screenY, float viewportWidth, float viewportHeight) {
+        float ndcX = (2f * screenX) / viewportWidth - 1f;
+        float ndcY = (2f * (viewportHeight - screenY)) / viewportHeight - 1f;
+        float halfW = viewportWidth * 0.5f;
+        float halfH = viewportHeight * 0.5f;
+        return new Ray(new Vec3(ndcX * halfW, ndcY * halfH, 0f), new Vec3(0f, 0f, -1f));
+    }
+
     private abstract class FakeCameraBase implements Camera {
+        private float viewportWidth;
+        private float viewportHeight;
+        private float appliedViewportWidth;
+        private float appliedViewportHeight;
+
+        FakeCameraBase(float viewportWidth, float viewportHeight) {
+            this.viewportWidth = viewportWidth;
+            this.viewportHeight = viewportHeight;
+        }
+
         @Override
         public void setNear(float near) {
             commands.add(Command.scalar(Command.Kind.CAMERA_NEAR, near));
@@ -182,24 +208,44 @@ public final class FakeD3 implements D3 {
 
         @Override
         public void setViewportSize(float viewportWidth, float viewportHeight) {
+            this.viewportWidth = viewportWidth;
+            this.viewportHeight = viewportHeight;
             commands.add(
                     Command.xy(Command.Kind.CAMERA_SET_VIEWPORT_SIZE, viewportWidth, viewportHeight));
         }
 
         @Override
         public void update() {
+            appliedViewportWidth = viewportWidth;
+            appliedViewportHeight = viewportHeight;
             commands.add(Command.of(Command.Kind.CAMERA_UPDATE));
         }
 
         @Override
         public Ray getPickRay(float screenX, float screenY) {
+            if (!seededPickRays.isEmpty()) {
+                return nextPickRay(screenX, screenY);
+            }
+            if (appliedViewportWidth > 0f && appliedViewportHeight > 0f) {
+                commands.add(Command.pickRay(screenX, screenY));
+                return orthoPickThroughAppliedViewport(
+                        screenX, screenY, appliedViewportWidth, appliedViewportHeight);
+            }
             return nextPickRay(screenX, screenY);
         }
     }
 
-    private final class FakePerspectiveCamera extends FakeCameraBase implements PerspectiveCamera {}
+    private final class FakePerspectiveCamera extends FakeCameraBase implements PerspectiveCamera {
+        FakePerspectiveCamera(float viewportWidth, float viewportHeight) {
+            super(viewportWidth, viewportHeight);
+        }
+    }
 
-    private final class FakeOrthographicCamera extends FakeCameraBase implements OrthographicCamera {}
+    private final class FakeOrthographicCamera extends FakeCameraBase implements OrthographicCamera {
+        FakeOrthographicCamera(float viewportWidth, float viewportHeight) {
+            super(viewportWidth, viewportHeight);
+        }
+    }
 
     private final class FakeEnvironment implements Environment {
         @Override

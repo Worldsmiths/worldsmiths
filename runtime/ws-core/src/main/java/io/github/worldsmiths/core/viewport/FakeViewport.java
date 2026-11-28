@@ -1,85 +1,55 @@
 package io.github.worldsmiths.core.viewport;
 
-import io.github.worldsmiths.core.EngineException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * Recording {@link Viewport} for headless tests. Captures configure / window-resize kinds and
- * computed sizes without GPU.
+ * Recording {@link Viewport} for headless tests. Delegates policy / apply / remap to {@link
+ * DefaultViewport}; captures configure / window-resize kinds and computed sizes without GPU.
  */
 public final class FakeViewport implements Viewport {
+    private final DefaultViewport delegate = new DefaultViewport();
     private final List<Command> commands = new ArrayList<Command>();
-
-    private ScaleMode mode;
-    private int fixedLogicalWidth;
-    private int fixedLogicalHeight;
-    private int fixedRenderWidth;
-    private int fixedRenderHeight;
-
-    private int logicalWidth;
-    private int logicalHeight;
-    private int renderWidth;
-    private int renderHeight;
-    private PresentRect presentRect = new PresentRect(0, 0, 0, 0);
 
     @Override
     public void setScaleMode(ScaleMode mode) {
-        if (mode == null) {
-            throw new IllegalArgumentException("scale mode must be non-null");
-        }
-        this.mode = mode;
+        delegate.setScaleMode(mode);
         commands.add(Command.setScaleMode(mode));
-        reapplyIfSized();
     }
 
     @Override
     public ScaleMode scaleMode() {
-        return mode;
+        return delegate.scaleMode();
     }
 
     @Override
     public void setLogicalResolution(int width, int height) {
-        if (width <= 0 || height <= 0) {
-            throw new EngineException("logical resolution must be positive: " + width + "x" + height);
-        }
-        this.fixedLogicalWidth = width;
-        this.fixedLogicalHeight = height;
+        delegate.setLogicalResolution(width, height);
         commands.add(Command.setLogicalResolution(width, height));
-        reapplyIfSized();
     }
 
     @Override
     public void clearLogicalResolution() {
-        this.fixedLogicalWidth = 0;
-        this.fixedLogicalHeight = 0;
+        delegate.clearLogicalResolution();
         commands.add(Command.of(Command.Kind.CLEAR_LOGICAL_RESOLUTION));
-        reapplyIfSized();
     }
 
     @Override
     public void setRenderResolution(int width, int height) {
-        if (width <= 0 || height <= 0) {
-            throw new EngineException("render resolution must be positive: " + width + "x" + height);
-        }
-        this.fixedRenderWidth = width;
-        this.fixedRenderHeight = height;
+        delegate.setRenderResolution(width, height);
         commands.add(Command.setRenderResolution(width, height));
-        reapplyIfSized();
     }
 
     @Override
     public void clearRenderResolution() {
-        this.fixedRenderWidth = 0;
-        this.fixedRenderHeight = 0;
+        delegate.clearRenderResolution();
         commands.add(Command.of(Command.Kind.CLEAR_RENDER_RESOLUTION));
-        reapplyIfSized();
     }
 
     @Override
     public boolean hasFixedRenderResolution() {
-        return fixedRenderWidth > 0 && fixedRenderHeight > 0;
+        return delegate.hasFixedRenderResolution();
     }
 
     @Override
@@ -87,53 +57,51 @@ public final class FakeViewport implements Viewport {
         if (width <= 0 || height <= 0) {
             return;
         }
-        apply(width, height);
+        delegate.onWindowResize(width, height);
         commands.add(
                 Command.windowResize(
                         width,
                         height,
-                        logicalWidth,
-                        logicalHeight,
-                        renderWidth,
-                        renderHeight,
-                        presentRect));
+                        delegate.logicalWidth(),
+                        delegate.logicalHeight(),
+                        delegate.renderWidth(),
+                        delegate.renderHeight(),
+                        delegate.presentRect()));
     }
 
     @Override
     public int logicalWidth() {
-        return logicalWidth;
+        return delegate.logicalWidth();
     }
 
     @Override
     public int logicalHeight() {
-        return logicalHeight;
+        return delegate.logicalHeight();
     }
 
     @Override
     public int renderWidth() {
-        return renderWidth;
+        return delegate.renderWidth();
     }
 
     @Override
     public int renderHeight() {
-        return renderHeight;
+        return delegate.renderHeight();
     }
 
     @Override
     public PresentRect presentRect() {
-        return presentRect;
+        return delegate.presentRect();
     }
 
     @Override
     public boolean windowToContent(float windowX, float windowY, float[] outXy) {
-        return ViewportRemap.windowToContent(
-                mode, presentRect, logicalWidth, logicalHeight, windowX, windowY, outXy);
+        return delegate.windowToContent(windowX, windowY, outXy);
     }
 
     @Override
     public boolean contentToWindow(float contentX, float contentY, float[] outXy) {
-        return ViewportRemap.contentToWindow(
-                mode, presentRect, logicalWidth, logicalHeight, contentX, contentY, outXy);
+        return delegate.contentToWindow(contentX, contentY, outXy);
     }
 
     public List<Command> commands() {
@@ -142,34 +110,6 @@ public final class FakeViewport implements Viewport {
 
     public void clear() {
         commands.clear();
-    }
-
-    private int windowWidth;
-    private int windowHeight;
-
-    private void reapplyIfSized() {
-        if (windowWidth > 0 && windowHeight > 0) {
-            apply(windowWidth, windowHeight);
-        }
-    }
-
-    private void apply(int width, int height) {
-        windowWidth = width;
-        windowHeight = height;
-        ViewportPolicy policy =
-                ViewportCalculator.calculate(
-                        width,
-                        height,
-                        mode,
-                        fixedLogicalWidth,
-                        fixedLogicalHeight,
-                        fixedRenderWidth,
-                        fixedRenderHeight);
-        logicalWidth = policy.logicalWidth;
-        logicalHeight = policy.logicalHeight;
-        renderWidth = policy.renderWidth;
-        renderHeight = policy.renderHeight;
-        presentRect = policy.presentRect;
     }
 
     /** One recorded viewport call. */

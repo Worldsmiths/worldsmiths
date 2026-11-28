@@ -3,8 +3,8 @@ package io.github.worldsmiths.core.viewport;
 import io.github.worldsmiths.core.EngineException;
 
 /**
- * Production {@link Viewport} backed by {@link ViewportCalculator}. No command recording — GDX bags
- * wire this; tests use {@link FakeViewport}.
+ * Production {@link Viewport} backed by {@link ViewportCalculator}. Owns configure / apply / remap
+ * state. GDX bags wire this; {@link FakeViewport} delegates here and only adds command recording.
  */
 public final class DefaultViewport implements Viewport {
     private ScaleMode mode;

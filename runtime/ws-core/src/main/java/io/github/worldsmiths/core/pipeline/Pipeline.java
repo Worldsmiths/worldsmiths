@@ -38,9 +38,16 @@ public interface Pipeline {
     }
 
     /**
-     * Render-target size change — recreate opaque offscreen targets (Fake records without GPU).
-     * Dimensions are the policy <em>render</em> size from {@code services.viewport()} (display-matched
-     * or fixed render resolution), not necessarily the logical window size.
+     * Render-target size change — recreate opaque offscreen targets (Fake records {@code
+     * RESIZE_RECREATE} without GPU).
+     *
+     * <p><strong>Breaking (05d / migrate from 05b):</strong> {@code width}/{@code height} are the
+     * policy <em>render-target</em> size from {@code services.viewport()} (display-matched window
+     * under raw 1:1, or fixed {@code setRenderResolution} when configured) — <em>not</em> always the
+     * platform window size. Callers that previously passed window dims into {@code onResize} /
+     * asserted Fake {@code RESIZE_RECREATE} against the window must use {@code
+     * viewport().renderWidth()}/{@code renderHeight()} (backends already fan out via the shared
+     * resize helper).
      */
     void onResize(int width, int height);
 }

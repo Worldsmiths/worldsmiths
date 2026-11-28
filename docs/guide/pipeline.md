@@ -58,6 +58,11 @@ policy first, then `pipeline().onResize(renderWidth, renderHeight)` with the **p
 size** (window size under raw 1:1; fixed `setRenderResolution` when configured). The GDX adapter
 recreates opaque offscreen targets; Fake records `RESIZE_RECREATE` without a GPU.
 
+**Breaking (05d / migrate from 05b):** `Pipeline.onResize` / Fake `RESIZE_RECREATE` dimensions are
+**render-target** size, not always the window. If you called `pipeline().onResize(windowW, windowH)`
+or asserted recreate dims against the window under fixed render resolution / scale policy, switch to
+`viewport().renderWidth()` / `renderHeight()` (or let the shared resize helper fan out).
+
 ## Tests
 
 `FakeEngineServices.pipeline()` returns a recording `FakePipeline`. Assert command-index

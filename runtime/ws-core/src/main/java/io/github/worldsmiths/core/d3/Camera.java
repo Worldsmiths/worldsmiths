@@ -25,8 +25,13 @@ public interface Camera {
 
     /**
      * Updates the camera's world viewport width/height (projection frustum). Call from {@link
-     * io.github.worldsmiths.core.WorldsmithsGame#resize} with the new logical size, then {@link
-     * #update}. Does not recreate the camera.
+     * io.github.worldsmiths.core.WorldsmithsGame#resize}, then {@link #update}. Does not recreate
+     * the camera.
+     *
+     * <p>{@code WorldsmithsGame.resize} receives <strong>window</strong> width/height. Under {@code
+     * ScaleMode.EXTEND}, world size may grow beyond the window — pass {@code
+     * services.viewport().logicalWidth()} / {@code logicalHeight()} (not the resize callback ints)
+     * so the frustum matches the EXTEND-grown logical size. See the Viewport guide.
      */
     void setViewportSize(float viewportWidth, float viewportHeight);
 
