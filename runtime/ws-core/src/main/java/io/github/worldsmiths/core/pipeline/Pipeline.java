@@ -19,6 +19,12 @@ public interface Pipeline {
     void addHook(PipelineStage stage, PipelineHook hook);
 
     /**
+     * Backend-owned: invoked during the world pass after {@link WorldsmithsGame#render()}, typically
+     * retained-scene draw. Authors do not call this.
+     */
+    void setWorldPassExtra(Runnable extra);
+
+    /**
      * One displayed frame: update, world pass, optional post, overlay/hook stage. Called by
      * platform listeners (not typically by game code).
      */

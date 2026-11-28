@@ -51,7 +51,7 @@ class FakePipelineTest {
         assertEquals(FakePipeline.Command.Kind.POST_TINT, commands.get(2).kind);
         assertEquals(FakePipeline.Command.Kind.PASS_OVERLAY, commands.get(3).kind);
         assertEquals(4, commands.size());
-        assertEquals(Arrays.asList("update", "render"), game.calls);
+        assertEquals(Arrays.asList("update", "render", "renderOverlay"), game.calls);
         assertTrue(hookRan.get());
     }
 
@@ -90,6 +90,11 @@ class FakePipelineTest {
         @Override
         public void render() {
             calls.add("render");
+        }
+
+        @Override
+        public void renderOverlay() {
+            calls.add("renderOverlay");
         }
     }
 }

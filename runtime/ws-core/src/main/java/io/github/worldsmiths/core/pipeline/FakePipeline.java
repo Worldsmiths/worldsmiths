@@ -13,6 +13,7 @@ import java.util.List;
 public final class FakePipeline implements Pipeline {
     private final List<Command> commands = new ArrayList<Command>();
     private final List<PipelineHook> afterPostHooks = new ArrayList<PipelineHook>();
+    private Runnable worldPassExtra;
     private boolean stockTintEnabled;
     private boolean forceStockTintConfigureFailure;
 
@@ -44,21 +45,36 @@ public final class FakePipeline implements Pipeline {
     }
 
     @Override
+    public void setWorldPassExtra(Runnable extra) {
+        this.worldPassExtra = extra;
+    }
+
+    @Override
     public void runFrame(WorldsmithsGame game, float delta) {
-        if (game == null) {
-            throw new IllegalArgumentException("game must be non-null");
-        }
-        game.update(delta);
-        commands.add(Command.of(Command.Kind.PASS_WORLD));
-        game.render();
-        if (stockTintEnabled) {
-            commands.add(Command.of(Command.Kind.POST_TINT));
-        }
-        commands.add(Command.of(Command.Kind.PASS_OVERLAY));
-        PipelineContext context = new FrameContext(delta);
-        for (int i = 0; i < afterPostHooks.size(); i++) {
-            afterPostHooks.get(i).invoke(context);
-        }
+        PipelineFrameSchedule.run(
+                game,
+                delta,
+                worldPassExtra,
+                stockTintEnabled,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        commands.add(Command.of(Command.Kind.PASS_WORLD));
+                    }
+                },
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        commands.add(Command.of(Command.Kind.POST_TINT));
+                    }
+                },
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        commands.add(Command.of(Command.Kind.PASS_OVERLAY));
+                    }
+                },
+                afterPostHooks);
     }
 
     @Override
@@ -76,19 +92,6 @@ public final class FakePipeline implements Pipeline {
 
     public boolean stockTintEnabled() {
         return stockTintEnabled;
-    }
-
-    private static final class FrameContext implements PipelineContext {
-        private final float delta;
-
-        FrameContext(float delta) {
-            this.delta = delta;
-        }
-
-        @Override
-        public float delta() {
-            return delta;
-        }
     }
 
     /** One recorded pipeline call. */

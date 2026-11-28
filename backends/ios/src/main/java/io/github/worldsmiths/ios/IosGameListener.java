@@ -9,11 +9,12 @@ import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.gdx.GdxEngineServices;
 import io.github.worldsmiths.core.gdx.GdxJvmEngineServices;
 import io.github.worldsmiths.core.gdx.GdxRetainedSceneDraw;
+import io.github.worldsmiths.core.pipeline.Pipeline;
 
 /**
  * LibGDX {@link ApplicationListener} that drives a {@link WorldsmithsGame}, clears the framebuffer
- * each frame, and draws visible scene sprites via {@link SceneShapeRenderer} (colored rects and
- * textured quads).
+ * each frame, and delegates the frame to {@link Pipeline#runFrame} (world + retained scene → post →
+ * overlay).
  */
 public final class IosGameListener implements ApplicationListener {
 
@@ -67,7 +68,9 @@ public final class IosGameListener implements ApplicationListener {
 
     @Override
     public void resize(int width, int height) {
-        // No-op until Scene / viewport work in later milestones.
+        if (services != null) {
+            services.pipeline().onResize(width, height);
+        }
     }
 
     @Override
@@ -78,20 +81,24 @@ public final class IosGameListener implements ApplicationListener {
     }
 
     /**
-     * Forwards one update/render tick to the game, then draws {@code scenes().current()}.
-     * Package-visible so unit tests can exercise the lifecycle without starting RoboVM. Runs after
-     * {@code game.render()} so author {@code Draw2D} batches are expected to be ended. Null current
-     * yields an empty draw (no NPE).
+     * Pumps assets then delegates one frame to {@code services.pipeline().runFrame}. Package-visible
+     * so unit tests can exercise the lifecycle without starting RoboVM. Null current scene yields an
+     * empty retained draw (no NPE).
      */
     void updateAndRender(float delta) {
         GdxEngineServices.pumpAssets(services);
-        game.update(delta);
-        game.render();
-        Scene current = services == null ? null : services.scenes().current();
-        if (sceneRenderer != null) {
-            // Null current (e.g. after unload) records an empty draw — no NPE, no stale sprites.
-            sceneRenderer.render(current);
-        }
+        Pipeline pipeline = services.pipeline();
+        pipeline.setWorldPassExtra(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        Scene current = services == null ? null : services.scenes().current();
+                        if (sceneRenderer != null) {
+                            sceneRenderer.render(current);
+                        }
+                    }
+                });
+        pipeline.runFrame(game, delta);
     }
 
     private void ensureSceneRenderer() {

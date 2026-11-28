@@ -24,10 +24,13 @@ import io.github.worldsmiths.core.Ui;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.d3.D3;
 import io.github.worldsmiths.core.pipeline.Pipeline;
+import io.github.worldsmiths.core.pipeline.PipelineFrameSchedule;
 import io.github.worldsmiths.core.pipeline.PipelineHook;
 import io.github.worldsmiths.core.pipeline.PipelineStage;
 import io.github.worldsmiths.core.ui.DefaultUiKit;
 import io.github.worldsmiths.core.ui.UiKit;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Factory for a GDX-backed {@link EngineServices} bag with a TeaVM-safe cooperative assets path.
@@ -375,19 +378,42 @@ public final class GdxEngineServices {
 
     /**
      * Temporary bag placeholder until {@code GdxPipeline} (FBO / stock tint) lands. Stable
-     * non-null identity for {@link EngineServices#pipeline()}; methods are no-ops.
+     * non-null identity for {@link EngineServices#pipeline()}; drives the same world/overlay/
+     * retained order as {@link io.github.worldsmiths.core.pipeline.FakePipeline} without GPU post.
      */
     private static final class PendingPipeline implements Pipeline {
-        @Override
-        public void setStockTint(float r, float g, float b, float a) {}
+        private final List<PipelineHook> afterPostHooks = new ArrayList<PipelineHook>();
+        private Runnable worldPassExtra;
 
         @Override
-        public void addHook(PipelineStage stage, PipelineHook hook) {}
+        public void setStockTint(float r, float g, float b, float a) {
+            // Stock tint GPU path lands in T3; configure is accepted so authors can call it early.
+        }
 
         @Override
-        public void runFrame(WorldsmithsGame game, float delta) {}
+        public void addHook(PipelineStage stage, PipelineHook hook) {
+            if (hook == null) {
+                throw new IllegalArgumentException("hook must be non-null");
+            }
+            if (stage == PipelineStage.AFTER_POST) {
+                afterPostHooks.add(hook);
+            }
+        }
 
         @Override
-        public void onResize(int width, int height) {}
+        public void setWorldPassExtra(Runnable extra) {
+            this.worldPassExtra = extra;
+        }
+
+        @Override
+        public void runFrame(WorldsmithsGame game, float delta) {
+            PipelineFrameSchedule.run(
+                    game, delta, worldPassExtra, false, null, null, null, afterPostHooks);
+        }
+
+        @Override
+        public void onResize(int width, int height) {
+            // FBO recreate lands with GdxPipeline (T3).
+        }
     }
 }
