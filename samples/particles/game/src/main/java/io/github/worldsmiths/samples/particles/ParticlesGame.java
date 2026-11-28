@@ -1,0 +1,146 @@
+package io.github.worldsmiths.samples.particles;
+
+import io.github.worldsmiths.core.Draw2D;
+import io.github.worldsmiths.core.DrawMode;
+import io.github.worldsmiths.core.EngineServices;
+import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.particles.Emitter2D;
+import io.github.worldsmiths.core.particles.Emitter2DConfig;
+import io.github.worldsmiths.core.particles.ParticlePass;
+
+/**
+ * Particle facade proof for ticket 05c T2: creates world- and overlay-tagged 2D emitters via {@code
+ * particles()}, enables stock tint so world FX grade with the world while overlay sparks stay
+ * sharp. Engine ticks and draws — no per-frame sprite spam. Game sources stay free of LibGDX.
+ */
+public final class ParticlesGame implements WorldsmithsGame {
+
+    static final String SPARK_TEXTURE = "textures/spark.png";
+
+    /** Stock tint RGBA grade (cool blue) — visible on world FX, not on overlay sparks. */
+    static final float TINT_R = 0.2f;
+    static final float TINT_G = 0.4f;
+    static final float TINT_B = 1.0f;
+    static final float TINT_A = 0.35f;
+
+    private EngineServices services;
+    private Emitter2D worldSparks;
+    private Emitter2D overlaySparks;
+
+    @Override
+    public void create(EngineServices services) {
+        if (services == null) {
+            throw new NullPointerException("services");
+        }
+        this.services = services;
+        services.scenes().switchTo(new Scene("particles"));
+        services.graphics().setTitle("Particles");
+        services.pipeline().setStockTint(TINT_R, TINT_G, TINT_B, TINT_A);
+
+        float w = services.graphics().getWidth();
+        float h = services.graphics().getHeight();
+        if (w <= 0f) {
+            w = 800f;
+        }
+        if (h <= 0f) {
+            h = 600f;
+        }
+
+        worldSparks =
+                services
+                        .particles()
+                        .createEmitter2D(
+                                new Emitter2DConfig()
+                                        .texture(SPARK_TEXTURE)
+                                        .pass(ParticlePass.WORLD)
+                                        .maxParticles(64));
+        worldSparks.setPosition(w * 0.35f, h * 0.45f);
+        worldSparks.emit();
+
+        overlaySparks =
+                services
+                        .particles()
+                        .createEmitter2D(
+                                new Emitter2DConfig()
+                                        .texture(SPARK_TEXTURE)
+                                        .pass(ParticlePass.OVERLAY)
+                                        .maxParticles(64));
+        overlaySparks.setPosition(w * 0.7f, h * 0.75f);
+        overlaySparks.emit();
+    }
+
+    @Override
+    public void update(float delta) {
+        // Emitters are engine-ticked inside pipeline.runFrame after update.
+    }
+
+    @Override
+    public void render() {
+        if (services == null) {
+            return;
+        }
+        float w = services.graphics().getWidth();
+        float h = services.graphics().getHeight();
+        if (w <= 0f) {
+            w = 800f;
+        }
+        if (h <= 0f) {
+            h = 600f;
+        }
+        Draw2D g = services.draw2d();
+        g.setOrtho2D(0f, 0f, w, h);
+        g.begin(DrawMode.FILLED);
+        // Bright world panel — stock tint grades this and world-tagged particles.
+        g.setColor(1f, 0.85f, 0.2f, 1f);
+        g.rect(w * 0.15f, h * 0.2f, w * 0.45f, h * 0.45f);
+        g.end();
+    }
+
+    @Override
+    public void renderOverlay() {
+        if (services == null) {
+            return;
+        }
+        float w = services.graphics().getWidth();
+        float h = services.graphics().getHeight();
+        if (w <= 0f) {
+            w = 800f;
+        }
+        if (h <= 0f) {
+            h = 600f;
+        }
+        Draw2D g = services.draw2d();
+        g.setOrtho2D(0f, 0f, w, h);
+        g.begin(DrawMode.FILLED);
+        // Sharp white HUD bar after post — stays untinted next to overlay sparks.
+        g.setColor(1f, 1f, 1f, 1f);
+        g.rect(16f, h - 48f, 220f, 28f);
+        g.end();
+    }
+
+    @Override
+    public void dispose() {
+        if (worldSparks != null) {
+            worldSparks.dispose();
+            worldSparks = null;
+        }
+        if (overlaySparks != null) {
+            overlaySparks.dispose();
+            overlaySparks = null;
+        }
+        if (services != null) {
+            services.draw2d().dispose();
+        }
+    }
+
+    /** Package-visible for headless tests. */
+    Emitter2D worldSparks() {
+        return worldSparks;
+    }
+
+    /** Package-visible for headless tests. */
+    Emitter2D overlaySparks() {
+        return overlaySparks;
+    }
+}

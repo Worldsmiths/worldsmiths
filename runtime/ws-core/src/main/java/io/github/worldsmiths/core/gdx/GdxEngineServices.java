@@ -58,7 +58,7 @@ public final class GdxEngineServices {
         GdxFiles files = new GdxFiles();
         DeviceState devices = new DeviceState();
         GdxActionDevices actionDevices = new GdxActionDevices(devices, defaultGamepadSource());
-        GdxParticles particles = new GdxParticles();
+        GdxParticles particles = new GdxParticles(textures);
         return new Bag(
                 new GdxInput(devices),
                 new DefaultActions(devices),
@@ -237,6 +237,9 @@ public final class GdxEngineServices {
             bag.gdxTextures.dispose();
             if (bag.pipeline instanceof GdxPipeline) {
                 ((GdxPipeline) bag.pipeline).dispose();
+            }
+            if (bag.particles instanceof GdxParticles) {
+                ((GdxParticles) bag.particles).dispose();
             }
         }
     }

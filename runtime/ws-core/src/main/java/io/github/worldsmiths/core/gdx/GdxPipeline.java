@@ -89,18 +89,18 @@ final class GdxPipeline implements Pipeline {
         if (tint) {
             ensureTargetsFromBackbufferIfNeeded();
         }
-        final Particles tickTarget = particles;
+        final Particles drawTarget = particles;
         PipelineFrameSchedule.run(
                 game,
                 delta,
                 worldPassExtra,
                 tint,
-                tickTarget == null
+                drawTarget == null
                         ? null
                         : new Runnable() {
                             @Override
                             public void run() {
-                                tickTarget.tickAll(delta);
+                                drawTarget.tickAll(delta);
                             }
                         },
                 tint
@@ -111,6 +111,14 @@ final class GdxPipeline implements Pipeline {
                             }
                         }
                         : null,
+                drawTarget == null
+                        ? null
+                        : new Runnable() {
+                            @Override
+                            public void run() {
+                                drawTarget.drawWorld();
+                            }
+                        },
                 tint
                         ? new Runnable() {
                             @Override
@@ -121,6 +129,14 @@ final class GdxPipeline implements Pipeline {
                         }
                         : null,
                 null,
+                drawTarget == null
+                        ? null
+                        : new Runnable() {
+                            @Override
+                            public void run() {
+                                drawTarget.drawOverlay();
+                            }
+                        },
                 afterPostHooks);
     }
 

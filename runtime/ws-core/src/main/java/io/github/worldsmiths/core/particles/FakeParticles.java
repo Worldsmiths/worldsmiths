@@ -98,6 +98,25 @@ public final class FakeParticles implements Particles {
         }
     }
 
+    @Override
+    public void drawWorld() {
+        recordDraw(ParticlePass.WORLD, Command.Kind.DRAW_WORLD);
+    }
+
+    @Override
+    public void drawOverlay() {
+        recordDraw(ParticlePass.OVERLAY, Command.Kind.DRAW_OVERLAY);
+    }
+
+    private void recordDraw(ParticlePass pass, Command.Kind kind) {
+        for (int i = 0; i < live.size(); i++) {
+            LiveEmitter emitter = live.get(i);
+            if (emitter.isEmitting() && emitter.pass() == pass) {
+                commands.add(Command.draw(kind, emitter.texturePath(), pass));
+            }
+        }
+    }
+
     public List<Command> commands() {
         return Collections.unmodifiableList(commands);
     }
@@ -124,6 +143,8 @@ public final class FakeParticles implements Particles {
         boolean isEmitting();
 
         String texturePath();
+
+        ParticlePass pass();
     }
 
     private final class FakeEmitter2D implements Emitter2D, LiveEmitter {
@@ -194,6 +215,11 @@ public final class FakeParticles implements Particles {
         public String texturePath() {
             return texturePath;
         }
+
+        @Override
+        public ParticlePass pass() {
+            return pass;
+        }
     }
 
     private final class FakeEmitter3D implements Emitter3D, LiveEmitter {
@@ -262,6 +288,11 @@ public final class FakeParticles implements Particles {
         public String texturePath() {
             return texturePath;
         }
+
+        @Override
+        public ParticlePass pass() {
+            return pass;
+        }
     }
 
     /** One recorded Particles / Emitter call. */
@@ -273,9 +304,9 @@ public final class FakeParticles implements Particles {
             UPDATE,
             DIE,
             DISPOSE,
-            /** Stub for T2 world-pass draw. */
+            /** World-pass draw for world-tagged emitters. */
             DRAW_WORLD,
-            /** Stub for T2 overlay-pass draw. */
+            /** Overlay-pass draw for overlay-tagged emitters. */
             DRAW_OVERLAY,
             /** Stub for T3 3D draw. */
             DRAW_3D
@@ -315,6 +346,10 @@ public final class FakeParticles implements Particles {
 
         static Command dispose(String path) {
             return new Command(Kind.DISPOSE, path, null, 0f);
+        }
+
+        static Command draw(Kind kind, String path, ParticlePass pass) {
+            return new Command(kind, path, pass, 0f);
         }
     }
 }

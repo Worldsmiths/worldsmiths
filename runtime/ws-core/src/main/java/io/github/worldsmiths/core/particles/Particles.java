@@ -35,4 +35,15 @@ public interface Particles {
      * shared pipeline schedule — authors do not call this.
      */
     void tickAll(float delta);
+
+    /**
+     * Engine-owned draw of world-tagged emitters during the world pass. Authors do not call this.
+     */
+    void drawWorld();
+
+    /**
+     * Engine-owned draw of overlay-tagged emitters during the overlay pass. Authors do not call
+     * this.
+     */
+    void drawOverlay();
 }

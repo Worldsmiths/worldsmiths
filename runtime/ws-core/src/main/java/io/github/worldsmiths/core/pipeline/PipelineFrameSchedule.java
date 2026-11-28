@@ -12,9 +12,9 @@ public final class PipelineFrameSchedule {
     private PipelineFrameSchedule() {}
 
     /**
-     * Drives one frame. {@code onAfterUpdate} ticks live particles; {@code onPassWorld} / {@code
-     * onPost} / {@code onPassOverlay} are optional recording or GPU hooks around the fixed author
-     * callbacks.
+     * Drives one frame. {@code onAfterUpdate} ticks live particles; {@code onDrawWorld} /
+     * {@code onDrawOverlay} draw pass-tagged particles; {@code onPassWorld} / {@code onPost} /
+     * {@code onPassOverlay} are optional recording or GPU hooks around the fixed author callbacks.
      */
     public static void run(
             WorldsmithsGame game,
@@ -23,8 +23,10 @@ public final class PipelineFrameSchedule {
             boolean stockTintEnabled,
             Runnable onAfterUpdate,
             Runnable onPassWorld,
+            Runnable onDrawWorld,
             Runnable onPost,
             Runnable onPassOverlay,
+            Runnable onDrawOverlay,
             List<PipelineHook> afterPostHooks) {
         if (game == null) {
             throw new IllegalArgumentException("game must be non-null");
@@ -40,6 +42,9 @@ public final class PipelineFrameSchedule {
         if (worldPassExtra != null) {
             worldPassExtra.run();
         }
+        if (onDrawWorld != null) {
+            onDrawWorld.run();
+        }
         if (stockTintEnabled && onPost != null) {
             onPost.run();
         }
@@ -47,6 +52,9 @@ public final class PipelineFrameSchedule {
             onPassOverlay.run();
         }
         game.renderOverlay();
+        if (onDrawOverlay != null) {
+            onDrawOverlay.run();
+        }
         if (afterPostHooks != null && !afterPostHooks.isEmpty()) {
             PipelineContext context = new FrameContext(delta);
             for (int i = 0; i < afterPostHooks.size(); i++) {

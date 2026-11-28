@@ -41,9 +41,57 @@ class FakeParticlesTest {
         assertEquals(FakeParticles.Command.Kind.EMIT, commands.get(1).kind);
         assertEquals(FakeParticles.Command.Kind.UPDATE, commands.get(2).kind);
         assertEquals(1f / 60f, commands.get(2).delta, 1e-5f);
-        assertEquals(FakeParticles.Command.Kind.DIE, commands.get(3).kind);
-        assertEquals(FakeParticles.Command.Kind.DISPOSE, commands.get(4).kind);
-        assertEquals(5, commands.size());
+        assertEquals(FakeParticles.Command.Kind.DRAW_WORLD, commands.get(3).kind);
+        assertEquals(ParticlePass.WORLD, commands.get(3).pass);
+        assertEquals(FakeParticles.Command.Kind.DIE, commands.get(4).kind);
+        assertEquals(FakeParticles.Command.Kind.DISPOSE, commands.get(5).kind);
+        assertEquals(6, commands.size());
+    }
+
+    @Test
+    void worldTaggedEmitterRecordsDrawWorldNotOverlayDuringRunFrame() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/spark.png");
+
+        Emitter2D sparks =
+                particles.createEmitter2D(
+                        new Emitter2DConfig()
+                                .texture("textures/spark.png")
+                                .pass(ParticlePass.WORLD));
+        sparks.emit();
+        particles.clear();
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        List<FakeParticles.Command> commands = particles.commands();
+        assertEquals(FakeParticles.Command.Kind.UPDATE, commands.get(0).kind);
+        assertEquals(FakeParticles.Command.Kind.DRAW_WORLD, commands.get(1).kind);
+        assertEquals(ParticlePass.WORLD, commands.get(1).pass);
+        assertEquals(0, countKind(commands, FakeParticles.Command.Kind.DRAW_OVERLAY));
+    }
+
+    @Test
+    void overlayTaggedEmitterRecordsDrawOverlayNotWorldDuringRunFrame() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/spark.png");
+
+        Emitter2D sparks =
+                particles.createEmitter2D(
+                        new Emitter2DConfig()
+                                .texture("textures/spark.png")
+                                .pass(ParticlePass.OVERLAY));
+        sparks.emit();
+        particles.clear();
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        List<FakeParticles.Command> commands = particles.commands();
+        assertEquals(FakeParticles.Command.Kind.UPDATE, commands.get(0).kind);
+        assertEquals(FakeParticles.Command.Kind.DRAW_OVERLAY, commands.get(1).kind);
+        assertEquals(ParticlePass.OVERLAY, commands.get(1).pass);
+        assertEquals(0, countKind(commands, FakeParticles.Command.Kind.DRAW_WORLD));
     }
 
     @Test

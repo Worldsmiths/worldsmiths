@@ -56,18 +56,18 @@ public final class FakePipeline implements Pipeline {
 
     @Override
     public void runFrame(WorldsmithsGame game, float delta, Runnable worldPassExtra) {
-        final Particles tickTarget = particles;
+        final Particles drawTarget = particles;
         PipelineFrameSchedule.run(
                 game,
                 delta,
                 worldPassExtra,
                 stockTintEnabled,
-                tickTarget == null
+                drawTarget == null
                         ? null
                         : new Runnable() {
                             @Override
                             public void run() {
-                                tickTarget.tickAll(delta);
+                                drawTarget.tickAll(delta);
                             }
                         },
                 new Runnable() {
@@ -76,6 +76,14 @@ public final class FakePipeline implements Pipeline {
                         commands.add(Command.of(Command.Kind.PASS_WORLD));
                     }
                 },
+                drawTarget == null
+                        ? null
+                        : new Runnable() {
+                            @Override
+                            public void run() {
+                                drawTarget.drawWorld();
+                            }
+                        },
                 new Runnable() {
                     @Override
                     public void run() {
@@ -88,6 +96,14 @@ public final class FakePipeline implements Pipeline {
                         commands.add(Command.of(Command.Kind.PASS_OVERLAY));
                     }
                 },
+                drawTarget == null
+                        ? null
+                        : new Runnable() {
+                            @Override
+                            public void run() {
+                                drawTarget.drawOverlay();
+                            }
+                        },
                 afterPostHooks);
     }
 
