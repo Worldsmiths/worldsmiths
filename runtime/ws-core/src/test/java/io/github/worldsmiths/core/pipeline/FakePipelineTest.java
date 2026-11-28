@@ -55,6 +55,27 @@ class FakePipelineTest {
         assertTrue(hookRan.get());
     }
 
+    @Test
+    void onResizeThenRunFrameRecordsRecreateBeforePassKinds() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePipeline pipeline = services.pipeline();
+        RecordingGame game = new RecordingGame();
+
+        pipeline.setStockTint(0.1f, 0.2f, 0.3f, 0.4f);
+        pipeline.onResize(1280, 720);
+        pipeline.runFrame(game, 0.016f);
+
+        List<FakePipeline.Command> commands = pipeline.commands();
+        assertEquals(FakePipeline.Command.Kind.SET_STOCK_TINT, commands.get(0).kind);
+        assertEquals(FakePipeline.Command.Kind.RESIZE_RECREATE, commands.get(1).kind);
+        assertEquals(1280, commands.get(1).width);
+        assertEquals(720, commands.get(1).height);
+        assertEquals(FakePipeline.Command.Kind.PASS_WORLD, commands.get(2).kind);
+        assertEquals(FakePipeline.Command.Kind.POST_TINT, commands.get(3).kind);
+        assertEquals(FakePipeline.Command.Kind.PASS_OVERLAY, commands.get(4).kind);
+        assertEquals(5, commands.size());
+    }
+
     private static final class RecordingGame implements WorldsmithsGame {
         final List<String> calls = new ArrayList<String>();
 

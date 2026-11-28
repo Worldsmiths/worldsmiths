@@ -62,7 +62,9 @@ public final class FakePipeline implements Pipeline {
     }
 
     @Override
-    public void onResize(int width, int height) {}
+    public void onResize(int width, int height) {
+        commands.add(Command.resizeRecreate(width, height));
+    }
 
     public List<Command> commands() {
         return Collections.unmodifiableList(commands);
