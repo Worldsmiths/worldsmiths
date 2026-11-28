@@ -173,6 +173,7 @@ class RelayGameD3Test {
         assertEquals(1, controller.currentLeg());
         assertTrue(services.graphics().lastTitle().contains("running"));
         game.render();
+        game.renderOverlay();
         FakeUi.Command hud = lastHudDrawString(services.ui().commands());
         assertTrue(hud.text != null && hud.text.startsWith("0.0"), hud.text);
         assertFalse(hud.text.contains("FAIL"), hud.text);
@@ -221,12 +222,14 @@ class RelayGameD3Test {
 
         game.update(1.5f);
         game.render();
+        game.renderOverlay();
         FakeUi.Command running = lastHudDrawString(ui.commands());
         assertTrue(running.text != null && running.text.contains("1.5"), running.text);
         assertTrue(running.text.contains("1/2"), running.text);
 
         advanceToLeg2ViaGame(controller, game);
         game.render();
+        game.renderOverlay();
         FakeUi.Command leg2 = lastHudDrawString(ui.commands());
         assertTrue(leg2.text != null && leg2.text.contains("2/2"), leg2.text);
         assertFalse(leg2.text.contains("CLEAR"), leg2.text);
@@ -236,12 +239,14 @@ class RelayGameD3Test {
         game.update(0.016f);
         assertTrue(controller.cleared());
         game.render();
+        game.renderOverlay();
         FakeUi.Command clearHud = lastHudDrawString(ui.commands());
         assertTrue(clearHud.text != null && clearHud.text.contains("CLEAR"), clearHud.text);
         assertTrue(clearHud.text.contains("2/2"), clearHud.text);
         float frozen = extractLeadingSeconds(clearHud.text);
         game.update(0.5f);
         game.render();
+        game.renderOverlay();
         FakeUi.Command frozenHud = lastHudDrawString(ui.commands());
         assertTrue(frozenHud.text != null && frozenHud.text.contains("CLEAR"), frozenHud.text);
         assertEquals(frozen, extractLeadingSeconds(frozenHud.text), 1e-5f);
@@ -251,12 +256,14 @@ class RelayGameD3Test {
         services.input().setKeyDown(Key.R, false);
         game.update(RelayController.RUN_PAR_SECONDS);
         game.render();
+        game.renderOverlay();
         FakeUi.Command failHud = lastHudDrawString(ui.commands());
         assertTrue(failHud.text != null && failHud.text.contains("FAIL"), failHud.text);
         assertTrue(failHud.text.contains("1/2"), failHud.text);
         float failFrozen = extractLeadingSeconds(failHud.text);
         game.update(0.5f);
         game.render();
+        game.renderOverlay();
         FakeUi.Command failFrozenHud = lastHudDrawString(ui.commands());
         assertTrue(failFrozenHud.text != null && failFrozenHud.text.contains("FAIL"), failFrozenHud.text);
         assertEquals(failFrozen, extractLeadingSeconds(failFrozenHud.text), 1e-5f);
@@ -280,6 +287,7 @@ class RelayGameD3Test {
 
         uiKit.clearCommands();
         game.render();
+        game.renderOverlay();
 
         List<FakeUiKit.Command> frame = uiKit.commands();
         assertTrue(containsUiKitKind(frame, FakeUiKit.Command.Kind.DRAW_BUTTON));

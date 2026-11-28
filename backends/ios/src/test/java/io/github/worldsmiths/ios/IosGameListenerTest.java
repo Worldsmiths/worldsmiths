@@ -15,9 +15,12 @@ import io.github.worldsmiths.core.SceneWalk;
 import io.github.worldsmiths.core.Sprite;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.pipeline.FakePipeline;
+import io.github.worldsmiths.core.pipeline.PipelineStage;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
 class IosGameListenerTest {
@@ -43,11 +46,60 @@ class IosGameListenerTest {
     @Test
     void updateAndRenderForwardToTheGameWithoutStartingRoboVm() {
         RecordingGame game = new RecordingGame();
-        IosGameListener listener = new IosGameListener(game);
+        FakeEngineServices fake = new FakeEngineServices();
+        IosGameListener listener = new IosGameListener(game, null, fake);
+        listener.create();
+        game.calls.clear();
 
         listener.updateAndRender(0.016f);
 
         assertEquals(Arrays.asList("update:0.016", "render"), game.calls);
+    }
+
+    @Test
+    void updateAndRenderDrivesPipelineRunFrameWorldThenPostThenOverlayByIndex() {
+        RecordingGame game = new RecordingGame();
+        FakeEngineServices fake = new FakeEngineServices();
+        FakePipeline pipeline = fake.pipeline();
+        AtomicBoolean hookRan = new AtomicBoolean(false);
+        pipeline.setStockTint(0.2f, 0.4f, 1.0f, 0.35f);
+        pipeline.addHook(
+                PipelineStage.AFTER_POST,
+                ctx -> {
+                    hookRan.set(true);
+                    assertEquals(0.016f, ctx.delta(), 1e-5f);
+                });
+        IosGameListener listener =
+                new IosGameListener(game, SceneShapeRenderer.recordingOnly(), fake);
+        listener.create();
+        pipeline.clear();
+
+        listener.updateAndRender(0.016f);
+
+        List<FakePipeline.Command> commands = pipeline.commands();
+        assertEquals(FakePipeline.Command.Kind.PASS_WORLD, commands.get(0).kind);
+        assertEquals(FakePipeline.Command.Kind.POST_TINT, commands.get(1).kind);
+        assertEquals(FakePipeline.Command.Kind.PASS_OVERLAY, commands.get(2).kind);
+        assertEquals(3, commands.size());
+        assertTrue(hookRan.get());
+    }
+
+    @Test
+    void resizeDelegatesToPipelineOnResize() {
+        RecordingGame game = new RecordingGame();
+        FakeEngineServices fake = new FakeEngineServices();
+        FakePipeline pipeline = fake.pipeline();
+        IosGameListener listener = new IosGameListener(game, null, fake);
+        listener.create();
+        pipeline.clear();
+
+        listener.resize(1280, 720);
+
+        List<FakePipeline.Command> commands = pipeline.commands();
+        assertEquals(1, commands.size());
+        assertEquals(FakePipeline.Command.Kind.RESIZE_RECREATE, commands.get(0).kind);
+        assertEquals(1280, commands.get(0).width);
+        assertEquals(720, commands.get(0).height);
     }
 
     @Test
