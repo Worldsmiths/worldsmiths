@@ -9,9 +9,10 @@ import io.github.worldsmiths.core.WorldsmithsGame;
 public interface Pipeline {
 
     /**
-     * Enables or replaces the stock fullscreen tint (RGBA grade). Fail-closed: throws {@link
-     * io.github.worldsmiths.core.EngineException} when the adapter cannot build the effect; enable
-     * does not stick.
+     * Enables or replaces the stock fullscreen tint as an RGBA grade: world RGB is mixed toward
+     * {@code (r,g,b)} by strength {@code a} (0 = unchanged, 1 = full tint color). Fail-closed:
+     * throws {@link io.github.worldsmiths.core.EngineException} when the adapter cannot build the
+     * effect; enable does not stick.
      */
     void setStockTint(float r, float g, float b, float a);
 

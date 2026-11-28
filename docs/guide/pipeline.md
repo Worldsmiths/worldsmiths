@@ -29,7 +29,7 @@ Stretch / letterbox / fixed render resolution is out of this facade (**05j**).
 ## Stock tint
 
 ```java
-services.pipeline().setStockTint(0.2f, 0.4f, 1.0f, 0.35f); // enable + RGBA grade
+services.pipeline().setStockTint(0.2f, 0.4f, 1.0f, 0.35f); // RGB target + A mix strength
 ```
 
 - Repeated calls replace params.

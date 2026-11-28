@@ -180,7 +180,9 @@ final class GdxPipeline implements Pipeline {
                         + "uniform vec4 u_tint;\n"
                         + "void main() {\n"
                         + "  vec4 color = texture2D(u_texture, v_texCoords);\n"
-                        + "  gl_FragColor = color * u_tint;\n"
+                        // RGBA grade: mix world RGB toward tint.rgb by tint.a (engine color-grade
+                        // shape). Do not multiply — gold×blue multiply reads green and tanks alpha.
+                        + "  gl_FragColor = vec4(mix(color.rgb, u_tint.rgb, u_tint.a), color.a);\n"
                         + "}\n";
 
         private ShaderProgram tintShader;

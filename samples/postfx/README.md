@@ -42,7 +42,7 @@ From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat` instead 
 
 1. Window opens titled `Postfx`.
 2. A large **yellow/gold** world panel is visible in the center and clearly shows a **cool-blue
-   stock tint** (world looks graded, not raw yellow).
+   stock tint** (panel looks bluish / cooler, not raw gold and not solid green from a multiply).
 3. A **sharp white** HUD bar near the top-left stays **untinted** (no blue grade on the bar).
 4. Close the window cleanly.
 
