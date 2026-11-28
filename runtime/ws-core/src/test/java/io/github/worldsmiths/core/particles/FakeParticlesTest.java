@@ -109,6 +109,47 @@ class FakeParticlesTest {
     }
 
     @Test
+    void createPastMaxEmittersFailsClosedWithEngineException() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/spark.png");
+        particles.setMaxEmitters(1);
+
+        particles.createEmitter2D(new Emitter2DConfig().texture("textures/spark.png"));
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () ->
+                                particles.createEmitter2D(
+                                        new Emitter2DConfig().texture("textures/spark.png")));
+        assertTrue(thrown.getMessage().contains("Emitter cap exceeded"));
+        assertEquals(1, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_2D));
+    }
+
+    @Test
+    void createEmitter3DPastMaxEmittersFailsClosedWithEngineException() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/smoke.png");
+        particles.setMaxEmitters(1);
+
+        particles.createEmitter3D(
+                new Emitter3DConfig().texture("textures/smoke.png").billboard());
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () ->
+                                particles.createEmitter3D(
+                                        new Emitter3DConfig()
+                                                .texture("textures/smoke.png")
+                                                .billboard()));
+        assertTrue(thrown.getMessage().contains("Emitter cap exceeded"));
+        assertEquals(1, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_3D));
+    }
+
+    @Test
     void secondDisposeIsIdempotentAndDoesNotDoubleRecord() {
         FakeEngineServices services = new FakeEngineServices();
         FakeParticles particles = services.particles();
@@ -145,6 +186,65 @@ class FakeParticlesTest {
         sparks.emit();
 
         assertEquals(1, countKind(particles.commands(), FakeParticles.Command.Kind.EMIT));
+    }
+
+    /**
+     * Global soft cap bounds worst-case live particles: each successful emit reserves the
+     * emitter's maxParticles (or remaining budget), not +1 per emit() call.
+     */
+    @Test
+    void emitReservesEmitterMaxParticlesFromGlobalBudget() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/a.png");
+        particles.putTexture("textures/b.png");
+        particles.putTexture("textures/c.png");
+        particles.setMaxParticles(10);
+
+        Emitter2D first =
+                particles.createEmitter2D(
+                        new Emitter2DConfig().texture("textures/a.png").maxParticles(8));
+        Emitter2D second =
+                particles.createEmitter2D(
+                        new Emitter2DConfig().texture("textures/b.png").maxParticles(8));
+        Emitter2D third =
+                particles.createEmitter2D(
+                        new Emitter2DConfig().texture("textures/c.png").maxParticles(8));
+
+        first.emit();
+        second.emit();
+        third.emit();
+
+        assertEquals(2, countKind(particles.commands(), FakeParticles.Command.Kind.EMIT));
+        assertEquals(FakeParticles.Command.Kind.EMIT, particles.commands().get(3).kind);
+        assertEquals("textures/a.png", particles.commands().get(3).path);
+        assertEquals(FakeParticles.Command.Kind.EMIT, particles.commands().get(4).kind);
+        assertEquals("textures/b.png", particles.commands().get(4).path);
+    }
+
+    @Test
+    void stopReleasesReservedBudgetSoAnotherEmitterCanEmit() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/a.png");
+        particles.putTexture("textures/b.png");
+        particles.setMaxParticles(8);
+
+        Emitter2D first =
+                particles.createEmitter2D(
+                        new Emitter2DConfig().texture("textures/a.png").maxParticles(8));
+        Emitter2D second =
+                particles.createEmitter2D(
+                        new Emitter2DConfig().texture("textures/b.png").maxParticles(8));
+
+        first.emit();
+        second.emit();
+        assertEquals(1, countKind(particles.commands(), FakeParticles.Command.Kind.EMIT));
+
+        first.stop();
+        second.emit();
+
+        assertEquals(2, countKind(particles.commands(), FakeParticles.Command.Kind.EMIT));
     }
 
     @Test
@@ -192,6 +292,41 @@ class FakeParticlesTest {
         assertEquals(ParticlePass.WORLD, commands.get(1).pass);
         assertEquals(0, countKind(commands, FakeParticles.Command.Kind.DRAW_WORLD));
         assertEquals(0, countKind(commands, FakeParticles.Command.Kind.DRAW_OVERLAY));
+    }
+
+    /**
+     * Two live world 3D emitters must both remain drawable in one pass. Mirrors the GDX
+     * multi-emitter requirement (shared BillboardParticleBatch.setTexture must not clobber).
+     */
+    @Test
+    void twoWorldTagged3DEmittersBothRecordDraw3DDuringRunFrame() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/smoke.png");
+        particles.putTexture("textures/spark.png");
+        particles.setActiveCamera(services.d3().createPerspectiveCamera(60f, 800f, 600f));
+
+        Emitter3D smoke =
+                particles.createEmitter3D(
+                        new Emitter3DConfig()
+                                .texture("textures/smoke.png")
+                                .pass(ParticlePass.WORLD)
+                                .billboard());
+        Emitter3D sparks =
+                particles.createEmitter3D(
+                        new Emitter3DConfig()
+                                .texture("textures/spark.png")
+                                .pass(ParticlePass.WORLD)
+                                .billboard());
+        smoke.emit();
+        sparks.emit();
+        particles.clear();
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        List<FakeParticles.Command> commands = particles.commands();
+        assertEquals(2, countKind(commands, FakeParticles.Command.Kind.DRAW_3D));
+        assertEquals(2, countKind(commands, FakeParticles.Command.Kind.UPDATE));
     }
 
     @Test

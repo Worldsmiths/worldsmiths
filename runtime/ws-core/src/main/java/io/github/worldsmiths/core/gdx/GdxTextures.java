@@ -7,6 +7,7 @@ import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Textures;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -23,6 +24,9 @@ final class GdxTextures implements Textures {
     /** Paths whose GPU lifetime is owned by AssetManager / external queue — skip in {@link #dispose()}. */
     private final Set<String> externallyOwned = new HashSet<String>();
     private final TextureOpener opener;
+
+    /** Package-visible dispose-order probe for tests; null outside tests. */
+    static List<String> disposeOrderProbe;
 
     GdxTextures() {
         this(
@@ -153,6 +157,9 @@ final class GdxTextures implements Textures {
      * teardown. Engine-owned; authors do not call this.
      */
     void dispose() {
+        if (disposeOrderProbe != null) {
+            disposeOrderProbe.add("textures");
+        }
         for (Map.Entry<String, LoadedTexture> entry : cache.entrySet()) {
             if (!externallyOwned.contains(entry.getKey())) {
                 entry.getValue().dispose();

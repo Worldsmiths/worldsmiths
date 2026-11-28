@@ -32,6 +32,7 @@ import io.github.worldsmiths.core.particles.ParticlePass;
 import io.github.worldsmiths.core.particles.Particles;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -46,9 +47,14 @@ final class GdxParticles implements Particles {
     private final GdxTextures textures;
     private final List<LiveEmitter> live = new ArrayList<LiveEmitter>();
     private final Map<String, ParticleEffectPool> pools = new HashMap<String, ParticleEffectPool>();
+    /**
+     * One {@link BillboardParticleBatch} per texture identity. LibGDX {@code setTexture} clears the
+     * batch renderable list — never rebind mid {@link ParticleSystem} begin/end.
+     */
+    private final Map<Texture, BillboardParticleBatch> billboardBatches =
+            new IdentityHashMap<Texture, BillboardParticleBatch>();
     private final Matrix4 tmpTransform = new Matrix4();
     private SpriteBatch batch;
-    private BillboardParticleBatch billboardBatch;
     private ParticleSystem particleSystem;
     private com.badlogic.gdx.graphics.g3d.ModelBatch modelBatch;
     private Camera activeCamera;
@@ -56,6 +62,9 @@ final class GdxParticles implements Particles {
     private int maxEmitters = DEFAULT_MAX_EMITTERS;
     private int liveParticleCount;
     private boolean disposed;
+
+    /** Package-visible dispose-order probe for tests; null outside tests. */
+    static List<String> disposeOrderProbe;
 
     GdxParticles(GdxTextures textures) {
         if (textures == null) {
@@ -107,13 +116,12 @@ final class GdxParticles implements Particles {
         if (texture == null) {
             throw new EngineException("Missing or unloadable particle texture: " + config.texture());
         }
-        ensure3D();
-        billboardBatch.setTexture(texture);
+        BillboardParticleBatch batch = batchFor(texture);
         com.badlogic.gdx.graphics.g3d.particles.ParticleEffect effect =
-                buildBillboardEffect(texture, config.maxParticles());
+                buildBillboardEffect(batch, texture, config.maxParticles());
         effect.init();
         particleSystem.add(effect);
-        GdxEmitter3D emitter = new GdxEmitter3D(config, effect, texture);
+        GdxEmitter3D emitter = new GdxEmitter3D(config, effect);
         live.add(emitter);
         return emitter;
     }
@@ -168,6 +176,9 @@ final class GdxParticles implements Particles {
             return;
         }
         disposed = true;
+        if (disposeOrderProbe != null) {
+            disposeOrderProbe.add("particles");
+        }
         for (int i = live.size() - 1; i >= 0; i--) {
             live.get(i).release();
         }
@@ -181,7 +192,7 @@ final class GdxParticles implements Particles {
             particleSystem.removeAll();
             particleSystem = null;
         }
-        billboardBatch = null;
+        billboardBatches.clear();
         if (modelBatch != null) {
             modelBatch.dispose();
             modelBatch = null;
@@ -233,7 +244,7 @@ final class GdxParticles implements Particles {
     }
 
     private void draw3DPass(ParticlePass pass) {
-        if (activeCamera == null || particleSystem == null || billboardBatch == null) {
+        if (activeCamera == null || particleSystem == null || billboardBatches.isEmpty()) {
             return;
         }
         boolean any = false;
@@ -248,7 +259,11 @@ final class GdxParticles implements Particles {
             return;
         }
         com.badlogic.gdx.graphics.Camera gdxCam = unwrapCamera(activeCamera);
-        billboardBatch.setCamera(gdxCam);
+        for (BillboardParticleBatch billboardBatch : billboardBatches.values()) {
+            billboardBatch.setCamera(gdxCam);
+        }
+        // No setTexture here or in draw3d — LibGDX BillboardParticleBatch.setTexture clears
+        // renderables; each batch was bound once in batchFor at emitter create.
         particleSystem.begin();
         for (int i = 0; i < live.size(); i++) {
             LiveEmitter emitter = live.get(i);
@@ -264,13 +279,59 @@ final class GdxParticles implements Particles {
     }
 
     private void ensure3D() {
-        if (billboardBatch != null) {
+        if (particleSystem != null) {
             return;
         }
-        billboardBatch = new BillboardParticleBatch();
         particleSystem = new ParticleSystem();
-        particleSystem.add(billboardBatch);
         modelBatch = new com.badlogic.gdx.graphics.g3d.ModelBatch();
+    }
+
+    /**
+     * Returns the billboard batch for {@code texture}, creating and binding it once. Safe for
+     * multi-emitter passes: siblings with different textures use different batches; same texture
+     * shares one batch without mid-pass {@code setTexture}.
+     */
+    private BillboardParticleBatch batchFor(Texture texture) {
+        ensure3D();
+        BillboardParticleBatch existing = billboardBatches.get(texture);
+        if (existing != null) {
+            return existing;
+        }
+        BillboardParticleBatch batch = new BillboardParticleBatch();
+        batch.setTexture(texture);
+        particleSystem.add(batch);
+        billboardBatches.put(texture, batch);
+        return batch;
+    }
+
+    /**
+     * True when calling {@code BillboardParticleBatch.setTexture} that many times inside one
+     * begin/end would clear prior submitters (LibGDX frees/clears the renderable list).
+     */
+    static boolean midPassSetTextureClobbersPriorSubmitters(int setTextureCallsInSameBeginEnd) {
+        return setTextureCallsInSameBeginEnd > 1;
+    }
+
+    /**
+     * Headless model of per-texture batch slots used by {@link #batchFor(Texture)}. Package-visible
+     * for unit tests without a live GL {@link Texture}.
+     */
+    static final class BillboardBatchSlots {
+        private final Map<Object, Object> slots = new IdentityHashMap<Object, Object>();
+
+        Object batchKeyFor(Object textureKey) {
+            Object existing = slots.get(textureKey);
+            if (existing != null) {
+                return existing;
+            }
+            Object key = new Object();
+            slots.put(textureKey, key);
+            return key;
+        }
+
+        int size() {
+            return slots.size();
+        }
     }
 
     private SpriteBatch ensureBatch() {
@@ -340,10 +401,11 @@ final class GdxParticles implements Particles {
 
     /**
      * Programmatic billboard controller (no {@code .pfx} / AssetManager — packaged effects are
-     * 05m). Texture is the shared {@link GdxTextures} cache entry; never ownsTexture.
+     * 05m). Texture is the shared {@link GdxTextures} cache entry; never ownsTexture. {@code batch}
+     * is the per-texture slot from {@link #batchFor(Texture)} (bound once; not rebound on draw).
      */
-    private com.badlogic.gdx.graphics.g3d.particles.ParticleEffect buildBillboardEffect(
-            Texture texture, int maxParticles) {
+    private static com.badlogic.gdx.graphics.g3d.particles.ParticleEffect buildBillboardEffect(
+            BillboardParticleBatch batch, Texture texture, int maxParticles) {
         RegularEmitter emitter = new RegularEmitter();
         emitter.getDuration().setLow(1000f);
         emitter.getEmission().setHigh(48f);
@@ -387,7 +449,7 @@ final class GdxParticles implements Particles {
                 new ParticleController(
                         "ws-billboard",
                         emitter,
-                        new BillboardRenderer(billboardBatch),
+                        new BillboardRenderer(batch),
                         new RegionInfluencer.Single(texture),
                         spawn,
                         scale,
@@ -407,17 +469,27 @@ final class GdxParticles implements Particles {
                 "active particles camera must come from D3.createPerspectiveCamera() or createOrthographicCamera()");
     }
 
-    private boolean tryReserveParticle() {
-        if (liveParticleCount >= maxParticles) {
-            return false;
+    /**
+     * Reserves up to {@code requested} from the global worst-case live-particle budget. Returns the
+     * amount reserved (0 when exhausted). Emit stays best-effort (no throw).
+     */
+    private int tryReserveParticles(int requested) {
+        if (requested <= 0 || liveParticleCount >= maxParticles) {
+            return 0;
         }
-        liveParticleCount++;
-        return true;
+        int available = maxParticles - liveParticleCount;
+        int reserved = requested < available ? requested : available;
+        liveParticleCount += reserved;
+        return reserved;
     }
 
-    private void releaseParticle() {
-        if (liveParticleCount > 0) {
-            liveParticleCount--;
+    private void releaseParticles(int count) {
+        if (count <= 0) {
+            return;
+        }
+        liveParticleCount -= count;
+        if (liveParticleCount < 0) {
+            liveParticleCount = 0;
         }
     }
 
@@ -442,7 +514,7 @@ final class GdxParticles implements Particles {
         private final int maxParticles;
         private final PooledEffect effect;
         private final ParticleEffectPool pool;
-        private int particleCount;
+        private int reservedParticles;
         private boolean emitting;
         private boolean disposed;
 
@@ -462,14 +534,19 @@ final class GdxParticles implements Particles {
 
         @Override
         public void emit() {
-            if (disposed) {
+            if (disposed || emitting) {
                 return;
             }
-            if (particleCount >= maxParticles || !tryReserveParticle()) {
+            int reserved = tryReserveParticles(maxParticles);
+            if (reserved <= 0) {
                 return;
             }
-            particleCount++;
+            reservedParticles = reserved;
             emitting = true;
+            Array<ParticleEmitter> emitters = effect.getEmitters();
+            for (int i = 0; i < emitters.size; i++) {
+                emitters.get(i).setMaxParticleCount(Math.max(1, reserved));
+            }
             effect.start();
         }
 
@@ -479,6 +556,8 @@ final class GdxParticles implements Particles {
                 return;
             }
             emitting = false;
+            releaseParticles(reservedParticles);
+            reservedParticles = 0;
             effect.allowCompletion();
         }
 
@@ -489,10 +568,8 @@ final class GdxParticles implements Particles {
             }
             disposed = true;
             emitting = false;
-            while (particleCount > 0) {
-                particleCount--;
-                releaseParticle();
-            }
+            releaseParticles(reservedParticles);
+            reservedParticles = 0;
             live.remove(this);
             pool.free(effect);
         }
@@ -539,23 +616,20 @@ final class GdxParticles implements Particles {
         private final ParticlePass pass;
         private final int maxParticles;
         private final com.badlogic.gdx.graphics.g3d.particles.ParticleEffect effect;
-        private final Texture texture;
         private final RegularEmitter regularEmitter;
         private float x;
         private float y;
         private float z;
-        private int particleCount;
+        private int reservedParticles;
         private boolean emitting;
         private boolean disposed;
 
         GdxEmitter3D(
                 Emitter3DConfig config,
-                com.badlogic.gdx.graphics.g3d.particles.ParticleEffect effect,
-                Texture texture) {
+                com.badlogic.gdx.graphics.g3d.particles.ParticleEffect effect) {
             this.pass = config.pass();
             this.maxParticles = config.maxParticles();
             this.effect = effect;
-            this.texture = texture;
             ParticleController controller = effect.getControllers().first();
             this.regularEmitter = (RegularEmitter) controller.emitter;
         }
@@ -572,14 +646,16 @@ final class GdxParticles implements Particles {
 
         @Override
         public void emit() {
-            if (disposed) {
+            if (disposed || emitting) {
                 return;
             }
-            if (particleCount >= maxParticles || !tryReserveParticle()) {
+            int reserved = tryReserveParticles(maxParticles);
+            if (reserved <= 0) {
                 return;
             }
-            particleCount++;
+            reservedParticles = reserved;
             emitting = true;
+            regularEmitter.setMaxParticleCount(Math.max(1, reserved));
             regularEmitter.setEmissionMode(RegularEmitter.EmissionMode.Enabled);
             effect.start();
             effect.setTransform(tmpTransform.idt().translate(x, y, z));
@@ -591,6 +667,8 @@ final class GdxParticles implements Particles {
                 return;
             }
             emitting = false;
+            releaseParticles(reservedParticles);
+            reservedParticles = 0;
             regularEmitter.setEmissionMode(RegularEmitter.EmissionMode.EnabledUntilCycleEnd);
         }
 
@@ -601,10 +679,8 @@ final class GdxParticles implements Particles {
             }
             disposed = true;
             emitting = false;
-            while (particleCount > 0) {
-                particleCount--;
-                releaseParticle();
-            }
+            releaseParticles(reservedParticles);
+            reservedParticles = 0;
             live.remove(this);
             if (particleSystem != null) {
                 particleSystem.remove(effect);
@@ -625,7 +701,7 @@ final class GdxParticles implements Particles {
         @Override
         public void draw3d() {
             if (!disposed) {
-                billboardBatch.setTexture(texture);
+                // Texture was bound once on this effect's per-texture batch at create.
                 effect.draw();
             }
         }

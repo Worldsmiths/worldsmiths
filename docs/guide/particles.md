@@ -63,6 +63,9 @@ No per-frame sprite or `ModelInstance` spam — the engine advances and draws in
 | Global live emitters | `Particles.DEFAULT_MAX_EMITTERS` (64) | Create fails closed (`EngineException`) |
 | Per-emitter max | config (`Emitter2DConfig` / `Emitter3DConfig`, default 256) | Emit best-effort |
 
+The global particle cap is a **worst-case reservation**, not a count of `emit()` calls. Each
+successful `emit()` reserves that emitter’s `maxParticles` (or whatever remains in the global
+pool) and clamps the underlying effect to that reservation; `stop()` / `dispose()` release it.
 Raise with `particles.setMaxParticles(...)` / `setMaxEmitters(...)` and per-emitter
 `maxParticles(...)` when you need more budget. Soft sample-scale defaults protect mobile/web.
 

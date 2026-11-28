@@ -204,6 +204,15 @@ public final class GdxEngineServices {
      * EngineServices#assets()}, and dispose/pump helpers are valid.
      */
     static EngineServices bagForAssetsTest(GdxTextures textures, GdxPumpableAssets assets) {
+        return bagForAssetsTest(textures, assets, null);
+    }
+
+    /**
+     * Headless bag like {@link #bagForAssetsTest(GdxTextures, GdxPumpableAssets)} with an optional
+     * {@link Particles} seat (for dispose-order tests).
+     */
+    static EngineServices bagForAssetsTest(
+            GdxTextures textures, GdxPumpableAssets assets, Particles particles) {
         return new Bag(
                 null,
                 null,
@@ -221,26 +230,27 @@ public final class GdxEngineServices {
                 null,
                 null,
                 null,
-                null,
+                particles,
                 new EngineServices.Extensions());
     }
 
     /**
-     * Disposes in-flight async loads then the engine-owned texture cache when {@code services} was
-     * assembled by a GDX factory. No-op for Fake / injected bags. Call from backend listener
-     * teardown after the scene renderer shuts down.
+     * Disposes in-flight async loads, particle/pipeline adapters, then the engine-owned texture
+     * cache when {@code services} was assembled by a GDX factory. Adapters release shared texture
+     * refs before the cache disposes GPU objects. No-op for Fake / injected bags. Call from
+     * backend listener teardown after the scene renderer shuts down.
      */
     public static void disposeTextures(EngineServices services) {
         if (services instanceof Bag) {
             Bag bag = (Bag) services;
             bag.gdxAssets.dispose();
-            bag.gdxTextures.dispose();
             if (bag.pipeline instanceof GdxPipeline) {
                 ((GdxPipeline) bag.pipeline).dispose();
             }
             if (bag.particles instanceof GdxParticles) {
                 ((GdxParticles) bag.particles).dispose();
             }
+            bag.gdxTextures.dispose();
         }
     }
 

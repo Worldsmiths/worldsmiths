@@ -142,17 +142,27 @@ public final class FakeParticles implements Particles {
         commands.clear();
     }
 
-    private boolean tryReserveParticle() {
-        if (liveParticleCount >= maxParticles) {
-            return false;
+    /**
+     * Reserves up to {@code requested} from the global worst-case live-particle budget. Returns the
+     * amount reserved (0 when the budget is exhausted). Emit stays best-effort.
+     */
+    private int tryReserveParticles(int requested) {
+        if (requested <= 0 || liveParticleCount >= maxParticles) {
+            return 0;
         }
-        liveParticleCount++;
-        return true;
+        int available = maxParticles - liveParticleCount;
+        int reserved = requested < available ? requested : available;
+        liveParticleCount += reserved;
+        return reserved;
     }
 
-    private void releaseParticle() {
-        if (liveParticleCount > 0) {
-            liveParticleCount--;
+    private void releaseParticles(int count) {
+        if (count <= 0) {
+            return;
+        }
+        liveParticleCount -= count;
+        if (liveParticleCount < 0) {
+            liveParticleCount = 0;
         }
     }
 
@@ -170,7 +180,7 @@ public final class FakeParticles implements Particles {
         private final String texturePath;
         private final ParticlePass pass;
         private final int maxParticles;
-        private int particleCount;
+        private int reservedParticles;
         private boolean emitting;
         private boolean disposed;
 
@@ -187,13 +197,14 @@ public final class FakeParticles implements Particles {
 
         @Override
         public void emit() {
-            if (disposed) {
+            if (disposed || emitting) {
                 return;
             }
-            if (particleCount >= maxParticles || !tryReserveParticle()) {
+            int reserved = tryReserveParticles(maxParticles);
+            if (reserved <= 0) {
                 return;
             }
-            particleCount++;
+            reservedParticles = reserved;
             emitting = true;
             commands.add(Command.emit(texturePath, pass));
         }
@@ -204,6 +215,8 @@ public final class FakeParticles implements Particles {
                 return;
             }
             emitting = false;
+            releaseParticles(reservedParticles);
+            reservedParticles = 0;
             commands.add(Command.die(texturePath));
         }
 
@@ -217,10 +230,8 @@ public final class FakeParticles implements Particles {
                 emitting = false;
                 commands.add(Command.die(texturePath));
             }
-            while (particleCount > 0) {
-                particleCount--;
-                releaseParticle();
-            }
+            releaseParticles(reservedParticles);
+            reservedParticles = 0;
             live.remove(this);
             commands.add(Command.dispose(texturePath));
         }
@@ -250,7 +261,7 @@ public final class FakeParticles implements Particles {
         private final String texturePath;
         private final ParticlePass pass;
         private final int maxParticles;
-        private int particleCount;
+        private int reservedParticles;
         private boolean emitting;
         private boolean disposed;
 
@@ -265,13 +276,14 @@ public final class FakeParticles implements Particles {
 
         @Override
         public void emit() {
-            if (disposed) {
+            if (disposed || emitting) {
                 return;
             }
-            if (particleCount >= maxParticles || !tryReserveParticle()) {
+            int reserved = tryReserveParticles(maxParticles);
+            if (reserved <= 0) {
                 return;
             }
-            particleCount++;
+            reservedParticles = reserved;
             emitting = true;
             commands.add(Command.emit(texturePath, pass));
         }
@@ -282,6 +294,8 @@ public final class FakeParticles implements Particles {
                 return;
             }
             emitting = false;
+            releaseParticles(reservedParticles);
+            reservedParticles = 0;
             commands.add(Command.die(texturePath));
         }
 
@@ -295,10 +309,8 @@ public final class FakeParticles implements Particles {
                 emitting = false;
                 commands.add(Command.die(texturePath));
             }
-            while (particleCount > 0) {
-                particleCount--;
-                releaseParticle();
-            }
+            releaseParticles(reservedParticles);
+            reservedParticles = 0;
             live.remove(this);
             commands.add(Command.dispose(texturePath));
         }

@@ -10,8 +10,10 @@ import io.github.worldsmiths.core.d3.Camera;
 public interface Particles {
 
     /**
-     * Soft global live-particle budget across emitters. Default is {@link #DEFAULT_MAX_PARTICLES}.
-     * Emit past the budget does not throw.
+     * Soft global worst-case live-particle budget across emitters. Default is {@link
+     * #DEFAULT_MAX_PARTICLES}. A successful {@code emit()} reserves the emitter's {@code
+     * maxParticles} (or the remaining budget); release on stop/dispose. Emit past the budget does
+     * not throw.
      */
     int DEFAULT_MAX_PARTICLES = 1024;
 
