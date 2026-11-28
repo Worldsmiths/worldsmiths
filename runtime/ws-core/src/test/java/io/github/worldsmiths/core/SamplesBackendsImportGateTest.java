@@ -22,9 +22,11 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Sample game import gate: every nested {@code samples/*}/game tree must not import platform
- * backends, {@code *}ApplicationConfiguration types, or any {@code com.badlogic.gdx} (full D9b ban:
- * snake + rollball + minimal + relay + postfx + particles).
+ * Sample game import gate: every nested sample game main-sources tree
+ * (samples/&lt;name&gt;/game/src/main/java) must not import platform backends,
+ * ApplicationConfiguration types, or any com.badlogic.gdx (full D9b ban: snake + rollball +
+ * minimal + relay + postfx + particles). Test sources under game/src/test are out of scope so
+ * desktop regression harnesses may use Lwjgl3.
  *
  * <p>Runs under root {@code ./gradlew build} via {@code :runtime:ws-core:test} (no display).
  */
@@ -104,7 +106,7 @@ class SamplesBackendsImportGateTest {
         assertFalse(gameTrees.isEmpty(), "no samples/*/game trees under " + samplesRoot);
 
         List<String> sampleNames = gameTrees.stream()
-                .map(p -> p.getParent().getFileName().toString())
+                .map(p -> sampleNameForMainSources(samplesRoot, p))
                 .sorted()
                 .collect(Collectors.toList());
         assertTrue(
@@ -129,15 +131,14 @@ class SamplesBackendsImportGateTest {
         List<String> backendHits = new ArrayList<String>();
         List<String> coreHits = new ArrayList<String>();
         for (Path gameSources : gameTrees) {
-            Path sampleRoot = gameSources.getParent();
-            String sampleName = sampleRoot.getFileName().toString();
+            String sampleName = sampleNameForMainSources(samplesRoot, gameSources);
             List<Path> javaFiles = new ArrayList<Path>();
             try (Stream<Path> walk = Files.walk(gameSources)) {
                 walk.filter(p -> p.toString().endsWith(".java")).forEach(javaFiles::add);
             }
             assertFalse(
                     javaFiles.isEmpty(),
-                    sampleRoot.getFileName() + "/game has no .java sources under " + gameSources);
+                    sampleName + "/game has no .java sources under " + gameSources);
 
             for (Path file : javaFiles) {
                 String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
@@ -200,13 +201,21 @@ class SamplesBackendsImportGateTest {
                 if (!Files.isDirectory(sampleDir)) {
                     continue;
                 }
-                Path gameSources = sampleDir.resolve("game");
-                if (Files.isDirectory(gameSources)) {
-                    gameTrees.add(gameSources);
+                // Main sources only — desktop regression tests under game/src/test may use
+                // Lwjgl3Application / ApplicationConfiguration without failing the author gate.
+                Path gameMain = sampleDir.resolve("game").resolve("src").resolve("main").resolve("java");
+                if (Files.isDirectory(gameMain)) {
+                    gameTrees.add(gameMain);
                 }
             }
         }
         return gameTrees;
+    }
+
+    /** {@code samples/<name>/game/src/main/java} → {@code <name>}. */
+    private static String sampleNameForMainSources(Path samplesRoot, Path gameMainSources) {
+        Path relative = samplesRoot.relativize(gameMainSources);
+        return relative.getName(0).toString();
     }
 
     private static Path repoRoot() {
