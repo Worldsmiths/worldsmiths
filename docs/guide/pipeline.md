@@ -25,7 +25,10 @@ including HUD, UiKit, and debug labels if you put them there. Sharp / untinted U
 **must** use `renderOverlay()` (after the post slot). Drawing UI only in `render()` is
 the common footgun; migrate HUD there when enabling tint. See [`samples/postfx`](../../samples/postfx/).
 
-Stretch / letterbox / fixed render resolution is out of this facade (**05j**).
+Stretch / letterbox / fixed render resolution / present rect live on
+[`viewport()`](viewport.md) (**05d**). Pipeline `onResize` takes **render-target** size under that
+policy; present blit uses `viewport().presentRect()` when non-1:1 or fixed-res is active (including
+with stock tint off). Overlay stays at full display after present.
 
 ## Stock tint
 
@@ -50,9 +53,10 @@ Multiple hooks at the same stage **append** in registration order.
 
 ## Resize
 
-Backends call `pipeline().onResize(width, height)` when the back-buffer size changes.
-The GDX adapter recreates opaque offscreen targets; Fake records `RESIZE_RECREATE`
-without a GPU.
+Backends fan out window resize through the shared helper (see [Viewport](viewport.md)): viewport
+policy first, then `pipeline().onResize(renderWidth, renderHeight)` with the **policy render
+size** (window size under raw 1:1; fixed `setRenderResolution` when configured). The GDX adapter
+recreates opaque offscreen targets; Fake records `RESIZE_RECREATE` without a GPU.
 
 ## Tests
 

@@ -1,10 +1,13 @@
-# Human acceptance checklist (draft) — Viewport resize + scale modes (05d)
+# Human acceptance checklist — Viewport resize + scale modes (05d)
 
-**Status:** Draft for T3 evidence. T5 finalizes wording and signs off.  
 **Platforms:** Desktop required; web if easy.  
-**Ticket:** `05d-viewport-resize-scale`
+**Ticket:** `05d-viewport-resize-scale`  
+**Guide:** [`viewport.md`](viewport.md)
 
-Use a desktop sample or scratch game that configures `services.viewport()` and updates the camera on `WorldsmithsGame.resize`. Stock tint may be on or off — non-1:1 present must still work with tint off.
+Use a desktop sample or scratch game that configures `services.viewport()` and updates the camera
+(and UiKit if used) on `WorldsmithsGame.resize`. Stock tint may be on or off — non-1:1 present must
+still work with tint off. No dedicated demo sample is required; any game that can switch policy at
+create-time (or via a debug key) is enough.
 
 ## Setup
 
@@ -31,8 +34,7 @@ For each mode below: configure the mode, resize the window to a **non-matching a
 ## Click / pick on letterboxed content (FIT)
 
 - [ ] With FIT letterboxing visible, click near the **centre of the content** — hit / pick matches the content under the cursor.
-- [ ] Click in a **letterbox gutter** (bar outside the present rect) — documented miss / no world hit.
-- [ ] (Deferred polish OK for T4 if pick wiring is unfinished; still note visual present rect here.)
+- [ ] Click in a **letterbox gutter** (bar outside the present rect) — miss / no world hit (`windowToContent` → false; GDX `getPickRay` → `EngineException`).
 
 ## Tint off
 
@@ -42,7 +44,7 @@ For each mode below: configure the mode, resize the window to a **non-matching a
 
 - [ ] If easy: repeat FIT + fixed-res smoke in the web backend; note any HDPI / canvas quirks.
 
-## Sign-off (T5)
+## Sign-off
 
 | Role | Name | Date | Notes |
 | --- | --- | --- | --- |

@@ -1,18 +1,127 @@
-# Viewport (stub)
+# Viewport
 
-Bag seat: `services.viewport()` — scale modes, fixed logical/render resolution, present rect, and window↔content remap. Full guide page lands in ticket **05d** docs pass (T5).
+Bag-owned scale-mode / present-rect facade via `EngineServices.viewport()`. Package:
+`io.github.worldsmiths.core.viewport`. Authors configure mode and optional fixed resolutions;
+backends fan out window resize through the shared helper into viewport → graphics → pipeline
+render targets → `WorldsmithsGame.resize`. Game sources never import LibGDX `Viewport`,
+`Scaling`, or `FrameBuffer`.
 
-## Resize (author-owned cameras / UI)
+Default policy is **raw 1:1** (no scale mode): present fills the window; render size follows the
+display-matched window. Scale modes and fixed resolutions are opt-in.
 
-On `WorldsmithsGame.resize(w, h)`, update cameras and UiKit yourself — the engine does **not** auto-track:
+Human acceptance checklist: [`viewport-human-at-checklist.md`](viewport-human-at-checklist.md).
+
+## Configure
+
+```java
+Viewport vp = services.viewport();
+
+vp.setScaleMode(ScaleMode.FIT);           // or STRETCH / FILL / EXTEND
+vp.setLogicalResolution(1280, 720);       // design / world aspect source (optional)
+vp.setRenderResolution(960, 540);         // fixed world/post FBO size (optional)
+
+// Clear fixed sizes when returning to display-matched sizing:
+vp.clearLogicalResolution();
+vp.clearRenderResolution();
+```
+
+| Call | Effect |
+| --- | --- |
+| `setScaleMode(mode)` | Selects STRETCH / FIT / FILL / EXTEND. `null` throws `IllegalArgumentException` (prior policy unchanged). |
+| `scaleMode()` | Current mode, or `null` while still on raw 1:1 default. |
+| `setLogicalResolution(w, h)` | Fixed logical / design size (aspect for FIT/FILL/STRETCH; base for EXTEND). Non-positive → `EngineException`. |
+| `setRenderResolution(w, h)` | Fixed render-target size for world/post FBOs. Non-positive → `EngineException`. |
+| `hasFixedRenderResolution()` | `true` when a fixed render resolution is in effect. |
+| `clearLogicalResolution()` / `clearRenderResolution()` | Drop the corresponding fixed size. |
+
+Bad configure **fails closed**: the throwing call does not stick; a previously valid policy remains.
+
+## Scale modes
+
+| Mode | Present framing | Logical size |
+| --- | --- | --- |
+| *(default / unset)* | Full window (raw 1:1) | Matches window |
+| `STRETCH` | Full window; nonuniform scale | Fixed logical if set, else window |
+| `FIT` | Uniform scale; letterbox / pillarbox gutters | Fixed logical if set, else window |
+| `FILL` | Uniform cover; crops overflowing edges | Fixed logical if set, else window |
+| `EXTEND` | Uniform scale filling window | **Grows** to match window aspect (more world visible; no crop) |
+
+After each applied resize, read:
+
+- `logicalWidth()` / `logicalHeight()` — world / design size (grown under EXTEND)
+- `renderWidth()` / `renderHeight()` — world/post FBO size (fixed render res when set)
+- `presentRect()` — destination rect in **logical window** coordinates (x, y, width, height)
+
+## Resize fan-out
+
+Backends call a shared helper on positive window size changes (non-positive width/height is
+ignored — no fan-out, prior sizes unchanged):
+
+1. `viewport().onWindowResize(logicalW, logicalH)` — recompute policy sizes + present rect
+2. Fake graphics `setSize` when testing under `FakeEngineServices`
+3. `pipeline().onResize(renderW, renderH)` — **render-target** dims (not raw window when fixed-res / policy differs)
+4. `WorldsmithsGame.resize(logicalW, logicalH)` — author hook
+
+Cameras and UiKit are **author-owned** — the engine does not auto-track:
 
 ```java
 @Override
 public void resize(int w, int h) {
-  camera.setViewportSize(w, h);
+  // Prefer logical size from the callback (or viewport().logicalWidth/Height under EXTEND).
+  int lw = services.viewport().logicalWidth();
+  int lh = services.viewport().logicalHeight();
+  camera.setViewportSize(lw, lh);
   camera.update();
   services.uiKit().setViewport(w, h, Insets.ZERO, 1f);
 }
 ```
 
-For world hits under FIT letterboxing, prefer `viewport().windowToContent(mx, my, out)` first (gutter → miss). GDX `Camera.getPickRay` uses the same present/content rect; gutter throws `EngineException`.
+## Present vs overlay
+
+When scale mode or fixed render resolution makes present non-1:1, the pipeline still captures the
+world into policy-sized targets and **presents into `presentRect()`** — including with stock tint
+**off**. Overlay (`renderOverlay` / UiKit / overlay-tagged particles) draws at **full display**
+resolution after present, so HUD stays sharp while the world may be letterboxed or upscaled.
+
+See [Pipeline](pipeline.md).
+
+## Window ↔ content remap + pick
+
+Same present rect drives blit and input:
+
+```java
+float[] out = new float[2];
+if (services.viewport().windowToContent(mx, my, out)) {
+  // out[0], out[1] in content / logical space
+} else {
+  // Letterbox gutter (or FILL crop miss) — no world hit
+}
+
+// Inverse (e.g. debug overlays):
+if (services.viewport().contentToWindow(cx, cy, out)) {
+  // out[0], out[1] in window space
+}
+```
+
+Under `FILL`, remap uses cover-scale crop so picks match the visible region.
+
+GDX `Camera.getPickRay` uses the same bag viewport remap; a pointer in the letterbox gutter throws
+`EngineException` (miss). Prefer `windowToContent` when you want a boolean miss instead of an
+exception. See [D3](d3.md).
+
+## Tests
+
+`FakeEngineServices.viewport()` returns a recording `FakeViewport`. Assert configure kinds, window
+resize, and computed logical / render / present rect after a listener resize. Pipeline
+`RESIZE_RECREATE` dims are the **render** size under the active policy. See
+`FakeViewportTest`, `GdxViewportResizeTest`, and the ×4 `*GameListenerTest` resize cases.
+
+## Out of this slice
+
+| Topic | Notes |
+| --- | --- |
+| Camera / UiKit auto-track on resize | Author-owned (`setViewportSize` / `setViewport`) |
+| `keep_width` / `keep_height` / integer scale | Not shipped |
+| Portable back-buffer getters on Graphics | Not shipped |
+| Editor FBO / second post stack | Tickets **13** / later |
+| Shared host shell | Ticket **05e** |
