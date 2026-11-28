@@ -1,10 +1,17 @@
 package io.github.worldsmiths.core.pipeline;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.WorldsmithsGame;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
 class FakePipelineTest {
@@ -19,5 +26,49 @@ class FakePipelineTest {
         assertNotNull(first);
         assertSame(first, second);
         assertTrue(first instanceof FakePipeline);
+    }
+
+    @Test
+    void runFrameWithTintAndHookRecordsWorldThenPostThenOverlayByIndex() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePipeline pipeline = services.pipeline();
+        RecordingGame game = new RecordingGame();
+        AtomicBoolean hookRan = new AtomicBoolean(false);
+
+        pipeline.setStockTint(0.2f, 0.4f, 1.0f, 0.35f);
+        pipeline.addHook(
+                PipelineStage.AFTER_POST,
+                ctx -> {
+                    hookRan.set(true);
+                    assertEquals(1f / 60f, ctx.delta(), 1e-5f);
+                });
+
+        pipeline.runFrame(game, 1f / 60f);
+
+        List<FakePipeline.Command> commands = pipeline.commands();
+        assertEquals(FakePipeline.Command.Kind.SET_STOCK_TINT, commands.get(0).kind);
+        assertEquals(FakePipeline.Command.Kind.PASS_WORLD, commands.get(1).kind);
+        assertEquals(FakePipeline.Command.Kind.POST_TINT, commands.get(2).kind);
+        assertEquals(FakePipeline.Command.Kind.PASS_OVERLAY, commands.get(3).kind);
+        assertEquals(4, commands.size());
+        assertEquals(Arrays.asList("update", "render"), game.calls);
+        assertTrue(hookRan.get());
+    }
+
+    private static final class RecordingGame implements WorldsmithsGame {
+        final List<String> calls = new ArrayList<String>();
+
+        @Override
+        public void create(EngineServices services) {}
+
+        @Override
+        public void update(float delta) {
+            calls.add("update");
+        }
+
+        @Override
+        public void render() {
+            calls.add("render");
+        }
     }
 }
