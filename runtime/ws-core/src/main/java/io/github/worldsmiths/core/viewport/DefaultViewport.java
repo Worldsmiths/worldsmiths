@@ -70,6 +70,11 @@ public final class DefaultViewport implements Viewport {
     }
 
     @Override
+    public boolean hasFixedRenderResolution() {
+        return fixedRenderWidth > 0 && fixedRenderHeight > 0;
+    }
+
+    @Override
     public void onWindowResize(int width, int height) {
         if (width <= 0 || height <= 0) {
             return;

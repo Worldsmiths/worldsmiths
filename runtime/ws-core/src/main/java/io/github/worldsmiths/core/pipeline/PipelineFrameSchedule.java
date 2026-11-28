@@ -15,12 +15,14 @@ public final class PipelineFrameSchedule {
      * Drives one frame. {@code onAfterUpdate} ticks live particles; {@code onDrawWorld} /
      * {@code onDrawOverlay} draw pass-tagged particles; {@code onPassWorld} / {@code onPost} /
      * {@code onPassOverlay} are optional recording or GPU hooks around the fixed author callbacks.
+     * {@code postEnabled} is true when stock tint or non-1:1 / fixed-res present requires the post /
+     * present step (world capture + blit).
      */
     public static void run(
             WorldsmithsGame game,
             float delta,
             Runnable worldPassExtra,
-            boolean stockTintEnabled,
+            boolean postEnabled,
             Runnable onAfterUpdate,
             Runnable onPassWorld,
             Runnable onDrawWorld,
@@ -45,7 +47,7 @@ public final class PipelineFrameSchedule {
         if (onDrawWorld != null) {
             onDrawWorld.run();
         }
-        if (stockTintEnabled && onPost != null) {
+        if (postEnabled && onPost != null) {
             onPost.run();
         }
         if (onPassOverlay != null) {

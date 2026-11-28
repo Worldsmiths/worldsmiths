@@ -33,6 +33,9 @@ public interface Viewport {
     /** Clears a previously set render resolution. */
     void clearRenderResolution();
 
+    /** True when a fixed render resolution from {@link #setRenderResolution} is in effect. */
+    boolean hasFixedRenderResolution();
+
     /**
      * Applies the active policy to a new logical window size. Non-positive width or height is
      * ignored (prior sizes unchanged).

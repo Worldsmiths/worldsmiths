@@ -15,17 +15,22 @@ import io.github.worldsmiths.core.pipeline.Pipeline;
 import io.github.worldsmiths.core.pipeline.PipelineFrameSchedule;
 import io.github.worldsmiths.core.pipeline.PipelineHook;
 import io.github.worldsmiths.core.pipeline.PipelineStage;
+import io.github.worldsmiths.core.viewport.PresentRect;
+import io.github.worldsmiths.core.viewport.Viewport;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * GDX-backed {@link Pipeline}: opaque {@link FrameBuffer} world capture, GLES2-safe stock tint
  * {@link ShaderProgram}, ping-pong-capable internals. Authors configure tint via the facade only —
- * no RT handles escape this package.
+ * no RT handles escape this package. When a {@link Viewport} policy requires non-1:1 present or a
+ * fixed render resolution, world capture + dest-rect present run even with stock tint off.
  */
 final class GdxPipeline implements Pipeline {
     private final Gpu gpu;
     private final Particles particles;
+    private final Viewport viewport;
+    private final HdpiScale hdpiScale;
     private final List<PipelineHook> afterPostHooks = new ArrayList<PipelineHook>();
     private boolean stockTintEnabled;
     private float tintR;
@@ -36,24 +41,42 @@ final class GdxPipeline implements Pipeline {
     private int targetHeight;
 
     GdxPipeline() {
-        this(new LibGdxGpu(), null);
+        this(new LibGdxGpu(), null, null, LibGdxHdpiScale.INSTANCE);
     }
 
     GdxPipeline(Particles particles) {
-        this(new LibGdxGpu(), particles);
+        this(new LibGdxGpu(), particles, null, LibGdxHdpiScale.INSTANCE);
+    }
+
+    GdxPipeline(Particles particles, Viewport viewport) {
+        this(new LibGdxGpu(), particles, viewport, LibGdxHdpiScale.INSTANCE);
     }
 
     /** Package-visible for headless tests that inject a recording / force-fail {@link Gpu}. */
     GdxPipeline(Gpu gpu) {
-        this(gpu, null);
+        this(gpu, null, null, IdentityHdpiScale.INSTANCE);
     }
 
     GdxPipeline(Gpu gpu, Particles particles) {
+        this(gpu, particles, null, IdentityHdpiScale.INSTANCE);
+    }
+
+    GdxPipeline(Gpu gpu, Particles particles, Viewport viewport) {
+        this(gpu, particles, viewport, IdentityHdpiScale.INSTANCE);
+    }
+
+    /** Package-visible for HDPI conversion unit tests. */
+    GdxPipeline(Gpu gpu, Particles particles, Viewport viewport, HdpiScale hdpiScale) {
         if (gpu == null) {
             throw new IllegalArgumentException("gpu must be non-null");
         }
+        if (hdpiScale == null) {
+            throw new IllegalArgumentException("hdpiScale must be non-null");
+        }
         this.gpu = gpu;
         this.particles = particles;
+        this.viewport = viewport;
+        this.hdpiScale = hdpiScale;
     }
 
     @Override
@@ -85,16 +108,22 @@ final class GdxPipeline implements Pipeline {
 
     @Override
     public void runFrame(WorldsmithsGame game, float delta, Runnable worldPassExtra) {
+        final boolean rt = needsRtPath();
         final boolean tint = stockTintEnabled;
-        if (tint) {
-            ensureTargetsFromBackbufferIfNeeded();
+        if (rt) {
+            ensureTargetsIfNeeded();
         }
         final Particles drawTarget = particles;
+        final PresentRect dest = presentDest();
+        final float presentR = tint ? tintR : 0f;
+        final float presentG = tint ? tintG : 0f;
+        final float presentB = tint ? tintB : 0f;
+        final float presentA = tint ? tintA : 0f;
         PipelineFrameSchedule.run(
                 game,
                 delta,
                 worldPassExtra,
-                tint,
+                rt,
                 drawTarget == null
                         ? null
                         : new Runnable() {
@@ -103,7 +132,7 @@ final class GdxPipeline implements Pipeline {
                                 drawTarget.tickAll(delta);
                             }
                         },
-                tint
+                rt
                         ? new Runnable() {
                             @Override
                             public void run() {
@@ -119,12 +148,20 @@ final class GdxPipeline implements Pipeline {
                                 drawTarget.drawWorld();
                             }
                         },
-                tint
+                rt
                         ? new Runnable() {
                             @Override
                             public void run() {
                                 gpu.endWorldCapture();
-                                gpu.blitTinted(tintR, tintG, tintB, tintA);
+                                gpu.present(
+                                        dest.x,
+                                        dest.y,
+                                        dest.width,
+                                        dest.height,
+                                        presentR,
+                                        presentG,
+                                        presentB,
+                                        presentA);
                             }
                         }
                         : null,
@@ -142,14 +179,15 @@ final class GdxPipeline implements Pipeline {
 
     /**
      * Stores the policy <em>render</em> target size (from the shared resize helper / viewport), then
-     * ensures opaque FBO size when stock tint is enabled.
+     * ensures opaque FBO size when the RT present path is active. Display-matched logical dims are
+     * converted to back-buffer pixels; fixed render resolution is used as-is.
      */
     @Override
     public void onResize(int width, int height) {
         targetWidth = width;
         targetHeight = height;
-        if (stockTintEnabled && width > 0 && height > 0) {
-            gpu.ensureSize(width, height);
+        if (needsRtPath() && width > 0 && height > 0) {
+            gpu.ensureSize(fboWidth(width), fboHeight(height));
         }
     }
 
@@ -162,20 +200,65 @@ final class GdxPipeline implements Pipeline {
         gpu.dispose();
     }
 
-    private void ensureTargetsFromBackbufferIfNeeded() {
+    private boolean needsRtPath() {
+        if (stockTintEnabled) {
+            return true;
+        }
+        if (viewport == null) {
+            return false;
+        }
+        if (viewport.scaleMode() != null) {
+            return true;
+        }
+        return viewport.hasFixedRenderResolution();
+    }
+
+    private PresentRect presentDest() {
+        if (viewport != null) {
+            PresentRect rect = viewport.presentRect();
+            if (rect != null && rect.width > 0 && rect.height > 0) {
+                return rect;
+            }
+        }
+        int w = targetWidth > 0 ? targetWidth : 0;
+        int h = targetHeight > 0 ? targetHeight : 0;
+        return new PresentRect(0, 0, w, h);
+    }
+
+    private void ensureTargetsIfNeeded() {
         int width = targetWidth;
         int height = targetHeight;
+        boolean alreadyBackBuffer = false;
         if (width <= 0 || height <= 0) {
             if (Gdx.graphics != null) {
                 width = Gdx.graphics.getBackBufferWidth();
                 height = Gdx.graphics.getBackBufferHeight();
+                alreadyBackBuffer = true;
             }
         }
         if (width > 0 && height > 0) {
             targetWidth = width;
             targetHeight = height;
-            gpu.ensureSize(width, height);
+            if (alreadyBackBuffer) {
+                gpu.ensureSize(width, height);
+            } else {
+                gpu.ensureSize(fboWidth(width), fboHeight(height));
+            }
         }
+    }
+
+    private int fboWidth(int policyRenderWidth) {
+        if (viewport != null && viewport.hasFixedRenderResolution()) {
+            return policyRenderWidth;
+        }
+        return hdpiScale.toBackBufferX(policyRenderWidth);
+    }
+
+    private int fboHeight(int policyRenderHeight) {
+        if (viewport != null && viewport.hasFixedRenderResolution()) {
+            return policyRenderHeight;
+        }
+        return hdpiScale.toBackBufferY(policyRenderHeight);
     }
 
     /**
@@ -191,13 +274,67 @@ final class GdxPipeline implements Pipeline {
 
         void endWorldCapture();
 
-        void blitTinted(float r, float g, float b, float a);
+        /**
+         * Blits the world RT into {@code dest*} on the display (logical / policy present coordinates
+         * for recordings; {@link LibGdxGpu} converts to back-buffer pixels). Tint mix uses {@code
+         * a}; {@code a == 0} is an identity present.
+         */
+        void present(int destX, int destY, int destW, int destH, float r, float g, float b, float a);
 
         void dispose();
     }
 
+    /** Converts logical window coordinates to back-buffer pixels for FBO sizing / GL blit. */
+    interface HdpiScale {
+        int toBackBufferX(int logicalX);
+
+        int toBackBufferY(int logicalY);
+    }
+
+    static final class IdentityHdpiScale implements HdpiScale {
+        static final IdentityHdpiScale INSTANCE = new IdentityHdpiScale();
+
+        @Override
+        public int toBackBufferX(int logicalX) {
+            return logicalX;
+        }
+
+        @Override
+        public int toBackBufferY(int logicalY) {
+            return logicalY;
+        }
+    }
+
+    static final class LibGdxHdpiScale implements HdpiScale {
+        static final LibGdxHdpiScale INSTANCE = new LibGdxHdpiScale();
+
+        @Override
+        public int toBackBufferX(int logicalX) {
+            if (Gdx.graphics == null) {
+                return logicalX;
+            }
+            int logicalW = Gdx.graphics.getWidth();
+            if (logicalW <= 0) {
+                return logicalX;
+            }
+            return Math.round(logicalX * (Gdx.graphics.getBackBufferWidth() / (float) logicalW));
+        }
+
+        @Override
+        public int toBackBufferY(int logicalY) {
+            if (Gdx.graphics == null) {
+                return logicalY;
+            }
+            int logicalH = Gdx.graphics.getHeight();
+            if (logicalH <= 0) {
+                return logicalY;
+            }
+            return Math.round(logicalY * (Gdx.graphics.getBackBufferHeight() / (float) logicalH));
+        }
+    }
+
     /**
-     * Sequential {@link FrameBuffer} pair (ping-pong-capable) + GLES2-safe tint shader + fullscreen
+     * Sequential {@link FrameBuffer} pair (ping-pong-capable) + GLES2-safe tint shader + dest-rect
      * {@link SpriteBatch} blit to the backbuffer.
      */
     private static final class LibGdxGpu implements Gpu {
@@ -235,23 +372,7 @@ final class GdxPipeline implements Pipeline {
 
         @Override
         public void configureTint() {
-            if (tintShader != null && tintShader.isCompiled()) {
-                return;
-            }
-            ShaderProgram.pedantic = false;
-            ShaderProgram shader = new ShaderProgram(VERT, FRAG);
-            if (!shader.isCompiled()) {
-                String log = shader.getLog();
-                shader.dispose();
-                throw new EngineException("Stock tint shader compile failed: " + log);
-            }
-            if (tintShader != null) {
-                tintShader.dispose();
-            }
-            tintShader = shader;
-            if (batch == null) {
-                batch = new SpriteBatch();
-            }
+            ensureBatchAndTintShader();
         }
 
         @Override
@@ -288,26 +409,42 @@ final class GdxPipeline implements Pipeline {
         }
 
         @Override
-        public void blitTinted(float r, float g, float b, float a) {
-            if (worldTarget == null || tintShader == null || batch == null) {
-                throw new EngineException("Stock tint not configured");
+        public void present(int destX, int destY, int destW, int destH, float r, float g, float b, float a) {
+            if (worldTarget == null) {
+                throw new EngineException("World present targets missing");
             }
+            ensureBatch();
             Texture color = worldTarget.getColorBufferTexture();
             // FrameBuffer textures are upside-down relative to SpriteBatch; flip Y on draw.
             // pingTarget stays allocated so internals remain ping-pong-capable for chained effects.
             if (pingTarget == null) {
                 throw new EngineException("Stock tint ping target missing");
             }
-            batch.setProjectionMatrix(new Matrix4().setToOrtho2D(0f, 0f, width, height));
-            batch.setShader(tintShader);
+            int displayW =
+                    Gdx.graphics != null ? Gdx.graphics.getBackBufferWidth() : Math.max(destX + destW, width);
+            int displayH =
+                    Gdx.graphics != null ? Gdx.graphics.getBackBufferHeight() : Math.max(destY + destH, height);
+            int px = LibGdxHdpiScale.INSTANCE.toBackBufferX(destX);
+            int py = LibGdxHdpiScale.INSTANCE.toBackBufferY(destY);
+            int pw = LibGdxHdpiScale.INSTANCE.toBackBufferX(destW);
+            int ph = LibGdxHdpiScale.INSTANCE.toBackBufferY(destH);
+            // SpriteBatch Y is bottom-up; PresentRect is top-left origin.
+            float batchY = displayH - py - ph;
+            batch.setProjectionMatrix(new Matrix4().setToOrtho2D(0f, 0f, displayW, displayH));
+            boolean applyTint = a > 0f && tintShader != null;
+            if (applyTint) {
+                batch.setShader(tintShader);
+            }
             batch.begin();
-            tintShader.setUniformf("u_tint", r, g, b, a);
+            if (applyTint) {
+                tintShader.setUniformf("u_tint", r, g, b, a);
+            }
             batch.draw(
                     color,
-                    0f,
-                    0f,
-                    width,
-                    height,
+                    px,
+                    batchY,
+                    pw,
+                    ph,
                     0,
                     0,
                     color.getWidth(),
@@ -315,7 +452,9 @@ final class GdxPipeline implements Pipeline {
                     false,
                     true);
             batch.end();
-            batch.setShader(null);
+            if (applyTint) {
+                batch.setShader(null);
+            }
         }
 
         @Override
@@ -332,6 +471,30 @@ final class GdxPipeline implements Pipeline {
             if (batch != null) {
                 batch.dispose();
                 batch = null;
+            }
+        }
+
+        private void ensureBatchAndTintShader() {
+            ensureBatch();
+            if (tintShader != null && tintShader.isCompiled()) {
+                return;
+            }
+            ShaderProgram.pedantic = false;
+            ShaderProgram shader = new ShaderProgram(VERT, FRAG);
+            if (!shader.isCompiled()) {
+                String log = shader.getLog();
+                shader.dispose();
+                throw new EngineException("Stock tint shader compile failed: " + log);
+            }
+            if (tintShader != null) {
+                tintShader.dispose();
+            }
+            tintShader = shader;
+        }
+
+        private void ensureBatch() {
+            if (batch == null) {
+                batch = new SpriteBatch();
             }
         }
 

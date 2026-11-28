@@ -9,6 +9,9 @@ import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.pipeline.PipelineStage;
+import io.github.worldsmiths.core.viewport.FakeViewport;
+import io.github.worldsmiths.core.viewport.PresentRect;
+import io.github.worldsmiths.core.viewport.ScaleMode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -37,7 +40,7 @@ class GdxPipelineTest {
 
         assertEquals(Arrays.asList("update", "render", "renderOverlay"), game.calls);
         assertFalse(gpu.events.contains("beginWorld"));
-        assertFalse(gpu.events.contains("blitTinted"));
+        assertFalse(gpu.events.contains("present"));
     }
 
     @Test
@@ -54,7 +57,8 @@ class GdxPipelineTest {
         assertEquals(Arrays.asList(1280, 720), gpu.ensureSizes.get(0));
         assertTrue(gpu.events.indexOf("ensureSize") < gpu.events.indexOf("beginWorld"));
         assertTrue(gpu.events.indexOf("beginWorld") < gpu.events.indexOf("endWorld"));
-        assertTrue(gpu.events.indexOf("endWorld") < gpu.events.indexOf("blitTinted"));
+        assertTrue(gpu.events.indexOf("endWorld") < gpu.events.indexOf("present"));
+        assertEquals(Arrays.asList(0, 0, 1280, 720), gpu.presentDests.get(0));
         assertEquals(0.1f, gpu.lastTintR, 1e-5f);
         assertEquals(0.2f, gpu.lastTintG, 1e-5f);
         assertEquals(0.3f, gpu.lastTintB, 1e-5f);
@@ -110,7 +114,8 @@ class GdxPipelineTest {
         assertEquals(
                 Arrays.asList("update", "render", "worldExtra", "renderOverlay", "hook"), timeline);
         assertTrue(gpu.events.indexOf("beginWorld") < gpu.events.indexOf("endWorld"));
-        assertTrue(gpu.events.indexOf("endWorld") < gpu.events.indexOf("blitTinted"));
+        assertTrue(gpu.events.indexOf("endWorld") < gpu.events.indexOf("present"));
+        assertEquals(Arrays.asList(0, 0, 800, 600), gpu.presentDests.get(0));
         assertTrue(hookRan.get());
     }
 
@@ -125,8 +130,132 @@ class GdxPipelineTest {
 
         assertEquals(Arrays.asList("update", "render", "renderOverlay"), game.calls);
         assertFalse(gpu.events.contains("beginWorld"));
-        assertFalse(gpu.events.contains("blitTinted"));
+        assertFalse(gpu.events.contains("present"));
         assertFalse(gpu.events.contains("ensureSize"));
+    }
+
+    @Test
+    void fixedRenderResolutionEnsureSizeAndPresentDestWithTint() {
+        RecordingGpu gpu = new RecordingGpu();
+        FakeViewport viewport = new FakeViewport();
+        viewport.setRenderResolution(960, 540);
+        viewport.onWindowResize(1280, 720);
+        GdxPipeline pipeline = new GdxPipeline(gpu, null, viewport);
+        RecordingGame game = new RecordingGame();
+
+        pipeline.setStockTint(0.1f, 0.2f, 0.3f, 0.4f);
+        pipeline.onResize(viewport.renderWidth(), viewport.renderHeight());
+        pipeline.runFrame(game, 0.016f);
+
+        assertEquals(Arrays.asList(960, 540), gpu.ensureSizes.get(0));
+        assertTrue(gpu.events.indexOf("ensureSize") < gpu.events.indexOf("beginWorld"));
+        assertTrue(gpu.events.indexOf("endWorld") < gpu.events.indexOf("present"));
+        PresentRect expected = viewport.presentRect();
+        assertEquals(
+                Arrays.asList(expected.x, expected.y, expected.width, expected.height),
+                gpu.presentDests.get(0));
+        assertEquals(0.1f, gpu.lastTintR, 1e-5f);
+        assertEquals(0.4f, gpu.lastTintA, 1e-5f);
+    }
+
+    @Test
+    void tintOffWithFitStillEnsuresSizeAndPresentsDestRect() {
+        RecordingGpu gpu = new RecordingGpu();
+        FakeViewport viewport = new FakeViewport();
+        viewport.setScaleMode(ScaleMode.FIT);
+        viewport.setLogicalResolution(640, 480);
+        viewport.onWindowResize(1280, 720);
+        GdxPipeline pipeline = new GdxPipeline(gpu, null, viewport);
+        RecordingGame game = new RecordingGame();
+
+        assertFalse(pipeline.stockTintEnabled());
+        pipeline.onResize(viewport.renderWidth(), viewport.renderHeight());
+        pipeline.runFrame(game, 0.016f);
+
+        assertEquals(
+                Arrays.asList(viewport.renderWidth(), viewport.renderHeight()),
+                gpu.ensureSizes.get(0));
+        assertTrue(gpu.events.contains("beginWorld"));
+        assertTrue(gpu.events.indexOf("endWorld") < gpu.events.indexOf("present"));
+        PresentRect expected = viewport.presentRect();
+        assertEquals(
+                Arrays.asList(expected.x, expected.y, expected.width, expected.height),
+                gpu.presentDests.get(0));
+        assertEquals(0f, gpu.lastTintA, 1e-5f);
+        assertEquals(Arrays.asList("update", "render", "renderOverlay"), game.calls);
+        assertTrue(expected.width < 1280 || expected.height < 720, "FIT should letterbox");
+    }
+
+    @Test
+    void tintOffWithFixedRenderStillEnsuresSizeAndPresents() {
+        RecordingGpu gpu = new RecordingGpu();
+        FakeViewport viewport = new FakeViewport();
+        viewport.setRenderResolution(960, 540);
+        viewport.onWindowResize(1280, 720);
+        GdxPipeline pipeline = new GdxPipeline(gpu, null, viewport);
+        RecordingGame game = new RecordingGame();
+
+        pipeline.onResize(viewport.renderWidth(), viewport.renderHeight());
+        pipeline.runFrame(game, 0.016f);
+
+        assertEquals(Arrays.asList(960, 540), gpu.ensureSizes.get(0));
+        assertTrue(gpu.events.contains("present"));
+        PresentRect expected = viewport.presentRect();
+        assertEquals(
+                Arrays.asList(expected.x, expected.y, expected.width, expected.height),
+                gpu.presentDests.get(0));
+        assertEquals(0f, gpu.lastTintA, 1e-5f);
+    }
+
+    @Test
+    void displayMatchedRenderConvertsThroughHdpiScaleForFboSize() {
+        RecordingGpu gpu = new RecordingGpu();
+        FakeViewport viewport = new FakeViewport();
+        viewport.onWindowResize(1280, 720);
+        GdxPipeline.HdpiScale scale2x =
+                new GdxPipeline.HdpiScale() {
+                    @Override
+                    public int toBackBufferX(int logicalX) {
+                        return logicalX * 2;
+                    }
+
+                    @Override
+                    public int toBackBufferY(int logicalY) {
+                        return logicalY * 2;
+                    }
+                };
+        GdxPipeline pipeline = new GdxPipeline(gpu, null, viewport, scale2x);
+
+        pipeline.setStockTint(1f, 1f, 1f, 0.5f);
+        pipeline.onResize(viewport.renderWidth(), viewport.renderHeight());
+
+        assertEquals(Arrays.asList(2560, 1440), gpu.ensureSizes.get(0));
+    }
+
+    @Test
+    void fixedRenderResolutionSkipsHdpiConversionForFboSize() {
+        RecordingGpu gpu = new RecordingGpu();
+        FakeViewport viewport = new FakeViewport();
+        viewport.setRenderResolution(960, 540);
+        viewport.onWindowResize(1280, 720);
+        GdxPipeline.HdpiScale scale2x =
+                new GdxPipeline.HdpiScale() {
+                    @Override
+                    public int toBackBufferX(int logicalX) {
+                        return logicalX * 2;
+                    }
+
+                    @Override
+                    public int toBackBufferY(int logicalY) {
+                        return logicalY * 2;
+                    }
+                };
+        GdxPipeline pipeline = new GdxPipeline(gpu, null, viewport, scale2x);
+
+        pipeline.setStockTint(1f, 1f, 1f, 0.5f);
+        pipeline.onResize(viewport.renderWidth(), viewport.renderHeight());
+
+        assertEquals(Arrays.asList(960, 540), gpu.ensureSizes.get(0));
     }
 
     private static final class RecordingGpu implements GdxPipeline.Gpu {
@@ -134,6 +263,7 @@ class GdxPipelineTest {
         boolean configured;
         final List<String> events = new ArrayList<String>();
         final List<List<Integer>> ensureSizes = new ArrayList<List<Integer>>();
+        final List<List<Integer>> presentDests = new ArrayList<List<Integer>>();
         float lastTintR;
         float lastTintG;
         float lastTintB;
@@ -165,8 +295,9 @@ class GdxPipelineTest {
         }
 
         @Override
-        public void blitTinted(float r, float g, float b, float a) {
-            events.add("blitTinted");
+        public void present(int destX, int destY, int destW, int destH, float r, float g, float b, float a) {
+            events.add("present");
+            presentDests.add(Arrays.asList(destX, destY, destW, destH));
             lastTintR = r;
             lastTintG = g;
             lastTintB = b;
