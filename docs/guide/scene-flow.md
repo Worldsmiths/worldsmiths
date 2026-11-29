@@ -2,7 +2,7 @@
 
 Replace-only scene load/switch/unload through `EngineServices.scenes()`. Package: `io.github.worldsmiths.core`. No LibGDX types in the contract.
 
-Use this instead of a sticky `createScene` retain (removed). The first scene becomes current inside `create(EngineServices)` via `load` or `switchTo`. Backends draw and update `scenes().current()` each frame (null-safe when unloaded).
+Use this instead of a sticky `createScene` retain (removed). The first scene becomes current inside `create(EngineServices)` via `load` or `switchTo`. The shared `GdxEngineHost` draws and updates `scenes().current()` each frame (null-safe when unloaded).
 
 Demo: [`samples/flow`](../../samples/flow/) — stub menu → gameplay → room_b via three packaged SceneCodec JSONs (`assets/scenes/menu.json`, `gameplay.json`, `room_b.json`). SPACE / ENTER / touch advances one hop per rising edge.
 
@@ -39,7 +39,7 @@ public void update(float delta) {
 
 Lifecycle on a successful replace: exit previous (if any) → run teardown hooks → set current → enter new. Enter completes before `load` / `switchTo` returns. Loading the same path again is a full replace (exit + enter), not a cached no-op.
 
-After `unload()`, `current()` is null and retained SceneWalk / listener draw yields no sprite commands.
+After `unload()`, `current()` is null and retained SceneWalk / host draw yields no sprite commands.
 
 ## Fail keep previous
 
@@ -81,9 +81,9 @@ Do not keep stale `Node` / component references across a replace — rebind from
 - **Replace only.** One `current()` scene. No additive / stack scenes; pause overlays stay UiKit modal later.
 - **No visual transitions.** Instant swap — no fades or cross-dissolves.
 - **No async-gated switch.** Path load is sync (JSON + texture preload may hitch). Compose [`assets()`](assets.md) yourself if you need non-blocking warm-up before calling `load` / `switchTo`.
-- **No per-scene texture eviction.** Cache grows with distinct keys across hops until the listener/bag tears down.
+- **No per-scene texture eviction.** Cache grows with distinct keys across hops until the host/bag tears down.
 - **No ECS bake in this slice.** Teardown hooks are the empty seam; ticket 14 owns bake.
-- **`createScene` is gone.** First scene loads in `create` via `scenes()`; backends never retain a create-time scene identity.
+- **`createScene` is gone.** First scene loads in `create` via `scenes()`; the host never retains a create-time scene identity.
 
 ## Tests
 

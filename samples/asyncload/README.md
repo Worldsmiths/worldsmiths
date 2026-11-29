@@ -5,7 +5,7 @@ is requested via `assets().request(..., AssetKind.TEXTURE)`. Load signals go thr
 (info on start/complete; warn on FAILED). The engine itself stays quiet on fail — sample-only logging.
 
 Desktop, browser (TeaVM / gdx-teavm), and Android share the same `:game` sources. iOS launcher is not
-required here; the shared bag/listener pump from T2 already covers the API wire.
+required here; the shared `GdxEngineHost` asset pump already covers the API wire.
 
 ## Requirements
 

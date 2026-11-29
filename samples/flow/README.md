@@ -4,9 +4,9 @@ Multi-scene replace proof for ticket 03: stub menu → gameplay → second Scene
 `services.scenes().load(...)`. SPACE / ENTER / touch advances one hop per rising edge. Packaged
 JSON under `assets/scenes/` (menu, gameplay, room_b).
 
-Desktop, browser (TeaVM / gdx-teavm), and Android share the same `:game` sources. Backends draw
-`scenes().current()`; sample launchers compile with the current listeners. Headless `:game:test`
-under FakeEngineServices is the T4 Done gate.
+Desktop, browser (TeaVM / gdx-teavm), and Android share the same `:game` sources. Thin
+`*Backend.start` / `attach` shells drive one shared `GdxEngineHost`, which draws
+`scenes().current()`. Headless `:game:test` under FakeEngineServices is the Done gate.
 
 ## Requirements
 

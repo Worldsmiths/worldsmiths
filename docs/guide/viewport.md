@@ -2,9 +2,9 @@
 
 Bag-owned scale-mode / present-rect facade via `EngineServices.viewport()`. Package:
 `io.github.worldsmiths.core.viewport`. Authors configure mode and optional fixed resolutions;
-backends fan out window resize through the shared helper into viewport → graphics → pipeline
-render targets → `WorldsmithsGame.resize`. Game sources never import LibGDX `Viewport`,
-`Scaling`, or `FrameBuffer`.
+the shared `GdxEngineHost` fans out window resize through the shared helper into viewport →
+graphics → pipeline render targets → `WorldsmithsGame.resize`. Game sources never import LibGDX
+`Viewport`, `Scaling`, or `FrameBuffer`.
 
 Default policy is **raw 1:1** (no scale mode): present fills the window; render size follows the
 display-matched window. Scale modes and fixed resolutions are opt-in.
@@ -55,8 +55,8 @@ After each applied resize, read:
 
 ## Resize fan-out
 
-Backends call a shared helper on positive window size changes (non-positive width/height is
-ignored — no fan-out, prior sizes unchanged):
+The shared host calls a resize helper on positive window size changes (non-positive width/height
+is ignored — no fan-out, prior sizes unchanged):
 
 1. `viewport().onWindowResize(windowW, windowH)` — recompute policy sizes + present rect
 2. Fake graphics `setSize` when testing under `FakeEngineServices`
@@ -116,9 +116,9 @@ exception. See [D3](d3.md).
 ## Tests
 
 `FakeEngineServices.viewport()` returns a recording `FakeViewport`. Assert configure kinds, window
-resize, and computed logical / render / present rect after a listener resize. Pipeline
+resize, and computed logical / render / present rect after a host resize. Pipeline
 `RESIZE_RECREATE` dims are the **render** size under the active policy. See
-`FakeViewportTest`, `GdxViewportResizeTest`, and the ×4 `*GameListenerTest` resize cases.
+`FakeViewportTest`, `GdxViewportResizeTest`, and `GdxEngineHostTest` resize cases.
 
 ## Out of this slice
 
@@ -128,4 +128,4 @@ resize, and computed logical / render / present rect after a listener resize. Pi
 | `keep_width` / `keep_height` / integer scale | Not shipped |
 | Portable back-buffer getters on Graphics | Not shipped |
 | Editor FBO / second post stack | Tickets **13** / later |
-| Shared host shell | Ticket **05e** |
+| Retained drawer ortho ↔ present rect | Ticket **05g** (host still uses full-window ortho) |

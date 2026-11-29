@@ -2,19 +2,19 @@
 
 Bag-owned ordered frame driver via `EngineServices.pipeline()`. Package:
 `io.github.worldsmiths.core.pipeline`. Authors configure stock tint and stage hooks;
-backends call `runFrame` / `onResize`. Game sources never see LibGDX `FrameBuffer` or
-`ShaderProgram`.
+the shared `GdxEngineHost` calls `runFrame` / `onResize`. Game sources never see LibGDX
+`FrameBuffer` or `ShaderProgram`.
 
 Proof sample: [`samples/postfx`](../../samples/postfx/) — stock tint on world Draw2D,
 sharp HUD in `renderOverlay()`.
 
 ## Frame contract
 
-Each displayed frame (listener → `pipeline().runFrame(game, delta, worldPassExtra)`):
+Each displayed frame (`GdxEngineHost` → `pipeline().runFrame(game, delta, worldPassExtra)`):
 
 1. **update** — `game.update(delta)`
 2. **particle tick** — engine advances live [`particles()`](particles.md) emitters (after update)
-3. **world** — `game.render()` then retained scene (backend per-frame `worldPassExtra`), then world-tagged particle draw
+3. **world** — `game.render()` then retained scene (shared `core.gdx` `SceneShapeRenderer` as `worldPassExtra`), then world-tagged particle draw
 4. **post** — optional stock fullscreen tint when enabled
 5. **overlay** — `game.renderOverlay()` then overlay-tagged particle draw / `AFTER_POST` hooks
 
@@ -53,10 +53,10 @@ Multiple hooks at the same stage **append** in registration order.
 
 ## Resize
 
-Backends fan out window resize through the shared helper (see [Viewport](viewport.md)): viewport
-policy first, then `pipeline().onResize(renderWidth, renderHeight)` with the **policy render
-size** (window size under raw 1:1; fixed `setRenderResolution` when configured). The GDX adapter
-recreates opaque offscreen targets; Fake records `RESIZE_RECREATE` without a GPU.
+The shared host fans out window resize through the shared helper (see [Viewport](viewport.md)):
+viewport policy first, then `pipeline().onResize(renderWidth, renderHeight)` with the **policy
+render size** (window size under raw 1:1; fixed `setRenderResolution` when configured). The GDX
+adapter recreates opaque offscreen targets; Fake records `RESIZE_RECREATE` without a GPU.
 
 **Breaking (05d / migrate from 05b):** `Pipeline.onResize` / Fake `RESIZE_RECREATE` dimensions are
 **render-target** size, not always the window. If you called `pipeline().onResize(windowW, windowH)`

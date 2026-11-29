@@ -8,7 +8,7 @@ Loads use packaged **internal** asset paths only (same ceiling as [Files](files.
 
 ## Ownership / dispose
 
-The engine owns the texture cache for the listener / bag lifetime. Authors call `preload` / `resolve` to warm or ensure a key is cached; they do **not** dispose individual GPU textures. Backends dispose the cache (and tear down in-flight async loads) when the listener shuts down.
+The engine owns the texture cache for the shared `GdxEngineHost` / bag lifetime. Authors call `preload` / `resolve` to warm or ensure a key is cached; they do **not** dispose individual GPU textures. The host disposes the cache (and tears down in-flight async loads) on shutdown.
 
 ## API
 
@@ -37,7 +37,7 @@ Paths use forward slashes and match how assets are packaged for the sample (typi
 - **Single cache with async.** Async TEXTURE completes merge here; do not expect a second GPU copy for the same path.
 - **In-flight skip.** Retained draw skips async in-flight keys — no sync FileHandle→Texture for that key mid-load.
 - **Internal paths only.** Same packaging rules as Files — classpath / assetsDir; no external disk paths through this facade.
-- **Engine-owned cache.** Do not expect an author-facing dispose for retained sprite textures; lifecycle follows the backend listener.
+- **Engine-owned cache.** Do not expect an author-facing dispose for retained sprite textures; lifecycle follows the shared `GdxEngineHost`.
 
 ## Miss behaviour
 

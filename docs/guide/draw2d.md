@@ -2,7 +2,7 @@
 
 Immediate-mode 2D overlay drawing through `EngineServices.draw2d()`. Package: `io.github.worldsmiths.core`. No LibGDX types in the contract.
 
-Use this for author-drawn grids, debug overlays, and simple shapes. Retained sprites still go through `Scene` / `SceneWalk` (backends draw them via their scene renderer).
+Use this for author-drawn grids, debug overlays, and simple shapes. Retained sprites still go through `Scene` / `SceneWalk` (the shared `core.gdx` `SceneShapeRenderer` draws them after `game.render`).
 
 ## Ownership / dispose
 

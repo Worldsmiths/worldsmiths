@@ -13,7 +13,7 @@ stock tint, plus a thin 3D billboard emitter.
 
 ## Frame contract
 
-Each displayed frame (listener → `pipeline().runFrame`):
+Each displayed frame (`GdxEngineHost` → `pipeline().runFrame`):
 
 1. **update** — `game.update(delta)`
 2. **particle tick** — `particles().tickAll(delta)` (engine-owned; authors do not call)

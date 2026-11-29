@@ -79,9 +79,9 @@ Paths use forward slashes and match how assets are packaged (typically under the
 
 ## Single cache with textures
 
-On `TEXTURE` `COMPLETE`, the backend merges into the same engine-owned texture cache that [`textures()`](textures.md) uses. After complete, `textures().resolve(path)` is a cache hit — no second FileHandle open/decode.
+On `TEXTURE` `COMPLETE`, the GDX assets path merges into the same engine-owned texture cache that [`textures()`](textures.md) uses. After complete, `textures().resolve(path)` is a cache hit — no second FileHandle open/decode.
 
-While a key is in-flight (async request not yet terminal), retained scene draw **skips** that sprite — it does **not** fall back to a sync FileHandle→Texture hitch for that key. Sync `textures().preload` / `resolve` for that same key also fail-closed with `EngineException` (message notes async load in flight) — backends reject a sync open that would dual-load.
+While a key is in-flight (async request not yet terminal), retained scene draw **skips** that sprite — it does **not** fall back to a sync FileHandle→Texture hitch for that key. Sync `textures().preload` / `resolve` for that same key also fail-closed with `EngineException` (message notes async load in flight) — the GDX assets path rejects a sync open that would dual-load.
 
 MESH `COMPLETE` does **not** merge into a public `meshes()` bag — only a private registry feeding `createModelFromLoaded`.
 
@@ -123,7 +123,7 @@ Game mains must not import `com.badlogic.gdx` or `net.mgsx.gltf` — loaders liv
 
 ## Cancel / dispose
 
-There is **no author cancel API**. Listener / bag dispose tears down in-flight loads safely (idempotent). Retries after `FAILED` are a new `request` (safe; shares cache when already complete). Author `Model.dispose()` from bind drops the wrapper; registry GPU lifetime follows bag dispose rules on GDX.
+There is **no author cancel API**. Host / bag dispose tears down in-flight loads safely (idempotent). Retries after `FAILED` are a new `request` (safe; shares cache when already complete). Author `Model.dispose()` from bind drops the wrapper; registry GPU lifetime follows bag dispose rules on GDX.
 
 ## Logging
 

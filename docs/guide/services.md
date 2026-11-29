@@ -2,7 +2,7 @@
 
 Games receive a non-null `EngineServices` bag from the backend via `WorldsmithsGame.create(EngineServices)`. The first scene is established inside `create` via `services.scenes()` (`load` or `switchTo`) — there is no `createScene`. See [Scene flow](scene-flow.md).
 
-Launchers stay `new Game()` — backends assemble the bag (GDX-backed impls). Headless tests pass `FakeEngineServices`.
+Launchers stay `new Game()` — thin `*Backend.start` / `attach` shells construct one shared `GdxEngineHost` (`io.github.worldsmiths.core.gdx`) with a bag factory (JVM `GdxJvmEngineServices::create` on desktop/Android/iOS; cooperative-only on web). Headless tests pass `FakeEngineServices`.
 
 Package: `io.github.worldsmiths.core`.
 
@@ -29,7 +29,7 @@ Package: `io.github.worldsmiths.core`.
 | `viewport()` | [`Viewport`](viewport.md) | Scale modes, fixed logical/render res, present rect, window↔content remap (**05d**) |
 | `extensions()` | `EngineServices.Extensions` | Empty stub; unused in D9 |
 
-Frame contract: backends call `pipeline().runFrame(game, delta, …)` each frame — **update → particle tick → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. **Footgun:** with stock tint on, UI in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. See [Pipeline](pipeline.md) and [`samples/postfx`](../../samples/postfx/).
+Frame contract: the shared `GdxEngineHost` calls `pipeline().runFrame(game, delta, …)` each frame — **update → particle tick → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. **Footgun:** with stock tint on, UI in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. See [Pipeline](pipeline.md) and [`samples/postfx`](../../samples/postfx/).
 
 
 ## Honesty limits
