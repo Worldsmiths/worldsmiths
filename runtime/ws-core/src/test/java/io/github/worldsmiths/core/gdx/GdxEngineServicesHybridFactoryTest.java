@@ -46,7 +46,9 @@ class GdxEngineServicesHybridFactoryTest {
                     root.resolve(
                             "runtime/ws-core/src/main/java/io/github/worldsmiths/core/gdx/GdxEngineServices.java"),
                     root.resolve(
-                            "backends/web/src/main/java/io/github/worldsmiths/web/WebGameListener.java"),
+                            "runtime/ws-core/src/main/java/io/github/worldsmiths/core/gdx/GdxEngineHost.java"),
+                    root.resolve(
+                            "backends/web/src/main/java/io/github/worldsmiths/web/WebBackend.java"),
                 };
         for (Path file : webReachable) {
             assertTrue(Files.isRegularFile(file), "missing " + file);
@@ -65,18 +67,18 @@ class GdxEngineServicesHybridFactoryTest {
                             + String.join("\n", hits));
         }
 
-        String webListener =
+        String webWiring =
                 new String(
                         Files.readAllBytes(
                                 root.resolve(
-                                        "backends/web/src/main/java/io/github/worldsmiths/web/WebGameListener.java")),
+                                        "backends/web/src/main/java/io/github/worldsmiths/web/WebBackend.java")),
                         StandardCharsets.UTF_8);
         assertTrue(
-                webListener.contains("createCooperative()"),
-                "WebGameListener must use createCooperative()");
+                webWiring.contains("createCooperative"),
+                "WebBackend must wire createCooperative");
         assertFalse(
-                webListener.contains("GdxEngineServices.create()"),
-                "WebGameListener must not call GdxEngineServices.create() (JVM AM path)");
+                webWiring.contains("GdxEngineServices.create()"),
+                "WebBackend must not call GdxEngineServices.create() (JVM AM path)");
     }
 
     private static GdxTextures.TextureOpener recordingOpener(final AtomicInteger opens) {

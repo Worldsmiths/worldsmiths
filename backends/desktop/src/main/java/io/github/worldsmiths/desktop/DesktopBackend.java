@@ -3,6 +3,8 @@ package io.github.worldsmiths.desktop;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.gdx.GdxEngineHost;
+import io.github.worldsmiths.core.gdx.GdxJvmEngineServices;
 
 /**
  * Entry point for the real LWJGL3 desktop window.
@@ -27,7 +29,8 @@ public final class DesktopBackend {
             throw new NullPointerException("config");
         }
 
-        new Lwjgl3Application(new DesktopGameListener(game), toLwjglConfig(config));
+        new Lwjgl3Application(
+                new GdxEngineHost(game, GdxJvmEngineServices::create), toLwjglConfig(config));
     }
 
     /** Maps {@link DesktopConfig} onto an LWJGL3 configuration (package-visible for tests). */

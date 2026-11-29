@@ -9,7 +9,8 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import io.github.worldsmiths.core.LoadState;
-import io.github.worldsmiths.desktop.DesktopGameListener;
+import io.github.worldsmiths.core.gdx.GdxEngineHost;
+import io.github.worldsmiths.core.gdx.GdxJvmEngineServices;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -17,15 +18,15 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 /**
- * Desktop/JVM seam: async MESH must reach COMPLETE, bind, and enable draw — otherwise the listener
- * clears to black and the sample shows a black screen with no visible mesh.
+ * Desktop/JVM seam: async MESH must reach COMPLETE, bind, and enable draw — otherwise the shared
+ * host clears to black and the sample shows a black screen with no visible mesh.
  */
 class Mesh3dDesktopBlackScreenRegressionTest {
 
     @Test
     void jvmDesktopPumpPathBindsMeshForVisibleDraw() throws Exception {
         Mesh3dGame game = new Mesh3dGame();
-        DesktopGameListener listener = new DesktopGameListener(game);
+        GdxEngineHost host = new GdxEngineHost(game, GdxJvmEngineServices::create);
         CountDownLatch finished = new CountDownLatch(1);
         AtomicInteger frames = new AtomicInteger();
         AtomicReference<String> blackScreenDetail = new AtomicReference<>();
@@ -35,12 +36,12 @@ class Mesh3dDesktopBlackScreenRegressionTest {
                 new ApplicationListener() {
                     @Override
                     public void create() {
-                        listener.create();
+                        host.create();
                     }
 
                     @Override
                     public void render() {
-                        listener.render();
+                        host.render();
                         int n = frames.incrementAndGet();
                         LoadState state = game.meshLoadHandle().state();
                         if (game.isMeshBound()) {
@@ -71,22 +72,22 @@ class Mesh3dDesktopBlackScreenRegressionTest {
 
                     @Override
                     public void resize(int width, int height) {
-                        listener.resize(width, height);
+                        host.resize(width, height);
                     }
 
                     @Override
                     public void pause() {
-                        listener.pause();
+                        host.pause();
                     }
 
                     @Override
                     public void resume() {
-                        listener.resume();
+                        host.resume();
                     }
 
                     @Override
                     public void dispose() {
-                        listener.dispose();
+                        host.dispose();
                     }
                 };
 

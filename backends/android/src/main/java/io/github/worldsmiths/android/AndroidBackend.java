@@ -1,6 +1,8 @@
 package io.github.worldsmiths.android;
 
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.gdx.GdxEngineHost;
+import io.github.worldsmiths.core.gdx.GdxJvmEngineServices;
 
 /**
  * Entry helper for the Android backend.
@@ -29,6 +31,7 @@ public final class AndroidBackend {
             throw new NullPointerException("config");
         }
 
-        application.initialize(new AndroidGameListener(game), config);
+        application.initialize(
+                new GdxEngineHost(game, GdxJvmEngineServices::create), config);
     }
 }

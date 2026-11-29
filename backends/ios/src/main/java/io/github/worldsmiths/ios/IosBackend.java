@@ -1,6 +1,8 @@
 package io.github.worldsmiths.ios;
 
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.gdx.GdxEngineHost;
+import io.github.worldsmiths.core.gdx.GdxJvmEngineServices;
 
 /**
  * Entry helper for the iOS backend.
@@ -28,6 +30,7 @@ public final class IosBackend {
             throw new NullPointerException("config");
         }
 
-        application.initialize(new IosGameListener(game), config);
+        application.initialize(
+                new GdxEngineHost(game, GdxJvmEngineServices::create), config);
     }
 }

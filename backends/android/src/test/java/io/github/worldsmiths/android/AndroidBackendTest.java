@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.badlogic.gdx.ApplicationListener;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.gdx.GdxEngineHost;
 import org.junit.jupiter.api.Test;
 
 class AndroidBackendTest {
@@ -32,14 +33,14 @@ class AndroidBackendTest {
     }
 
     @Test
-    void attachInitializesHostWithGameListenerAndSameConfig() {
+    void attachInitializesHostWithGdxEngineHostAndSameConfig() {
         RecordingHost host = new RecordingHost();
         StubGame game = new StubGame();
         AndroidConfig config = new AndroidConfig(false, true, false, true, false);
 
         AndroidBackend.attach(host, game, config);
 
-        assertTrue(host.listener instanceof AndroidGameListener);
+        assertTrue(host.listener instanceof GdxEngineHost);
         assertSame(config, host.config);
     }
 
