@@ -1,4 +1,4 @@
-package io.github.worldsmiths.ios;
+package io.github.worldsmiths.core.gdx;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,6 +16,10 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Shared retained-drawer coverage: full-window ortho, recording seams, walk→command mapping.
+ * Ported from backend {@code SceneShapeRendererTest} suites (desktop/web/android/ios were identical).
+ */
 class SceneShapeRendererTest {
 
     @Test

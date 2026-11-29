@@ -10,6 +10,7 @@ import io.github.worldsmiths.core.gdx.GdxEngineServices;
 import io.github.worldsmiths.core.gdx.GdxPipelineFrames;
 import io.github.worldsmiths.core.gdx.GdxRetainedSceneDraw;
 import io.github.worldsmiths.core.gdx.GdxViewportResize;
+import io.github.worldsmiths.core.gdx.SceneShapeRenderer;
 
 /**
  * LibGDX {@link ApplicationListener} that drives a {@link WorldsmithsGame}, clears the framebuffer

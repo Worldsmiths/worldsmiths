@@ -2,21 +2,22 @@ package io.github.worldsmiths.core.gdx;
 
 /**
  * One filled-rect or textured-quad draw mapped from a core {@link
- * io.github.worldsmiths.core.RectDraw} for ShapeRenderer / SpriteBatch / recording. Package-visible
- * so unit tests can assert adapter output without starting a display.
+ * io.github.worldsmiths.core.RectDraw} for ShapeRenderer / SpriteBatch / recording. Public so
+ * backend listener tests (until T3) and {@code SceneShapeRendererTest} can assert adapter output
+ * without starting a display.
  */
-final class ShapeDrawCommand {
+public final class ShapeDrawCommand {
 
-    final float x;
-    final float y;
-    final float width;
-    final float height;
-    final float r;
-    final float g;
-    final float b;
-    final float a;
+    public final float x;
+    public final float y;
+    public final float width;
+    public final float height;
+    public final float r;
+    public final float g;
+    public final float b;
+    public final float a;
     /** Non-blank texture key, or null for a colored rect. */
-    final String textureKey;
+    public final String textureKey;
 
     ShapeDrawCommand(
             float x,

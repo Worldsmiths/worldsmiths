@@ -52,9 +52,10 @@ public final class SceneShapeRenderer {
 
     /**
      * Recording-only instance: walks the scene and stores draw commands without touching GL.
-     * Package-visible test seam used by {@link GdxEngineHostTest}.
+     * Public test seam used by {@link GdxEngineHostTest} and backend {@code *GameListenerTest}
+     * suites (until T3 deletes those listeners).
      */
-    static SceneShapeRenderer recordingOnly() {
+    public static SceneShapeRenderer recordingOnly() {
         return new SceneShapeRenderer(
                 null,
                 new IntSupplier() {
@@ -138,8 +139,8 @@ public final class SceneShapeRenderer {
                 rects, prepareScreenProjection(screenWidth.getAsInt(), screenHeight.getAsInt()));
     }
 
-    /** Commands from the most recent {@link #render(Scene)}. Package-visible for unit tests. */
-    List<ShapeDrawCommand> lastDrawCommands() {
+    /** Commands from the most recent {@link #render(Scene)}. Public for unit tests. */
+    public List<ShapeDrawCommand> lastDrawCommands() {
         return lastDrawCommands;
     }
 
@@ -158,8 +159,8 @@ public final class SceneShapeRenderer {
         return lastProjectionMatrix;
     }
 
-    /** Whether {@link #dispose()} has been called. Package-visible for unit tests. */
-    boolean isDisposed() {
+    /** Whether {@link #dispose()} has been called. Public for unit tests. */
+    public boolean isDisposed() {
         return disposed;
     }
 

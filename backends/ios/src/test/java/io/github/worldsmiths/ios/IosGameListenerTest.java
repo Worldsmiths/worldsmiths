@@ -15,6 +15,8 @@ import io.github.worldsmiths.core.SceneWalk;
 import io.github.worldsmiths.core.Sprite;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.gdx.SceneShapeRenderer;
+import io.github.worldsmiths.core.gdx.ShapeDrawCommand;
 import io.github.worldsmiths.core.pipeline.FakePipeline;
 import io.github.worldsmiths.core.pipeline.PipelineStage;
 import java.util.ArrayList;
