@@ -1,0 +1,135 @@
+package io.github.worldsmiths.core.gdx;
+
+import com.badlogic.gdx.ApplicationListener;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.GL20;
+import io.github.worldsmiths.core.EngineServices;
+import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.WorldsmithsGame;
+import java.util.function.Supplier;
+
+/**
+ * Shared LibGDX {@link ApplicationListener} that drives a {@link WorldsmithsGame}: clears the
+ * framebuffer each frame, pumps assets, and delegates to {@link GdxPipelineFrames#runFrame}. Bag
+ * creation is injected so web stays on cooperative factories without naming JVM asset tokens here.
+ */
+public final class GdxEngineHost implements ApplicationListener {
+
+    /**
+     * Color + depth clear each frame. Package-visible so unit tests can assert the depth bit without
+     * a real GL context.
+     */
+    static final int FRAME_CLEAR_MASK = GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT;
+
+    private final WorldsmithsGame game;
+    private final Supplier<EngineServices> servicesFactory;
+    /** Non-null only when tests inject a headless bag; production leaves this null. */
+    private final EngineServices engineServicesOverride;
+    private EngineServices services;
+    private SceneShapeRenderer sceneRenderer;
+
+    public GdxEngineHost(WorldsmithsGame game, Supplier<EngineServices> servicesFactory) {
+        this(game, servicesFactory, null, null);
+    }
+
+    /**
+     * Package-visible test seam: inject a recording {@link SceneShapeRenderer} and/or Fake {@link
+     * EngineServices} so headless tests can call {@link #create()} / {@link #updateAndRender(float)}
+     * without a display.
+     */
+    GdxEngineHost(
+            WorldsmithsGame game, SceneShapeRenderer sceneRenderer, EngineServices engineServices) {
+        this(game, null, sceneRenderer, engineServices);
+    }
+
+    private GdxEngineHost(
+            WorldsmithsGame game,
+            Supplier<EngineServices> servicesFactory,
+            SceneShapeRenderer sceneRenderer,
+            EngineServices engineServices) {
+        if (game == null) {
+            throw new NullPointerException("game");
+        }
+        this.game = game;
+        this.servicesFactory = servicesFactory;
+        this.sceneRenderer = sceneRenderer;
+        this.engineServicesOverride = engineServices;
+    }
+
+    @Override
+    public void create() {
+        if (engineServicesOverride != null) {
+            services = engineServicesOverride;
+        } else {
+            services = servicesFactory.get();
+        }
+        game.create(services);
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        if (services != null) {
+            GdxViewportResize.resize(services, game, width, height);
+        }
+    }
+
+    @Override
+    public void render() {
+        clearScreen();
+        ensureSceneRenderer();
+        updateAndRender(Gdx.graphics.getDeltaTime());
+    }
+
+    /**
+     * Pumps assets then delegates one frame via {@link GdxPipelineFrames#runFrame}. Package-visible
+     * so unit tests can exercise the lifecycle without starting a platform Application. Null current
+     * scene yields an empty retained draw (no NPE).
+     */
+    void updateAndRender(float delta) {
+        GdxEngineServices.pumpAssets(services);
+        GdxPipelineFrames.runFrame(
+                services.pipeline(),
+                game,
+                delta,
+                services,
+                new GdxPipelineFrames.RetainedScenePass() {
+                    @Override
+                    public void draw(Scene current) {
+                        if (sceneRenderer != null) {
+                            sceneRenderer.render(current);
+                        }
+                    }
+                });
+    }
+
+    private void ensureSceneRenderer() {
+        if (sceneRenderer == null) {
+            sceneRenderer =
+                    new SceneShapeRenderer(GdxRetainedSceneDraw.fromEngineServices(services));
+        }
+    }
+
+    @Override
+    public void pause() {
+        // No-op until 05f.
+    }
+
+    @Override
+    public void resume() {
+        // No-op until 05f.
+    }
+
+    @Override
+    public void dispose() {
+        game.dispose();
+        if (sceneRenderer != null) {
+            sceneRenderer.dispose();
+        }
+        GdxEngineServices.disposeTextures(services);
+    }
+
+    private static void clearScreen() {
+        Gdx.gl.glClearColor(0f, 0f, 0f, 1f);
+        Gdx.gl.glClear(FRAME_CLEAR_MASK);
+    }
+}
