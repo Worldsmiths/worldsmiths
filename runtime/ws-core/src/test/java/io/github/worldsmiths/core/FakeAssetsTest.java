@@ -197,19 +197,95 @@ class FakeAssetsTest {
     }
 
     @Test
-    void musicRequestReachesFailedWithUnsupportedKindMessage() {
+    void seededMusicRequestReachesCompleteAfterPump() {
+        FakeAssets assets = new FakeAssets();
+        assets.putMusic("audio/theme.mp3");
+
+        LoadHandle handle = assets.request("audio/theme.mp3", AssetKind.MUSIC);
+
+        assertNotNull(handle);
+        assertEquals(LoadState.QUEUED, handle.state());
+        assertEquals("audio/theme.mp3", handle.path());
+        assertEquals(AssetKind.MUSIC, handle.kind());
+
+        assets.pump();
+
+        assertEquals(LoadState.COMPLETE, handle.state());
+        assertEquals(1f, handle.progress(), 1e-5f);
+        assertNull(handle.failureMessage());
+        assertTrue(assets.isMusicLoaded("audio/theme.mp3"));
+
+        java.util.List<FakeAssets.Command> commands = assets.commands();
+        assertEquals(2, commands.size());
+        assertEquals(FakeAssets.Command.Kind.REQUEST, commands.get(0).kind);
+        assertEquals(AssetKind.MUSIC, commands.get(0).assetKind);
+        assertEquals(FakeAssets.Command.Kind.COMPLETE, commands.get(1).kind);
+        assertEquals("audio/theme.mp3", commands.get(1).path);
+    }
+
+    @Test
+    void musicReRequestSharesInFlightAndReturnsSameCompletedHandle() {
+        FakeAssets assets = new FakeAssets();
+        assets.putMusic("audio/theme.mp3");
+
+        LoadHandle first = assets.request("audio/theme.mp3", AssetKind.MUSIC);
+        LoadHandle second = assets.request("audio/theme.mp3", AssetKind.MUSIC);
+
+        assertSame(first, second);
+        assertEquals(LoadState.QUEUED, first.state());
+
+        assets.pump();
+        assertEquals(LoadState.COMPLETE, first.state());
+
+        LoadHandle third = assets.request("audio/theme.mp3", AssetKind.MUSIC);
+        assertSame(first, third);
+        assertEquals(LoadState.COMPLETE, third.state());
+        assertTrue(assets.isMusicLoaded("audio/theme.mp3"));
+    }
+
+    @Test
+    void missingMusicRequestDoesNotThrowAndReachesFailedWithPathAfterPump() {
         FakeAssets assets = new FakeAssets();
 
-        LoadHandle handle = assets.request("audio/theme.ogg", AssetKind.MUSIC);
+        LoadHandle handle = assets.request("audio/missing.mp3", AssetKind.MUSIC);
+
+        assertNotNull(handle);
+        assertEquals(LoadState.QUEUED, handle.state());
+
+        assets.pump();
 
         assertEquals(LoadState.FAILED, handle.state());
         assertNotNull(handle.failureMessage());
-        assertTrue(handle.failureMessage().toLowerCase().contains("unsupported"));
-        assertTrue(handle.failureMessage().contains("MUSIC"));
+        assertTrue(handle.failureMessage().contains("audio/missing.mp3"));
+        assertFalse(handle.failureMessage().toLowerCase().contains("unsupported"));
+        assertFalse(assets.isMusicLoaded("audio/missing.mp3"));
 
         java.util.List<FakeAssets.Command> commands = assets.commands();
+        assertEquals(2, commands.size());
         assertEquals(FakeAssets.Command.Kind.REQUEST, commands.get(0).kind);
         assertEquals(FakeAssets.Command.Kind.FAIL, commands.get(1).kind);
+        assertTrue(commands.get(1).message.contains("audio/missing.mp3"));
+    }
+
+    @Test
+    void reRequestAfterFailedMusicStartsFreshLoadThatCanComplete() {
+        FakeAssets assets = new FakeAssets();
+
+        LoadHandle first = assets.request("audio/retry.mp3", AssetKind.MUSIC);
+        assets.pump();
+        assertEquals(LoadState.FAILED, first.state());
+
+        assets.putMusic("audio/retry.mp3");
+        LoadHandle second = assets.request("audio/retry.mp3", AssetKind.MUSIC);
+
+        assertNotSame(first, second);
+        assertEquals(LoadState.QUEUED, second.state());
+        assertEquals(LoadState.FAILED, first.state());
+
+        assets.pump();
+        assertEquals(LoadState.COMPLETE, second.state());
+        assertEquals(LoadState.FAILED, first.state());
+        assertTrue(assets.isMusicLoaded("audio/retry.mp3"));
     }
 
     @Test

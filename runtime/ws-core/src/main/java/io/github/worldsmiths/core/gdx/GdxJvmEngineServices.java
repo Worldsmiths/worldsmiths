@@ -3,6 +3,8 @@ package io.github.worldsmiths.core.gdx;
 import com.badlogic.gdx.assets.AssetDescriptor;
 import com.badlogic.gdx.assets.AssetErrorListener;
 import com.badlogic.gdx.assets.AssetManager;
+import com.badlogic.gdx.assets.loaders.MusicLoader;
+import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.graphics.Texture;
 import io.github.worldsmiths.core.Assets;
 import io.github.worldsmiths.core.EngineServices;
@@ -12,7 +14,8 @@ import net.mgsx.gltf.scene3d.scene.SceneAsset;
 
 /**
  * JVM-only factory for a GDX-backed {@link EngineServices} bag with LibGDX {@link AssetManager}
- * async textures and gdx-gltf MESH loads. Used by desktop / Android / iOS listeners.
+ * async textures, gdx-gltf MESH loads, and MusicLoader MUSIC loads. Used by desktop / Android /
+ * iOS listeners.
  * Intentionally separate from {@link GdxEngineServices} so the web/TeaVM call graph never reaches
  * {@code AssetManager} / {@code AsyncExecutor}.
  */
@@ -21,14 +24,14 @@ public final class GdxJvmEngineServices {
 
     /**
      * Assembles the same bag shape as {@link GdxEngineServices#createCooperative()} but wires
-     * AssetManager-backed assets for off-GL texture and glTF prepare on JVM backends.
+     * AssetManager-backed assets for off-GL texture, glTF, and music prepare on JVM backends.
      */
     public static EngineServices create() {
         GdxTextures textures = new GdxTextures();
         GdxMeshes meshes = new GdxMeshes();
         LibGdxAssetQueues queues = libGdxAssetQueues();
         GdxAssetManagerAssets assets =
-                new GdxAssetManagerAssets(textures, meshes, queues, queues);
+                new GdxAssetManagerAssets(textures, meshes, queues, queues, queues);
         return GdxEngineServices.bag(textures, assets);
     }
 
@@ -100,16 +103,19 @@ public final class GdxJvmEngineServices {
         final AssetManager assetManager = new AssetManager();
         assetManager.setLoader(SceneAsset.class, ".gltf", new GLTFAssetLoader());
         assetManager.setLoader(SceneAsset.class, ".glb", new GLBAssetLoader());
+        assetManager.setLoader(
+                Music.class, new MusicLoader(assetManager.getFileHandleResolver()));
         return new LibGdxAssetQueues(assetManager);
     }
 
     /**
-     * Single AssetManager facade for TEXTURE and MESH so one {@code update()} per pump satisfies
-     * the shared async contract.
+     * Single AssetManager facade for TEXTURE, MESH, and MUSIC so one {@code update()} per pump
+     * satisfies the shared async contract.
      */
     private static final class LibGdxAssetQueues
             implements GdxAssetManagerAssets.TextureAssetQueue,
-                    GdxAssetManagerAssets.MeshAssetQueue {
+                    GdxAssetManagerAssets.MeshAssetQueue,
+                    GdxAssetManagerAssets.MusicAssetQueue {
         private final AssetManager assetManager;
         private GdxAssetManagerAssets.QueueErrorListener listener;
 
@@ -134,6 +140,11 @@ public final class GdxJvmEngineServices {
         @Override
         public void loadMesh(String path) {
             assetManager.load(path, SceneAsset.class);
+        }
+
+        @Override
+        public void loadMusic(String path) {
+            assetManager.load(path, Music.class);
         }
 
         @Override
@@ -176,6 +187,17 @@ public final class GdxJvmEngineServices {
         public GdxMeshes.LoadedMesh takeMeshOwnership(String path) {
             final SceneAsset sceneAsset = assetManager.get(path, SceneAsset.class);
             return GdxMeshes.fromSceneAsset(sceneAsset);
+        }
+
+        @Override
+        public boolean isMusicLoaded(String path) {
+            return assetManager.isLoaded(path, Music.class);
+        }
+
+        @Override
+        public GdxMusics.LoadedMusic takeMusicOwnership(String path) {
+            final Music music = assetManager.get(path, Music.class);
+            return GdxMusics.fromGdxMusic(music);
         }
 
         @Override

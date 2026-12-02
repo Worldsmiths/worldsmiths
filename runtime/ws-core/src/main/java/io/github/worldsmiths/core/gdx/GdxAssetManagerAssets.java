@@ -12,20 +12,23 @@ import java.util.Set;
 
 /**
  * JVM AssetManager-backed {@link io.github.worldsmiths.core.Assets}. Off-thread prepare via LibGDX
- * TextureLoader and gdx-gltf SceneAsset loaders; {@link #pump()} calls queue {@code update()} once.
- * Merges completed textures into {@link GdxTextures} and meshes into {@link GdxMeshes}. Not
- * reachable from the web/TeaVM factory path — see {@link GdxJvmEngineServices}. Not part of the
- * author-facing API.
+ * TextureLoader, gdx-gltf SceneAsset loaders, and {@code MusicLoader}; {@link #pump()} calls queue
+ * {@code update()} once. Merges completed textures into {@link GdxTextures}, meshes into {@link
+ * GdxMeshes}, and music into {@link GdxMusics}. Not reachable from the web/TeaVM factory path —
+ * see {@link GdxJvmEngineServices}. Not part of the author-facing API.
  */
 final class GdxAssetManagerAssets implements GdxPumpableAssets {
     private final GdxTextures textures;
     private final GdxMeshes meshes;
+    private final GdxMusics musics;
     private final TextureAssetQueue textureQueue;
     private final MeshAssetQueue meshQueue;
+    private final MusicAssetQueue musicQueue;
     private final Map<String, GdxLoadHandle> handlesByKey = new HashMap<String, GdxLoadHandle>();
     private final List<GdxLoadHandle> inFlight = new ArrayList<GdxLoadHandle>();
     private final Set<String> mergedAmTexturePaths = new HashSet<String>();
     private final Set<String> mergedAmMeshPaths = new HashSet<String>();
+    private final Set<String> mergedAmMusicPaths = new HashSet<String>();
     private final Map<String, String> pendingFailures = new HashMap<String, String>();
     private boolean disposed;
 
@@ -34,10 +37,21 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
             GdxMeshes meshes,
             TextureAssetQueue textureQueue,
             MeshAssetQueue meshQueue) {
+        this(textures, meshes, textureQueue, meshQueue, idleMusicQueue());
+    }
+
+    GdxAssetManagerAssets(
+            GdxTextures textures,
+            GdxMeshes meshes,
+            TextureAssetQueue textureQueue,
+            MeshAssetQueue meshQueue,
+            MusicAssetQueue musicQueue) {
         this.textures = textures;
         this.meshes = meshes;
+        this.musics = new GdxMusics();
         this.textureQueue = textureQueue;
         this.meshQueue = meshQueue;
+        this.musicQueue = musicQueue;
         QueueErrorListener listener =
                 new QueueErrorListener() {
                     @Override
@@ -49,11 +63,17 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
                 };
         this.textureQueue.setErrorListener(listener);
         this.meshQueue.setErrorListener(listener);
+        this.musicQueue.setErrorListener(listener);
     }
 
     @Override
     public GdxMeshes meshesForD3Bind() {
         return meshes;
+    }
+
+    @Override
+    public GdxMusics musicsForAudioBind() {
+        return musics;
     }
 
     @Override
@@ -77,10 +97,6 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
             failImmediate(handle, "Asset path is null or blank");
             return handle;
         }
-        if (kind == AssetKind.MUSIC) {
-            failImmediate(handle, "Unsupported asset kind: " + kind);
-            return handle;
-        }
         if (kind == AssetKind.TEXTURE && textures.getIfPresent(path) != null) {
             handle.state = LoadState.COMPLETE;
             handle.progress = 1f;
@@ -88,6 +104,12 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
             return handle;
         }
         if (kind == AssetKind.MESH && meshes.getIfPresent(path) != null) {
+            handle.state = LoadState.COMPLETE;
+            handle.progress = 1f;
+            handle.fireTerminal();
+            return handle;
+        }
+        if (kind == AssetKind.MUSIC && musics.getIfPresent(path) != null) {
             handle.state = LoadState.COMPLETE;
             handle.progress = 1f;
             handle.fireTerminal();
@@ -102,13 +124,16 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
         } else if (kind == AssetKind.MESH) {
             meshes.beginAsyncLoad(path);
             meshQueue.loadMesh(path);
+        } else if (kind == AssetKind.MUSIC) {
+            musics.beginAsyncLoad(path);
+            musicQueue.loadMusic(path);
         }
         return handle;
     }
 
     /**
-     * One queue {@code update()} step, then merges completed TEXTURE/MESH handles and applies coarse
-     * queue progress. Called once per frame before {@code game.update}.
+     * One queue {@code update()} step, then merges completed TEXTURE/MESH/MUSIC handles and applies
+     * coarse queue progress. Called once per frame before {@code game.update}.
      */
     @Override
     public void pump() {
@@ -135,6 +160,10 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
                 completeMesh(handle);
                 continue;
             }
+            if (handle.kind == AssetKind.MUSIC && musicQueue.isMusicLoaded(handle.path)) {
+                completeMusic(handle);
+                continue;
+            }
             if (handle.state == LoadState.QUEUED || handle.state == LoadState.LOADING) {
                 handle.state = LoadState.LOADING;
                 handle.progress = Math.max(0f, Math.min(0.99f, coarse));
@@ -155,6 +184,8 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
                 textures.endAsyncLoad(handle.path);
             } else if (handle.kind == AssetKind.MESH) {
                 meshes.endAsyncLoad(handle.path);
+            } else if (handle.kind == AssetKind.MUSIC) {
+                musics.endAsyncLoad(handle.path);
             }
             handle.state = LoadState.FAILED;
             handle.progress = 0f;
@@ -170,10 +201,17 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
             meshes.evictWithoutDispose(path);
         }
         mergedAmMeshPaths.clear();
+        for (String path : mergedAmMusicPaths) {
+            musics.evictWithoutDispose(path);
+        }
+        mergedAmMusicPaths.clear();
         pendingFailures.clear();
         textureQueue.dispose();
         if (meshQueue != textureQueue) {
             meshQueue.dispose();
+        }
+        if (musicQueue != textureQueue && musicQueue != meshQueue) {
+            musicQueue.dispose();
         }
     }
 
@@ -199,6 +237,17 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
         terminalComplete(handle);
     }
 
+    private void completeMusic(GdxLoadHandle handle) {
+        GdxMusics.LoadedMusic loaded = musicQueue.takeMusicOwnership(handle.path);
+        if (loaded == null) {
+            failHandle(handle, missingAssetMessage("music", handle.path));
+            return;
+        }
+        musics.putFromAsyncManagedExternally(handle.path, loaded);
+        mergedAmMusicPaths.add(handle.path);
+        terminalComplete(handle);
+    }
+
     private void terminalComplete(GdxLoadHandle handle) {
         handle.state = LoadState.COMPLETE;
         handle.progress = 1f;
@@ -211,6 +260,8 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
             textureQueue.cancel(handle.path);
         } else if (handle.kind == AssetKind.MESH) {
             meshQueue.cancel(handle.path);
+        } else if (handle.kind == AssetKind.MUSIC) {
+            musicQueue.cancel(handle.path);
         }
     }
 
@@ -227,6 +278,8 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
             textures.endAsyncLoad(handle.path);
         } else if (handle.kind == AssetKind.MESH) {
             meshes.endAsyncLoad(handle.path);
+        } else if (handle.kind == AssetKind.MUSIC) {
+            musics.endAsyncLoad(handle.path);
         }
         handle.state = LoadState.FAILED;
         handle.progress = 0f;
@@ -255,13 +308,18 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
      * parent MESH/TEXTURE path — propagate an unmatched pending failure to a stuck in-flight load.
      */
     private String consumeOrphanFailureFor(GdxLoadHandle handle) {
-        if (handle.kind != AssetKind.TEXTURE && handle.kind != AssetKind.MESH) {
+        if (handle.kind != AssetKind.TEXTURE
+                && handle.kind != AssetKind.MESH
+                && handle.kind != AssetKind.MUSIC) {
             return null;
         }
         if (handle.kind == AssetKind.TEXTURE && textureQueue.isLoaded(handle.path)) {
             return null;
         }
         if (handle.kind == AssetKind.MESH && meshQueue.isMeshLoaded(handle.path)) {
+            return null;
+        }
+        if (handle.kind == AssetKind.MUSIC && musicQueue.isMusicLoaded(handle.path)) {
             return null;
         }
         if (pendingFailures.isEmpty()) {
@@ -303,6 +361,42 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
         void dispose();
     }
 
+    private static MusicAssetQueue idleMusicQueue() {
+        return new MusicAssetQueue() {
+            @Override
+            public void loadMusic(String path) {}
+
+            @Override
+            public boolean update() {
+                return true;
+            }
+
+            @Override
+            public float getProgress() {
+                return 0f;
+            }
+
+            @Override
+            public boolean isMusicLoaded(String path) {
+                return false;
+            }
+
+            @Override
+            public GdxMusics.LoadedMusic takeMusicOwnership(String path) {
+                return null;
+            }
+
+            @Override
+            public void setErrorListener(QueueErrorListener listener) {}
+
+            @Override
+            public void cancel(String path) {}
+
+            @Override
+            public void dispose() {}
+        };
+    }
+
     /** Injectable AssetManager seam for glTF MESH loads via gdx-gltf {@code SceneAsset} loaders. */
     interface MeshAssetQueue {
         void loadMesh(String path);
@@ -314,6 +408,25 @@ final class GdxAssetManagerAssets implements GdxPumpableAssets {
         boolean isMeshLoaded(String path);
 
         GdxMeshes.LoadedMesh takeMeshOwnership(String path);
+
+        void setErrorListener(QueueErrorListener listener);
+
+        void cancel(String path);
+
+        void dispose();
+    }
+
+    /** Injectable AssetManager seam for streaming MUSIC loads via LibGDX {@code MusicLoader}. */
+    interface MusicAssetQueue {
+        void loadMusic(String path);
+
+        boolean update();
+
+        float getProgress();
+
+        boolean isMusicLoaded(String path);
+
+        GdxMusics.LoadedMusic takeMusicOwnership(String path);
 
         void setErrorListener(QueueErrorListener listener);
 

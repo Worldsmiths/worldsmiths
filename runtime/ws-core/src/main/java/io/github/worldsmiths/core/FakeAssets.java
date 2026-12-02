@@ -107,10 +107,6 @@ public final class FakeAssets implements Assets {
             failHandleImmediate(handle, "Asset path is null or blank");
             return handle;
         }
-        if (kind == AssetKind.MUSIC && !availableMusic.contains(path)) {
-            failHandleImmediate(handle, "Unsupported asset kind: " + kind);
-            return handle;
-        }
         handle.state = LoadState.QUEUED;
         handle.progress = 0f;
         float[] script = scripts.get(path);
@@ -155,6 +151,8 @@ public final class FakeAssets implements Assets {
                 failHandle(handle, "Missing or unloadable mesh: " + handle.path);
             } else if (handle.kind == AssetKind.MUSIC && availableMusic.contains(handle.path)) {
                 advanceSeededLoad(handle, false);
+            } else if (handle.kind == AssetKind.MUSIC) {
+                failHandle(handle, "Missing or unloadable music: " + handle.path);
             }
         }
     }

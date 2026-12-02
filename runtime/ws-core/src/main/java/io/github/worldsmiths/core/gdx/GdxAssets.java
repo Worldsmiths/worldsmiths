@@ -9,15 +9,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Cooperative GDX-backed assets for TeaVM/web (and headless tests that inject openers). TEXTURE
- * and MESH loads run synchronously on {@link #pump()} (≤1 heavy open per pump), then merge into
- * {@link GdxTextures} / {@link GdxMeshes}. No {@code Thread} or threaded loader stack — safe for
- * the web-reachable call graph. Not part of the author-facing API — backends assemble this via
+ * Cooperative GDX-backed assets for TeaVM/web (and headless tests that inject openers). TEXTURE,
+ * MESH, and MUSIC loads run synchronously on {@link #pump()} (≤1 heavy open per pump), then merge
+ * into {@link GdxTextures} / {@link GdxMeshes} / {@link GdxMusics}. No {@code Thread} or threaded
+ * loader stack — safe for the web-reachable call graph. Not part of the author-facing API —
+ * backends assemble this via
  * {@link GdxEngineServices#createCooperative()}.
  */
 final class GdxAssets implements GdxPumpableAssets {
     private final GdxTextures textures;
     private final GdxMeshes meshes;
+    private final GdxMusics musics;
     private final Map<String, GdxLoadHandle> handlesByKey = new HashMap<String, GdxLoadHandle>();
     private final List<GdxLoadHandle> inFlight = new ArrayList<GdxLoadHandle>();
     private boolean disposed;
@@ -27,13 +29,23 @@ final class GdxAssets implements GdxPumpableAssets {
     }
 
     GdxAssets(GdxTextures textures, GdxMeshes meshes) {
+        this(textures, meshes, new GdxMusics());
+    }
+
+    GdxAssets(GdxTextures textures, GdxMeshes meshes, GdxMusics musics) {
         this.textures = textures;
         this.meshes = meshes;
+        this.musics = musics;
     }
 
     @Override
     public GdxMeshes meshesForD3Bind() {
         return meshes;
+    }
+
+    @Override
+    public GdxMusics musicsForAudioBind() {
+        return musics;
     }
 
     @Override
@@ -57,10 +69,6 @@ final class GdxAssets implements GdxPumpableAssets {
             failImmediate(handle, "Asset path is null or blank");
             return handle;
         }
-        if (kind == AssetKind.MUSIC) {
-            failImmediate(handle, "Unsupported asset kind: " + kind);
-            return handle;
-        }
         if (kind == AssetKind.TEXTURE && textures.getIfPresent(path) != null) {
             handle.state = LoadState.COMPLETE;
             handle.progress = 1f;
@@ -73,20 +81,28 @@ final class GdxAssets implements GdxPumpableAssets {
             handle.fireTerminal();
             return handle;
         }
+        if (kind == AssetKind.MUSIC && musics.getIfPresent(path) != null) {
+            handle.state = LoadState.COMPLETE;
+            handle.progress = 1f;
+            handle.fireTerminal();
+            return handle;
+        }
         handle.state = LoadState.QUEUED;
         handle.progress = 0f;
         if (kind == AssetKind.TEXTURE) {
             textures.beginAsyncLoad(path);
         } else if (kind == AssetKind.MESH) {
             meshes.beginAsyncLoad(path);
+        } else if (kind == AssetKind.MUSIC) {
+            musics.beginAsyncLoad(path);
         }
         inFlight.add(handle);
         return handle;
     }
 
     /**
-     * Advances at most one in-flight TEXTURE or MESH open this frame, merges on success, and fires
-     * terminal listeners. Called once per frame before {@code game.update}.
+     * Advances at most one in-flight TEXTURE, MESH, or MUSIC open this frame, merges on success, and
+     * fires terminal listeners. Called once per frame before {@code game.update}.
      */
     @Override
     public void pump() {
@@ -103,6 +119,8 @@ final class GdxAssets implements GdxPumpableAssets {
             pumpTexture(next);
         } else if (next.kind == AssetKind.MESH) {
             pumpMesh(next);
+        } else if (next.kind == AssetKind.MUSIC) {
+            pumpMusic(next);
         }
     }
 
@@ -119,6 +137,8 @@ final class GdxAssets implements GdxPumpableAssets {
                 textures.endAsyncLoad(handle.path);
             } else if (handle.kind == AssetKind.MESH) {
                 meshes.endAsyncLoad(handle.path);
+            } else if (handle.kind == AssetKind.MUSIC) {
+                musics.endAsyncLoad(handle.path);
             }
             handle.state = LoadState.FAILED;
             handle.progress = 0f;
@@ -127,6 +147,7 @@ final class GdxAssets implements GdxPumpableAssets {
         }
         inFlight.clear();
         meshes.dispose();
+        musics.dispose();
     }
 
     private void pumpTexture(GdxLoadHandle next) {
@@ -163,6 +184,23 @@ final class GdxAssets implements GdxPumpableAssets {
         terminalComplete(next);
     }
 
+    private void pumpMusic(GdxLoadHandle next) {
+        GdxMusics.LoadedMusic loaded;
+        try {
+            loaded = musics.openForAsync(next.path);
+        } catch (RuntimeException e) {
+            failHandle(next, "Missing or unloadable music: " + next.path);
+            return;
+        }
+        if (loaded == null) {
+            failHandle(next, "Missing or unloadable music: " + next.path);
+            return;
+        }
+        musics.putFromAsync(next.path, loaded);
+        musics.endAsyncLoad(next.path);
+        terminalComplete(next);
+    }
+
     private void terminalComplete(GdxLoadHandle handle) {
         handle.state = LoadState.COMPLETE;
         handle.progress = 1f;
@@ -191,6 +229,8 @@ final class GdxAssets implements GdxPumpableAssets {
             textures.endAsyncLoad(handle.path);
         } else if (handle.kind == AssetKind.MESH) {
             meshes.endAsyncLoad(handle.path);
+        } else if (handle.kind == AssetKind.MUSIC) {
+            musics.endAsyncLoad(handle.path);
         }
         handle.state = LoadState.FAILED;
         handle.progress = 0f;

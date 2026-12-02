@@ -109,12 +109,102 @@ class GdxAssetsTest {
     }
 
     @Test
-    void musicRequestStillUnsupportedOnCooperativePath() {
-        GdxAssets assets = new GdxAssets(texturesWithCatalog(new AtomicInteger(), null));
+    void musicRequestCompletesAfterPumpAndMergesIntoMusicRegistry() {
+        AtomicInteger musicOpens = new AtomicInteger();
+        final GdxMusics.LoadedMusic stub = stubLoadedMusic();
+        Map<String, GdxMusics.LoadedMusic> catalog = new HashMap<String, GdxMusics.LoadedMusic>();
+        catalog.put("audio/theme.mp3", stub);
+        GdxMusics musics = musicsWithCatalog(musicOpens, catalog);
+        GdxAssets assets =
+                new GdxAssets(
+                        texturesWithCatalog(new AtomicInteger(), null),
+                        meshesWithCatalog(new AtomicInteger(), null),
+                        musics);
 
-        LoadHandle music = assets.request("audio/theme.ogg", AssetKind.MUSIC);
+        LoadHandle music = assets.request("audio/theme.mp3", AssetKind.MUSIC);
+        assertNotNull(music);
+        assertEquals(LoadState.QUEUED, music.state());
+        assertTrue(musics.isAsyncInFlight("audio/theme.mp3"));
+
+        assets.pump();
+
+        assertEquals(LoadState.COMPLETE, music.state());
+        assertEquals(1f, music.progress(), 1e-5f);
+        assertNull(music.failureMessage());
+        assertSame(stub, musics.getIfPresent("audio/theme.mp3"));
+        assertTrue(musics.isMusicLoadedForBind("audio/theme.mp3"));
+        assertFalse(musics.isAsyncInFlight("audio/theme.mp3"));
+        assertEquals(1, musicOpens.get());
+    }
+
+    @Test
+    void musicMissReachesFailedAfterPumpWithoutThrowOnRequest() {
+        AtomicInteger musicOpens = new AtomicInteger();
+        GdxMusics musics = musicsWithCatalog(musicOpens, null);
+        GdxAssets assets =
+                new GdxAssets(
+                        texturesWithCatalog(new AtomicInteger(), null),
+                        meshesWithCatalog(new AtomicInteger(), null),
+                        musics);
+
+        LoadHandle music = assets.request("audio/missing.mp3", AssetKind.MUSIC);
+        assertNotNull(music);
+        assertEquals(LoadState.QUEUED, music.state());
+
+        assets.pump();
+
         assertEquals(LoadState.FAILED, music.state());
-        assertTrue(music.failureMessage().contains("MUSIC"));
+        assertNotNull(music.failureMessage());
+        assertTrue(music.failureMessage().contains("audio/missing.mp3"));
+        assertFalse(music.failureMessage().toLowerCase().contains("unsupported"));
+        assertNull(musics.getIfPresent("audio/missing.mp3"));
+        assertFalse(musics.isMusicLoadedForBind("audio/missing.mp3"));
+        assertEquals(1, musicOpens.get());
+    }
+
+    @Test
+    void musicReRequestSharesInFlightAndReturnsSameCompletedHandleWithoutReopen() {
+        AtomicInteger musicOpens = new AtomicInteger();
+        Map<String, GdxMusics.LoadedMusic> catalog = new HashMap<String, GdxMusics.LoadedMusic>();
+        catalog.put("audio/theme.mp3", stubLoadedMusic());
+        GdxMusics musics = musicsWithCatalog(musicOpens, catalog);
+        GdxAssets assets =
+                new GdxAssets(
+                        texturesWithCatalog(new AtomicInteger(), null),
+                        meshesWithCatalog(new AtomicInteger(), null),
+                        musics);
+
+        LoadHandle first = assets.request("audio/theme.mp3", AssetKind.MUSIC);
+        LoadHandle second = assets.request("audio/theme.mp3", AssetKind.MUSIC);
+        assertSame(first, second);
+        assertEquals(LoadState.QUEUED, first.state());
+
+        assets.pump();
+        assertEquals(LoadState.COMPLETE, first.state());
+        LoadHandle third = assets.request("audio/theme.mp3", AssetKind.MUSIC);
+        assertSame(first, third);
+        assertEquals(LoadState.COMPLETE, third.state());
+        assertEquals(1, musicOpens.get());
+    }
+
+    @Test
+    void cachedMusicRequestCompletesWithoutOpening() {
+        AtomicInteger musicOpens = new AtomicInteger();
+        GdxMusics.LoadedMusic stub = stubLoadedMusic();
+        GdxMusics musics = musicsWithCatalog(musicOpens, null);
+        musics.putFromAsync("audio/theme.mp3", stub);
+        GdxAssets assets =
+                new GdxAssets(
+                        texturesWithCatalog(new AtomicInteger(), null),
+                        meshesWithCatalog(new AtomicInteger(), null),
+                        musics);
+
+        LoadHandle music = assets.request("audio/theme.mp3", AssetKind.MUSIC);
+
+        assertEquals(LoadState.COMPLETE, music.state());
+        assertEquals(1f, music.progress(), 1e-5f);
+        assertSame(stub, musics.getIfPresent("audio/theme.mp3"));
+        assertEquals(0, musicOpens.get());
     }
 
     @Test
@@ -290,6 +380,33 @@ class GdxAssetsTest {
             @Override
             public void dispose() {}
         };
+    }
+
+    private static GdxMusics.LoadedMusic stubLoadedMusic() {
+        return new GdxMusics.LoadedMusic() {
+            @Override
+            public com.badlogic.gdx.audio.Music gdxMusic() {
+                return null;
+            }
+
+            @Override
+            public void dispose() {}
+        };
+    }
+
+    private static GdxMusics musicsWithCatalog(
+            final AtomicInteger opens, final Map<String, GdxMusics.LoadedMusic> catalog) {
+        return new GdxMusics(
+                new GdxMusics.MusicOpener() {
+                    @Override
+                    public GdxMusics.LoadedMusic open(String path) {
+                        opens.incrementAndGet();
+                        if (catalog == null) {
+                            return null;
+                        }
+                        return catalog.get(path);
+                    }
+                });
     }
 
     private static GdxMeshes meshesWithCatalog(

@@ -13,4 +13,7 @@ interface GdxPumpableAssets extends Assets {
 
     /** Shared mesh registry for {@link GdxD3#createModelFromLoaded(String)} on this bag. */
     GdxMeshes meshesForD3Bind();
+
+    /** Shared music registry for a later audio bind on this bag. */
+    GdxMusics musicsForAudioBind();
 }
