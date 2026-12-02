@@ -8,6 +8,7 @@ import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.HostPauseState;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -128,8 +129,68 @@ public final class GdxEngineHost implements ApplicationListener {
     private void ensureSceneRenderer() {
         if (sceneRenderer == null) {
             sceneRenderer =
-                    new SceneShapeRenderer(GdxRetainedSceneDraw.fromEngineServices(services));
+                    new SceneShapeRenderer(
+                            GdxRetainedSceneDraw.fromEngineServices(services),
+                            retainedOrthoWidth(services),
+                            retainedOrthoHeight(services));
         }
+    }
+
+    /**
+     * Recording drawer wired like production retained ortho (logical sizes; graphics fallback when
+     * logical ≤ 0). Package-visible for headless host / FakeViewport cross-asserts.
+     */
+    static SceneShapeRenderer recordingRetainedOrtho(EngineServices services) {
+        return new SceneShapeRenderer(
+                null, retainedOrthoWidth(services), retainedOrthoHeight(services));
+    }
+
+    /**
+     * Retained ortho width: {@link io.github.worldsmiths.core.viewport.Viewport#logicalWidth()} when
+     * positive, else {@link Gdx#graphics} width (bag graphics when Gdx is unset for headless).
+     */
+    static IntSupplier retainedOrthoWidth(final EngineServices services) {
+        return new IntSupplier() {
+            @Override
+            public int getAsInt() {
+                int logical = services.viewport().logicalWidth();
+                if (logical > 0) {
+                    return logical;
+                }
+                return graphicsWidthFallback(services);
+            }
+        };
+    }
+
+    /**
+     * Retained ortho height: {@link io.github.worldsmiths.core.viewport.Viewport#logicalHeight()}
+     * when positive, else graphics height.
+     */
+    static IntSupplier retainedOrthoHeight(final EngineServices services) {
+        return new IntSupplier() {
+            @Override
+            public int getAsInt() {
+                int logical = services.viewport().logicalHeight();
+                if (logical > 0) {
+                    return logical;
+                }
+                return graphicsHeightFallback(services);
+            }
+        };
+    }
+
+    private static int graphicsWidthFallback(EngineServices services) {
+        if (Gdx.graphics != null) {
+            return Gdx.graphics.getWidth();
+        }
+        return services.graphics().getWidth();
+    }
+
+    private static int graphicsHeightFallback(EngineServices services) {
+        if (Gdx.graphics != null) {
+            return Gdx.graphics.getHeight();
+        }
+        return services.graphics().getHeight();
     }
 
     @Override

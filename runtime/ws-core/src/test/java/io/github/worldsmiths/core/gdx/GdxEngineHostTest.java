@@ -22,6 +22,8 @@ import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.pipeline.FakePipeline;
 import io.github.worldsmiths.core.pipeline.PipelineStage;
+import io.github.worldsmiths.core.viewport.PresentRect;
+import io.github.worldsmiths.core.viewport.ScaleMode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -411,6 +413,92 @@ class GdxEngineHostTest {
         assertFalse(host.isPaused());
         assertFalse(fake.isPaused());
         assertFalse(game.services.isPaused());
+    }
+
+    @Test
+    void fitRetainedOrthoMatchesLogicalAndPresentStaysLetterbox() {
+        RecordingGame game = new RecordingGame();
+        game.sceneA.add(
+                new Node("marker").add(new Transform2D(1f, 1f)).add(new Sprite("marker.png")));
+        FakeEngineServices fake = new FakeEngineServices();
+        fake.viewport().setScaleMode(ScaleMode.FIT);
+        fake.viewport().setLogicalResolution(800, 600);
+        SceneShapeRenderer recorder = GdxEngineHost.recordingRetainedOrtho(fake);
+        GdxEngineHost host = new GdxEngineHost(game, recorder, fake);
+        host.create();
+
+        host.resize(1280, 720);
+        host.updateAndRender(0.016f);
+
+        assertEquals(800f, recorder.lastProjectionWidth(), 0.001f);
+        assertEquals(600f, recorder.lastProjectionHeight(), 0.001f);
+        assertEquals(new PresentRect(160, 0, 960, 720), fake.viewport().presentRect());
+        assertEquals(800, fake.viewport().renderWidth());
+        assertEquals(600, fake.viewport().renderHeight());
+    }
+
+    @Test
+    void rawOneToOneRetainedOrthoMatchesWindow() {
+        RecordingGame game = new RecordingGame();
+        game.sceneA.add(
+                new Node("marker").add(new Transform2D(1f, 1f)).add(new Sprite("marker.png")));
+        FakeEngineServices fake = new FakeEngineServices();
+        SceneShapeRenderer recorder = GdxEngineHost.recordingRetainedOrtho(fake);
+        GdxEngineHost host = new GdxEngineHost(game, recorder, fake);
+        host.create();
+
+        host.resize(1280, 720);
+        host.updateAndRender(0.016f);
+
+        assertEquals(1280, fake.viewport().logicalWidth());
+        assertEquals(720, fake.viewport().logicalHeight());
+        assertEquals(1280, fake.viewport().renderWidth());
+        assertEquals(720, fake.viewport().renderHeight());
+        assertEquals(1280f, recorder.lastProjectionWidth(), 0.001f);
+        assertEquals(720f, recorder.lastProjectionHeight(), 0.001f);
+    }
+
+    @Test
+    void fixedRenderUnderFitKeepsRenderFixedAndOrthoLogical() {
+        RecordingGame game = new RecordingGame();
+        game.sceneA.add(
+                new Node("marker").add(new Transform2D(1f, 1f)).add(new Sprite("marker.png")));
+        FakeEngineServices fake = new FakeEngineServices();
+        fake.viewport().setScaleMode(ScaleMode.FIT);
+        fake.viewport().setLogicalResolution(800, 600);
+        fake.viewport().setRenderResolution(960, 540);
+        SceneShapeRenderer recorder = GdxEngineHost.recordingRetainedOrtho(fake);
+        GdxEngineHost host = new GdxEngineHost(game, recorder, fake);
+        host.create();
+
+        host.resize(1280, 720);
+        host.updateAndRender(0.016f);
+
+        assertEquals(960, fake.viewport().renderWidth());
+        assertEquals(540, fake.viewport().renderHeight());
+        assertEquals(800f, recorder.lastProjectionWidth(), 0.001f);
+        assertEquals(600f, recorder.lastProjectionHeight(), 0.001f);
+        assertEquals(new PresentRect(160, 0, 960, 720), fake.viewport().presentRect());
+    }
+
+    @Test
+    void preResizeLogicalNonPositiveFallsBackToGraphicsSizedProjection() {
+        RecordingGame game = new RecordingGame();
+        game.sceneA.add(
+                new Node("marker").add(new Transform2D(1f, 1f)).add(new Sprite("marker.png")));
+        FakeEngineServices fake = new FakeEngineServices();
+        fake.graphics().setSize(1280, 720);
+        SceneShapeRenderer recorder = GdxEngineHost.recordingRetainedOrtho(fake);
+        GdxEngineHost host = new GdxEngineHost(game, recorder, fake);
+        host.create();
+
+        assertEquals(0, fake.viewport().logicalWidth());
+        assertEquals(0, fake.viewport().logicalHeight());
+
+        host.updateAndRender(0.016f);
+
+        assertEquals(1280f, recorder.lastProjectionWidth(), 0.001f);
+        assertEquals(720f, recorder.lastProjectionHeight(), 0.001f);
     }
 
     private static final class RecordingGame implements WorldsmithsGame {
