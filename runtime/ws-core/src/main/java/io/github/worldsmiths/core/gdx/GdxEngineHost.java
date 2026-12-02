@@ -10,6 +10,7 @@ import io.github.worldsmiths.core.HostPauseState;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.viewport.OrthoSizeHelper;
+import java.util.List;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
@@ -33,6 +34,12 @@ public final class GdxEngineHost implements ApplicationListener {
     private final HostPauseState pauseState = new HostPauseState();
     private EngineServices services;
     private SceneShapeRenderer sceneRenderer;
+    private boolean disposed;
+    /**
+     * Package-visible dispose-order probe for Fake tests; null/unused in production. Stages:
+     * {@code game}, {@code drawer}, {@code draw2d}, {@code disposeTextures}.
+     */
+    List<String> disposeOrderProbe;
 
     public GdxEngineHost(WorldsmithsGame game, Supplier<EngineServices> servicesFactory) {
         this(game, servicesFactory, null, null);
@@ -90,7 +97,7 @@ public final class GdxEngineHost implements ApplicationListener {
 
     @Override
     public void render() {
-        if (pauseState.isPaused()) {
+        if (disposed || pauseState.isPaused()) {
             return;
         }
         clearScreen();
@@ -101,10 +108,11 @@ public final class GdxEngineHost implements ApplicationListener {
     /**
      * Pumps assets then delegates one frame via {@link GdxPipelineFrames#runFrame}. Package-visible
      * so unit tests can exercise the lifecycle without starting a platform Application. Null current
-     * scene yields an empty retained draw (no NPE). When paused, returns without pump or frame work.
+     * scene yields an empty retained draw (no NPE). When paused or disposed, returns without pump or
+     * frame work.
      */
     void updateAndRender(float delta) {
-        if (pauseState.isPaused()) {
+        if (disposed || pauseState.isPaused()) {
             return;
         }
         GdxEngineServices.pumpAssets(services);
@@ -201,7 +209,7 @@ public final class GdxEngineHost implements ApplicationListener {
 
     @Override
     public void pause() {
-        if (pauseState.isPaused()) {
+        if (disposed || pauseState.isPaused()) {
             return;
         }
         pauseState.setPaused(true);
@@ -210,7 +218,7 @@ public final class GdxEngineHost implements ApplicationListener {
 
     @Override
     public void resume() {
-        if (!pauseState.isPaused()) {
+        if (disposed || !pauseState.isPaused()) {
             return;
         }
         game.resume();
@@ -219,11 +227,31 @@ public final class GdxEngineHost implements ApplicationListener {
 
     @Override
     public void dispose() {
-        game.dispose();
-        if (sceneRenderer != null) {
-            sceneRenderer.dispose();
+        if (disposed) {
+            return;
         }
-        GdxEngineServices.disposeTextures(services);
+        disposed = true;
+        try {
+            game.dispose();
+            recordDisposeStage("game");
+        } finally {
+            if (sceneRenderer != null) {
+                sceneRenderer.dispose();
+                recordDisposeStage("drawer");
+            }
+            if (services != null) {
+                services.draw2d().dispose();
+                recordDisposeStage("draw2d");
+            }
+            GdxEngineServices.disposeTextures(services);
+            recordDisposeStage("disposeTextures");
+        }
+    }
+
+    private void recordDisposeStage(String stage) {
+        if (disposeOrderProbe != null) {
+            disposeOrderProbe.add(stage);
+        }
     }
 
     private static void clearScreen() {

@@ -11,6 +11,7 @@ import com.badlogic.gdx.graphics.GL20;
 import io.github.worldsmiths.core.AssetKind;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeAssets;
+import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.LoadHandle;
 import io.github.worldsmiths.core.LoadState;
@@ -294,6 +295,7 @@ class GdxEngineHostTest {
     void disposeInvokesGameDisposeThenDisposesSceneShapeRenderer() {
         final SceneShapeRenderer recorder = SceneShapeRenderer.recordingOnly();
         final List<String> order = new ArrayList<String>();
+        FakeEngineServices fake = new FakeEngineServices();
         WorldsmithsGame game =
                 new WorldsmithsGame() {
                     @Override
@@ -308,18 +310,22 @@ class GdxEngineHostTest {
                     @Override
                     public void dispose() {
                         assertFalse(recorder.isDisposed(), "drawer must not dispose before game");
+                        assertFalse(fake.draw2d().disposed(), "draw2d must not dispose before game");
                         order.add("game");
                     }
                 };
-        GdxEngineHost host = new GdxEngineHost(game, recorder, new FakeEngineServices());
+        GdxEngineHost host = new GdxEngineHost(game, recorder, fake);
+        List<String> probe = new ArrayList<String>();
+        host.disposeOrderProbe = probe;
         host.create();
 
         host.dispose();
 
         assertEquals(Arrays.asList("game"), order);
         assertTrue(recorder.isDisposed());
-        // Fake bags make disposeTextures a no-op; host invokes it after the drawer (source order).
-        // Bag-backed texture teardown is covered by GdxEngineServices.disposeTextures tests.
+        assertTrue(fake.draw2d().disposed());
+        assertEquals(
+                Arrays.asList("game", "drawer", "draw2d", "disposeTextures"), probe);
     }
 
     @Test
@@ -382,7 +388,7 @@ class GdxEngineHostTest {
     }
 
     @Test
-    void pauseThenDisposeFiresOnePauseAndOneDispose() {
+    void pauseThenDisposeThenDisposeFiresOnePauseAndOneDispose() {
         RecordingGame game = new RecordingGame();
         FakeEngineServices fake = new FakeEngineServices();
         GdxEngineHost host = new GdxEngineHost(game, null, fake);
@@ -391,8 +397,137 @@ class GdxEngineHostTest {
 
         host.pause();
         host.dispose();
+        host.dispose();
 
         assertEquals(Arrays.asList("pause", "dispose"), game.calls);
+    }
+
+    @Test
+    void secondDisposeIsNoOpForAuthorAndProbe() {
+        RecordingGame game = new RecordingGame();
+        FakeEngineServices fake = new FakeEngineServices();
+        SceneShapeRenderer recorder = SceneShapeRenderer.recordingOnly();
+        GdxEngineHost host = new GdxEngineHost(game, recorder, fake);
+        List<String> probe = new ArrayList<String>();
+        host.disposeOrderProbe = probe;
+        host.create();
+        game.calls.clear();
+
+        host.dispose();
+        assertEquals(Arrays.asList("dispose"), game.calls);
+        assertEquals(
+                Arrays.asList("game", "drawer", "draw2d", "disposeTextures"),
+                new ArrayList<String>(probe));
+        int stagesAfterFirst = probe.size();
+
+        host.dispose();
+
+        assertEquals(Arrays.asList("dispose"), game.calls);
+        assertEquals(stagesAfterFirst, probe.size());
+    }
+
+    @Test
+    void firstDisposeRecordsGameThenDrawerThenDraw2dThenDisposeTextures() {
+        RecordingGame game = new RecordingGame();
+        FakeEngineServices fake = new FakeEngineServices();
+        SceneShapeRenderer recorder = SceneShapeRenderer.recordingOnly();
+        GdxEngineHost host = new GdxEngineHost(game, recorder, fake);
+        List<String> probe = new ArrayList<String>();
+        host.disposeOrderProbe = probe;
+        host.create();
+
+        host.dispose();
+
+        assertEquals(
+                Arrays.asList("game", "drawer", "draw2d", "disposeTextures"), probe);
+    }
+
+    @Test
+    void hostDisposesBagDraw2dEvenWhenGameNeverCallsIt() {
+        FakeEngineServices fake = new FakeEngineServices();
+        FakeDraw2D draw2d = fake.draw2d();
+        WorldsmithsGame game =
+                new WorldsmithsGame() {
+                    @Override
+                    public void create(EngineServices services) {}
+
+                    @Override
+                    public void update(float delta) {}
+
+                    @Override
+                    public void render() {}
+
+                    @Override
+                    public void dispose() {
+                        // Intentionally never calls services.draw2d().dispose()
+                    }
+                };
+        GdxEngineHost host =
+                new GdxEngineHost(game, SceneShapeRenderer.recordingOnly(), fake);
+        host.create();
+        assertFalse(draw2d.disposed());
+
+        host.dispose();
+
+        assertTrue(draw2d.disposed());
+    }
+
+    @Test
+    void throwingGameDisposeStillRunsEngineTeardownAndSecondDisposeIsSilent() {
+        FakeEngineServices fake = new FakeEngineServices();
+        SceneShapeRenderer recorder = SceneShapeRenderer.recordingOnly();
+        RuntimeException boom = new RuntimeException("author dispose failed");
+        WorldsmithsGame game =
+                new WorldsmithsGame() {
+                    @Override
+                    public void create(EngineServices services) {}
+
+                    @Override
+                    public void update(float delta) {}
+
+                    @Override
+                    public void render() {}
+
+                    @Override
+                    public void dispose() {
+                        throw boom;
+                    }
+                };
+        GdxEngineHost host = new GdxEngineHost(game, recorder, fake);
+        List<String> probe = new ArrayList<String>();
+        host.disposeOrderProbe = probe;
+        host.create();
+
+        RuntimeException thrown = assertThrows(RuntimeException.class, host::dispose);
+        assertSame(boom, thrown);
+        assertTrue(recorder.isDisposed());
+        assertTrue(fake.draw2d().disposed());
+        assertEquals(Arrays.asList("drawer", "draw2d", "disposeTextures"), probe);
+        int stagesAfterFirst = probe.size();
+
+        host.dispose();
+
+        assertEquals(stagesAfterFirst, probe.size());
+    }
+
+    @Test
+    void postDisposeUpdateAndRenderPauseResumeAreTerminal() {
+        RecordingGame game = new RecordingGame();
+        FakeEngineServices fake = new FakeEngineServices();
+        FakePipeline pipeline = fake.pipeline();
+        GdxEngineHost host =
+                new GdxEngineHost(game, SceneShapeRenderer.recordingOnly(), fake);
+        host.create();
+        host.dispose();
+        game.calls.clear();
+        pipeline.clear();
+
+        host.updateAndRender(0.016f);
+        host.pause();
+        host.resume();
+
+        assertTrue(game.calls.isEmpty());
+        assertTrue(pipeline.commands().isEmpty());
     }
 
     @Test
