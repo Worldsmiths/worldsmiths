@@ -93,6 +93,7 @@ public final class MusicGame implements WorldsmithsGame {
     @Override
     public void dispose() {
         if (theme != null) {
+            theme.stop();
             theme.dispose();
             theme = null;
         }

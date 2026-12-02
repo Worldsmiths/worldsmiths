@@ -73,6 +73,31 @@ class MusicGameTest {
         assertEquals(MusicGame.THEME_PATH, commands.get(stop).path);
     }
 
+    @Test
+    void disposeAfterPlayStopsThenDisposesMusic() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.assets().putMusic(MusicGame.THEME_PATH);
+        MusicGame game = new MusicGame();
+        game.create(services);
+        services.assets().pump();
+        game.update(0f);
+
+        game.dispose();
+
+        List<FakeAudio.Command> commands = services.audio().commands();
+        int play = indexOf(commands, FakeAudio.Command.Kind.PLAY_MUSIC);
+        int stop = indexOf(commands, FakeAudio.Command.Kind.STOP_MUSIC);
+        int dispose = indexOf(commands, FakeAudio.Command.Kind.DISPOSE_MUSIC);
+        assertTrue(play >= 0, "expected PLAY_MUSIC before dispose, got " + kinds(commands));
+        assertTrue(
+                stop > play, "dispose must stop music before releasing it, got " + kinds(commands));
+        assertTrue(
+                dispose > stop,
+                "DISPOSE_MUSIC must follow STOP_MUSIC on dispose, got " + kinds(commands));
+        assertEquals(MusicGame.THEME_PATH, commands.get(stop).path);
+        assertEquals(MusicGame.THEME_PATH, commands.get(dispose).path);
+    }
+
     private static boolean containsKind(List<FakeAudio.Command> commands, FakeAudio.Command.Kind kind) {
         return indexOf(commands, kind) >= 0;
     }
