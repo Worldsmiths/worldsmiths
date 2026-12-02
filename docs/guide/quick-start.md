@@ -1,6 +1,6 @@
 # Quick start
 
-Minimal lifecycle with portable services. Snake and rollball are GDX-free (input / graphics / Draw2D / D3 via the bag). Multi-scene hops: see [Scene flow](scene-flow.md) and the [`samples/flow`](../../samples/flow/) demo. Stock tint + sharp HUD: see [Pipeline](pipeline.md) and [`samples/postfx`](../../samples/postfx/).
+Minimal lifecycle with portable services. Snake and rollball are GDX-free (input / graphics / Draw2D / D3 via the bag). Multi-scene hops: see [Scene flow](scene-flow.md) and the [`samples/flow`](../../samples/flow/) demo. Stock tint + sharp HUD: see [Pipeline](pipeline.md) and [`samples/postfx`](../../samples/postfx/). OS/app pause and resume (host freeze, platform asymmetries): see [Lifecycle](lifecycle.md).
 
 1. Implement `WorldsmithsGame` with a no-arg constructor (launchers keep `new Game()`).
 2. In `create(EngineServices)`, establish the first scene via `services.scenes().load(...)` or `switchTo(...)` — there is no `createScene`.
@@ -49,4 +49,4 @@ public final class MyGame implements WorldsmithsGame {
 }
 ```
 
-Headless tests: pass `new FakeEngineServices()` into `create`. See [Services](services.md), [Pipeline](pipeline.md), [Scene flow](scene-flow.md), [Input](input.md), [Clock](clock.md), [Graphics](graphics.md), [Draw2D](draw2d.md), [Files](files.md), [D3](d3.md), [Audio](audio.md), [Ui](ui.md), [Textures](textures.md), [Assets](assets.md), [Log](log.md).
+Headless tests: pass `new FakeEngineServices()` into `create`. See [Services](services.md), [Lifecycle](lifecycle.md), [Pipeline](pipeline.md), [Scene flow](scene-flow.md), [Input](input.md), [Clock](clock.md), [Graphics](graphics.md), [Draw2D](draw2d.md), [Files](files.md), [D3](d3.md), [Audio](audio.md), [Ui](ui.md), [Textures](textures.md), [Assets](assets.md), [Log](log.md).

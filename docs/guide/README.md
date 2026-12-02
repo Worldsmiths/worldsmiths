@@ -24,6 +24,7 @@ How-to pages for engine facades. ADRs under [`../adr/`](../adr/) record decision
 | [Particles](particles.md) | CPU emitters 2D / thin 3D; caps; world vs overlay (05c) |
 | [Viewport](viewport.md) | Scale modes, fixed res, present/remap, resize hook (**05d**) |
 | [Viewport human AT](viewport-human-at-checklist.md) | Manual checklist: modes + click (desktop; web if easy) |
+| [Lifecycle](lifecycle.md) | OS/app pause/resume freeze, asymmetries, ordering (**05f**) |
 | [UiKit](uikit.md) | Engine UI slice (hybrid leaves) |
 
 Each facade ships its guide page in the same change-set as the API. Cursor skills / agent knowledge later consume these pages (no second source of truth).
