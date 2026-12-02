@@ -25,6 +25,7 @@ public final class GdxEngineHost implements ApplicationListener {
     private final Supplier<EngineServices> servicesFactory;
     /** Non-null only when tests inject a headless bag; production leaves this null. */
     private final EngineServices engineServicesOverride;
+    private final HostPauseState pauseState = new HostPauseState();
     private EngineServices services;
     private SceneShapeRenderer sceneRenderer;
 
@@ -75,6 +76,9 @@ public final class GdxEngineHost implements ApplicationListener {
 
     @Override
     public void render() {
+        if (pauseState.isPaused()) {
+            return;
+        }
         clearScreen();
         ensureSceneRenderer();
         updateAndRender(Gdx.graphics.getDeltaTime());
@@ -83,9 +87,12 @@ public final class GdxEngineHost implements ApplicationListener {
     /**
      * Pumps assets then delegates one frame via {@link GdxPipelineFrames#runFrame}. Package-visible
      * so unit tests can exercise the lifecycle without starting a platform Application. Null current
-     * scene yields an empty retained draw (no NPE).
+     * scene yields an empty retained draw (no NPE). When paused, returns without pump or frame work.
      */
     void updateAndRender(float delta) {
+        if (pauseState.isPaused()) {
+            return;
+        }
         GdxEngineServices.pumpAssets(services);
         GdxPipelineFrames.runFrame(
                 services.pipeline(),
@@ -102,6 +109,11 @@ public final class GdxEngineHost implements ApplicationListener {
                 });
     }
 
+    /** Package-visible so tests and later bag wiring can observe the host-owned pause bit. */
+    boolean isPaused() {
+        return pauseState.isPaused();
+    }
+
     private void ensureSceneRenderer() {
         if (sceneRenderer == null) {
             sceneRenderer =
@@ -111,12 +123,20 @@ public final class GdxEngineHost implements ApplicationListener {
 
     @Override
     public void pause() {
-        // No-op until 05f.
+        if (pauseState.isPaused()) {
+            return;
+        }
+        pauseState.setPaused(true);
+        game.pause();
     }
 
     @Override
     public void resume() {
-        // No-op until 05f.
+        if (!pauseState.isPaused()) {
+            return;
+        }
+        game.resume();
+        pauseState.setPaused(false);
     }
 
     @Override

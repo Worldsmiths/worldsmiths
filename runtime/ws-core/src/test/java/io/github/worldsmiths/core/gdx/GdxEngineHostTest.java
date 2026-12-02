@@ -326,6 +326,73 @@ class GdxEngineHostTest {
                 GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT, GdxEngineHost.FRAME_CLEAR_MASK);
     }
 
+    @Test
+    void pauseThenUpdateAndRenderLeavesGameAndPipelineIdle() {
+        RecordingGame game = new RecordingGame();
+        FakeEngineServices fake = new FakeEngineServices();
+        FakePipeline pipeline = fake.pipeline();
+        GdxEngineHost host =
+                new GdxEngineHost(game, SceneShapeRenderer.recordingOnly(), fake);
+        host.create();
+        game.calls.clear();
+        pipeline.clear();
+
+        host.pause();
+        host.updateAndRender(0.016f);
+
+        assertTrue(host.isPaused());
+        assertEquals(Arrays.asList("pause"), game.calls);
+        assertTrue(pipeline.commands().isEmpty());
+    }
+
+    @Test
+    void resumeThenUpdateAndRenderRestoresUpdateBeforeRender() {
+        RecordingGame game = new RecordingGame();
+        FakeEngineServices fake = new FakeEngineServices();
+        GdxEngineHost host =
+                new GdxEngineHost(game, SceneShapeRenderer.recordingOnly(), fake);
+        host.create();
+        host.pause();
+        game.calls.clear();
+
+        host.resume();
+        host.updateAndRender(0.016f);
+
+        assertFalse(host.isPaused());
+        assertEquals(Arrays.asList("resume", "update:0.016", "render"), game.calls);
+    }
+
+    @Test
+    void doublePauseAndDoubleResumeFireAuthorCallbacksOnceEach() {
+        RecordingGame game = new RecordingGame();
+        FakeEngineServices fake = new FakeEngineServices();
+        GdxEngineHost host = new GdxEngineHost(game, null, fake);
+        host.create();
+        game.calls.clear();
+
+        host.pause();
+        host.pause();
+        host.resume();
+        host.resume();
+
+        assertEquals(Arrays.asList("pause", "resume"), game.calls);
+        assertFalse(host.isPaused());
+    }
+
+    @Test
+    void pauseThenDisposeFiresOnePauseAndOneDispose() {
+        RecordingGame game = new RecordingGame();
+        FakeEngineServices fake = new FakeEngineServices();
+        GdxEngineHost host = new GdxEngineHost(game, null, fake);
+        host.create();
+        game.calls.clear();
+
+        host.pause();
+        host.dispose();
+
+        assertEquals(Arrays.asList("pause", "dispose"), game.calls);
+    }
+
     private static final class RecordingGame implements WorldsmithsGame {
         final List<String> calls = new ArrayList<String>();
         final Scene sceneA = new Scene("scene-a");
@@ -365,6 +432,16 @@ class GdxEngineHostTest {
         @Override
         public void dispose() {
             calls.add("dispose");
+        }
+
+        @Override
+        public void pause() {
+            calls.add("pause");
+        }
+
+        @Override
+        public void resume() {
+            calls.add("resume");
         }
     }
 }

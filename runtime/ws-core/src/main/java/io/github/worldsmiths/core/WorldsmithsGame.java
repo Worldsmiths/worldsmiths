@@ -61,4 +61,16 @@ public interface WorldsmithsGame {
      * Models / ModelBatch override and free them here.
      */
     default void dispose() {}
+
+    /**
+     * Called once when the host enters the OS-paused state. Default no-op. Override to react
+     * (e.g. stop sounds); the host freezes the frame path regardless.
+     */
+    default void pause() {}
+
+    /**
+     * Called once when the host leaves the OS-paused state. Default no-op. Override to restore
+     * author-side state after pause.
+     */
+    default void resume() {}
 }
