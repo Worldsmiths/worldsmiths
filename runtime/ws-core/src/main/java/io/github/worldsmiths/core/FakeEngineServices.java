@@ -24,6 +24,8 @@ public final class FakeEngineServices implements EngineServices {
     private final FakeGraphics graphics = new FakeGraphics();
     private final FakeDraw2D draw2d = new FakeDraw2D();
     private final FakeFiles files = new FakeFiles();
+    /** Shares {@link #files} for {@code putInternal} + {@code load} path reads. */
+    private final FakeLocalization localization = new FakeLocalization(files);
     private final FakeTextures textures = new FakeTextures();
     /** Shares {@link #textures} so async TEXTURE COMPLETE merges into the sync cache (AC4). */
     private final FakeAssets assets = new FakeAssets(textures);
@@ -174,6 +176,11 @@ public final class FakeEngineServices implements EngineServices {
     @Override
     public FakeViewport viewport() {
         return viewport;
+    }
+
+    @Override
+    public FakeLocalization localization() {
+        return localization;
     }
 
     @Override

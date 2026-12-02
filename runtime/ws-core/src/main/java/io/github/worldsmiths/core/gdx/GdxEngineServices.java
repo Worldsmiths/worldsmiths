@@ -19,6 +19,7 @@ import io.github.worldsmiths.core.Files;
 import io.github.worldsmiths.core.Graphics;
 import io.github.worldsmiths.core.HostPauseState;
 import io.github.worldsmiths.core.Input;
+import io.github.worldsmiths.core.Localization;
 import io.github.worldsmiths.core.Log;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Scenes;
@@ -107,6 +108,7 @@ public final class GdxEngineServices {
                 particles,
                 physics,
                 viewport,
+                UnwiredGdxLocalization.INSTANCE,
                 new EngineServices.Extensions());
     }
 
@@ -289,6 +291,7 @@ public final class GdxEngineServices {
                 particles,
                 physics,
                 null,
+                UnwiredGdxLocalization.INSTANCE,
                 new EngineServices.Extensions());
     }
 
@@ -335,6 +338,7 @@ public final class GdxEngineServices {
         private final Particles particles;
         private final Physics physics;
         private final Viewport viewport;
+        private final Localization localization;
         private final Extensions extensions;
         private HostPauseState pauseState;
 
@@ -358,6 +362,7 @@ public final class GdxEngineServices {
                 Particles particles,
                 Physics physics,
                 Viewport viewport,
+                Localization localization,
                 Extensions extensions) {
             this.input = input;
             this.actions = actions;
@@ -378,6 +383,7 @@ public final class GdxEngineServices {
             this.particles = particles;
             this.physics = physics;
             this.viewport = viewport;
+            this.localization = localization;
             this.extensions = extensions;
         }
 
@@ -469,6 +475,11 @@ public final class GdxEngineServices {
         @Override
         public Viewport viewport() {
             return viewport;
+        }
+
+        @Override
+        public Localization localization() {
+            return localization;
         }
 
         @Override

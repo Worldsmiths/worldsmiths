@@ -103,6 +103,13 @@ public interface EngineServices {
     Viewport viewport();
 
     /**
+     * String tables and locale switch ({@link Localization#load}, {@link Localization#setLocale},
+     * {@link Localization#tr}). Fake bags wire a recording {@link FakeLocalization}; the GDX bag
+     * wires {@code DefaultLocalization} when assembled.
+     */
+    Localization localization();
+
+    /**
      * Whether the host currently holds the OS-paused freeze. Reflects the same host-owned bit as
      * {@code GdxEngineHost#isPaused()} after the host binds its {@link HostPauseState} into the bag.
      */
