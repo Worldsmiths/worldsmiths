@@ -8,9 +8,9 @@ import java.util.Map;
 
 /**
  * Recording {@link Localization} for headless tests. Assert {@link Command.Kind#LOAD}, {@code
- * SET_LOCALE}, and {@code MISS} without a display. Seed tables via {@link #putTable}; {@link
- * #load} records {@code LOAD} and delegates path reads to injected {@link Files} (CSV merge
- * arrives with {@code DefaultLocalization} in T2).
+ * SET_LOCALE}, and {@code MISS} without a display. Seed resolved strings via {@link #putTable};
+ * {@link #load} records {@code LOAD} and calls {@link Files#readString} on the path but does not
+ * parse CSV (use {@link DefaultLocalization} when tests need real parse behaviour).
  */
 public final class FakeLocalization implements Localization {
     private final Files files;

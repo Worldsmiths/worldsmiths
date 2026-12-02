@@ -79,8 +79,18 @@ class I18nGameTest {
         assertTrue(containsUiKitCreate(uiKit.commands(), I18nGame.KIT_TOGGLE_ID));
 
         game.renderOverlay();
-        FakeUi.Command hud = lastBannerDrawString(services.ui().commands());
+        List<FakeUi.Command> drawn = services.ui().commands();
+        FakeUi.Command hud = lastBannerDrawString(drawn);
         assertTrue(hud.text.contains("español"), hud.text);
+        assertTrue(
+                containsDrawnText(drawn, "Ir"),
+                "toggle button should draw Spanish label after locale switch");
+        assertTrue(
+                containsDrawnText(drawn, "Demostración i18n"),
+                "title label should draw Spanish text after locale switch");
+        assertTrue(
+                containsDrawnText(drawn, "???demo.missing???"),
+                "missing-key label should draw sentinel after locale switch");
     }
 
     @Test
@@ -94,6 +104,12 @@ class I18nGameTest {
         assertTrue(
                 containsLocMiss(loc.commands(), I18nGame.KEY_DEMO_MISSING),
                 "sentinel key should record MISS");
+
+        services.ui().clear();
+        game.renderOverlay();
+        assertTrue(
+                containsDrawnText(services.ui().commands(), "???demo.missing???"),
+                "missing-key UiKit label should paint sentinel text");
     }
 
     private static FakeEngineServices seededServices() {
@@ -165,6 +181,15 @@ class I18nGameTest {
     private static boolean containsUiKitCreate(List<FakeUiKit.Command> commands, String id) {
         for (FakeUiKit.Command command : commands) {
             if (command.kind == FakeUiKit.Command.Kind.CREATE && id.equals(command.id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsDrawnText(List<FakeUi.Command> commands, String text) {
+        for (FakeUi.Command command : commands) {
+            if (command.kind == FakeUi.Command.Kind.DRAW_STRING && text.equals(command.text)) {
                 return true;
             }
         }

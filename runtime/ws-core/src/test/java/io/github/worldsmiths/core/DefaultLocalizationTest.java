@@ -66,6 +66,18 @@ class DefaultLocalizationTest {
     }
 
     @Test
+    void loadDuplicateKeyThrowsEngineException() {
+        FakeFiles files = new FakeFiles();
+        files.putInternal("i18n/dup.csv", "key,en\n" + "same.key,First\n" + "same.key,Second\n");
+        DefaultLocalization loc = new DefaultLocalization(files);
+
+        EngineException thrown =
+                assertThrows(EngineException.class, () -> loc.load("i18n/dup.csv"));
+        assertTrue(thrown.getMessage().contains("i18n/dup.csv"));
+        assertTrue(thrown.getMessage().contains("duplicate key"));
+    }
+
+    @Test
     void secondLoadReplacesPriorTables() {
         FakeFiles files = new FakeFiles();
         files.putInternal("i18n/first.csv", "key,en\n" + "only.first,First\n");
