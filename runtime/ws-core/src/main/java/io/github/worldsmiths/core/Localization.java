@@ -8,8 +8,8 @@ package io.github.worldsmiths.core;
 public interface Localization {
 
     /**
-     * Load (or replace) tables from a packaged internal CSV path. Missing paths fail closed with
-     * {@link EngineException} including the path.
+     * Load tables from a packaged internal CSV path. A second call replaces all locale maps from
+     * the prior load. Missing paths fail closed with {@link EngineException} including the path.
      */
     void load(String internalPath);
 

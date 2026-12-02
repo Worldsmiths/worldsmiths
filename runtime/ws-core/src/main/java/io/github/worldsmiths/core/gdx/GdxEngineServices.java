@@ -19,6 +19,8 @@ import io.github.worldsmiths.core.Files;
 import io.github.worldsmiths.core.Graphics;
 import io.github.worldsmiths.core.HostPauseState;
 import io.github.worldsmiths.core.Input;
+import io.github.worldsmiths.core.DefaultLocalization;
+import io.github.worldsmiths.core.FakeFiles;
 import io.github.worldsmiths.core.Localization;
 import io.github.worldsmiths.core.Log;
 import io.github.worldsmiths.core.Scene;
@@ -108,7 +110,7 @@ public final class GdxEngineServices {
                 particles,
                 physics,
                 viewport,
-                UnwiredGdxLocalization.INSTANCE,
+                new DefaultLocalization(files),
                 new EngineServices.Extensions());
     }
 
@@ -291,7 +293,7 @@ public final class GdxEngineServices {
                 particles,
                 physics,
                 null,
-                UnwiredGdxLocalization.INSTANCE,
+                new DefaultLocalization(new FakeFiles()),
                 new EngineServices.Extensions());
     }
 

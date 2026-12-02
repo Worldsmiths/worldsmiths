@@ -7,7 +7,9 @@ package io.github.worldsmiths.core;
  * via {@link Textures}, when a GDX-backed {@link
  * io.github.worldsmiths.core.d3.Camera#getPickRay} runs without a live graphics surface, or when
  * {@link io.github.worldsmiths.core.d3.FakeD3} {@code getPickRay} is called with an empty
- * seed queue; may grow to other fail-closed engine errors later.
+ * seed queue, or when a localization string table cannot be read or parsed via {@link
+ * Localization#load}; may grow to other fail-closed engine errors later. Missing translation keys
+ * do not throw — {@link Localization#tr} returns a marked sentinel instead.
  */
 public class EngineException extends RuntimeException {
 
