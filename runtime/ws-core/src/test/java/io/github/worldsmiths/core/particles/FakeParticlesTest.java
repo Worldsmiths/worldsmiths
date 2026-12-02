@@ -9,10 +9,145 @@ import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.viewport.PresentRect;
+import io.github.worldsmiths.core.viewport.ScaleMode;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class FakeParticlesTest {
+
+    @Test
+    void fitWorldDrawRecordsLogicalOrthoAndPresentStaysLetterbox() {
+        FakeEngineServices services = fitWindowServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/spark.png");
+        Emitter2D sparks =
+                particles.createEmitter2D(
+                        new Emitter2DConfig()
+                                .texture("textures/spark.png")
+                                .pass(ParticlePass.WORLD));
+        sparks.emit();
+        particles.clear();
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        FakeParticles.Command draw = findFirst(particles.commands(), FakeParticles.Command.Kind.DRAW_WORLD);
+        assertEquals(ParticlePass.WORLD, draw.pass);
+        assertEquals(800, draw.orthoWidth);
+        assertEquals(600, draw.orthoHeight);
+        assertEquals(new PresentRect(160, 0, 960, 720), services.viewport().presentRect());
+    }
+
+    @Test
+    void fitOverlayDrawRecordsDisplayOrtho() {
+        FakeEngineServices services = fitWindowServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/spark.png");
+        Emitter2D sparks =
+                particles.createEmitter2D(
+                        new Emitter2DConfig()
+                                .texture("textures/spark.png")
+                                .pass(ParticlePass.OVERLAY));
+        sparks.emit();
+        particles.clear();
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        FakeParticles.Command draw =
+                findFirst(particles.commands(), FakeParticles.Command.Kind.DRAW_OVERLAY);
+        assertEquals(ParticlePass.OVERLAY, draw.pass);
+        assertEquals(1280, draw.orthoWidth);
+        assertEquals(720, draw.orthoHeight);
+        assertEquals(800, services.viewport().logicalWidth());
+        assertEquals(600, services.viewport().logicalHeight());
+    }
+
+    @Test
+    void rawOneToOneWorldOrthoMatchesWindow() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.viewport().onWindowResize(1280, 720);
+        services.graphics().setSize(1280, 720);
+
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/spark.png");
+        Emitter2D sparks =
+                particles.createEmitter2D(
+                        new Emitter2DConfig()
+                                .texture("textures/spark.png")
+                                .pass(ParticlePass.WORLD));
+        sparks.emit();
+        particles.clear();
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        assertEquals(1280, services.viewport().logicalWidth());
+        assertEquals(720, services.viewport().logicalHeight());
+        FakeParticles.Command draw = findFirst(particles.commands(), FakeParticles.Command.Kind.DRAW_WORLD);
+        assertEquals(1280, draw.orthoWidth);
+        assertEquals(720, draw.orthoHeight);
+    }
+
+    @Test
+    void fixedRenderUnderFitWorldOrthoStaysLogical() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.viewport().setScaleMode(ScaleMode.FIT);
+        services.viewport().setLogicalResolution(800, 600);
+        services.viewport().setRenderResolution(960, 540);
+        services.viewport().onWindowResize(1280, 720);
+        services.graphics().setSize(1280, 720);
+
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/spark.png");
+        Emitter2D sparks =
+                particles.createEmitter2D(
+                        new Emitter2DConfig()
+                                .texture("textures/spark.png")
+                                .pass(ParticlePass.WORLD));
+        sparks.emit();
+        particles.clear();
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        assertEquals(960, services.viewport().renderWidth());
+        assertEquals(540, services.viewport().renderHeight());
+        FakeParticles.Command draw = findFirst(particles.commands(), FakeParticles.Command.Kind.DRAW_WORLD);
+        assertEquals(800, draw.orthoWidth);
+        assertEquals(600, draw.orthoHeight);
+        assertEquals(new PresentRect(160, 0, 960, 720), services.viewport().presentRect());
+    }
+
+    @Test
+    void preResizeLogicalNonPositiveWorldOrthoFallsBackToGraphics() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.graphics().setSize(1280, 720);
+        assertEquals(0, services.viewport().logicalWidth());
+        assertEquals(0, services.viewport().logicalHeight());
+
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/spark.png");
+        Emitter2D sparks =
+                particles.createEmitter2D(
+                        new Emitter2DConfig()
+                                .texture("textures/spark.png")
+                                .pass(ParticlePass.WORLD));
+        sparks.emit();
+        particles.clear();
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        FakeParticles.Command draw = findFirst(particles.commands(), FakeParticles.Command.Kind.DRAW_WORLD);
+        assertEquals(1280, draw.orthoWidth);
+        assertEquals(720, draw.orthoHeight);
+    }
+
+    private static FakeEngineServices fitWindowServices() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.viewport().setScaleMode(ScaleMode.FIT);
+        services.viewport().setLogicalResolution(800, 600);
+        services.viewport().onWindowResize(1280, 720);
+        services.graphics().setSize(1280, 720);
+        return services;
+    }
 
     @Test
     void createEmitRunFrameRecordsEmitThenUpdateByIndexThenDieDispose() {
@@ -350,6 +485,16 @@ class FakeParticlesTest {
             }
         }
         return count;
+    }
+
+    private static FakeParticles.Command findFirst(
+            List<FakeParticles.Command> commands, FakeParticles.Command.Kind kind) {
+        for (int i = 0; i < commands.size(); i++) {
+            if (commands.get(i).kind == kind) {
+                return commands.get(i);
+            }
+        }
+        throw new AssertionError("missing command kind " + kind);
     }
 
     private static final class IdleGame implements WorldsmithsGame {

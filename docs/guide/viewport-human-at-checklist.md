@@ -1,11 +1,12 @@
-# Human acceptance checklist — Viewport resize + scale modes (05d)
+# Human acceptance checklist — Viewport resize + scale modes (05d / 05g / 05h)
 
 **Platforms:** Desktop required; web if easy.  
-**Ticket:** `05d-viewport-resize-scale`  
+**Tickets:** `05d-viewport-resize-scale`, retained under FIT (`05g`), world-pass ortho (`05h`)  
 **Guide:** [`viewport.md`](viewport.md)
 
 **Prepared sample:** [`samples/postfx`](../../samples/postfx/README.md) — starts in FIT @
-1280×720, keys `1`–`5` / `T`, click pick flash. From the T5 worktree:
+1280×720, keys `1`–`5` / `T`, click pick flash; WORLD + OVERLAY 2D particle emitters at known
+logical/display positions (05h). Vehicle:
 
 ```bash
 ./gradlew.bat -p samples/postfx :desktop:run
@@ -43,6 +44,18 @@ For each mode below: configure the mode, resize the window to a **non-matching a
 ## Retained under FIT (05g)
 
 - [ ] With FIT letterboxing visible, the cyan retained marker appears **inside the letterboxed world** alongside Draw2D content — not in the gutters.
+
+## World-pass particles under scale (05h)
+
+Desktop eye checks for pass-aware particle ortho. Keys `1` (FIT) and `5` (FIT + fixed-res).
+Resize so letterbox / upscale is obvious. Sign when exercised (not a CI gate).
+
+| # | Scenario | Configure | Expected | Pass |
+| --- | --- | --- | --- | --- |
+| M1 | WORLD sparks under FIT | Key `1`, letterbox visible | WORLD emitter sits **inside** the letterboxed world with Draw2D + cyan retained — **not** in gutters | [ ] |
+| M2 | OVERLAY sparks under FIT | Key `1`, letterbox visible | OVERLAY emitter stays **sharp at full display** (may draw into gutters); not locked to letterbox / world RT | [ ] |
+| M3 | FIT + fixed-res | Key `5`, resize | WORLD sparks still content-aligned with Draw2D/retained; OVERLAY still sharp at full display; world may look soft/upscaled | [ ] |
+| M4 | Raw 1:1 smoke (optional) | No scale mode / leave raw | WORLD and OVERLAY sparks look as today; world fills window; no letterbox | [ ] |
 
 ## Tint off
 

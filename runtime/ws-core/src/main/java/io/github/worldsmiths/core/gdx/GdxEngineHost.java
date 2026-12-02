@@ -5,9 +5,11 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.GL20;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.Graphics;
 import io.github.worldsmiths.core.HostPauseState;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.viewport.OrthoSizeHelper;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
@@ -150,16 +152,7 @@ public final class GdxEngineHost implements ApplicationListener {
      * positive, else {@link Gdx#graphics} width (bag graphics when Gdx is unset for headless).
      */
     static IntSupplier retainedOrthoWidth(final EngineServices services) {
-        return new IntSupplier() {
-            @Override
-            public int getAsInt() {
-                int logical = services.viewport().logicalWidth();
-                if (logical > 0) {
-                    return logical;
-                }
-                return graphicsWidthFallback(services);
-            }
-        };
+        return OrthoSizeHelper.logicalWidth(services.viewport(), graphicsWidthSupplier(services));
     }
 
     /**
@@ -167,30 +160,43 @@ public final class GdxEngineHost implements ApplicationListener {
      * when positive, else graphics height.
      */
     static IntSupplier retainedOrthoHeight(final EngineServices services) {
+        return OrthoSizeHelper.logicalHeight(services.viewport(), graphicsHeightSupplier(services));
+    }
+
+    /** Display / window width (Gdx when set, else bag graphics). Package-visible for particle bag. */
+    static IntSupplier graphicsWidthSupplier(EngineServices services) {
+        return graphicsWidthSupplier(services.graphics());
+    }
+
+    /** Display / window height (Gdx when set, else bag graphics). Package-visible for particle bag. */
+    static IntSupplier graphicsHeightSupplier(EngineServices services) {
+        return graphicsHeightSupplier(services.graphics());
+    }
+
+    /** Display width from {@link Gdx#graphics} when set, else {@code graphics}. Bag construction seam. */
+    static IntSupplier graphicsWidthSupplier(final Graphics graphics) {
         return new IntSupplier() {
             @Override
             public int getAsInt() {
-                int logical = services.viewport().logicalHeight();
-                if (logical > 0) {
-                    return logical;
+                if (Gdx.graphics != null) {
+                    return Gdx.graphics.getWidth();
                 }
-                return graphicsHeightFallback(services);
+                return graphics.getWidth();
             }
         };
     }
 
-    private static int graphicsWidthFallback(EngineServices services) {
-        if (Gdx.graphics != null) {
-            return Gdx.graphics.getWidth();
-        }
-        return services.graphics().getWidth();
-    }
-
-    private static int graphicsHeightFallback(EngineServices services) {
-        if (Gdx.graphics != null) {
-            return Gdx.graphics.getHeight();
-        }
-        return services.graphics().getHeight();
+    /** Display height from {@link Gdx#graphics} when set, else {@code graphics}. Bag construction seam. */
+    static IntSupplier graphicsHeightSupplier(final Graphics graphics) {
+        return new IntSupplier() {
+            @Override
+            public int getAsInt() {
+                if (Gdx.graphics != null) {
+                    return Gdx.graphics.getHeight();
+                }
+                return graphics.getHeight();
+            }
+        };
     }
 
     @Override

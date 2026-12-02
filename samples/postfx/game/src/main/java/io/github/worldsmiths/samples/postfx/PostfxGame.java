@@ -10,13 +10,17 @@ import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Sprite;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.particles.Emitter2D;
+import io.github.worldsmiths.core.particles.Emitter2DConfig;
+import io.github.worldsmiths.core.particles.ParticlePass;
 import io.github.worldsmiths.core.viewport.ScaleMode;
 import io.github.worldsmiths.core.viewport.Viewport;
 
 /**
  * Stock-tint + viewport human-AT vehicle: cool-blue world panel, sharp overlay HUD, one retained
- * cyan marker at known logical cells under FIT, and keys to switch scale modes / fixed-res for
- * letterbox / crop / stretch / extend / upscale. Game sources stay free of LibGDX types.
+ * cyan marker at known logical cells under FIT, WORLD + OVERLAY 2D particle emitters at known
+ * logical/display positions (05h), and keys to switch scale modes / fixed-res for letterbox /
+ * crop / stretch / extend / upscale. Game sources stay free of LibGDX types.
  *
  * <p>Keys: {@code 1} FIT, {@code 2} FILL, {@code 3} STRETCH, {@code 4} EXTEND, {@code 5} FIT +
  * fixed render 960×540, {@code 0} raw 1:1 (clears fixed res + needs process restart if a mode was
@@ -40,6 +44,22 @@ public final class PostfxGame implements WorldsmithsGame {
     static final int MARKER_CELL_X = 20;
     static final int MARKER_CELL_Y = 11;
 
+    static final String SPARK_TEXTURE = "textures/spark.png";
+
+    /**
+     * WORLD emitter in logical / content pixels (near the cyan retained marker under FIT).
+     */
+    static final float WORLD_SPARK_X = 560f;
+
+    static final float WORLD_SPARK_Y = 400f;
+
+    /**
+     * OVERLAY emitter in display / window pixels (near the sharp HUD; may enter gutters under FIT).
+     */
+    static final float OVERLAY_SPARK_X = 280f;
+
+    static final float OVERLAY_SPARK_FROM_TOP = 120f;
+
     /** Stock tint RGBA grade (cool blue) — visible on world, not on overlay. */
     static final float TINT_R = 0.2f;
     static final float TINT_G = 0.4f;
@@ -47,6 +67,8 @@ public final class PostfxGame implements WorldsmithsGame {
     static final float TINT_A = 0.35f;
 
     private EngineServices services;
+    private Emitter2D worldSparks;
+    private Emitter2D overlaySparks;
     private boolean drewWorld;
     private boolean drewOverlay;
     private boolean tintOn = true;
@@ -75,6 +97,7 @@ public final class PostfxGame implements WorldsmithsGame {
         services.pipeline().setStockTint(TINT_R, TINT_G, TINT_B, TINT_A);
         tintOn = true;
         applyFit();
+        createParticleEmitters();
         refreshTitle();
     }
 
@@ -165,6 +188,14 @@ public final class PostfxGame implements WorldsmithsGame {
 
     @Override
     public void dispose() {
+        if (worldSparks != null) {
+            worldSparks.dispose();
+            worldSparks = null;
+        }
+        if (overlaySparks != null) {
+            overlaySparks.dispose();
+            overlaySparks = null;
+        }
         if (services != null) {
             services.draw2d().dispose();
         }
@@ -183,6 +214,44 @@ public final class PostfxGame implements WorldsmithsGame {
     /** Package-visible for headless tests. */
     String modeLabel() {
         return modeLabel;
+    }
+
+    /** Package-visible for headless tests. */
+    Emitter2D worldSparks() {
+        return worldSparks;
+    }
+
+    /** Package-visible for headless tests. */
+    Emitter2D overlaySparks() {
+        return overlaySparks;
+    }
+
+    private void createParticleEmitters() {
+        worldSparks =
+                services
+                        .particles()
+                        .createEmitter2D(
+                                new Emitter2DConfig()
+                                        .texture(SPARK_TEXTURE)
+                                        .pass(ParticlePass.WORLD)
+                                        .maxParticles(64));
+        worldSparks.setPosition(WORLD_SPARK_X, WORLD_SPARK_Y);
+        worldSparks.emit();
+
+        float displayH = services.graphics().getHeight();
+        if (displayH <= 0f) {
+            displayH = DESIGN_H;
+        }
+        overlaySparks =
+                services
+                        .particles()
+                        .createEmitter2D(
+                                new Emitter2DConfig()
+                                        .texture(SPARK_TEXTURE)
+                                        .pass(ParticlePass.OVERLAY)
+                                        .maxParticles(64));
+        overlaySparks.setPosition(OVERLAY_SPARK_X, displayH - OVERLAY_SPARK_FROM_TOP);
+        overlaySparks.emit();
     }
 
     private void pollKeys() {

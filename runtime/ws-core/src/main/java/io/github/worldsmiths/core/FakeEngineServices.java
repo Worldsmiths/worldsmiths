@@ -5,6 +5,8 @@ import io.github.worldsmiths.core.particles.FakeParticles;
 import io.github.worldsmiths.core.pipeline.FakePipeline;
 import io.github.worldsmiths.core.ui.FakeUiKit;
 import io.github.worldsmiths.core.viewport.FakeViewport;
+import io.github.worldsmiths.core.viewport.OrthoSizeHelper;
+import java.util.function.IntSupplier;
 
 /**
  * Always-non-null services bag for unit tests and headless game harnesses. Exposes typed fakes so
@@ -31,13 +33,39 @@ public final class FakeEngineServices implements EngineServices {
     private final FakeLog log = new FakeLog();
     /** Shares {@link #files} and {@link #textures} for path load + Sprite key preload. */
     private final FakeScenes scenes = new FakeScenes(files, textures);
-    /** Shares {@link #textures} so create fails closed on missing particle texture paths. */
-    private final FakeParticles particles = new FakeParticles(textures);
-    private final FakePipeline pipeline = new FakePipeline(particles);
     private final FakeViewport viewport = new FakeViewport();
+    /** Shares {@link #textures}; WORLD/OVERLAY ortho from {@link OrthoSizeHelper} + graphics. */
+    private final FakeParticles particles = newParticles(textures, viewport, graphics);
+    private final FakePipeline pipeline = new FakePipeline(particles);
     private final Extensions extensions = new Extensions();
     /** Host rebinds this to its owned holder in {@code GdxEngineHost#create}. */
     private HostPauseState pauseState = new HostPauseState();
+
+    private static FakeParticles newParticles(
+            FakeTextures textures, FakeViewport viewport, FakeGraphics graphics) {
+        IntSupplier displayW =
+                OrthoSizeHelper.displayWidth(
+                        new IntSupplier() {
+                            @Override
+                            public int getAsInt() {
+                                return graphics.getWidth();
+                            }
+                        });
+        IntSupplier displayH =
+                OrthoSizeHelper.displayHeight(
+                        new IntSupplier() {
+                            @Override
+                            public int getAsInt() {
+                                return graphics.getHeight();
+                            }
+                        });
+        return new FakeParticles(
+                textures,
+                OrthoSizeHelper.logicalWidth(viewport, displayW),
+                OrthoSizeHelper.logicalHeight(viewport, displayH),
+                displayW,
+                displayH);
+    }
 
     @Override
     public FakeInput input() {

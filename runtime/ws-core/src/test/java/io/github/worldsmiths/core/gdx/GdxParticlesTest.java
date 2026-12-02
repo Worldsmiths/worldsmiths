@@ -11,9 +11,12 @@ import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.particles.Emitter2DConfig;
 import io.github.worldsmiths.core.particles.Emitter3DConfig;
+import io.github.worldsmiths.core.particles.ParticlePass;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -27,6 +30,39 @@ class GdxParticlesTest {
     void clearDisposeProbes() {
         GdxParticles.disposeOrderProbe = null;
         GdxTextures.disposeOrderProbe = null;
+    }
+
+    @Test
+    void passAwareOrthoUsesWorldLogicalAndOverlayDisplaySuppliers() {
+        AtomicInteger worldW = new AtomicInteger(800);
+        AtomicInteger worldH = new AtomicInteger(600);
+        AtomicInteger overlayW = new AtomicInteger(1280);
+        AtomicInteger overlayH = new AtomicInteger(720);
+        GdxTextures textures =
+                new GdxTextures(
+                        new GdxTextures.TextureOpener() {
+                            @Override
+                            public GdxTextures.LoadedTexture open(String path) {
+                                return null;
+                            }
+                        });
+        GdxParticles particles =
+                new GdxParticles(
+                        textures,
+                        supplier(worldW),
+                        supplier(worldH),
+                        supplier(overlayW),
+                        supplier(overlayH));
+
+        assertEquals(800, particles.orthoWidthForPass(ParticlePass.WORLD));
+        assertEquals(600, particles.orthoHeightForPass(ParticlePass.WORLD));
+        assertEquals(1280, particles.orthoWidthForPass(ParticlePass.OVERLAY));
+        assertEquals(720, particles.orthoHeightForPass(ParticlePass.OVERLAY));
+
+        worldW.set(960);
+        overlayW.set(1920);
+        assertEquals(960, particles.orthoWidthForPass(ParticlePass.WORLD));
+        assertEquals(1920, particles.orthoWidthForPass(ParticlePass.OVERLAY));
     }
 
     @Test
@@ -124,5 +160,14 @@ class GdxParticlesTest {
         GdxEngineServices.disposeTextures(bag);
 
         assertEquals(Arrays.asList("particles", "textures"), order);
+    }
+
+    private static IntSupplier supplier(final AtomicInteger value) {
+        return new IntSupplier() {
+            @Override
+            public int getAsInt() {
+                return value.get();
+            }
+        };
     }
 }

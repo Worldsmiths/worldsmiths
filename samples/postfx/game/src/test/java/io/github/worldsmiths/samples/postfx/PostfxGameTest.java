@@ -25,6 +25,7 @@ class PostfxGameTest {
     void createPlacesRetainedMarkerAtKnownLogicalCellsUnderFit() {
         FakeEngineServices services = new FakeEngineServices();
         services.graphics().setSize(800, 600);
+        services.particles().putTexture(PostfxGame.SPARK_TEXTURE);
 
         PostfxGame game = new PostfxGame();
         game.create(services);
@@ -59,9 +60,23 @@ class PostfxGameTest {
     }
 
     @Test
+    void createEmitsWorldAndOverlayParticleEmitters() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.graphics().setSize(800, 600);
+        services.particles().putTexture(PostfxGame.SPARK_TEXTURE);
+
+        PostfxGame game = new PostfxGame();
+        game.create(services);
+
+        assertNotNull(game.worldSparks(), "create should emit WORLD 2D sparks for 05h AT");
+        assertNotNull(game.overlaySparks(), "create should emit OVERLAY 2D sparks for 05h AT");
+    }
+
+    @Test
     void createEnablesTintAndRunFrameRecordsWorldPostOverlayOrder() {
         FakeEngineServices services = new FakeEngineServices();
         services.graphics().setSize(800, 600);
+        services.particles().putTexture(PostfxGame.SPARK_TEXTURE);
 
         PostfxGame game = new PostfxGame();
         game.create(services);
@@ -98,6 +113,57 @@ class PostfxGameTest {
         assertTrue(containsRect(draws), "world/overlay should draw via Draw2D rect");
         assertTrue(game.drewWorld(), "render() should draw world content");
         assertTrue(game.drewOverlay(), "renderOverlay() should draw sharp UI");
+    }
+
+    @Test
+    void underFitWorldOrthoMatchesLogicalAndOverlayMatchesGraphics() {
+        FakeEngineServices services = new FakeEngineServices();
+        // Window ≠ design so logical and graphics differ under FIT.
+        services.graphics().setSize(1920, 1080);
+        services.particles().putTexture(PostfxGame.SPARK_TEXTURE);
+
+        PostfxGame game = new PostfxGame();
+        game.create(services);
+        services.viewport().onWindowResize(1920, 1080);
+
+        int logicalW = services.viewport().logicalWidth();
+        int logicalH = services.viewport().logicalHeight();
+        assertEquals(PostfxGame.DESIGN_W, logicalW);
+        assertEquals(PostfxGame.DESIGN_H, logicalH);
+        assertTrue(
+                logicalW != 1920 || logicalH != 1080,
+                "FIT lock needs logical ≠ window so world/overlay orthos diverge");
+
+        FakeDraw2D draw2d = services.draw2d();
+        draw2d.clear();
+        game.render();
+        assertEquals(0f, draw2d.lastOrthoX(), 1e-5f);
+        assertEquals(0f, draw2d.lastOrthoY(), 1e-5f);
+        assertEquals(
+                (float) logicalW,
+                draw2d.lastOrthoWidth(),
+                1e-5f,
+                "world render ortho should match viewport logical width");
+        assertEquals(
+                (float) logicalH,
+                draw2d.lastOrthoHeight(),
+                1e-5f,
+                "world render ortho should match viewport logical height");
+
+        draw2d.clear();
+        game.renderOverlay();
+        assertEquals(0f, draw2d.lastOrthoX(), 1e-5f);
+        assertEquals(0f, draw2d.lastOrthoY(), 1e-5f);
+        assertEquals(
+                1920f,
+                draw2d.lastOrthoWidth(),
+                1e-5f,
+                "overlay ortho should match graphics width");
+        assertEquals(
+                1080f,
+                draw2d.lastOrthoHeight(),
+                1e-5f,
+                "overlay ortho should match graphics height");
     }
 
     private static Node findNode(Scene scene, String name) {
