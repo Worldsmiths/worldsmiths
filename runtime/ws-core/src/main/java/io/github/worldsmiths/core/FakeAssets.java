@@ -11,7 +11,8 @@ import java.util.Set;
 /**
  * Recording {@link Assets} for headless tests. Advances only on explicit {@link #pump()} / script —
  * never {@code Thread.sleep}. Seed TEXTURE paths with {@link #putTexture}; seed MESH paths with
- * {@link #putMesh}; optional {@link #script(String, float...)} for discrete loading steps; assert
+ * {@link #putMesh}; seed MUSIC paths with {@link #putMusic}; optional {@link #script(String,
+ * float...)} for discrete loading steps; assert
  * command kinds ({@code REQUEST},
  * {@code PROGRESS}, {@code COMPLETE}, {@code FAIL}, {@code LISTENER}, {@code UPDATE}).
  *
@@ -22,6 +23,8 @@ public final class FakeAssets implements Assets {
     private final Set<String> availableTextures = new HashSet<String>();
     private final Set<String> availableMeshes = new HashSet<String>();
     private final Set<String> loadedMeshes = new HashSet<String>();
+    private final Set<String> availableMusic = new HashSet<String>();
+    private final Set<String> loadedMusic = new HashSet<String>();
     private final Map<String, float[]> scripts = new HashMap<String, float[]>();
     private final Map<String, FakeLoadHandle> handlesByKey = new HashMap<String, FakeLoadHandle>();
     private final List<Command> commands = new ArrayList<Command>();
@@ -54,6 +57,19 @@ public final class FakeAssets implements Assets {
         availableMeshes.add(internalPath);
     }
 
+    /** Marks an internal path as a loadable MUSIC asset for later {@link #request} calls. */
+    public void putMusic(String internalPath) {
+        availableMusic.add(internalPath);
+    }
+
+    /**
+     * Whether a MUSIC load for {@code internalPath} has reached {@link LoadState#COMPLETE} on this
+     * bag (consulted by {@code FakeAudio#createMusicFromLoaded} after COMPLETE).
+     */
+    public boolean isMusicLoaded(String internalPath) {
+        return loadedMusic.contains(internalPath);
+    }
+
     /**
      * Whether a MESH load for {@code internalPath} has reached {@link LoadState#COMPLETE} on this
      * bag (private registry consulted by {@code FakeD3#createModelFromLoaded} after COMPLETE).
@@ -63,7 +79,7 @@ public final class FakeAssets implements Assets {
     }
 
     /**
-     * Scripts discrete LOADING progress values before COMPLETE for a seeded TEXTURE path. Each
+     * Scripts discrete LOADING progress values before COMPLETE for a seeded path. Each
      * {@link #pump()} consumes one progress value (state {@link LoadState#LOADING}); a further
      * pump reaches COMPLETE. Without a script, a seeded path completes on the first pump.
      */
@@ -91,7 +107,7 @@ public final class FakeAssets implements Assets {
             failHandleImmediate(handle, "Asset path is null or blank");
             return handle;
         }
-        if (kind == AssetKind.MUSIC) {
+        if (kind == AssetKind.MUSIC && !availableMusic.contains(path)) {
             failHandleImmediate(handle, "Unsupported asset kind: " + kind);
             return handle;
         }
@@ -137,6 +153,8 @@ public final class FakeAssets implements Assets {
                 advanceSeededLoad(handle, false);
             } else if (handle.kind == AssetKind.MESH) {
                 failHandle(handle, "Missing or unloadable mesh: " + handle.path);
+            } else if (handle.kind == AssetKind.MUSIC && availableMusic.contains(handle.path)) {
+                advanceSeededLoad(handle, false);
             }
         }
     }
@@ -156,6 +174,9 @@ public final class FakeAssets implements Assets {
         }
         if (!texture && handle.kind == AssetKind.MESH) {
             loadedMeshes.add(handle.path);
+        }
+        if (handle.kind == AssetKind.MUSIC) {
+            loadedMusic.add(handle.path);
         }
         commands.add(Command.complete(handle.path, handle.kind));
         inFlight.remove(handle);

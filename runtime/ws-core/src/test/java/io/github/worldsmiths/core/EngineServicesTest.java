@@ -200,4 +200,126 @@ class EngineServicesTest {
         assertEquals(24f, commands.get(1).y, 1e-5f);
         assertEquals(FakeUi.Command.Kind.DISPOSE, commands.get(2).kind);
     }
+
+    @Test
+    void createMusicFromLoadedAfterPutMusicAndPumpRecordsCreateMusic() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.assets().putMusic("audio/theme.mp3");
+        LoadHandle handle = services.assets().request("audio/theme.mp3", AssetKind.MUSIC);
+        services.assets().pump();
+
+        assertEquals(LoadState.COMPLETE, handle.state());
+        assertTrue(services.assets().isMusicLoaded("audio/theme.mp3"));
+
+        Music music = services.audio().createMusicFromLoaded("audio/theme.mp3");
+
+        assertNotNull(music);
+        java.util.List<FakeAudio.Command> commands = services.audio().commands();
+        assertEquals(1, commands.size());
+        assertEquals(FakeAudio.Command.Kind.CREATE_MUSIC, commands.get(0).kind);
+        assertEquals("audio/theme.mp3", commands.get(0).path);
+    }
+
+    @Test
+    void setLoopingTrueRecordsSetLooping() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.assets().putMusic("audio/theme.mp3");
+        services.assets().request("audio/theme.mp3", AssetKind.MUSIC);
+        services.assets().pump();
+
+        Music music = services.audio().createMusicFromLoaded("audio/theme.mp3");
+        music.setLooping(true);
+
+        java.util.List<FakeAudio.Command> commands = services.audio().commands();
+        assertEquals(2, commands.size());
+        assertEquals(FakeAudio.Command.Kind.SET_LOOPING, commands.get(1).kind);
+        assertEquals("audio/theme.mp3", commands.get(1).path);
+        assertTrue(commands.get(1).looping);
+    }
+
+    @Test
+    void playRecordsPlayMusic() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.assets().putMusic("audio/theme.mp3");
+        services.assets().request("audio/theme.mp3", AssetKind.MUSIC);
+        services.assets().pump();
+
+        Music music = services.audio().createMusicFromLoaded("audio/theme.mp3");
+        music.play();
+
+        java.util.List<FakeAudio.Command> commands = services.audio().commands();
+        assertEquals(2, commands.size());
+        assertEquals(FakeAudio.Command.Kind.PLAY_MUSIC, commands.get(1).kind);
+        assertEquals("audio/theme.mp3", commands.get(1).path);
+    }
+
+    @Test
+    void stopRecordsStopMusic() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.assets().putMusic("audio/theme.mp3");
+        services.assets().request("audio/theme.mp3", AssetKind.MUSIC);
+        services.assets().pump();
+
+        Music music = services.audio().createMusicFromLoaded("audio/theme.mp3");
+        music.stop();
+
+        java.util.List<FakeAudio.Command> commands = services.audio().commands();
+        assertEquals(2, commands.size());
+        assertEquals(FakeAudio.Command.Kind.STOP_MUSIC, commands.get(1).kind);
+        assertEquals("audio/theme.mp3", commands.get(1).path);
+    }
+
+    @Test
+    void disposeRecordsDisposeMusicOnce() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.assets().putMusic("audio/theme.mp3");
+        services.assets().request("audio/theme.mp3", AssetKind.MUSIC);
+        services.assets().pump();
+
+        Music music = services.audio().createMusicFromLoaded("audio/theme.mp3");
+        music.dispose();
+        music.dispose();
+
+        java.util.List<FakeAudio.Command> commands = services.audio().commands();
+        assertEquals(2, commands.size());
+        assertEquals(FakeAudio.Command.Kind.DISPOSE_MUSIC, commands.get(1).kind);
+        assertEquals("audio/theme.mp3", commands.get(1).path);
+    }
+
+    @Test
+    void createMusicFromLoadedBeforeCompleteThrowsWithPath() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.assets().putMusic("audio/theme.mp3");
+        LoadHandle handle = services.assets().request("audio/theme.mp3", AssetKind.MUSIC);
+        assertEquals(LoadState.QUEUED, handle.state());
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () -> services.audio().createMusicFromLoaded("audio/theme.mp3"));
+
+        assertTrue(thrown.getMessage().contains("audio/theme.mp3"));
+        assertTrue(services.audio().commands().isEmpty());
+        assertFalse(services.assets().isMusicLoaded("audio/theme.mp3"));
+    }
+
+    @Test
+    void createMusicFromLoadedWhileLoadingThrowsWithPath() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.assets().putMusic("audio/theme.mp3");
+        services.assets().script("audio/theme.mp3", 0.25f);
+        LoadHandle handle = services.assets().request("audio/theme.mp3", AssetKind.MUSIC);
+        services.assets().pump();
+
+        assertEquals(LoadState.LOADING, handle.state());
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () -> services.audio().createMusicFromLoaded("audio/theme.mp3"));
+
+        assertTrue(thrown.getMessage().contains("audio/theme.mp3"));
+        assertTrue(services.audio().commands().isEmpty());
+        assertFalse(services.assets().isMusicLoaded("audio/theme.mp3"));
+    }
 }

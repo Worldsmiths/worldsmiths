@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 import io.github.worldsmiths.core.Audio;
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.Music;
 import io.github.worldsmiths.core.Sound;
 
 /**
@@ -44,6 +45,15 @@ final class GdxAudio implements Audio {
             throw new EngineException("Missing or unloadable sound: " + internalPath);
         }
         return new GdxSound(gdxSound);
+    }
+
+    /**
+     * Compile stub so {@link Audio} stays implementable. Registry bind is a later task; this does
+     * not open LibGDX {@code Music}.
+     */
+    @Override
+    public Music createMusicFromLoaded(String internalPath) {
+        throw new EngineException("Cannot bind music before load COMPLETE: " + internalPath);
     }
 
     /**

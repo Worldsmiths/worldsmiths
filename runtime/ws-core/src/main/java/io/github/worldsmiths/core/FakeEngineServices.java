@@ -27,7 +27,8 @@ public final class FakeEngineServices implements EngineServices {
     /** Shares {@link #textures} so async TEXTURE COMPLETE merges into the sync cache (AC4). */
     private final FakeAssets assets = new FakeAssets(textures);
     private final FakeD3 d3 = new FakeD3(assets);
-    private final FakeAudio audio = new FakeAudio();
+    /** Shares {@link #assets} so music bind consults MUSIC COMPLETE. */
+    private final FakeAudio audio = new FakeAudio(assets);
     private final FakeUi ui = new FakeUi();
     private final FakeUiKit uiKit = new FakeUiKit();
     private final FakeLog log = new FakeLog();

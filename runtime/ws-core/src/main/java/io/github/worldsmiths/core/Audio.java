@@ -1,11 +1,12 @@
 package io.github.worldsmiths.core;
 
 /**
- * One-shot sound factory from packaged <strong>internal</strong> paths. No LibGDX types in the
- * contract. Streaming Music is out of scope.
+ * Sound and streaming-music factory from packaged <strong>internal</strong> paths. No LibGDX types
+ * in the contract. One-shot cues use {@link #createSound}. Streaming music binds only after a MUSIC
+ * load reaches COMPLETE — see {@link #createMusicFromLoaded}.
  *
- * <p>Missing or unloadable paths throw {@link EngineException} (unchecked). Playback is best-effort
- * — see {@link Sound}.
+ * <p>Missing or unloadable sound paths, and music binds before COMPLETE, throw {@link
+ * EngineException} (unchecked). Playback is best-effort — see {@link Sound} and {@link Music}.
  */
 public interface Audio {
 
@@ -17,4 +18,13 @@ public interface Audio {
      * @throws EngineException if the path is missing or cannot be loaded
      */
     Sound createSound(String internalPath);
+
+    /**
+     * Binds streaming music for a path whose MUSIC load has already reached COMPLETE.
+     *
+     * @param internalPath internal asset path (forward slashes, no leading slash required)
+     * @return author-owned {@link Music} handle
+     * @throws EngineException if the path is not loaded to COMPLETE
+     */
+    Music createMusicFromLoaded(String internalPath);
 }
