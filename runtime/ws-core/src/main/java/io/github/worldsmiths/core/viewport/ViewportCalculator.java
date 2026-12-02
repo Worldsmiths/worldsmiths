@@ -9,7 +9,7 @@ package io.github.worldsmiths.core.viewport;
  * <ul>
  *   <li>Raw default ({@code mode == null}): logical = render = window; present = full window.
  *   <li>Design size = fixed logical when set; else fixed render when set; else window.
- *   <li>Render size = fixed render when set; else window (display-matched).
+ *   <li>Render size = fixed render when set; else logical (content-sized under scale modes).
  *   <li>Logical size = grown design under {@link ScaleMode#EXTEND}; fixed logical when set for
  *       other modes; else window.
  *   <li>{@link ScaleMode#FIT}: uniform scale inside window; centered present rect (letterbox).
@@ -60,9 +60,6 @@ public final class ViewportCalculator {
             designH = windowHeight;
         }
 
-        int renderW = hasRender ? fixedRenderWidth : windowWidth;
-        int renderH = hasRender ? fixedRenderHeight : windowHeight;
-
         int logicalW;
         int logicalH;
         PresentRect present;
@@ -96,6 +93,9 @@ public final class ViewportCalculator {
             default:
                 throw new IllegalArgumentException("unknown scale mode: " + mode);
         }
+
+        int renderW = hasRender ? fixedRenderWidth : logicalW;
+        int renderH = hasRender ? fixedRenderHeight : logicalH;
 
         return new ViewportPolicy(logicalW, logicalH, renderW, renderH, present);
     }

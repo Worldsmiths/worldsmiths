@@ -22,26 +22,28 @@ class ViewportCalculatorTest {
     @Test
     void fitLetterboxesDesignAspectIntoWiderWindow() {
         // Design 800×600 (4:3) into 1280×720 (16:9): scale = min(1.6, 1.2) = 1.2
-        // present = 960×720 centered → x=160
+        // present = 960×720 centered → x=160; render tracks logical when fixed render unset
         ViewportPolicy policy =
                 ViewportCalculator.calculate(1280, 720, ScaleMode.FIT, 800, 600, 0, 0);
 
         assertEquals(800, policy.logicalWidth);
         assertEquals(600, policy.logicalHeight);
-        assertEquals(1280, policy.renderWidth);
-        assertEquals(720, policy.renderHeight);
+        assertEquals(800, policy.renderWidth);
+        assertEquals(600, policy.renderHeight);
         assertEquals(new PresentRect(160, 0, 960, 720), policy.presentRect);
     }
 
     @Test
     void fitPillarboxesDesignAspectIntoTallerWindow() {
         // Design 1280×720 into 800×600: scale = min(800/1280, 600/720) = min(0.625, 0.833) = 0.625
-        // present = 800×450 centered → y=75
+        // present = 800×450 centered → y=75; render tracks logical when fixed render unset
         ViewportPolicy policy =
                 ViewportCalculator.calculate(800, 600, ScaleMode.FIT, 1280, 720, 0, 0);
 
         assertEquals(1280, policy.logicalWidth);
         assertEquals(720, policy.logicalHeight);
+        assertEquals(1280, policy.renderWidth);
+        assertEquals(720, policy.renderHeight);
         assertEquals(new PresentRect(0, 75, 800, 450), policy.presentRect);
     }
 
@@ -73,6 +75,8 @@ class ViewportCalculatorTest {
 
         assertEquals(1067, policy.logicalWidth);
         assertEquals(600, policy.logicalHeight);
+        assertEquals(1067, policy.renderWidth);
+        assertEquals(600, policy.renderHeight);
         assertEquals(new PresentRect(0, 0, 1280, 720), policy.presentRect);
     }
 
@@ -84,6 +88,8 @@ class ViewportCalculatorTest {
 
         assertEquals(1280, policy.logicalWidth);
         assertEquals(960, policy.logicalHeight);
+        assertEquals(1280, policy.renderWidth);
+        assertEquals(960, policy.renderHeight);
         assertEquals(new PresentRect(0, 0, 800, 600), policy.presentRect);
     }
 
