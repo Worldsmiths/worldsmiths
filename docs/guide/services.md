@@ -14,7 +14,7 @@ Package: `io.github.worldsmiths.core`.
 | `actions()` | [`Actions`](input.md#actions-api) | Named digital binds / poll / remap (key, pad, pointer button) |
 | `clock()` | [`Clock`](clock.md) | Frame `delta()` + `total()` |
 | `graphics()` | [`Graphics`](graphics.md) | Size + best-effort `setTitle` |
-| `draw2d()` | [`Draw2D`](draw2d.md) | Immediate-mode lines/rects + ortho |
+| `draw2d()` | [`Draw2D`](draw2d.md) | Immediate-mode lines/rects; author `setOrtho2D` (no engine auto-ortho) |
 | `files()` | [`Files`](files.md) | Sync packaged internal text/bytes |
 | `d3()` | [`D3`](d3.md) | Camera, lights, primitives + file mesh bind, batch, instance materials |
 | `audio()` | [`Audio`](audio.md) | One-shot sound load / play / stop / dispose |
@@ -25,12 +25,12 @@ Package: `io.github.worldsmiths.core`.
 | `uiKit()` | [`UiKit`](uikit.md) | Session widgets — layout, hit, focus, draw |
 | `scenes()` | [`Scenes`](scene-flow.md) | Replace-only scene flow (`load` / `switchTo` / `unload` / `current`) |
 | `pipeline()` | [`Pipeline`](pipeline.md) | Ordered frame driver (world → post → overlay); stock tint + stage hooks |
-| `particles()` | [`Particles`](particles.md) | CPU particle emitters (2D / thin 3D billboard); engine ticks after `update`; GPU sim → **12b** |
-| `viewport()` | [`Viewport`](viewport.md) | Scale modes, fixed logical/render res, present rect, window↔content remap (**05d**); retained ortho uses logical under scale modes (**05g**) |
+| `particles()` | [`Particles`](particles.md) | CPU particle emitters (2D / thin 3D billboard); engine ticks after `update`; WORLD 2D ortho = logical / OVERLAY = display under scale modes (**05h**); GPU sim → **12b** |
+| `viewport()` | [`Viewport`](viewport.md) | Scale modes, fixed logical/render res, present rect, window↔content remap (**05d**); retained ortho uses logical under scale modes (**05g**); world-pass particles (**05h**) |
 | `isPaused()` | `boolean` | Host freeze active — OS/app pause (**05f**); see [Lifecycle](lifecycle.md) |
 | `extensions()` | `EngineServices.Extensions` | Empty stub; unused in D9 |
 
-Frame contract: the shared `GdxEngineHost` calls `pipeline().runFrame(game, delta, …)` each frame — **update → particle tick → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. Under scale modes, retained scene draw orthos to `viewport()` logical sizes (same content space as FIT world Draw2D); raw 1:1 stays window-sized. **Footgun:** with stock tint on, UI in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. See [Pipeline](pipeline.md), [Viewport](viewport.md), and [`samples/postfx`](../../samples/postfx/). While paused, the host skips that path entirely — see [Lifecycle](lifecycle.md).
+Frame contract: the shared `GdxEngineHost` calls `pipeline().runFrame(game, delta, …)` each frame — **update → particle tick → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. Under scale modes, retained scene draw and WORLD-tagged 2D particles ortho to `viewport()` logical sizes; OVERLAY-tagged particles ortho to display/window. Author Draw2D stays author-owned (`setOrtho2D`: world → logical; overlay → graphics) so FIT world Draw2D shares that content space by habit — the bag does not inject Draw2D ortho. Raw 1:1 stays window-sized. **Footgun:** with stock tint on, UI in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. See [Pipeline](pipeline.md), [Viewport](viewport.md), [Particles](particles.md), [Draw2D](draw2d.md), and [`samples/postfx`](../../samples/postfx/). While paused, the host skips that path entirely — see [Lifecycle](lifecycle.md).
 
 
 ## Honesty limits

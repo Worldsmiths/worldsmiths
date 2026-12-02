@@ -25,6 +25,7 @@ class PostfxGameTest {
     void createPlacesRetainedMarkerAtKnownLogicalCellsUnderFit() {
         FakeEngineServices services = new FakeEngineServices();
         services.graphics().setSize(800, 600);
+        services.particles().putTexture(PostfxGame.SPARK_TEXTURE);
 
         PostfxGame game = new PostfxGame();
         game.create(services);
@@ -59,9 +60,23 @@ class PostfxGameTest {
     }
 
     @Test
+    void createEmitsWorldAndOverlayParticleEmitters() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.graphics().setSize(800, 600);
+        services.particles().putTexture(PostfxGame.SPARK_TEXTURE);
+
+        PostfxGame game = new PostfxGame();
+        game.create(services);
+
+        assertNotNull(game.worldSparks(), "create should emit WORLD 2D sparks for 05h AT");
+        assertNotNull(game.overlaySparks(), "create should emit OVERLAY 2D sparks for 05h AT");
+    }
+
+    @Test
     void createEnablesTintAndRunFrameRecordsWorldPostOverlayOrder() {
         FakeEngineServices services = new FakeEngineServices();
         services.graphics().setSize(800, 600);
+        services.particles().putTexture(PostfxGame.SPARK_TEXTURE);
 
         PostfxGame game = new PostfxGame();
         game.create(services);
@@ -105,6 +120,7 @@ class PostfxGameTest {
         FakeEngineServices services = new FakeEngineServices();
         // Window ≠ design so logical and graphics differ under FIT.
         services.graphics().setSize(1920, 1080);
+        services.particles().putTexture(PostfxGame.SPARK_TEXTURE);
 
         PostfxGame game = new PostfxGame();
         game.create(services);

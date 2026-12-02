@@ -61,8 +61,14 @@ Place **WORLD**-tagged `Emitter2D` positions in **logical / content** pixels
 (`viewport().logicalWidth()` / `logicalHeight()`) — the same space as world Draw2D and retained
 under FIT and other opt-in scale modes. **OVERLAY**-tagged emitters stay in **display / window**
 pixels (`graphics()` width/height). Raw 1:1 has logical = window, so existing window-pixel
-placements keep working. See [Viewport](viewport.md) and [Draw2D](draw2d.md). (`samples/particles`
-stays raw-only; scale-mode particle AT is in [`samples/postfx`](../../samples/postfx/).)
+placements keep working. Engine 2D particle draw is **pass-aware** (WORLD=logical,
+OVERLAY=display); author Draw2D is **not** auto-orthoed — see [Draw2D](draw2d.md). See also
+[Viewport](viewport.md). (`samples/particles` stays raw-only; scale-mode particle AT is in
+[`samples/postfx`](../../samples/postfx/).)
+
+**Breaking (05h / migrate):** Under opt-in scale modes, WORLD 2D particle ortho matches logical /
+content (no longer full-window `graphics` for both passes). Relocate WORLD emitters into logical
+pixels; leave OVERLAY emitters in display pixels. No dual-mode flag — raw 1:1 stays bit-stable.
 
 ## Caps
 

@@ -1,11 +1,13 @@
 # Postfx sample
 
 Stock **pipeline tint** proof for ticket 05b, a **viewport human-AT** vehicle for ticket **05d**,
-and a **cyan retained marker under FIT** for ticket **05g**: `create` enables cool-blue stock tint,
-starts in **FIT** with logical 1280×720, draws a bright world panel + magenta corner markers in
-**logical** space (receives tint / present scale), places one **cyan retained sprite** at known
-logical cells (scene cells → pixels via `SceneWalk.CELL_SIZE`), and a sharp white HUD bar in
-`renderOverlay()` at **full display** (stays untinted).
+a **cyan retained marker under FIT** for ticket **05g**, and **WORLD + OVERLAY 2D particle
+emitters** at known logical/display positions for ticket **05h**: `create` enables cool-blue stock
+tint, starts in **FIT** with logical 1280×720, draws a bright world panel + magenta corner markers
+in **logical** space (receives tint / present scale), places one **cyan retained sprite** at known
+logical cells (scene cells → pixels via `SceneWalk.CELL_SIZE`), emits WORLD sparks in logical space
+and OVERLAY sparks in display space, and a sharp white HUD bar in `renderOverlay()` at **full
+display** (stays untinted).
 
 **Keys (desktop):**
 
@@ -24,8 +26,10 @@ Window title shows mode, tint, logical/render sizes.
 **Migration note:** if an existing game enables stock tint and keeps HUD / UiKit in
 `render()`, that UI will be graded with the world. Move sharp UI to `renderOverlay()`
 (as this sample does). Under scale modes (**05g**), retained sprites ortho to logical/content
-sizes — place them in logical coordinates, not full-window pixels. See
-[Pipeline](../../docs/guide/pipeline.md) and [Viewport](../../docs/guide/viewport.md).
+sizes — place them in logical coordinates, not full-window pixels. Under **05h**, WORLD 2D
+particles also ortho to logical; OVERLAY particles stay display-sized — place emitters accordingly.
+See [Pipeline](../../docs/guide/pipeline.md), [Viewport](../../docs/guide/viewport.md), and
+[Particles](../../docs/guide/particles.md).
 
 Desktop, browser (TeaVM / gdx-teavm), Android, and iOS share the same `:game` sources. Game
 sources must not import `com.badlogic.gdx` — enforced by `PostfxGameNoGdxImportTest`.
@@ -45,8 +49,8 @@ This sample is a nested Gradle project with bare `includeBuild` of the monorepo 
 ```
 
 Covers FakePipeline world → post → overlay order after tint configure, FIT viewport on create,
-retained cyan marker node/sprite at logical cells, Draw2D world/overlay draws, and the no-GDX
-import gate.
+retained cyan marker node/sprite at logical cells, WORLD + OVERLAY particle emitters, Draw2D
+world/overlay lastOrtho under FIT, and the no-GDX import gate.
 
 ## Manual validation (desktop + web)
 
@@ -64,19 +68,22 @@ task branch or the integration tip that has merged it — not an old 05d-only wo
 2. Yellow/gold world panel shows **cool-blue stock tint**; magenta corners visible.
 3. **Sharp white** HUD bar (top-left) stays **untinted**.
 
-### Desktop — viewport modes (05d) + retained under FIT (05g)
+### Desktop — viewport modes (05d) + retained under FIT (05g) + world-pass (05h)
 
 1. Start at FIT — resize to a tall/wide aspect → **letterbox bars**; magenta corners stay inside content.
 2. Under FIT letterboxing, the **cyan retained marker** appears **inside the letterboxed world**
    with Draw2D content — not in the gutters.
-3. Press `2` FILL → content fills; edges **cropped** (corners may clip).
-4. Press `3` STRETCH → content fills with **nonuniform** stretch.
-5. Press `4` EXTEND → framing **grows** (more world); title logical size changes.
-6. Press `5` → soft/upscaled world; white HUD stays sharp at full display.
-7. Press `T` → tint off; resize — world still letterboxed/presented (not ignored 1:1).
-8. Under FIT, click **content centre** → **green** flash; click a **gutter bar** → **red** flash.
-9. Sign [`docs/guide/viewport-human-at-checklist.md`](../../docs/guide/viewport-human-at-checklist.md)
-   (includes the Retained under FIT (05g) row).
+3. Under FIT, **WORLD sparks** sit inside the letterboxed world with Draw2D + cyan retained (M1);
+   **OVERLAY sparks** stay sharp at full display and may enter gutters (M2).
+4. Press `2` FILL → content fills; edges **cropped** (corners may clip).
+5. Press `3` STRETCH → content fills with **nonuniform** stretch.
+6. Press `4` EXTEND → framing **grows** (more world); title logical size changes.
+7. Press `5` → soft/upscaled world; white HUD + OVERLAY sparks stay sharp; WORLD sparks stay
+   content-aligned (M3).
+8. Press `T` → tint off; resize — world still letterboxed/presented (not ignored 1:1).
+9. Under FIT, click **content centre** → **green** flash; click a **gutter bar** → **red** flash.
+10. Sign [`docs/guide/viewport-human-at-checklist.md`](../../docs/guide/viewport-human-at-checklist.md)
+    (includes Retained under FIT (05g) and world-pass M1–M3 / optional M4).
 
 Compile-only: `./gradlew.bat -p samples/postfx :desktop:compileJava`
 
