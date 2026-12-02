@@ -9,7 +9,9 @@ import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.ui.Button;
 import io.github.worldsmiths.core.ui.Insets;
+import io.github.worldsmiths.core.ui.Panel;
 import io.github.worldsmiths.core.ui.Theme;
+import io.github.worldsmiths.core.ui.TraySlot;
 import io.github.worldsmiths.core.ui.UiKit;
 
 /**
@@ -41,7 +43,8 @@ public final class I18nGame implements WorldsmithsGame {
     static final String KEY_DEMO_MISSING = "demo.missing";
 
     private static final float HUD_X = 8f;
-    private static final float HUD_Y = 24f;
+    /** Under panel + missing label bands so UiKit paint does not cover the banner. */
+    private static final float HUD_Y = 112f;
 
     private EngineServices services;
     private Font hudFont;
@@ -118,9 +121,11 @@ public final class I18nGame implements WorldsmithsGame {
         }
         kit.setTheme(Theme.defaults());
         kit.setViewport((int) w, (int) h, Insets.ZERO, 1f);
-        Button toggle = kit.button(KIT_TOGGLE_ID, loc.tr(KEY_UI_GO));
-        kit.label(KIT_TITLE_ID, loc.tr(KEY_HUD_TITLE));
+        Panel titlePanel = kit.panel("i18n-panel");
+        titlePanel.label(KIT_TITLE_ID, loc.tr(KEY_HUD_TITLE));
         kit.label(KIT_MISSING_ID, loc.tr(KEY_DEMO_MISSING));
+        TraySlot tray = kit.traySlot("i18n-tray").length(1);
+        Button toggle = tray.slot(0, KIT_TOGGLE_ID, loc.tr(KEY_UI_GO));
         kit.focusScope().add(toggle);
         kit.layout();
         uiKitBuilt = true;
