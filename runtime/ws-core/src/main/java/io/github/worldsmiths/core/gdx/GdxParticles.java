@@ -35,16 +35,22 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntSupplier;
 
 /**
  * GDX-backed {@link Particles}: wraps LibGDX {@link ParticleEffect} (+ pool) for 2D and
  * {@code g3d.particles} billboard controllers for thin 3D. Textures bind only via {@link
  * GdxTextures} (never effect {@code ownsTexture} / imagesDir load). 2D draws with an engine-owned
  * {@link SpriteBatch}; 3D draws with a private {@link com.badlogic.gdx.graphics.g3d.ModelBatch}
- * {@code render(RenderableProvider)} against {@link ParticleSystem}.
+ * {@code render(RenderableProvider)} against {@link ParticleSystem}. WORLD 2D ortho uses logical
+ * (+ graphics fallback); OVERLAY uses display/window — never presentRect as in-FBO ortho.
  */
 final class GdxParticles implements Particles {
     private final GdxTextures textures;
+    private final IntSupplier worldOrthoWidth;
+    private final IntSupplier worldOrthoHeight;
+    private final IntSupplier overlayOrthoWidth;
+    private final IntSupplier overlayOrthoHeight;
     private final List<LiveEmitter> live = new ArrayList<LiveEmitter>();
     private final Map<String, ParticleEffectPool> pools = new HashMap<String, ParticleEffectPool>();
     /**
@@ -66,11 +72,69 @@ final class GdxParticles implements Particles {
     /** Package-visible dispose-order probe for tests; null outside tests. */
     static List<String> disposeOrderProbe;
 
+    /** Headless / dispose tests: graphics-sized ortho for both passes (no Viewport wiring). */
     GdxParticles(GdxTextures textures) {
+        this(
+                textures,
+                graphicsWidthSupplier(),
+                graphicsHeightSupplier(),
+                graphicsWidthSupplier(),
+                graphicsHeightSupplier());
+    }
+
+    /**
+     * Bag-time wiring: WORLD suppliers = logical(+graphics fallback); OVERLAY = display/window.
+     */
+    GdxParticles(
+            GdxTextures textures,
+            IntSupplier worldOrthoWidth,
+            IntSupplier worldOrthoHeight,
+            IntSupplier overlayOrthoWidth,
+            IntSupplier overlayOrthoHeight) {
         if (textures == null) {
             throw new IllegalArgumentException("textures must be non-null");
         }
+        if (worldOrthoWidth == null
+                || worldOrthoHeight == null
+                || overlayOrthoWidth == null
+                || overlayOrthoHeight == null) {
+            throw new IllegalArgumentException("ortho suppliers must be non-null");
+        }
         this.textures = textures;
+        this.worldOrthoWidth = worldOrthoWidth;
+        this.worldOrthoHeight = worldOrthoHeight;
+        this.overlayOrthoWidth = overlayOrthoWidth;
+        this.overlayOrthoHeight = overlayOrthoHeight;
+    }
+
+    private static IntSupplier graphicsWidthSupplier() {
+        return new IntSupplier() {
+            @Override
+            public int getAsInt() {
+                if (Gdx.graphics != null) {
+                    int w = Gdx.graphics.getWidth();
+                    if (w > 0) {
+                        return w;
+                    }
+                }
+                return 800;
+            }
+        };
+    }
+
+    private static IntSupplier graphicsHeightSupplier() {
+        return new IntSupplier() {
+            @Override
+            public int getAsInt() {
+                if (Gdx.graphics != null) {
+                    int h = Gdx.graphics.getHeight();
+                    if (h > 0) {
+                        return h;
+                    }
+                }
+                return 600;
+            }
+        };
     }
 
     @Override
@@ -220,17 +284,14 @@ final class GdxParticles implements Particles {
             return;
         }
         SpriteBatch spriteBatch = ensureBatch();
-        float width = 800f;
-        float height = 600f;
-        if (Gdx.graphics != null) {
-            int w = Gdx.graphics.getWidth();
-            int h = Gdx.graphics.getHeight();
-            if (w > 0) {
-                width = w;
-            }
-            if (h > 0) {
-                height = h;
-            }
+        float width;
+        float height;
+        if (pass == ParticlePass.WORLD) {
+            width = positiveOrDefault(worldOrthoWidth.getAsInt(), 800);
+            height = positiveOrDefault(worldOrthoHeight.getAsInt(), 600);
+        } else {
+            width = positiveOrDefault(overlayOrthoWidth.getAsInt(), 800);
+            height = positiveOrDefault(overlayOrthoHeight.getAsInt(), 600);
         }
         spriteBatch.setProjectionMatrix(new Matrix4().setToOrtho2D(0f, 0f, width, height));
         spriteBatch.begin();
@@ -332,6 +393,24 @@ final class GdxParticles implements Particles {
         int size() {
             return slots.size();
         }
+    }
+
+    private static float positiveOrDefault(int value, float fallback) {
+        return value > 0 ? value : fallback;
+    }
+
+    /** Package-visible: WORLD/OVERLAY ortho width chosen for {@link #draw2DPass}. */
+    int orthoWidthForPass(ParticlePass pass) {
+        return pass == ParticlePass.WORLD
+                ? worldOrthoWidth.getAsInt()
+                : overlayOrthoWidth.getAsInt();
+    }
+
+    /** Package-visible: WORLD/OVERLAY ortho height chosen for {@link #draw2DPass}. */
+    int orthoHeightForPass(ParticlePass pass) {
+        return pass == ParticlePass.WORLD
+                ? worldOrthoHeight.getAsInt()
+                : overlayOrthoHeight.getAsInt();
     }
 
     private SpriteBatch ensureBatch() {

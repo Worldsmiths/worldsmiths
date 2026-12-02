@@ -28,7 +28,9 @@ import io.github.worldsmiths.core.pipeline.Pipeline;
 import io.github.worldsmiths.core.ui.DefaultUiKit;
 import io.github.worldsmiths.core.ui.UiKit;
 import io.github.worldsmiths.core.viewport.DefaultViewport;
+import io.github.worldsmiths.core.viewport.OrthoSizeHelper;
 import io.github.worldsmiths.core.viewport.Viewport;
+import java.util.function.IntSupplier;
 
 /**
  * Factory for a GDX-backed {@link EngineServices} bag with a TeaVM-safe cooperative assets path.
@@ -61,14 +63,23 @@ public final class GdxEngineServices {
         GdxFiles files = new GdxFiles();
         DeviceState devices = new DeviceState();
         GdxActionDevices actionDevices = new GdxActionDevices(devices, defaultGamepadSource());
-        GdxParticles particles = new GdxParticles(textures);
         DefaultViewport viewport = new DefaultViewport();
+        GdxGraphics graphics = new GdxGraphics();
+        IntSupplier displayW = GdxEngineHost.graphicsWidthSupplier(graphics);
+        IntSupplier displayH = GdxEngineHost.graphicsHeightSupplier(graphics);
+        GdxParticles particles =
+                new GdxParticles(
+                        textures,
+                        OrthoSizeHelper.logicalWidth(viewport, displayW),
+                        OrthoSizeHelper.logicalHeight(viewport, displayH),
+                        OrthoSizeHelper.displayWidth(displayW),
+                        OrthoSizeHelper.displayHeight(displayH));
         return new Bag(
                 new GdxInput(devices),
                 new DefaultActions(devices),
                 actionDevices,
                 new GdxClock(),
-                new GdxGraphics(),
+                graphics,
                 new GdxDraw2D(),
                 files,
                 new GdxD3(meshes, viewport),
