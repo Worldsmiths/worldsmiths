@@ -6,18 +6,23 @@ import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.Node;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.SceneWalk;
-import io.github.worldsmiths.core.Sprite;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.physics.Body2D;
 import io.github.worldsmiths.core.physics.Body2DConfig;
 import io.github.worldsmiths.core.physics.BodyMode;
 import io.github.worldsmiths.core.physics.Physics;
+import io.github.worldsmiths.core.viewport.Viewport;
 
 /**
- * Physics facade proof for ticket 06: retained-2D STATIC floor + two DYNAMIC crates bound to live
+ * Physics facade proof for ticket 06: STATIC floor + two DYNAMIC crates bound to live
  * {@link Transform2D}. Forces/impulses run only in {@code update}; the engine steps and writebacks
  * before world draw. Game sources stay free of LibGDX / Box2D.
+ *
+ * <p>Visuals are Draw2D AABBs centered on each transform (matching physics box centers). Retained
+ * {@link io.github.worldsmiths.core.Sprite}s stay off this sample: SceneWalk always paints one
+ * cell from the transform as a bottom-left corner, which misaligns with physics centers and cannot
+ * stretch to the wide floor.
  *
  * <p>3D bodies remain backlog <strong>06b</strong>.
  */
@@ -59,10 +64,11 @@ public final class PhysicsGame implements WorldsmithsGame {
         leftPose = new Transform2D(LEFT_X, CRATE_Y);
         rightPose = new Transform2D(RIGHT_X, CRATE_Y);
 
+        // Transforms only — draw centered AABBs in render() so visuals match physics centers/sizes.
         Scene scene = new Scene("physics");
-        scene.add(new Node("floor").add(floorPose).add(coloredSprite(0.45f, 0.55f, 0.4f)));
-        scene.add(new Node("crate-left").add(leftPose).add(coloredSprite(0.9f, 0.45f, 0.2f)));
-        scene.add(new Node("crate-right").add(rightPose).add(coloredSprite(0.25f, 0.55f, 0.95f)));
+        scene.add(new Node("floor").add(floorPose));
+        scene.add(new Node("crate-left").add(leftPose));
+        scene.add(new Node("crate-right").add(rightPose));
         services.scenes().switchTo(scene);
 
         Physics physics = services.physics();
@@ -100,26 +106,21 @@ public final class PhysicsGame implements WorldsmithsGame {
 
     @Override
     public void render() {
-        if (services == null || floorPose == null) {
+        if (services == null || floorPose == null || leftPose == null || rightPose == null) {
             return;
         }
         float cell = SceneWalk.CELL_SIZE;
-        float w = services.graphics().getWidth();
-        float h = services.graphics().getHeight();
-        if (w <= 0f) {
-            w = 800f;
-        }
-        if (h <= 0f) {
-            h = 600f;
-        }
+        float w = worldOrthoWidth();
+        float h = worldOrthoHeight();
         Draw2D g = services.draw2d();
         g.setOrtho2D(0f, 0f, w, h);
         g.begin(DrawMode.FILLED);
-        // Wide floor bar (retained floor sprite is one cell; this makes the STATIC surface obvious).
         g.setColor(0.35f, 0.42f, 0.32f, 1f);
-        float floorPx = floorPose.x * cell;
-        float floorPy = floorPose.y * cell;
-        g.rect(floorPx - FLOOR_W * cell * 0.5f, floorPy - FLOOR_H * cell * 0.5f, FLOOR_W * cell, FLOOR_H * cell);
+        fillCentered(g, floorPose, FLOOR_W, FLOOR_H, cell);
+        g.setColor(0.9f, 0.45f, 0.2f, 1f);
+        fillCentered(g, leftPose, CRATE_SIZE, CRATE_SIZE, cell);
+        g.setColor(0.25f, 0.55f, 0.95f, 1f);
+        fillCentered(g, rightPose, CRATE_SIZE, CRATE_SIZE, cell);
         g.end();
     }
 
@@ -139,13 +140,33 @@ public final class PhysicsGame implements WorldsmithsGame {
         }
     }
 
-    private static Sprite coloredSprite(float r, float g, float b) {
-        Sprite sprite = new Sprite();
-        sprite.r = r;
-        sprite.g = g;
-        sprite.b = b;
-        sprite.a = 1f;
-        return sprite;
+    private float worldOrthoWidth() {
+        Viewport vp = services.viewport();
+        int logical = vp.logicalWidth();
+        if (logical > 0) {
+            return logical;
+        }
+        float w = services.graphics().getWidth();
+        return w > 0f ? w : 800f;
+    }
+
+    private float worldOrthoHeight() {
+        Viewport vp = services.viewport();
+        int logical = vp.logicalHeight();
+        if (logical > 0) {
+            return logical;
+        }
+        float h = services.graphics().getHeight();
+        return h > 0f ? h : 600f;
+    }
+
+    private static void fillCentered(
+            Draw2D g, Transform2D pose, float widthCells, float heightCells, float cell) {
+        float px = pose.x * cell;
+        float py = pose.y * cell;
+        float w = widthCells * cell;
+        float h = heightCells * cell;
+        g.rect(px - w * 0.5f, py - h * 0.5f, w, h);
     }
 
     /** Package-visible for headless tests. */

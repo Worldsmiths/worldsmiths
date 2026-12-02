@@ -6,9 +6,11 @@ engine fixed-steps the world once per `pipeline().runFrame` after `update` and b
 Game sources never import LibGDX or Box2D types.
 
 Fake bags wire a hybrid `FakePhysics` (record + toy collide/rest). GDX bags wire classic
-`gdx-box2d:1.14.2` via the internal adapter (desktop / Android / iOS natives; web via
-`gdx-box2d-gwt`). Box2D v3 is out of scope (**06**). 3D bodies are backlog **06b** (still open —
-this guide and [`samples/physics`](../../samples/physics/) cover **2D only**).
+`gdx-box2d:1.14.2` via the internal adapter (desktop / Android / iOS natives). Web / TeaVM uses
+`gdx-box2d-gwt` only (same `com.badlogic.gdx.physics.box2d` API on pure-Java JBox2D) — the JNI
+`gdx-box2d` jar must stay off the TeaVM classpath (`BufferUtils.getUnsafeBufferAddress`). Box2D
+v3 is out of scope (**06**). 3D bodies are backlog **06b** (still open — this guide and
+[`samples/physics`](../../samples/physics/) cover **2D only**).
 
 Proof sample: [`samples/physics`](../../samples/physics/) — retained STATIC floor + two DYNAMIC
 crates; forces only in `update`; Fake `:game:test` collide-then-rest; desktop README M1 checklist.

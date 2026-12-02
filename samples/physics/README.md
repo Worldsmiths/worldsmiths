@@ -1,9 +1,10 @@
 # Physics sample
 
-Retained-2D **physics facade** proof for ticket **06**: `create` builds a STATIC floor and two
-DYNAMIC crates bound to live `Transform2D`, applies forces only in `update`, and lets the engine
-fixed-step + writeback before world draw. Desktop / web share the same `:game` sources. Game
-sources must not import `com.badlogic.gdx` — enforced by `PhysicsGameNoGdxImportTest`.
+**Physics facade** proof for ticket **06**: `create` builds a STATIC floor and two DYNAMIC crates
+bound to live `Transform2D`, applies forces only in `update`, and lets the engine fixed-step +
+writeback before world draw. Bodies are drawn as Draw2D AABBs centered on each transform (matching
+physics). Desktop / web share the same `:game` sources. Game sources must not import
+`com.badlogic.gdx` — enforced by `PhysicsGameNoGdxImportTest`.
 
 See the author guide: [`docs/guide/physics.md`](../../docs/guide/physics.md). **2D only** — 3D
 bodies are backlog **06b** (do not treat this sample as closing 06b).
@@ -45,9 +46,9 @@ Windows:
 **UAT checklist (desktop M1):**
 
 1. Window opens titled `Physics — collide then rest`.
-2. A wide floor bar is visible near the bottom of the view.
+2. A wide floor bar is visible near the bottom of the view (same size as the STATIC collider).
 3. Two colored crates (orange + blue) fall, **collide with each other and/or the floor**, then
-   **come to rest** on the floor (no continuous bounce / slide).
+   **come to rest on that wide bar** (no continuous bounce / slide; no extra 1-cell floor square).
 4. Close the window cleanly.
 
 Compile-only: `./gradlew -p samples/physics :desktop:compileJava`

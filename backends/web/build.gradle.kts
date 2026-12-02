@@ -13,9 +13,12 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 dependencies {
-    api(project(":runtime:ws-core"))
+    // Exclude JNI classic box2d from ws-core: TeaVM cannot link BufferUtils.getUnsafeBufferAddress.
+    // gdx-box2d-gwt supplies the same com.badlogic.gdx.physics.box2d.* API on pure-Java JBox2D.
+    api(project(":runtime:ws-core")) {
+        exclude(group = "com.badlogicgames.gdx", module = "gdx-box2d")
+    }
     api(libs.gdx)
-    api(libs.gdx.box2d)
     api(libs.gdx.box2d.gwt)
     api(libs.gdx.teavm.backend.web)
     api(libs.gdx.controllers.web)
