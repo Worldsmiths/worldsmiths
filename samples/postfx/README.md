@@ -1,9 +1,11 @@
 # Postfx sample
 
-Stock **pipeline tint** proof for ticket 05b, plus a **viewport human-AT** vehicle for ticket
-**05d**: `create` enables cool-blue stock tint, starts in **FIT** with logical 1280×720, draws a
-bright world panel + magenta corner markers in **logical** space (receives tint / present scale),
-and a sharp white HUD bar in `renderOverlay()` at **full display** (stays untinted).
+Stock **pipeline tint** proof for ticket 05b, a **viewport human-AT** vehicle for ticket **05d**,
+and a **cyan retained marker under FIT** for ticket **05g**: `create` enables cool-blue stock tint,
+starts in **FIT** with logical 1280×720, draws a bright world panel + magenta corner markers in
+**logical** space (receives tint / present scale), places one **cyan retained sprite** at known
+logical cells (scene cells → pixels via `SceneWalk.CELL_SIZE`), and a sharp white HUD bar in
+`renderOverlay()` at **full display** (stays untinted).
 
 **Keys (desktop):**
 
@@ -21,8 +23,9 @@ Window title shows mode, tint, logical/render sizes.
 
 **Migration note:** if an existing game enables stock tint and keeps HUD / UiKit in
 `render()`, that UI will be graded with the world. Move sharp UI to `renderOverlay()`
-(as this sample does). See [Pipeline](../../docs/guide/pipeline.md) and
-[Viewport](../../docs/guide/viewport.md).
+(as this sample does). Under scale modes (**05g**), retained sprites ortho to logical/content
+sizes — place them in logical coordinates, not full-window pixels. See
+[Pipeline](../../docs/guide/pipeline.md) and [Viewport](../../docs/guide/viewport.md).
 
 Desktop, browser (TeaVM / gdx-teavm), Android, and iOS share the same `:game` sources. Game
 sources must not import `com.badlogic.gdx` — enforced by `PostfxGameNoGdxImportTest`.
@@ -42,15 +45,16 @@ This sample is a nested Gradle project with bare `includeBuild` of the monorepo 
 ```
 
 Covers FakePipeline world → post → overlay order after tint configure, FIT viewport on create,
-Draw2D world/overlay draws, and the no-GDX import gate.
+retained cyan marker node/sprite at logical cells, Draw2D world/overlay draws, and the no-GDX
+import gate.
 
 ## Manual validation (desktop + web)
 
 From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat` instead of `./gradlew`.
-Prefer the T5 worktree tip when validating 05d:
+Run against the current sample tip that includes the retained FIT marker (05g), for example this
+task branch or the integration tip that has merged it — not an old 05d-only worktree:
 
 ```bash
-cd .worktrees/viewport-resize-scale-t5
 ./gradlew.bat -p samples/postfx :desktop:run
 ```
 
@@ -60,16 +64,19 @@ cd .worktrees/viewport-resize-scale-t5
 2. Yellow/gold world panel shows **cool-blue stock tint**; magenta corners visible.
 3. **Sharp white** HUD bar (top-left) stays **untinted**.
 
-### Desktop — viewport modes (05d human AT)
+### Desktop — viewport modes (05d) + retained under FIT (05g)
 
 1. Start at FIT — resize to a tall/wide aspect → **letterbox bars**; magenta corners stay inside content.
-2. Press `2` FILL → content fills; edges **cropped** (corners may clip).
-3. Press `3` STRETCH → content fills with **nonuniform** stretch.
-4. Press `4` EXTEND → framing **grows** (more world); title logical size changes.
-5. Press `5` → soft/upscaled world; white HUD stays sharp at full display.
-6. Press `T` → tint off; resize — world still letterboxed/presented (not ignored 1:1).
-7. Under FIT, click **content centre** → **green** flash; click a **gutter bar** → **red** flash.
-8. Sign [`docs/guide/viewport-human-at-checklist.md`](../../docs/guide/viewport-human-at-checklist.md).
+2. Under FIT letterboxing, the **cyan retained marker** appears **inside the letterboxed world**
+   with Draw2D content — not in the gutters.
+3. Press `2` FILL → content fills; edges **cropped** (corners may clip).
+4. Press `3` STRETCH → content fills with **nonuniform** stretch.
+5. Press `4` EXTEND → framing **grows** (more world); title logical size changes.
+6. Press `5` → soft/upscaled world; white HUD stays sharp at full display.
+7. Press `T` → tint off; resize — world still letterboxed/presented (not ignored 1:1).
+8. Under FIT, click **content centre** → **green** flash; click a **gutter bar** → **red** flash.
+9. Sign [`docs/guide/viewport-human-at-checklist.md`](../../docs/guide/viewport-human-at-checklist.md)
+   (includes the Retained under FIT (05g) row).
 
 Compile-only: `./gradlew.bat -p samples/postfx :desktop:compileJava`
 
