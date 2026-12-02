@@ -1,6 +1,7 @@
 package io.github.worldsmiths.core.physics;
 
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.FakeScheduleSeq;
 import io.github.worldsmiths.core.Transform2D;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,12 +13,25 @@ import java.util.List;
  * proves collide-then-rest on a STATIC floor without natives.
  */
 public final class FakePhysics implements Physics {
+    private final FakeScheduleSeq scheduleSeq;
     private final List<Command> commands = new ArrayList<Command>();
     private final List<FakeBody2D> live = new ArrayList<FakeBody2D>();
     private float gravityX;
     private float gravityY = -20f;
     private float metersPerCell = DEFAULT_METERS_PER_CELL;
     private float accumulator;
+
+    public FakePhysics() {
+        this(new FakeScheduleSeq());
+    }
+
+    /** Share {@code scheduleSeq} with {@link io.github.worldsmiths.core.particles.FakeParticles} for cross-facade order. */
+    public FakePhysics(FakeScheduleSeq scheduleSeq) {
+        if (scheduleSeq == null) {
+            throw new IllegalArgumentException("scheduleSeq must be non-null");
+        }
+        this.scheduleSeq = scheduleSeq;
+    }
 
     @Override
     public Body2D createBody2D(Body2DConfig config, Transform2D transform) {
@@ -89,7 +103,7 @@ public final class FakePhysics implements Physics {
             fixedStep(FIXED_DT);
             accumulator -= FIXED_DT;
             guard++;
-            commands.add(Command.step(FIXED_DT));
+            commands.add(Command.step(FIXED_DT, scheduleSeq.next()));
         }
     }
 
@@ -328,45 +342,48 @@ public final class FakePhysics implements Physics {
         public final float a;
         public final float b;
         public final float delta;
+        /** Cross-facade schedule order; meaningful for {@link Kind#STEP}. */
+        public final int scheduleIndex;
 
-        private Command(Kind kind, BodyMode mode, float a, float b, float delta) {
+        private Command(Kind kind, BodyMode mode, float a, float b, float delta, int scheduleIndex) {
             this.kind = kind;
             this.mode = mode;
             this.a = a;
             this.b = b;
             this.delta = delta;
+            this.scheduleIndex = scheduleIndex;
         }
 
         static Command create(BodyMode mode, float boxW, float boxH) {
-            return new Command(Kind.CREATE, mode, boxW, boxH, 0f);
+            return new Command(Kind.CREATE, mode, boxW, boxH, 0f, -1);
         }
 
-        static Command step(float delta) {
-            return new Command(Kind.STEP, null, 0f, 0f, delta);
+        static Command step(float delta, int scheduleIndex) {
+            return new Command(Kind.STEP, null, 0f, 0f, delta, scheduleIndex);
         }
 
         static Command applyForce(float fx, float fy) {
-            return new Command(Kind.APPLY_FORCE, null, fx, fy, 0f);
+            return new Command(Kind.APPLY_FORCE, null, fx, fy, 0f, -1);
         }
 
         static Command applyImpulse(float ix, float iy) {
-            return new Command(Kind.APPLY_IMPULSE, null, ix, iy, 0f);
+            return new Command(Kind.APPLY_IMPULSE, null, ix, iy, 0f, -1);
         }
 
         static Command setLinearVelocity(float vx, float vy) {
-            return new Command(Kind.SET_LINEAR_VELOCITY, null, vx, vy, 0f);
+            return new Command(Kind.SET_LINEAR_VELOCITY, null, vx, vy, 0f, -1);
         }
 
         static Command contact() {
-            return new Command(Kind.CONTACT, null, 0f, 0f, 0f);
+            return new Command(Kind.CONTACT, null, 0f, 0f, 0f, -1);
         }
 
         static Command dispose() {
-            return new Command(Kind.DISPOSE, null, 0f, 0f, 0f);
+            return new Command(Kind.DISPOSE, null, 0f, 0f, 0f, -1);
         }
 
         static Command clear() {
-            return new Command(Kind.CLEAR, null, 0f, 0f, 0f);
+            return new Command(Kind.CLEAR, null, 0f, 0f, 0f, -1);
         }
     }
 }

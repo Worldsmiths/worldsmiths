@@ -20,7 +20,9 @@ import io.github.worldsmiths.core.Graphics;
 import io.github.worldsmiths.core.HostPauseState;
 import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Log;
+import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Scenes;
+import io.github.worldsmiths.core.SceneTeardownHook;
 import io.github.worldsmiths.core.Textures;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.Ui;
@@ -79,6 +81,15 @@ public final class GdxEngineServices {
                         OrthoSizeHelper.logicalHeight(viewport, displayH),
                         OrthoSizeHelper.displayWidth(displayW),
                         OrthoSizeHelper.displayHeight(displayH));
+        final Physics physics = new PendingPhysics();
+        DefaultScenes scenes = new DefaultScenes(files, textures);
+        scenes.addTeardownHook(
+                new SceneTeardownHook() {
+                    @Override
+                    public void onTeardown(Scene leaving) {
+                        physics.clear();
+                    }
+                });
         return new Bag(
                 new GdxInput(devices),
                 new DefaultActions(devices),
@@ -94,10 +105,10 @@ public final class GdxEngineServices {
                 assets,
                 createLog(gdxAppLogging()),
                 new DefaultUiKit(),
-                new DefaultScenes(files, textures),
-                new GdxPipeline(particles, viewport),
+                scenes,
+                new GdxPipeline(physics, particles, viewport),
                 particles,
-                new PendingPhysics(),
+                physics,
                 viewport,
                 new EngineServices.Extensions());
     }

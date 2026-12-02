@@ -9,10 +9,10 @@ package io.github.worldsmiths.core;
  * {@link #create(EngineServices)} via {@link EngineServices#scenes()} ({@code load} or {@code
  * switchTo}).
  *
- * <p>Frame contract (bag {@code pipeline().runFrame}): update → world ({@link #render()} + retained
- * scene) → optional stock post → overlay ({@link #renderOverlay()} + AFTER_POST hooks). Footgun:
- * with stock tint enabled, UI drawn in {@link #render()} is tinted — sharp HUD / UiKit must use
- * {@link #renderOverlay()}.
+ * <p>Frame contract (bag {@code pipeline().runFrame}): update → physics → particles → world ({@link
+ * #render()} + retained scene) → optional stock post → overlay ({@link #renderOverlay()} +
+ * AFTER_POST hooks). Footgun: with stock tint enabled, UI drawn in {@link #render()} is tinted —
+ * sharp HUD / UiKit must use {@link #renderOverlay()}.
  */
 public interface WorldsmithsGame {
 

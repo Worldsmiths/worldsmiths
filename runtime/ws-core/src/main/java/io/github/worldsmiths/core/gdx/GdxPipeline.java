@@ -11,6 +11,7 @@ import com.badlogic.gdx.math.Matrix4;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.particles.Particles;
+import io.github.worldsmiths.core.physics.Physics;
 import io.github.worldsmiths.core.pipeline.Pipeline;
 import io.github.worldsmiths.core.pipeline.PipelineFrameSchedule;
 import io.github.worldsmiths.core.pipeline.PipelineHook;
@@ -24,10 +25,12 @@ import java.util.List;
  * GDX-backed {@link Pipeline}: opaque {@link FrameBuffer} world capture, GLES2-safe stock tint
  * {@link ShaderProgram}, ping-pong-capable internals. Authors configure tint via the facade only —
  * no RT handles escape this package. When a {@link Viewport} policy requires non-1:1 present or a
- * fixed render resolution, world capture + dest-rect present run even with stock tint off.
+ * fixed render resolution, world capture + dest-rect present run even with stock tint off. After
+ * {@code update}, steps {@link Physics} then ticks {@link Particles}.
  */
 final class GdxPipeline implements Pipeline {
     private final Gpu gpu;
+    private final Physics physics;
     private final Particles particles;
     private final Viewport viewport;
     private final HdpiScale hdpiScale;
@@ -41,32 +44,41 @@ final class GdxPipeline implements Pipeline {
     private int targetHeight;
 
     GdxPipeline() {
-        this(new LibGdxGpu(), null, null, LibGdxHdpiScale.INSTANCE);
+        this(new LibGdxGpu(), null, null, null, LibGdxHdpiScale.INSTANCE);
     }
 
     GdxPipeline(Particles particles) {
-        this(new LibGdxGpu(), particles, null, LibGdxHdpiScale.INSTANCE);
+        this(new LibGdxGpu(), null, particles, null, LibGdxHdpiScale.INSTANCE);
     }
 
     GdxPipeline(Particles particles, Viewport viewport) {
-        this(new LibGdxGpu(), particles, viewport, LibGdxHdpiScale.INSTANCE);
+        this(new LibGdxGpu(), null, particles, viewport, LibGdxHdpiScale.INSTANCE);
+    }
+
+    GdxPipeline(Physics physics, Particles particles, Viewport viewport) {
+        this(new LibGdxGpu(), physics, particles, viewport, LibGdxHdpiScale.INSTANCE);
     }
 
     /** Package-visible for headless tests that inject a recording / force-fail {@link Gpu}. */
     GdxPipeline(Gpu gpu) {
-        this(gpu, null, null, IdentityHdpiScale.INSTANCE);
+        this(gpu, null, null, null, IdentityHdpiScale.INSTANCE);
     }
 
     GdxPipeline(Gpu gpu, Particles particles) {
-        this(gpu, particles, null, IdentityHdpiScale.INSTANCE);
+        this(gpu, null, particles, null, IdentityHdpiScale.INSTANCE);
     }
 
     GdxPipeline(Gpu gpu, Particles particles, Viewport viewport) {
-        this(gpu, particles, viewport, IdentityHdpiScale.INSTANCE);
+        this(gpu, null, particles, viewport, IdentityHdpiScale.INSTANCE);
     }
 
     /** Package-visible for HDPI conversion unit tests. */
     GdxPipeline(Gpu gpu, Particles particles, Viewport viewport, HdpiScale hdpiScale) {
+        this(gpu, null, particles, viewport, hdpiScale);
+    }
+
+    GdxPipeline(
+            Gpu gpu, Physics physics, Particles particles, Viewport viewport, HdpiScale hdpiScale) {
         if (gpu == null) {
             throw new IllegalArgumentException("gpu must be non-null");
         }
@@ -74,6 +86,7 @@ final class GdxPipeline implements Pipeline {
             throw new IllegalArgumentException("hdpiScale must be non-null");
         }
         this.gpu = gpu;
+        this.physics = physics;
         this.particles = particles;
         this.viewport = viewport;
         this.hdpiScale = hdpiScale;
@@ -113,6 +126,7 @@ final class GdxPipeline implements Pipeline {
         if (rt) {
             ensureTargetsIfNeeded();
         }
+        final Physics stepTarget = physics;
         final Particles drawTarget = particles;
         final PresentRect dest = presentDest();
         final float presentR = tint ? tintR : 0f;
@@ -124,12 +138,17 @@ final class GdxPipeline implements Pipeline {
                 delta,
                 worldPassExtra,
                 rt,
-                drawTarget == null
+                stepTarget == null && drawTarget == null
                         ? null
                         : new Runnable() {
                             @Override
                             public void run() {
-                                drawTarget.tickAll(delta);
+                                if (stepTarget != null) {
+                                    stepTarget.step(delta);
+                                }
+                                if (drawTarget != null) {
+                                    drawTarget.tickAll(delta);
+                                }
                             }
                         },
                 rt

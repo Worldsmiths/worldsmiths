@@ -36,16 +36,31 @@ public final class FakeEngineServices implements EngineServices {
     /** Shares {@link #files} and {@link #textures} for path load + Sprite key preload. */
     private final FakeScenes scenes = new FakeScenes(files, textures);
     private final FakeViewport viewport = new FakeViewport();
+    /** Shared so FakePhysics STEP and FakeParticles UPDATE can be ordered in one frame. */
+    private final FakeScheduleSeq scheduleSeq = new FakeScheduleSeq();
     /** Shares {@link #textures}; WORLD/OVERLAY ortho from {@link OrthoSizeHelper} + graphics. */
-    private final FakeParticles particles = newParticles(textures, viewport, graphics);
-    private final FakePhysics physics = new FakePhysics();
-    private final FakePipeline pipeline = new FakePipeline(particles);
+    private final FakeParticles particles = newParticles(textures, viewport, graphics, scheduleSeq);
+    private final FakePhysics physics = new FakePhysics(scheduleSeq);
+    private final FakePipeline pipeline = new FakePipeline(physics, particles);
     private final Extensions extensions = new Extensions();
     /** Host rebinds this to its owned holder in {@code GdxEngineHost#create}. */
     private HostPauseState pauseState = new HostPauseState();
 
+    {
+        scenes.addTeardownHook(
+                new SceneTeardownHook() {
+                    @Override
+                    public void onTeardown(Scene leaving) {
+                        physics.clear();
+                    }
+                });
+    }
+
     private static FakeParticles newParticles(
-            FakeTextures textures, FakeViewport viewport, FakeGraphics graphics) {
+            FakeTextures textures,
+            FakeViewport viewport,
+            FakeGraphics graphics,
+            FakeScheduleSeq scheduleSeq) {
         IntSupplier displayW =
                 OrthoSizeHelper.displayWidth(
                         new IntSupplier() {
@@ -67,7 +82,8 @@ public final class FakeEngineServices implements EngineServices {
                 OrthoSizeHelper.logicalWidth(viewport, displayW),
                 OrthoSizeHelper.logicalHeight(viewport, displayH),
                 displayW,
-                displayH);
+                displayH,
+                scheduleSeq);
     }
 
     @Override

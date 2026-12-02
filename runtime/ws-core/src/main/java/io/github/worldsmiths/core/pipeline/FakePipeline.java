@@ -3,6 +3,7 @@ package io.github.worldsmiths.core.pipeline;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.particles.Particles;
+import io.github.worldsmiths.core.physics.Physics;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -11,21 +12,27 @@ import java.util.List;
  * Recording {@link Pipeline} for headless tests. Captures ordered pass/post/resize kinds without
  * touching GL. <strong>Breaking (05d / migrate from 05b):</strong> {@link #onResize} / {@link
  * Command.Kind#RESIZE_RECREATE} dimensions are the policy <em>render</em> target size (not always
- * the window). When constructed with {@link Particles}, ticks live emitters after {@code update}
- * via the shared {@link PipelineFrameSchedule}.
+ * the window). When constructed with {@link Physics} / {@link Particles}, steps physics then ticks
+ * emitters after {@code update} via the shared {@link PipelineFrameSchedule}.
  */
 public final class FakePipeline implements Pipeline {
     private final List<Command> commands = new ArrayList<Command>();
     private final List<PipelineHook> afterPostHooks = new ArrayList<PipelineHook>();
+    private final Physics physics;
     private final Particles particles;
     private boolean stockTintEnabled;
     private boolean forceStockTintConfigureFailure;
 
     public FakePipeline() {
-        this(null);
+        this(null, null);
     }
 
     public FakePipeline(Particles particles) {
+        this(null, particles);
+    }
+
+    public FakePipeline(Physics physics, Particles particles) {
+        this.physics = physics;
         this.particles = particles;
     }
 
@@ -58,18 +65,24 @@ public final class FakePipeline implements Pipeline {
 
     @Override
     public void runFrame(WorldsmithsGame game, float delta, Runnable worldPassExtra) {
+        final Physics stepTarget = physics;
         final Particles drawTarget = particles;
         PipelineFrameSchedule.run(
                 game,
                 delta,
                 worldPassExtra,
                 stockTintEnabled,
-                drawTarget == null
+                stepTarget == null && drawTarget == null
                         ? null
                         : new Runnable() {
                             @Override
                             public void run() {
-                                drawTarget.tickAll(delta);
+                                if (stepTarget != null) {
+                                    stepTarget.step(delta);
+                                }
+                                if (drawTarget != null) {
+                                    drawTarget.tickAll(delta);
+                                }
                             }
                         },
                 new Runnable() {

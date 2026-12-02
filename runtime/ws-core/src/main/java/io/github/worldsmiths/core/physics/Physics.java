@@ -47,8 +47,8 @@ public interface Physics {
     void step(float delta);
 
     /**
-     * Remove all live bodies and reset step accumulator. Idempotent. Scene teardown (T2) will call
-     * this; authors may also clear between harness setups.
+     * Remove all live bodies and reset step accumulator. Idempotent. Scene replace/unload teardown
+     * hooks call this; authors may also clear between harness setups.
      */
     void clear();
 }

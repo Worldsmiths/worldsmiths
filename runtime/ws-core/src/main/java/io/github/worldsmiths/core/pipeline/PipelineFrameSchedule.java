@@ -4,19 +4,19 @@ import io.github.worldsmiths.core.WorldsmithsGame;
 import java.util.List;
 
 /**
- * Shared frame order for Fake and GDX pipeline adapters: update → particle tick → world (author +
- * retained extra) → optional post → overlay ({@link WorldsmithsGame#renderOverlay()} + AFTER_POST
- * hooks).
+ * Shared frame order for Fake and GDX pipeline adapters: update → physics step → particle tick →
+ * world (author + retained extra) → optional post → overlay ({@link WorldsmithsGame#renderOverlay()}
+ * + AFTER_POST hooks).
  */
 public final class PipelineFrameSchedule {
     private PipelineFrameSchedule() {}
 
     /**
-     * Drives one frame. {@code onAfterUpdate} ticks live particles; {@code onDrawWorld} /
-     * {@code onDrawOverlay} draw pass-tagged particles; {@code onPassWorld} / {@code onPost} /
-     * {@code onPassOverlay} are optional recording or GPU hooks around the fixed author callbacks.
-     * {@code postEnabled} is true when stock tint or non-1:1 / fixed-res present requires the post /
-     * present step (world capture + blit).
+     * Drives one frame. {@code onAfterUpdate} steps physics then ticks live particles; {@code
+     * onDrawWorld} / {@code onDrawOverlay} draw pass-tagged particles; {@code onPassWorld} / {@code
+     * onPost} / {@code onPassOverlay} are optional recording or GPU hooks around the fixed author
+     * callbacks. {@code postEnabled} is true when stock tint or non-1:1 / fixed-res present requires
+     * the post / present step (world capture + blit).
      */
     public static void run(
             WorldsmithsGame game,

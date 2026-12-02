@@ -1,6 +1,7 @@
 package io.github.worldsmiths.core.particles;
 
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.FakeScheduleSeq;
 import io.github.worldsmiths.core.FakeTextures;
 import io.github.worldsmiths.core.d3.Camera;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import java.util.function.IntSupplier;
  */
 public final class FakeParticles implements Particles {
     private final FakeTextures textures;
+    private final FakeScheduleSeq scheduleSeq;
     private final IntSupplier worldOrthoWidth;
     private final IntSupplier worldOrthoHeight;
     private final IntSupplier overlayOrthoWidth;
@@ -41,6 +43,26 @@ public final class FakeParticles implements Particles {
             IntSupplier worldOrthoHeight,
             IntSupplier overlayOrthoWidth,
             IntSupplier overlayOrthoHeight) {
+        this(
+                textures,
+                worldOrthoWidth,
+                worldOrthoHeight,
+                overlayOrthoWidth,
+                overlayOrthoHeight,
+                new FakeScheduleSeq());
+    }
+
+    /**
+     * Same as the ortho constructor, sharing {@code scheduleSeq} with {@link
+     * io.github.worldsmiths.core.physics.FakePhysics} for cross-facade STEP/UPDATE order.
+     */
+    public FakeParticles(
+            FakeTextures textures,
+            IntSupplier worldOrthoWidth,
+            IntSupplier worldOrthoHeight,
+            IntSupplier overlayOrthoWidth,
+            IntSupplier overlayOrthoHeight,
+            FakeScheduleSeq scheduleSeq) {
         if (textures == null) {
             throw new IllegalArgumentException("textures must be non-null");
         }
@@ -50,7 +72,11 @@ public final class FakeParticles implements Particles {
                 || overlayOrthoHeight == null) {
             throw new IllegalArgumentException("ortho suppliers must be non-null");
         }
+        if (scheduleSeq == null) {
+            throw new IllegalArgumentException("scheduleSeq must be non-null");
+        }
         this.textures = textures;
+        this.scheduleSeq = scheduleSeq;
         this.worldOrthoWidth = worldOrthoWidth;
         this.worldOrthoHeight = worldOrthoHeight;
         this.overlayOrthoWidth = overlayOrthoWidth;
@@ -144,7 +170,7 @@ public final class FakeParticles implements Particles {
         for (int i = 0; i < live.size(); i++) {
             LiveEmitter emitter = live.get(i);
             if (emitter.isEmitting()) {
-                commands.add(Command.update(emitter.texturePath(), delta));
+                commands.add(Command.update(emitter.texturePath(), delta, scheduleSeq.next()));
             }
         }
     }
@@ -414,48 +440,57 @@ public final class FakeParticles implements Particles {
         public final int orthoWidth;
         /** Ortho height for DRAW_* commands; {@code 0} for non-draw kinds. */
         public final int orthoHeight;
+        /** Cross-facade schedule order; meaningful for {@link Kind#UPDATE}. */
+        public final int scheduleIndex;
 
         private Command(
-                Kind kind, String path, ParticlePass pass, float delta, int orthoWidth, int orthoHeight) {
+                Kind kind,
+                String path,
+                ParticlePass pass,
+                float delta,
+                int orthoWidth,
+                int orthoHeight,
+                int scheduleIndex) {
             this.kind = kind;
             this.path = path;
             this.pass = pass;
             this.delta = delta;
             this.orthoWidth = orthoWidth;
             this.orthoHeight = orthoHeight;
+            this.scheduleIndex = scheduleIndex;
         }
 
         static Command createEmitter2D(String path, ParticlePass pass) {
-            return new Command(Kind.CREATE_EMITTER_2D, path, pass, 0f, 0, 0);
+            return new Command(Kind.CREATE_EMITTER_2D, path, pass, 0f, 0, 0, -1);
         }
 
         static Command createEmitter3D(String path, ParticlePass pass) {
-            return new Command(Kind.CREATE_EMITTER_3D, path, pass, 0f, 0, 0);
+            return new Command(Kind.CREATE_EMITTER_3D, path, pass, 0f, 0, 0, -1);
         }
 
         static Command emit(String path, ParticlePass pass) {
-            return new Command(Kind.EMIT, path, pass, 0f, 0, 0);
+            return new Command(Kind.EMIT, path, pass, 0f, 0, 0, -1);
         }
 
-        static Command update(String path, float delta) {
-            return new Command(Kind.UPDATE, path, null, delta, 0, 0);
+        static Command update(String path, float delta, int scheduleIndex) {
+            return new Command(Kind.UPDATE, path, null, delta, 0, 0, scheduleIndex);
         }
 
         static Command die(String path) {
-            return new Command(Kind.DIE, path, null, 0f, 0, 0);
+            return new Command(Kind.DIE, path, null, 0f, 0, 0, -1);
         }
 
         static Command dispose(String path) {
-            return new Command(Kind.DISPOSE, path, null, 0f, 0, 0);
+            return new Command(Kind.DISPOSE, path, null, 0f, 0, 0, -1);
         }
 
         static Command draw(Kind kind, String path, ParticlePass pass) {
-            return new Command(kind, path, pass, 0f, 0, 0);
+            return new Command(kind, path, pass, 0f, 0, 0, -1);
         }
 
         static Command draw(
                 Kind kind, String path, ParticlePass pass, int orthoWidth, int orthoHeight) {
-            return new Command(kind, path, pass, 0f, orthoWidth, orthoHeight);
+            return new Command(kind, path, pass, 0f, orthoWidth, orthoHeight, -1);
         }
     }
 }

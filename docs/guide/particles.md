@@ -16,10 +16,11 @@ stock tint, plus a thin 3D billboard emitter.
 Each displayed frame (`GdxEngineHost` → `pipeline().runFrame`):
 
 1. **update** — `game.update(delta)`
-2. **particle tick** — `particles().tickAll(delta)` (engine-owned; authors do not call)
-3. **world** — `game.render()` / retained scene, then world-tagged particle draw
-4. **post** — optional stock fullscreen tint
-5. **overlay** — `game.renderOverlay()`, then overlay-tagged particle draw
+2. **physics** — `physics().step(delta)` (engine-owned; authors do not call)
+3. **particle tick** — `particles().tickAll(delta)` (engine-owned; authors do not call)
+4. **world** — `game.render()` / retained scene, then world-tagged particle draw
+5. **post** — optional stock fullscreen tint
+6. **overlay** — `game.renderOverlay()`, then overlay-tagged particle draw
 
 With stock tint on, **world-tagged** particles are captured and graded with the world.
 **Overlay-tagged** particles draw after post and stay sharp. See [Pipeline](pipeline.md) and

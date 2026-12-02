@@ -66,7 +66,9 @@ Textures stay in the engine-owned cache across hops; this slice does **not** evi
 
 Fake and production impls run exit then enter around every successful replace. `addTeardownHook` registers callbacks that run on exit (replace or unload), after the exit lifecycle step and before current is cleared or replaced.
 
-The hook list starts empty. Ticket 14 owns ECS bake through this seam — do not invent bake behaviour here.
+The bag registers a physics clear on this seam so replace/unload drops live bodies (abandoned
+`Transform2D` stop receiving writeback). Ticket 14 owns ECS bake through the same list — do not
+invent bake behaviour here.
 
 ```java
 services.scenes().addTeardownHook(leaving -> {
