@@ -37,6 +37,10 @@ class FakeViewportTest {
 
         viewport.onWindowResize(1280, 720);
 
+        assertEquals(800, viewport.logicalWidth());
+        assertEquals(600, viewport.logicalHeight());
+        assertEquals(800, viewport.renderWidth());
+        assertEquals(600, viewport.renderHeight());
         assertEquals(new PresentRect(160, 0, 960, 720), viewport.presentRect());
         List<FakeViewport.Command> commands = viewport.commands();
         assertEquals(FakeViewport.Command.Kind.SET_SCALE_MODE, commands.get(0).kind);

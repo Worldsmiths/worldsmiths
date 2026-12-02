@@ -43,7 +43,7 @@ class SceneShapeRendererTest {
     }
 
     @Test
-    void recordingOnlyRenderDoesNotTouchScreenSizeSuppliers() {
+    void recordingOnlyRenderPreparesProjectionFromSuppliers() {
         AtomicInteger widthReads = new AtomicInteger();
         AtomicInteger heightReads = new AtomicInteger();
         SceneShapeRenderer renderer =
@@ -53,14 +53,14 @@ class SceneShapeRendererTest {
                             @Override
                             public int getAsInt() {
                                 widthReads.incrementAndGet();
-                                return 100;
+                                return 800;
                             }
                         },
                         new java.util.function.IntSupplier() {
                             @Override
                             public int getAsInt() {
                                 heightReads.incrementAndGet();
-                                return 100;
+                                return 600;
                             }
                         });
 
@@ -68,10 +68,14 @@ class SceneShapeRendererTest {
         Scene scene = new Scene("test").add(new Node("n").add(new Transform2D(1f, 1f)).add(sprite));
         renderer.render(scene);
 
-        assertEquals(0, widthReads.get());
-        assertEquals(0, heightReads.get());
-        assertEquals(-1f, renderer.lastProjectionWidth(), 0.001f);
-        assertNull(renderer.lastProjectionMatrix());
+        assertEquals(1, widthReads.get());
+        assertEquals(1, heightReads.get());
+        assertEquals(800f, renderer.lastProjectionWidth(), 0.001f);
+        assertEquals(600f, renderer.lastProjectionHeight(), 0.001f);
+        assertArrayEquals(
+                new Matrix4().setToOrtho2D(0f, 0f, 800f, 600f).val,
+                renderer.lastProjectionMatrix().val,
+                1e-5f);
     }
 
     @Test

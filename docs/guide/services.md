@@ -26,11 +26,11 @@ Package: `io.github.worldsmiths.core`.
 | `scenes()` | [`Scenes`](scene-flow.md) | Replace-only scene flow (`load` / `switchTo` / `unload` / `current`) |
 | `pipeline()` | [`Pipeline`](pipeline.md) | Ordered frame driver (world → post → overlay); stock tint + stage hooks |
 | `particles()` | [`Particles`](particles.md) | CPU particle emitters (2D / thin 3D billboard); engine ticks after `update`; GPU sim → **12b** |
-| `viewport()` | [`Viewport`](viewport.md) | Scale modes, fixed logical/render res, present rect, window↔content remap (**05d**) |
+| `viewport()` | [`Viewport`](viewport.md) | Scale modes, fixed logical/render res, present rect, window↔content remap (**05d**); retained ortho uses logical under scale modes (**05g**) |
 | `isPaused()` | `boolean` | Host freeze active — OS/app pause (**05f**); see [Lifecycle](lifecycle.md) |
 | `extensions()` | `EngineServices.Extensions` | Empty stub; unused in D9 |
 
-Frame contract: the shared `GdxEngineHost` calls `pipeline().runFrame(game, delta, …)` each frame — **update → particle tick → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. **Footgun:** with stock tint on, UI in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. See [Pipeline](pipeline.md) and [`samples/postfx`](../../samples/postfx/). While paused, the host skips that path entirely — see [Lifecycle](lifecycle.md).
+Frame contract: the shared `GdxEngineHost` calls `pipeline().runFrame(game, delta, …)` each frame — **update → particle tick → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. Under scale modes, retained scene draw orthos to `viewport()` logical sizes (same content space as FIT world Draw2D); raw 1:1 stays window-sized. **Footgun:** with stock tint on, UI in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. See [Pipeline](pipeline.md), [Viewport](viewport.md), and [`samples/postfx`](../../samples/postfx/). While paused, the host skips that path entirely — see [Lifecycle](lifecycle.md).
 
 
 ## Honesty limits

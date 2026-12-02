@@ -66,6 +66,30 @@ class GdxViewportResizeTest {
     }
 
     @Test
+    void positiveResizePassesLogicalContentDimsToPipelineUnderFitWithoutFixedRender() {
+        FakeEngineServices services = new FakeEngineServices();
+        RecordingGame game = new RecordingGame();
+        FakePipeline pipeline = services.pipeline();
+        services.viewport().setScaleMode(ScaleMode.FIT);
+        services.viewport().setLogicalResolution(800, 600);
+        pipeline.clear();
+        services.viewport().clear();
+
+        GdxViewportResize.resize(services, game, 1280, 720);
+
+        assertEquals(1280, services.graphics().getWidth());
+        assertEquals(720, services.graphics().getHeight());
+        assertEquals(800, services.viewport().logicalWidth());
+        assertEquals(600, services.viewport().logicalHeight());
+        assertEquals(800, services.viewport().renderWidth());
+        assertEquals(600, services.viewport().renderHeight());
+        assertEquals(FakePipeline.Command.Kind.RESIZE_RECREATE, pipeline.commands().get(0).kind);
+        assertEquals(800, pipeline.commands().get(0).width);
+        assertEquals(600, pipeline.commands().get(0).height);
+        assertEquals(Arrays.asList("resize:1280x720"), game.calls);
+    }
+
+    @Test
     void nonPositiveResizeIsIgnored() {
         FakeEngineServices services = new FakeEngineServices();
         RecordingGame game = new RecordingGame();

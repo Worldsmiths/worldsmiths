@@ -1,10 +1,16 @@
 package io.github.worldsmiths.samples.postfx;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.Node;
+import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.SceneWalk;
+import io.github.worldsmiths.core.Sprite;
+import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.pipeline.FakePipeline;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -14,6 +20,43 @@ import org.junit.jupiter.api.Test;
  * overlay by command index; Draw2D world and overlay draws are recorded.
  */
 class PostfxGameTest {
+
+    @Test
+    void createPlacesRetainedMarkerAtKnownLogicalCellsUnderFit() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.graphics().setSize(800, 600);
+
+        PostfxGame game = new PostfxGame();
+        game.create(services);
+
+        assertEquals("FIT", game.modeLabel(), "create should start in FIT for viewport AT");
+        assertEquals(
+                io.github.worldsmiths.core.viewport.ScaleMode.FIT,
+                services.viewport().scaleMode(),
+                "viewport should be FIT");
+
+        Scene scene = services.scenes().current();
+        assertNotNull(scene, "create should switchTo a retained scene");
+        Node marker = findNode(scene, "retained-marker");
+        assertNotNull(marker, "scene should include retained FIT marker");
+        Transform2D transform = marker.get(Transform2D.class);
+        Sprite sprite = marker.get(Sprite.class);
+        assertNotNull(transform);
+        assertNotNull(sprite);
+        assertEquals(PostfxGame.MARKER_CELL_X, transform.x, 0.001f);
+        assertEquals(PostfxGame.MARKER_CELL_Y, transform.y, 0.001f);
+        assertEquals(
+                PostfxGame.MARKER_CELL_X * SceneWalk.CELL_SIZE,
+                transform.x * SceneWalk.CELL_SIZE,
+                0.001f,
+                "marker logical X should be cell * CELL_SIZE");
+        assertEquals(
+                PostfxGame.MARKER_CELL_Y * SceneWalk.CELL_SIZE,
+                transform.y * SceneWalk.CELL_SIZE,
+                0.001f,
+                "marker logical Y should be cell * CELL_SIZE");
+        assertTrue(sprite.visible, "marker sprite should be visible");
+    }
 
     @Test
     void createEnablesTintAndRunFrameRecordsWorldPostOverlayOrder() {
@@ -55,6 +98,15 @@ class PostfxGameTest {
         assertTrue(containsRect(draws), "world/overlay should draw via Draw2D rect");
         assertTrue(game.drewWorld(), "render() should draw world content");
         assertTrue(game.drewOverlay(), "renderOverlay() should draw sharp UI");
+    }
+
+    private static Node findNode(Scene scene, String name) {
+        for (Node node : scene.nodes) {
+            if (name.equals(node.name)) {
+                return node;
+            }
+        }
+        return null;
     }
 
     private static int indexOf(List<FakePipeline.Command> commands, FakePipeline.Command.Kind kind) {
