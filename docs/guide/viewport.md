@@ -50,7 +50,8 @@ Bad configure **fails closed**: the throwing call does not stick; a previously v
 After each applied resize, read:
 
 - `logicalWidth()` / `logicalHeight()` — world / design size (grown under EXTEND)
-- `renderWidth()` / `renderHeight()` — world/post FBO size (fixed render res when set)
+- `renderWidth()` / `renderHeight()` — world/post FBO size (fixed render when set; else tracks
+  logical under scale modes, or window under raw 1:1)
 - `presentRect()` — destination rect in **logical window** coordinates (x, y, width, height)
 
 ## Resize fan-out
@@ -113,6 +114,21 @@ GDX `Camera.getPickRay` uses the same bag viewport remap; a pointer in the lette
 `EngineException` (miss). Prefer `windowToContent` when you want a boolean miss instead of an
 exception. See [D3](d3.md).
 
+## Retained scene ↔ viewport
+
+The shared retained drawer (host `SceneShapeRenderer`) orthos to **`viewport().logicalWidth()` /
+`logicalHeight()`** under scale modes — the same content / design space authors already use for
+world Draw2D under FIT. Raw 1:1 stays window-sized (`logical` = `render` = window). Before the
+first successful resize, when logical sizes are still non-positive, the host falls back to graphics
+width/height (never a 0×0 ortho). Ortho is **not** bound to `presentRect()` (letterbox destination
+stays a present/remap concern).
+
+**Breaking (05g / migrate):** With an opt-in scale mode and no `setRenderResolution`, world/post
+**render** size tracks logical/content (not the full window). Retained sprites are no longer
+full-window ortho under those modes — place them in logical/content coordinates (scene cells →
+pixels via `SceneWalk.CELL_SIZE`). Present letterbox / `presentRect` and window↔content remap are
+unchanged. See [`samples/postfx`](../../samples/postfx/README.md) (cyan retained marker under FIT).
+
 ## Tests
 
 `FakeEngineServices.viewport()` returns a recording `FakeViewport`. Assert configure kinds, window
@@ -128,4 +144,4 @@ resize, and computed logical / render / present rect after a host resize. Pipeli
 | `keep_width` / `keep_height` / integer scale | Not shipped |
 | Portable back-buffer getters on Graphics | Not shipped |
 | Editor FBO / second post stack | Tickets **13** / later |
-| Retained drawer ortho ↔ present rect | Ticket **05g** (host still uses full-window ortho) |
+| World particles / author Draw2D auto-ortho under scale modes | Follow-up (not 05g) |

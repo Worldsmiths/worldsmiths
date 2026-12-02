@@ -40,6 +40,10 @@ For each mode below: configure the mode, resize the window to a **non-matching a
 - [ ] With FIT letterboxing visible, click near the **centre of the content** — hit / pick matches the content under the cursor.
 - [ ] Click in a **letterbox gutter** (bar outside the present rect) — miss / no world hit (`windowToContent` → false; GDX `getPickRay` → `EngineException`).
 
+## Retained under FIT (05g)
+
+- [ ] With FIT letterboxing visible, the cyan retained marker appears **inside the letterboxed world** alongside Draw2D content — not in the gutters.
+
 ## Tint off
 
 - [ ] Disable stock tint, keep FIT or fixed-res, resize, and confirm world is still captured and presented into the present rect (no fullscreen 1:1 fallback that ignores policy).

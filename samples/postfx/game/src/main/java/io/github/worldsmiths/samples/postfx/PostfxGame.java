@@ -5,15 +5,18 @@ import io.github.worldsmiths.core.DrawMode;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Key;
+import io.github.worldsmiths.core.Node;
 import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.Sprite;
+import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.viewport.ScaleMode;
 import io.github.worldsmiths.core.viewport.Viewport;
 
 /**
- * Stock-tint + viewport human-AT vehicle: cool-blue world panel, sharp overlay HUD, and keys to
- * switch scale modes / fixed-res for letterbox / crop / stretch / extend / upscale. Game sources
- * stay free of LibGDX types.
+ * Stock-tint + viewport human-AT vehicle: cool-blue world panel, sharp overlay HUD, one retained
+ * cyan marker at known logical cells under FIT, and keys to switch scale modes / fixed-res for
+ * letterbox / crop / stretch / extend / upscale. Game sources stay free of LibGDX types.
  *
  * <p>Keys: {@code 1} FIT, {@code 2} FILL, {@code 3} STRETCH, {@code 4} EXTEND, {@code 5} FIT +
  * fixed render 960×540, {@code 0} raw 1:1 (clears fixed res + needs process restart if a mode was
@@ -29,6 +32,13 @@ public final class PostfxGame implements WorldsmithsGame {
     /** Fixed world/post RT for upscale demo (key 5). */
     static final int FIXED_RENDER_W = 960;
     static final int FIXED_RENDER_H = 540;
+
+    /**
+     * Retained FIT marker in scene cells. Logical pixels = cell × {@link
+     * io.github.worldsmiths.core.SceneWalk#CELL_SIZE} (640×352 inside the letterboxed world).
+     */
+    static final int MARKER_CELL_X = 20;
+    static final int MARKER_CELL_Y = 11;
 
     /** Stock tint RGBA grade (cool blue) — visible on world, not on overlay. */
     static final float TINT_R = 0.2f;
@@ -56,7 +66,12 @@ public final class PostfxGame implements WorldsmithsGame {
             throw new NullPointerException("services");
         }
         this.services = services;
-        services.scenes().switchTo(new Scene("postfx"));
+        Scene scene = new Scene("postfx");
+        scene.add(
+                new Node("retained-marker")
+                        .add(new Transform2D(MARKER_CELL_X, MARKER_CELL_Y))
+                        .add(retainedMarkerSprite()));
+        services.scenes().switchTo(scene);
         services.pipeline().setStockTint(TINT_R, TINT_G, TINT_B, TINT_A);
         tintOn = true;
         applyFit();
@@ -287,5 +302,16 @@ public final class PostfxGame implements WorldsmithsGame {
                                 + "x"
                                 + vp.renderHeight()
                                 + " | keys 1-5 T, click pick");
+    }
+
+    /** Cyan colored-rect sprite — visible inside the letterboxed world under FIT (05g). */
+    private static Sprite retainedMarkerSprite() {
+        Sprite sprite = new Sprite();
+        sprite.r = 0f;
+        sprite.g = 1f;
+        sprite.b = 1f;
+        sprite.a = 1f;
+        sprite.visible = true;
+        return sprite;
     }
 }

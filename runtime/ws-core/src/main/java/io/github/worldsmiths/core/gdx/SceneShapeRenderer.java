@@ -52,7 +52,9 @@ public final class SceneShapeRenderer {
 
     /**
      * Recording-only instance: walks the scene and stores draw commands without touching GL.
-     * Package-visible test seam for {@link GdxEngineHostTest} / {@code SceneShapeRendererTest}.
+     * Uses placeholder screen sizes (no {@link Gdx#graphics}); inject {@link IntSupplier}s when
+     * projection dims matter. Package-visible test seam for {@link GdxEngineHostTest} / {@code
+     * SceneShapeRendererTest}.
      */
     static SceneShapeRenderer recordingOnly() {
         return new SceneShapeRenderer(
@@ -60,20 +62,21 @@ public final class SceneShapeRenderer {
                 new IntSupplier() {
                     @Override
                     public int getAsInt() {
-                        return Gdx.graphics.getWidth();
+                        return 1;
                     }
                 },
                 new IntSupplier() {
                     @Override
                     public int getAsInt() {
-                        return Gdx.graphics.getHeight();
+                        return 1;
                     }
                 });
     }
 
     /**
      * Package-visible for tests that inject screen size without {@link Gdx#graphics}.
-     * Recording-only callers pass {@code drawer == null} so suppliers are never read on render.
+     * Recording-only callers pass {@code drawer == null}; render still reads suppliers and records
+     * projection.
      */
     SceneShapeRenderer(
             GdxRetainedSceneDraw drawer, IntSupplier screenWidth, IntSupplier screenHeight) {
@@ -131,11 +134,15 @@ public final class SceneShapeRenderer {
     public void render(Scene scene) {
         List<RectDraw> rects = SceneWalk.collectDrawCommands(scene);
         lastDrawCommands = collectDrawCommands(scene);
-        if (drawer == null || rects.isEmpty()) {
+        if (rects.isEmpty()) {
             return;
         }
-        drawer.draw(
-                rects, prepareScreenProjection(screenWidth.getAsInt(), screenHeight.getAsInt()));
+        Matrix4 projection =
+                prepareScreenProjection(screenWidth.getAsInt(), screenHeight.getAsInt());
+        if (drawer == null) {
+            return;
+        }
+        drawer.draw(rects, projection);
     }
 
     /** Commands from the most recent {@link #render(Scene)}. Package-visible for unit tests. */
