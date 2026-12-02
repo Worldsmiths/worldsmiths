@@ -16,6 +16,7 @@ import io.github.worldsmiths.core.FakeAssets;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.Files;
 import io.github.worldsmiths.core.Graphics;
+import io.github.worldsmiths.core.HostPauseState;
 import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Log;
 import io.github.worldsmiths.core.Scenes;
@@ -191,6 +192,16 @@ public final class GdxEngineServices {
     }
 
     /**
+     * Host-only: bind the host-owned pause bit into a GDX factory bag so {@link
+     * EngineServices#isPaused()} tracks freeze. No-op for unknown bags.
+     */
+    static void bindPauseState(EngineServices services, HostPauseState pauseState) {
+        if (services instanceof Bag) {
+            ((Bag) services).bindPauseState(pauseState);
+        }
+    }
+
+    /**
      * Package-visible unwrap of the GDX texture cache from a bag created by a GDX factory. Used by
      * retained-scene draw so backends share the same preload/resolve cache as games.
      */
@@ -279,6 +290,7 @@ public final class GdxEngineServices {
         private final Particles particles;
         private final Viewport viewport;
         private final Extensions extensions;
+        private HostPauseState pauseState;
 
         Bag(
                 Input input,
@@ -409,6 +421,15 @@ public final class GdxEngineServices {
         @Override
         public Extensions extensions() {
             return extensions;
+        }
+
+        @Override
+        public boolean isPaused() {
+            return pauseState != null && pauseState.isPaused();
+        }
+
+        void bindPauseState(HostPauseState pauseState) {
+            this.pauseState = pauseState;
         }
     }
 

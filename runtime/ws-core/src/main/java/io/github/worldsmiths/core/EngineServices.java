@@ -94,6 +94,12 @@ public interface EngineServices {
      */
     Viewport viewport();
 
+    /**
+     * Whether the host currently holds the OS-paused freeze. Reflects the same host-owned bit as
+     * {@code GdxEngineHost#isPaused()} after the host binds its {@link HostPauseState} into the bag.
+     */
+    boolean isPaused();
+
     /** Unused in D9 — empty stub for a future plugin/ECS escape hatch. */
     Extensions extensions();
 

@@ -36,6 +36,8 @@ public final class FakeEngineServices implements EngineServices {
     private final FakePipeline pipeline = new FakePipeline(particles);
     private final FakeViewport viewport = new FakeViewport();
     private final Extensions extensions = new Extensions();
+    /** Host rebinds this to its owned holder in {@code GdxEngineHost#create}. */
+    private HostPauseState pauseState = new HostPauseState();
 
     @Override
     public FakeInput input() {
@@ -125,5 +127,21 @@ public final class FakeEngineServices implements EngineServices {
     @Override
     public Extensions extensions() {
         return extensions;
+    }
+
+    @Override
+    public boolean isPaused() {
+        return pauseState.isPaused();
+    }
+
+    /**
+     * Host-only: replace the bag's pause holder with the host-owned bit so {@link #isPaused()}
+     * tracks freeze under {@code host.pause()} / {@code host.resume()}.
+     */
+    public void bindPauseState(HostPauseState pauseState) {
+        if (pauseState == null) {
+            throw new NullPointerException("pauseState");
+        }
+        this.pauseState = pauseState;
     }
 }

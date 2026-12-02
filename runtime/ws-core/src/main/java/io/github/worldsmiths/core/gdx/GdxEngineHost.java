@@ -4,6 +4,8 @@ import com.badlogic.gdx.ApplicationListener;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.GL20;
 import io.github.worldsmiths.core.EngineServices;
+import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.HostPauseState;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import java.util.function.Supplier;
@@ -64,7 +66,16 @@ public final class GdxEngineHost implements ApplicationListener {
         } else {
             services = servicesFactory.get();
         }
+        bindPauseState(services);
         game.create(services);
+    }
+
+    private void bindPauseState(EngineServices services) {
+        if (services instanceof FakeEngineServices) {
+            ((FakeEngineServices) services).bindPauseState(pauseState);
+        } else {
+            GdxEngineServices.bindPauseState(services, pauseState);
+        }
     }
 
     @Override

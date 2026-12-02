@@ -393,6 +393,26 @@ class GdxEngineHostTest {
         assertEquals(Arrays.asList("pause", "dispose"), game.calls);
     }
 
+    @Test
+    void pauseAndResumeKeepBagIsPausedInSyncWithHost() {
+        RecordingGame game = new RecordingGame();
+        FakeEngineServices fake = new FakeEngineServices();
+        GdxEngineHost host = new GdxEngineHost(game, null, fake);
+        host.create();
+
+        host.pause();
+
+        assertTrue(host.isPaused());
+        assertTrue(fake.isPaused());
+        assertTrue(game.services.isPaused());
+
+        host.resume();
+
+        assertFalse(host.isPaused());
+        assertFalse(fake.isPaused());
+        assertFalse(game.services.isPaused());
+    }
+
     private static final class RecordingGame implements WorldsmithsGame {
         final List<String> calls = new ArrayList<String>();
         final Scene sceneA = new Scene("scene-a");
@@ -436,6 +456,7 @@ class GdxEngineHostTest {
 
         @Override
         public void pause() {
+            assertTrue(services.isPaused(), "isPaused must be true inside pause()");
             calls.add("pause");
         }
 
