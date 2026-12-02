@@ -28,7 +28,7 @@ Package: `io.github.worldsmiths.core`.
 | `particles()` | [`Particles`](particles.md) | CPU particle emitters (2D / thin 3D billboard); engine ticks after physics in the same frame; WORLD 2D ortho = logical / OVERLAY = display under scale modes (**05h**); GPU sim → **12b** |
 | `physics()` | [`Physics`](physics.md) | 2D bodies bound to live `Transform2D` (`STATIC` / `DYNAMIC`); engine steps after `update` before particles; scene replace/unload clears the world; author units = cell space with default **1 cell = 1 m**; Fake hybrid + GDX classic Box2D 1.14.2 (**06**); proof [`samples/physics`](../../samples/physics/); 3D → **06b** (open) |
 | `viewport()` | [`Viewport`](viewport.md) | Scale modes, fixed logical/render res, present rect, window↔content remap (**05d**); retained ortho uses logical under scale modes (**05g**); world-pass particles (**05h**) |
-| `localization()` | [`Localization`](localization.md) | Multi-locale CSV tables, `setLocale`, `tr` (missing key → `???key???` sentinel); rebuild UiKit after switch — **09** (guide stub until T3) |
+| `localization()` | [`Localization`](localization.md) | Multi-locale CSV tables, `setLocale`, `tr` (missing key → `???key???` sentinel); rebuild UiKit after switch — **09**; proof [`samples/i18n`](../../samples/i18n/) |
 | `isPaused()` | `boolean` | Host freeze active — OS/app pause (**05f**); see [Lifecycle](lifecycle.md) |
 | `extensions()` | `EngineServices.Extensions` | Empty stub; unused in D9 |
 

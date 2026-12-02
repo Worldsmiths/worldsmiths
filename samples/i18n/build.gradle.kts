@@ -1,0 +1,1 @@
+// Root project for the i18n sample; game logic lives in :game.

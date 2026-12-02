@@ -1,0 +1,193 @@
+package io.github.worldsmiths.samples.i18n;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.FakeLocalization;
+import io.github.worldsmiths.core.FakeUi;
+import io.github.worldsmiths.core.Key;
+import io.github.worldsmiths.core.ui.FakeUiKit;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Headless localization sample: load packaged CSV path, UiKit + HUD from {@code tr}, locale toggle
+ * rebuilds kit and updates HUD; missing-key leaf resolves to the marked sentinel.
+ */
+class I18nGameTest {
+
+    private static final String PACKAGED_CSV =
+            "key,en,es\n"
+                    + "ui.go,Go,Ir\n"
+                    + "hud.title,Localization demo,Demostración i18n\n"
+                    + "hud.banner,Press L — English,Pulse L — español\n";
+
+    @Test
+    void createLoadsTableAndPaintsEnglishUiKitAndHud() {
+        FakeEngineServices services = seededServices();
+        I18nGame game = new I18nGame();
+        game.create(services);
+
+        FakeLocalization loc = services.localization();
+        List<FakeLocalization.Command> locCommands = loc.commands();
+        assertTrue(containsLocKind(locCommands, FakeLocalization.Command.Kind.LOAD));
+        assertEquals("en", loc.locale());
+
+        FakeUiKit uiKit = services.uiKit();
+        assertTrue(containsUiKitCreate(uiKit.commands(), I18nGame.KIT_TOGGLE_ID));
+        assertTrue(containsUiKitCreate(uiKit.commands(), I18nGame.KIT_TITLE_ID));
+        assertTrue(containsUiKitCreate(uiKit.commands(), I18nGame.KIT_MISSING_ID));
+        assertTrue(containsLocKind(locCommands, FakeLocalization.Command.Kind.MISS));
+
+        uiKit.clearCommands();
+        services.ui().clear();
+        game.renderOverlay();
+
+        assertTrue(containsUiKitKind(uiKit.commands(), FakeUiKit.Command.Kind.DRAW_BUTTON));
+        assertTrue(containsUiKitKind(uiKit.commands(), FakeUiKit.Command.Kind.DRAW_LABEL));
+        FakeUi.Command hud = lastBannerDrawString(services.ui().commands());
+        assertTrue(hud.text.contains("English"), hud.text);
+    }
+
+    @Test
+    void toggleLocaleRebuildsUiKitAndSpanishHudBanner() {
+        FakeEngineServices services = seededServices();
+        I18nGame game = new I18nGame();
+        game.create(services);
+
+        FakeLocalization loc = services.localization();
+        FakeUiKit uiKit = services.uiKit();
+        int createsAfterCreate = countUiKitKind(uiKit.commands(), FakeUiKit.Command.Kind.CREATE);
+
+        loc.clearCommands();
+        uiKit.clearCommands();
+        services.ui().clear();
+
+        services.input().setKeyDown(Key.L, true);
+        game.update(0.016f);
+        services.input().setKeyDown(Key.L, false);
+
+        List<FakeLocalization.Command> toggleLoc = loc.commands();
+        assertTrue(containsLocKind(toggleLoc, FakeLocalization.Command.Kind.SET_LOCALE));
+        assertEquals("es", loc.locale());
+        assertTrue(
+                countUiKitKind(uiKit.commands(), FakeUiKit.Command.Kind.CREATE) >= createsAfterCreate,
+                "locale toggle should rebuild UiKit leaves");
+        assertTrue(containsUiKitCreate(uiKit.commands(), I18nGame.KIT_TOGGLE_ID));
+
+        game.renderOverlay();
+        FakeUi.Command hud = lastBannerDrawString(services.ui().commands());
+        assertTrue(hud.text.contains("español"), hud.text);
+    }
+
+    @Test
+    void missingKeyLabelUsesSentinelText() {
+        FakeEngineServices services = seededServices();
+        I18nGame game = new I18nGame();
+        game.create(services);
+
+        FakeLocalization loc = services.localization();
+        assertEquals("???demo.missing???", loc.tr(I18nGame.KEY_DEMO_MISSING));
+        assertTrue(
+                containsLocMiss(loc.commands(), I18nGame.KEY_DEMO_MISSING),
+                "sentinel key should record MISS");
+    }
+
+    private static FakeEngineServices seededServices() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.graphics().setSize(800, 600);
+        services.files().putInternal(I18nGame.STRINGS_PATH, PACKAGED_CSV);
+        services.ui().putFont(I18nGame.HUD_FONT);
+
+        FakeLocalization loc = services.localization();
+        Map<String, String> en = new HashMap<String, String>();
+        en.put("ui.go", "Go");
+        en.put("hud.title", "Localization demo");
+        en.put("hud.banner", "Press L — English");
+        Map<String, String> es = new HashMap<String, String>();
+        es.put("ui.go", "Ir");
+        es.put("hud.title", "Demostración i18n");
+        es.put("hud.banner", "Pulse L — español");
+        loc.putTable("en", en);
+        loc.putTable("es", es);
+
+        FakeUiKit uiKit = services.uiKit();
+        uiKit.seedMeasureAdvance("Go", 48f);
+        uiKit.seedMeasureAdvance("Ir", 48f);
+        uiKit.seedMeasureAdvance("Localization demo", 160f);
+        uiKit.seedMeasureAdvance("Demostración i18n", 160f);
+        uiKit.seedMeasureAdvance("???demo.missing???", 140f);
+        return services;
+    }
+
+    private static boolean containsLocKind(
+            List<FakeLocalization.Command> commands, FakeLocalization.Command.Kind kind) {
+        for (FakeLocalization.Command command : commands) {
+            if (command.kind == kind) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsLocMiss(List<FakeLocalization.Command> commands, String key) {
+        for (FakeLocalization.Command command : commands) {
+            if (command.kind == FakeLocalization.Command.Kind.MISS && key.equals(command.key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsUiKitKind(
+            List<FakeUiKit.Command> commands, FakeUiKit.Command.Kind kind) {
+        for (FakeUiKit.Command command : commands) {
+            if (command.kind == kind) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int countUiKitKind(List<FakeUiKit.Command> commands, FakeUiKit.Command.Kind kind) {
+        int n = 0;
+        for (FakeUiKit.Command command : commands) {
+            if (command.kind == kind) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static boolean containsUiKitCreate(List<FakeUiKit.Command> commands, String id) {
+        for (FakeUiKit.Command command : commands) {
+            if (command.kind == FakeUiKit.Command.Kind.CREATE && id.equals(command.id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** HUD banner draw from {@link I18nGame#KEY_HUD_BANNER} (excludes UiKit leaf strings). */
+    private static FakeUi.Command lastBannerDrawString(List<FakeUi.Command> commands) {
+        FakeUi.Command last = null;
+        for (FakeUi.Command command : commands) {
+            if (command.kind != FakeUi.Command.Kind.DRAW_STRING || command.text == null) {
+                continue;
+            }
+            if (command.text.startsWith("???")) {
+                continue;
+            }
+            if (command.text.contains("Press L") || command.text.contains("Pulse L")) {
+                last = command;
+            }
+        }
+        if (last == null) {
+            throw new AssertionError("missing Font HUD DRAW_STRING for hud.banner");
+        }
+        return last;
+    }
+}

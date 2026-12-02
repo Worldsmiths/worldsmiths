@@ -27,5 +27,6 @@ How-to pages for engine facades. ADRs under [`../adr/`](../adr/) record decision
 | [Viewport human AT](viewport-human-at-checklist.md) | Manual checklist: modes + click (desktop; web if easy) |
 | [Lifecycle](lifecycle.md) | OS/app pause/resume/dispose-once, asymmetries, Draw2D ownership (**05f** / **05j**) |
 | [UiKit](uikit.md) | Engine UI slice (hybrid leaves) |
+| [Localization](localization.md) | CSV string tables, `tr`, locale switch, sentinel (**09**) |
 
 Each facade ships its guide page in the same change-set as the API. Cursor skills / agent knowledge later consume these pages (no second source of truth).
