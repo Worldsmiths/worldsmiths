@@ -998,11 +998,15 @@ class SettingsPluginFunctionalTest {
     }
 
     private String defaultSettings(String targetsBlock) {
-        return settingsWithRepositories("mavenCentral()", targetsBlock);
+        // JitPack required for ws-core's gdx-gltf transitive (com.github.mgsx-dev.gdx-gltf:gltf).
+        return settingsWithRepositories(
+                "mavenCentral(); maven { url = uri(\"https://jitpack.io\") }", targetsBlock);
     }
 
     private String settingsWithGoogle(String targetsBlock) {
-        return settingsWithRepositories("google(); mavenCentral()", targetsBlock);
+        return settingsWithRepositories(
+                "google(); mavenCentral(); maven { url = uri(\"https://jitpack.io\") }",
+                targetsBlock);
     }
 
     private String settingsWithRepositories(String repositories, String targetsBlock) {
