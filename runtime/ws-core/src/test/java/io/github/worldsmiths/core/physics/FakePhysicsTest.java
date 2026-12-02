@@ -104,6 +104,29 @@ class FakePhysicsTest {
     }
 
     @Test
+    void staticFloorPoseChangeAfterCreateAffectsDynamicRestHeight() {
+        FakePhysics physics = new FakeEngineServices().physics();
+        Transform2D floorPose = new Transform2D(0f, 0f);
+        Transform2D cratePose = new Transform2D(0f, 5f);
+
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(20f, 1f).density(1f), floorPose);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f).density(1f), cratePose);
+
+        // Author moves the STATIC floor after create — Fake must re-read transform each step.
+        floorPose.y = 2f;
+
+        for (int i = 0; i < 120; i++) {
+            physics.step(1f / 60f);
+        }
+
+        float expectedRestY = 3f; // floor center 2 + half floor 0.5 + half crate 0.5
+        assertEquals(expectedRestY, cratePose.y, 0.05f);
+        assertEquals(2f, floorPose.y, 1e-5f);
+    }
+
+    @Test
     void applyForceAndImpulseRecordAndChangeVelocity() {
         FakePhysics physics = new FakeEngineServices().physics();
         Transform2D pose = new Transform2D(0f, 10f);
@@ -121,6 +144,29 @@ class FakePhysicsTest {
         assertTrue(containsKind(physics.commands(), FakePhysics.Command.Kind.APPLY_FORCE));
         assertTrue(body.linearVelocityX() > 0f);
         assertTrue(pose.x > 0f);
+    }
+
+    @Test
+    void nonDefaultMetersPerCellScalesForceDrivenPoseDelta() {
+        // Match Gdx author-space: mass ∝ metersPerCell², so the same cell-space force moves less.
+        float defaultDelta = forcePoseDeltaAfterOneStep(Physics.DEFAULT_METERS_PER_CELL);
+        float scaledDelta = forcePoseDeltaAfterOneStep(2f);
+
+        assertTrue(defaultDelta > 1e-5f, "precondition: default scale moves under force");
+        assertEquals(defaultDelta / 4f, scaledDelta, defaultDelta * 0.05f);
+    }
+
+    private static float forcePoseDeltaAfterOneStep(float metersPerCell) {
+        FakePhysics physics = new FakeEngineServices().physics();
+        physics.setGravity(0f, 0f);
+        physics.setMetersPerCell(metersPerCell);
+        Transform2D pose = new Transform2D(0f, 0f);
+        Body2D body =
+                physics.createBody2D(
+                        new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f).density(1f), pose);
+        body.applyForce(12f, 0f);
+        physics.step(1f / 60f);
+        return pose.x;
     }
 
     @Test

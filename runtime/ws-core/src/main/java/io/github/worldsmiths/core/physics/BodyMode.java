@@ -4,6 +4,9 @@ package io.github.worldsmiths.core.physics;
 public enum BodyMode {
     /** Pose is authored; the service does not write the bound transform each step. */
     STATIC,
-    /** Service owns pose writeback into the bound {@link io.github.worldsmiths.core.Transform2D}. */
+    /**
+     * Service owns pose writeback into the bound {@link io.github.worldsmiths.core.Transform2D}.
+     * GDX writes x/y/rotation; Fake writes x/y only (no angular DOF).
+     */
     DYNAMIC
 }

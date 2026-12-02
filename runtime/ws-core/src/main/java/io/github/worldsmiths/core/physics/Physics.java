@@ -10,8 +10,9 @@ import io.github.worldsmiths.core.Transform2D;
 public interface Physics {
 
     /**
-     * Default internal meters-per-cell scale: one author cell unit = one meter. Adapters convert to
-     * Box2D meters with this factor; Fake uses the same numeric space so headless rest matches.
+     * Default internal meters-per-cell scale: one author cell unit = one meter. GDX converts to
+     * Box2D meters with this factor; Fake keeps the author API in cells but applies the same scale
+     * to force/impulse response so headless rest and non-default scale behaviour match.
      */
     float DEFAULT_METERS_PER_CELL = 1f;
 

@@ -29,9 +29,11 @@ While the host is paused, `runFrame` is skipped — physics freezes with the fra
 ## Units and scale
 
 Author space is **cell / transform units** (the same numbers on `Transform2D` and retained
-draw). Internally the GDX adapter converts to Box2D meters with
-`Physics.DEFAULT_METERS_PER_CELL` (**1 cell = 1 m** by default). Override with
-`setMetersPerCell` when needed; Fake uses the same numeric scale so headless rest matches.
+draw). Internally both bags apply `Physics.DEFAULT_METERS_PER_CELL` (**1 cell = 1 m** by
+default); override with `setMetersPerCell` when needed. GDX converts to Box2D meters; Fake
+keeps author API in cells but applies the same scale to force/impulse response (effective mass
+∝ `metersPerCell²`), so gravity rest stays matched and non-default scale changes force-driven
+pose deltas the same way.
 
 Gravity defaults to `(0, -20)` cell units / s² (`setGravity`). Forces, impulses, and linear
 velocity on `Body2D` are also in author cell space.
@@ -40,8 +42,8 @@ velocity on `Body2D` are also in author cell space.
 
 | Mode | Pose ownership |
 | --- | --- |
-| `DYNAMIC` | Service owns pose after each step — writes `Transform2D` x/y/rotation |
-| `STATIC` | Author owns pose — service reads the transform into the sim before each step (floors / walls) |
+| `DYNAMIC` | Service owns pose after each step. **GDX** writes `Transform2D` x/y/**rotation**; **Fake** has no angular DOF and writes **x/y only**. |
+| `STATIC` | Author owns pose — both Fake and GDX re-read the bound transform into the sim before each fixed step (floors / walls) |
 
 Do **not** dual-write DYNAMIC transforms every frame. Apply forces / impulses / velocity in
 `update` and let writeback move the node.

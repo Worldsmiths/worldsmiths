@@ -9,8 +9,9 @@ import java.util.List;
 
 /**
  * Recording {@link Physics} for headless tests. Records CREATE / STEP / DISPOSE / CLEAR (and thin
- * contact probes) and mutates bound DYNAMIC {@link Transform2D} under fixed dt so N×{@code 1/60}
- * proves collide-then-rest on a STATIC floor without natives.
+ * contact probes) and mutates bound DYNAMIC {@link Transform2D} x/y only under fixed dt (no angular
+ * DOF) so N×{@code 1/60} proves collide-then-rest on a STATIC floor without natives. Re-reads STATIC
+ * transforms each substep; applies {@code metersPerCell} to force/impulse like GDX.
  */
 public final class FakePhysics implements Physics {
     private final FakeScheduleSeq scheduleSeq;
@@ -108,12 +109,20 @@ public final class FakePhysics implements Physics {
     }
 
     private void fixedStep(float dt) {
+        syncStaticFromTransforms();
         for (int i = 0; i < live.size(); i++) {
             live.get(i).integrate(dt, gravityX, gravityY);
         }
         resolveCollisions();
         for (int i = 0; i < live.size(); i++) {
             live.get(i).writeback();
+        }
+    }
+
+    /** Match Gdx: author owns STATIC pose — re-read bound transform before each fixed substep. */
+    private void syncStaticFromTransforms() {
+        for (int i = 0; i < live.size(); i++) {
+            live.get(i).syncStaticFromTransform();
         }
     }
 
@@ -232,12 +241,22 @@ public final class FakePhysics implements Physics {
             this.y = transform.y;
         }
 
+        void syncStaticFromTransform() {
+            if (disposed || mode != BodyMode.STATIC) {
+                return;
+            }
+            x = transform.x;
+            y = transform.y;
+        }
+
         void integrate(float dt, float gx, float gy) {
             if (disposed || mode != BodyMode.DYNAMIC) {
                 return;
             }
-            vx += (gx + forceX * invMass) * dt;
-            vy += (gy + forceY * invMass) * dt;
+            // Match Gdx author-space: Box2D mass ∝ metersPerCell²; gravity stays cell/s².
+            float invScale = 1f / (metersPerCell * metersPerCell);
+            vx += (gx + forceX * invMass * invScale) * dt;
+            vy += (gy + forceY * invMass * invScale) * dt;
             forceX = 0f;
             forceY = 0f;
             x += vx * dt;
@@ -271,8 +290,9 @@ public final class FakePhysics implements Physics {
             if (disposed || mode != BodyMode.DYNAMIC) {
                 return;
             }
-            vx += impulseX * invMass;
-            vy += impulseY * invMass;
+            float invScale = 1f / (metersPerCell * metersPerCell);
+            vx += impulseX * invMass * invScale;
+            vy += impulseY * invMass * invScale;
             commands.add(Command.applyImpulse(impulseX, impulseY));
         }
 
