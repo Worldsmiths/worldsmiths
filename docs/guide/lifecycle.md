@@ -71,7 +71,7 @@ public final class MyGame implements WorldsmithsGame {
 
   @Override
   public void pause() {
-    // Optional: stop one-shots / author loops. Engine mute → ticket 07.
+    // Optional: stop one-shots and author Music. Engine mute → backlog 07b.
     // Optional: flush author save seam. Save store → ticket 10.
     // Flush stays seated on pause — dispose is not a flush bus.
   }
@@ -84,6 +84,8 @@ public final class MyGame implements WorldsmithsGame {
   @Override
   public void dispose() {
     // Author-owned only. Host frees bag Draw2D after this returns.
+    // Music.dispose() drops the handle; the native stream stays with the registry until bag teardown.
+    // The host does not stop author Music — call stop/dispose yourself.
     if (batch != null) {
       batch.dispose();
       batch = null;
@@ -102,9 +104,11 @@ public final class MyGame implements WorldsmithsGame {
 
 ## Save and mute seams
 
-Pause is the documented seat for later work — not an engine mute or save store in **05f** / **05j**:
+Pause is the documented seat for author stop/flush and for later engine work. Engine mute and the save store are outside **05f** / **05j**:
 
-- **Mute / Music** — authors may stop sounds in `pause` today; richer engine mute lands with ticket **07**.
+- **Music** — streaming BGM is `request(MUSIC)` → `COMPLETE` → `createMusicFromLoaded` ([Audio](audio.md)). Stop it in `pause` or `dispose`. `Music.dispose()` drops the author handle; the native stream stays with the assets registry until bag teardown. The host freeze leaves playback running until the game stops it.
+- **Mute** — engine mute and Music-vs-SFX master volume are backlog **07b**. Authors stop sounds and Music in `pause` themselves.
+- **Positional audio** — pan and location playback are backlog **07c**.
 - **Save / flush** — authors may flush their own state in `pause`; the portable save store is ticket **10**. Flush remains on pause only — do not move flush into `dispose` for quit coverage (mobile kill may never reach dispose).
 
 Neither mute nor save is implemented by the host freeze itself. Host dispose-once keeps a future flush-on-pause path from double-firing if dispose is re-entered.

@@ -17,10 +17,10 @@ Package: `io.github.worldsmiths.core`.
 | `draw2d()` | [`Draw2D`](draw2d.md) | Immediate-mode lines/rects; author `setOrtho2D` (no engine auto-ortho) |
 | `files()` | [`Files`](files.md) | Sync packaged internal text/bytes |
 | `d3()` | [`D3`](d3.md) | Camera, lights, primitives + file mesh bind, batch, instance materials |
-| `audio()` | [`Audio`](audio.md) | One-shot sound load / play / stop / dispose |
+| `audio()` | [`Audio`](audio.md) | One-shot `Sound`; streaming `Music` after MUSIC `COMPLETE` (`createMusicFromLoaded`) |
 | `ui()` | [`Ui`](ui.md) | Bitmap font load / draw / dispose |
 | `textures()` | [`Textures`](textures.md) | Sync preload / resolve; engine-owned cache |
-| `assets()` | [`Assets`](assets.md) | Async request → handle; TEXTURE merges into textures cache; MESH → private registry for D3 bind |
+| `assets()` | [`Assets`](assets.md) | Async request → handle; TEXTURE merges into textures cache; MESH and MUSIC stay in private registries for D3 / Audio bind |
 | `log()` | [`Log`](log.md) | Portable debug / info / warn / error |
 | `uiKit()` | [`UiKit`](uikit.md) | Session widgets — layout, hit, focus, draw |
 | `scenes()` | [`Scenes`](scene-flow.md) | Replace-only scene flow (`load` / `switchTo` / `unload` / `current`) |
@@ -38,6 +38,7 @@ Frame contract: the shared `GdxEngineHost` calls `pipeline().runFrame(game, delt
 - `graphics().setTitle(...)` is best-effort; Android may ignore it.
 - Files on web = internal packaged only (see [Files](files.md)).
 - Async assets: hybrid backends (AssetManager on desktop/Android/iOS; cooperative on web) — see [Assets](assets.md).
+- Music binds after MUSIC `COMPLETE`. Web decodes the full file; keep Android playback to about one or two streams. Engine mute is backlog **07b**; positional audio is backlog **07c** — see [Audio](audio.md).
 - Scene flow is replace-only (no additive stack, fades, async-gated switch, or per-scene texture eviction) — see [Scene flow](scene-flow.md).
 
 ## Tests

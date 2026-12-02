@@ -14,10 +14,10 @@ How-to pages for engine facades. ADRs under [`../adr/`](../adr/) record decision
 | [Draw2D](draw2d.md) | D9a-S2 |
 | [Files](files.md) | D9a-S3 |
 | [D3](d3.md) | D9b + glTF bind / instance materials |
-| [Audio](audio.md) | Jam facade (relay) |
+| [Audio](audio.md) | One-shot Sound + async Music bind (`createMusicFromLoaded`) |
 | [Ui](ui.md) | Jam facade (relay) |
 | [Textures](textures.md) | Sync texture cache (textured sprites) |
-| [Assets](assets.md) | Async packaged load (TEXTURE + MESH glTF; MUSIC stub) |
+| [Assets](assets.md) | Async packaged load (TEXTURE + MESH glTF + MUSIC) |
 | [Log](log.md) | Portable debug / info / warn / error |
 | [Scene flow](scene-flow.md) | Replace-only load / switchTo / unload / current |
 | [Pipeline](pipeline.md) | Frame order, stock tint, stage hooks (05b) |
