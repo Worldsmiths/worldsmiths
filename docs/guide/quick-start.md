@@ -6,7 +6,7 @@ Minimal lifecycle with portable services. Snake and rollball are GDX-free (input
 2. In `create(EngineServices)`, establish the first scene via `services.scenes().load(...)` or `switchTo(...)` — there is no `createScene`.
 3. Receive portable services in `create(EngineServices)` — store the bag; use `input()` / `clock()` / `graphics()` / `draw2d()` / `files()` / `d3()` / `audio()` / `ui()` / `textures()` / `assets()` / `log()` / `scenes()` / `pipeline()`.
 4. Prefer engine facades over `com.badlogic.gdx` in game sources.
-5. Frame contract (shared `GdxEngineHost` calls `pipeline().runFrame`): **update → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay` + AFTER_POST hooks)**. **Footgun:** with stock tint on, UI drawn in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. Optional: `pipeline().setStockTint(r, g, b, a)` in `create`.
+5. Frame contract (shared `GdxEngineHost` calls `pipeline().runFrame`): **update → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay` + AFTER_POST hooks)**. **Footgun:** with stock tint on, UI drawn in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. World Draw2D orthos to `viewport().logicalWidth/Height` under scale modes; overlay uses graphics width/height (opt-out: keep window `setOrtho2D` in world). Optional: `pipeline().setStockTint(r, g, b, a)` in `create`.
 
 ```java
 public final class MyGame implements WorldsmithsGame {
@@ -28,9 +28,17 @@ public final class MyGame implements WorldsmithsGame {
 
   @Override
   public void render() {
-    // World pass (receives stock post when enabled)
+    // World pass (receives stock post when enabled) — logical/content under scale modes
+    float w = services.viewport().logicalWidth();
+    float h = services.viewport().logicalHeight();
+    if (w <= 0f) {
+      w = services.graphics().getWidth();
+    }
+    if (h <= 0f) {
+      h = services.graphics().getHeight();
+    }
     Draw2D g = services.draw2d();
-    g.setOrtho2D(0f, 0f, services.graphics().getWidth(), services.graphics().getHeight());
+    g.setOrtho2D(0f, 0f, w, h);
     g.begin(DrawMode.LINE);
     g.setColor(1f, 1f, 1f, 1f);
     g.line(0f, 0f, 100f, 0f);
@@ -39,7 +47,9 @@ public final class MyGame implements WorldsmithsGame {
 
   @Override
   public void renderOverlay() {
-    // HUD / UiKit after post — stays untinted
+    // HUD / UiKit after post — stays untinted; ortho to graphics width/height
+    Draw2D g = services.draw2d();
+    g.setOrtho2D(0f, 0f, services.graphics().getWidth(), services.graphics().getHeight());
   }
 
   @Override

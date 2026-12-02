@@ -9,6 +9,10 @@ per particle.
 Desktop, browser (TeaVM / gdx-teavm), Android, and iOS share the same `:game` sources. Game sources
 must not import `com.badlogic.gdx` — enforced by `ParticlesGameNoGdxImportTest`.
 
+This sample stays **raw 1:1** (no viewport scale mode). World Draw2D uses
+`viewport().logicalWidth/Height` (equals the window under raw). For FIT letterbox + particle /
+Draw2D content-space AT, use [`samples/postfx`](../postfx/).
+
 See the author guide: [`docs/guide/particles.md`](../../docs/guide/particles.md). **CPU-only** —
 GPU/compute sim is ticket **12b**.
 
