@@ -129,6 +129,21 @@ full-window ortho under those modes — place them in logical/content coordinate
 pixels via `SceneWalk.CELL_SIZE`). Present letterbox / `presentRect` and window↔content remap are
 unchanged. See [`samples/postfx`](../../samples/postfx/README.md) (cyan retained marker under FIT).
 
+## World-pass particles + author Draw2D
+
+Under opt-in scale modes, **WORLD**-tagged 2D particles ortho to **logical / content**
+(`logicalWidth` / `logicalHeight`); **OVERLAY**-tagged particles ortho to **display / window**
+size. Author Draw2D stays author-owned — call `setOrtho2D` yourself (world → logical; overlay →
+graphics); the engine does **not** auto-ortho Draw2D. See [Particles](particles.md) and
+[Draw2D](draw2d.md).
+
+**Breaking (05h / migrate):** WORLD 2D particle ortho under opt-in scale modes leaves full-window
+space and matches logical/content (same as retained). Place WORLD `Emitter2D` positions in logical
+pixels; keep OVERLAY emitters in display pixels. Games that parked WORLD sparks in window pixels
+under FIT will see them pull into the letterboxed content. Raw 1:1 is unchanged (logical = window).
+Human AT: [`viewport-human-at-checklist.md`](viewport-human-at-checklist.md) rows M1–M3 (M4 optional)
+via [`samples/postfx`](../../samples/postfx/README.md) (WORLD + OVERLAY emitters).
+
 ## Tests
 
 `FakeEngineServices.viewport()` returns a recording `FakeViewport`. Assert configure kinds, window
@@ -144,4 +159,5 @@ resize, and computed logical / render / present rect after a host resize. Pipeli
 | `keep_width` / `keep_height` / integer scale | Not shipped |
 | Portable back-buffer getters on Graphics | Not shipped |
 | Editor FBO / second post stack | Tickets **13** / later |
-| World particles / author Draw2D auto-ortho under scale modes | Follow-up (not 05g) |
+| Engine Draw2D auto-ortho / dual-mode flag | Out of scope (author `setOrtho2D`; see 05h migrate) |
+| FILL/STRETCH/EXTEND particle human AT table | Fake owns dims; checklist is FIT-focused |

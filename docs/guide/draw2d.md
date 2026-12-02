@@ -22,13 +22,19 @@ The bag's `Draw2D` is **bag-owned**. Games must call `services.draw2d().dispose(
 
 ## Ortho under scale modes
 
-Draw2D does **not** auto-set ortho. Authors call `setOrtho2D` each pass:
+Draw2D does **not** auto-set ortho. Authors call `setOrtho2D` each pass (no engine Draw2D
+auto-ortho / inject):
 
-- **World (`render`):** use `viewport().logicalWidth()` / `logicalHeight()` so Draw2D shares content space with retained under FIT/FILL/STRETCH/EXTEND. Before the first positive resize (logical ≤ 0), fall back to graphics width/height or your design size.
-- **Overlay (`renderOverlay`):** use `graphics().getWidth()` / `getHeight()` so HUD stays full-display sharp after present.
+- **World (`render`):** use `viewport().logicalWidth()` / `logicalHeight()` so Draw2D shares content space with retained and WORLD particles under FIT/FILL/STRETCH/EXTEND. Before the first positive resize (logical ≤ 0), fall back to graphics width/height or your design size.
+- **Overlay (`renderOverlay`):** use `graphics().getWidth()` / `getHeight()` so HUD stays full-display sharp after present (same display space as OVERLAY particles).
 - **Opt-out:** keep window-sized `setOrtho2D` in world if you intentionally want full-window coordinates (raw 1:1 already has logical = window).
 
-See [Viewport](viewport.md) and [`samples/postfx`](../../samples/postfx/).
+**Breaking (05h / migrate):** Guides and samples teach world Draw2D in **logical / content** space
+under opt-in scale modes (not full-window by default). Update world `render` ortho to
+`viewport().logicalWidth/Height`; overlay stays graphics/display. Particles are pass-aware in the
+engine; Draw2D remains author `setOrtho2D` only.
+
+See [Viewport](viewport.md), [Particles](particles.md), and [`samples/postfx`](../../samples/postfx/).
 
 ## Usage
 
