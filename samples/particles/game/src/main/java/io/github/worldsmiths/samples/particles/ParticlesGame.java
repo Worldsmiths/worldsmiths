@@ -177,7 +177,6 @@ public final class ParticlesGame implements WorldsmithsGame {
         }
         if (services != null) {
             services.particles().setActiveCamera(null);
-            services.draw2d().dispose();
         }
         particlesCamera = null;
     }

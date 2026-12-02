@@ -54,7 +54,7 @@ public final class MyGame implements WorldsmithsGame {
 
   @Override
   public void dispose() {
-    services.draw2d().dispose();
+    // Author-owned resources only — host frees bag Draw2D after this returns.
   }
 }
 ```

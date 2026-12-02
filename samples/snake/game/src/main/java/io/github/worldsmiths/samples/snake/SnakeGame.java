@@ -88,13 +88,6 @@ public final class SnakeGame implements WorldsmithsGame {
         publishTitleIfChanged();
     }
 
-    @Override
-    public void dispose() {
-        if (services != null) {
-            services.draw2d().dispose();
-        }
-    }
-
     /**
      * Syncs head / body / food node transforms and adds or removes body segment nodes to match
      * {@link SnakeController#bodyLength()}. Package-visible test seam.

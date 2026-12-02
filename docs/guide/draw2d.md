@@ -6,7 +6,7 @@ Use this for author-drawn grids, debug overlays, and simple shapes. Retained spr
 
 ## Ownership / dispose
 
-The bag's `Draw2D` is **bag-owned**. Games must call `services.draw2d().dispose()` once at shutdown (GDX-backed impls own a `ShapeRenderer`). Do not create a second Draw2D; reuse the bag instance.
+The bag's `Draw2D` is **bag-owned**. The host frees it after author `WorldsmithsGame.dispose()` (GDX-backed impls own a `ShapeRenderer`). Do **not** call `services.draw2d().dispose()` for the bag instance — leftover author calls are leaf-safe on GDX but redundant. Do not create a second Draw2D; reuse the bag instance. See [Lifecycle](lifecycle.md).
 
 ## API
 
@@ -18,7 +18,7 @@ The bag's `Draw2D` is **bag-owned**. Games must call `services.draw2d().dispose(
 | `line(x1, y1, x2, y2)` | Stroke a line segment |
 | `rect(x, y, width, height)` | Draw a rect in the current mode |
 | `end()` | End the current batch |
-| `dispose()` | Release backend resources (call once at shutdown) |
+| `dispose()` | Release backend resources (host calls after author dispose; leaf-idempotent) |
 
 ## Ortho under scale modes
 
@@ -72,11 +72,11 @@ public void renderOverlay() {
 }
 
 public void dispose() {
-  services.draw2d().dispose();
+  // Author-owned resources only — host frees bag Draw2D after this returns.
 }
 ```
 
-Hold the bag from `create(EngineServices)`. Pair every `begin` with `end`. Dispose the bag's Draw2D when the game shuts down.
+Hold the bag from `create(EngineServices)`. Pair every `begin` with `end`. Do not dispose the bag's Draw2D yourself.
 
 ## Tests
 

@@ -196,9 +196,6 @@ public final class PostfxGame implements WorldsmithsGame {
             overlaySparks.dispose();
             overlaySparks = null;
         }
-        if (services != null) {
-            services.draw2d().dispose();
-        }
     }
 
     /** Package-visible for headless tests. */

@@ -7,8 +7,10 @@ package io.github.worldsmiths.core;
  * <p>Typical frame: {@link #setOrtho2D} → {@link #begin} → {@link #setColor} / {@link #line} /
  * {@link #rect} → {@link #end}.
  *
- * <p><b>Ownership:</b> the bag's {@code Draw2D} is bag-owned. Games call {@link #dispose()} once at
- * shutdown via {@code services.draw2d().dispose()} (GDX-backed bags own a ShapeRenderer).
+ * <p><b>Ownership:</b> the bag's {@code Draw2D} is bag-owned. The host frees it after author {@code
+ * WorldsmithsGame.dispose()} (GDX-backed bags own a ShapeRenderer). Authors must <strong>not</strong>
+ * call {@code services.draw2d().dispose()} for the bag instance; leftover calls remain leaf-safe on
+ * GDX but are redundant.
  */
 public interface Draw2D {
 

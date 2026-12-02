@@ -56,9 +56,13 @@ public interface WorldsmithsGame {
     default void resize(int width, int height) {}
 
     /**
-     * Releases game-owned GPU / native resources. Platform listeners call this on shutdown before
-     * disposing their own renderers. Default is empty — most games no-op; samples that allocate
-     * Models / ModelBatch override and free them here.
+     * Releases <strong>author-owned</strong> GPU / native resources (Models, ModelBatch, emitters,
+     * etc.). The host calls this at most once per host lifetime on shutdown; write normal teardown
+     * (null-out hygiene), not required idempotency.
+     *
+     * <p>Do <strong>not</strong> call {@code services.draw2d().dispose()} for the bag instance — the
+     * host frees bag {@link Draw2D} after this returns. Default is empty; samples that allocate
+     * Models / emitters override and free them here.
      */
     default void dispose() {}
 

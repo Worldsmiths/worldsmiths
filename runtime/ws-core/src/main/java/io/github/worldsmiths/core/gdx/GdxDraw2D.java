@@ -7,8 +7,9 @@ import io.github.worldsmiths.core.DrawMode;
 
 /**
  * GDX-backed {@link Draw2D} owning a {@link ShapeRenderer}. Not part of the author-facing API.
- * Games obtain this via {@link io.github.worldsmiths.core.EngineServices#draw2d()} and must call
- * {@link #dispose()} at shutdown.
+ * Games obtain this via {@link io.github.worldsmiths.core.EngineServices#draw2d()}; the host calls
+ * {@link #dispose()} after author dispose. Authors must not free the bag instance themselves
+ * ({@link #dispose()} is leaf-idempotent if a leftover author call still runs).
  */
 final class GdxDraw2D implements Draw2D {
     private final ShapeRenderer shapes;
