@@ -83,7 +83,7 @@ public final class GdxEngineServices {
                 new GdxDraw2D(),
                 files,
                 new GdxD3(meshes, viewport),
-                new GdxAudio(),
+                audioBoundTo(assets),
                 new GdxUi(),
                 textures,
                 assets,
@@ -117,6 +117,14 @@ public final class GdxEngineServices {
 
     private static GdxMeshes meshesFrom(GdxPumpableAssets assets) {
         return assets.meshesForD3Bind();
+    }
+
+    /**
+     * Audio for this bag. Music bind uses {@link GdxPumpableAssets#musicsForAudioBind()} — the same
+     * registry the assets backend filled. Do not construct another {@link GdxMusics}.
+     */
+    static Audio audioBoundTo(GdxPumpableAssets assets) {
+        return new GdxAudio(assets.musicsForAudioBind());
     }
 
     /**
