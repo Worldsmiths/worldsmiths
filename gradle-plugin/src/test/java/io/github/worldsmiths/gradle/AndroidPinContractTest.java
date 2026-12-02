@@ -29,6 +29,9 @@ class AndroidPinContractTest {
         assertEquals(
                 "com.badlogicgames.gdx:gdx-platform:1.14.2",
                 AndroidSdkPins.GDX_PLATFORM);
+        assertEquals(
+                "com.badlogicgames.gdx:gdx-box2d-platform:1.14.2",
+                AndroidSdkPins.GDX_BOX2D_PLATFORM);
         assertEquals("2.2.4", AndroidSdkPins.GDX_CONTROLLERS_VERSION);
         assertEquals(
                 "com.badlogicgames.gdx-controllers:gdx-controllers-android:2.2.4",
@@ -53,6 +56,14 @@ class AndroidPinContractTest {
                 catalog.contains(
                         "gdx-platform = { module = \"com.badlogicgames.gdx:gdx-platform\", version.ref = \"gdx\" }"),
                 catalog);
+        assertTrue(
+                catalog.contains(
+                        "gdx-box2d = { module = \"com.badlogicgames.gdx:gdx-box2d\", version.ref = \"gdx\" }"),
+                catalog);
+        assertTrue(
+                catalog.contains(
+                        "gdx-box2d-platform = { module = \"com.badlogicgames.gdx:gdx-box2d-platform\", version.ref = \"gdx\" }"),
+                catalog);
         assertTrue(catalog.contains("gdx-controllers = \"2.2.4\""), catalog);
         assertTrue(
                 catalog.contains(
@@ -66,6 +77,7 @@ class AndroidPinContractTest {
                 readEngine("gradle-plugin/src/main/java/io/github/worldsmiths/gradle/AndroidPlugin.java");
         assertTrue(plugin.contains("AndroidSdkPins.GDX_BACKEND_ANDROID"), plugin);
         assertTrue(plugin.contains("AndroidSdkPins.GDX_PLATFORM"), plugin);
+        assertTrue(plugin.contains("AndroidSdkPins.GDX_BOX2D_PLATFORM"), plugin);
         assertTrue(plugin.contains("AndroidSdkPins.GDX_CONTROLLERS_ANDROID"), plugin);
         assertFalse(
                 plugin.contains("static final String GDX_VERSION"),

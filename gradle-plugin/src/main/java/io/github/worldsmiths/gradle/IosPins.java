@@ -22,7 +22,11 @@ public final class IosPins {
     public static final String GDX_PLATFORM =
             "com.badlogicgames.gdx:gdx-platform:" + GDX_VERSION;
 
-    /** Classifier on {@link #GDX_PLATFORM} for iOS natives (same pattern as desktop/android). */
+    /** Classic Box2D natives (ticket 06); same version as {@link #GDX_VERSION}, not Box2D v3. */
+    public static final String GDX_BOX2D_PLATFORM =
+            "com.badlogicgames.gdx:gdx-box2d-platform:" + GDX_VERSION;
+
+    /** Classifier on {@link #GDX_PLATFORM} / {@link #GDX_BOX2D_PLATFORM} for iOS natives. */
     public static final String NATIVES_IOS_CLASSIFIER = "natives-ios";
 
     public static final String ROBOVM_GRADLE_PLUGIN =

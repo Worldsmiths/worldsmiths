@@ -19,8 +19,8 @@ import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.TaskAction;
 
 /**
- * Extracts {@code *.so} from libGDX {@code gdx-platform} natives jars into ABI folders
- * for AGP {@code jniLibs} (libGDX android template pattern).
+ * Extracts {@code *.so} from libGDX {@code gdx-platform} / {@code gdx-box2d-platform} natives
+ * jars into ABI folders for AGP {@code jniLibs} (libGDX android template pattern).
  */
 @CacheableTask
 public abstract class ExtractAndroidNatives extends DefaultTask {

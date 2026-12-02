@@ -19,6 +19,12 @@ dependencies {
             classifier = "natives-desktop"
         }
     }
+    api(libs.gdx.box2d)
+    api(libs.gdx.box2d.platform) {
+        artifact {
+            classifier = "natives-desktop"
+        }
+    }
     api(libs.gdx.controllers.desktop)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)

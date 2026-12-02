@@ -25,8 +25,8 @@ import org.junit.jupiter.api.Test;
  * Sample game import gate: every nested sample game main-sources tree
  * (samples/&lt;name&gt;/game/src/main/java) must not import platform backends,
  * ApplicationConfiguration types, or any com.badlogic.gdx (full D9b ban: snake + rollball +
- * minimal + relay + postfx + particles). Test sources under game/src/test are out of scope so
- * desktop regression harnesses may use Lwjgl3.
+ * minimal + relay + postfx + particles + physics). Test sources under game/src/test are out of
+ * scope so desktop regression harnesses may use Lwjgl3.
  *
  * <p>Runs under root {@code ./gradlew build} via {@code :runtime:ws-core:test} (no display).
  */
@@ -43,7 +43,14 @@ class SamplesBackendsImportGateTest {
     /** All samples must not import any {@code com.badlogic.gdx.*} (D9b full gate). */
     private static final Set<String> LIBGDX_CORE_BANNED_SAMPLES =
             new HashSet<String>(
-                    Arrays.asList("snake", "rollball", "minimal", "relay", "postfx", "particles"));
+                    Arrays.asList(
+                            "snake",
+                            "rollball",
+                            "minimal",
+                            "relay",
+                            "postfx",
+                            "particles",
+                            "physics"));
 
     private static final Pattern IMPORT_LINE =
             Pattern.compile("^\\s*import\\s+(?:static\\s+)?([\\w.]+)\\s*;", Pattern.MULTILINE);
@@ -156,7 +163,7 @@ class SamplesBackendsImportGateTest {
                     + backendHits.stream().collect(Collectors.joining("\n")));
         }
         if (!coreHits.isEmpty()) {
-            fail("D9b: snake/rollball/minimal/relay/postfx/particles game sources must not import com.badlogic.gdx:\n"
+            fail("D9b: snake/rollball/minimal/relay/postfx/particles/physics game sources must not import com.badlogic.gdx:\n"
                     + coreHits.stream().collect(Collectors.joining("\n")));
         }
     }

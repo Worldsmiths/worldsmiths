@@ -89,8 +89,8 @@ public interface EngineServices {
 
     /**
      * 2D physics facade ({@link Physics#createBody2D}). Fake bags wire a recording {@link
-     * io.github.worldsmiths.core.physics.FakePhysics}; the GDX bag wires {@code GdxPhysics} when
-     * assembled (T3).
+     * io.github.worldsmiths.core.physics.FakePhysics}; the GDX bag wires classic Box2D via the
+     * internal GDX adapter when assembled.
      */
     Physics physics();
 

@@ -76,6 +76,9 @@ public final class IosPlugin implements Plugin<Project> {
         project.getDependencies().add(
                 "implementation",
                 IosPins.GDX_PLATFORM + ":" + IosPins.NATIVES_IOS_CLASSIFIER);
+        project.getDependencies().add(
+                "implementation",
+                IosPins.GDX_BOX2D_PLATFORM + ":" + IosPins.NATIVES_IOS_CLASSIFIER);
 
         RoboVMPluginExtension robovm =
                 project.getExtensions().getByType(RoboVMPluginExtension.class);

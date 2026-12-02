@@ -24,12 +24,9 @@ import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Scenes;
 import io.github.worldsmiths.core.SceneTeardownHook;
 import io.github.worldsmiths.core.Textures;
-import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.Ui;
 import io.github.worldsmiths.core.d3.D3;
 import io.github.worldsmiths.core.particles.Particles;
-import io.github.worldsmiths.core.physics.Body2D;
-import io.github.worldsmiths.core.physics.Body2DConfig;
 import io.github.worldsmiths.core.physics.Physics;
 import io.github.worldsmiths.core.pipeline.Pipeline;
 import io.github.worldsmiths.core.ui.DefaultUiKit;
@@ -81,7 +78,7 @@ public final class GdxEngineServices {
                         OrthoSizeHelper.logicalHeight(viewport, displayH),
                         OrthoSizeHelper.displayWidth(displayW),
                         OrthoSizeHelper.displayHeight(displayH));
-        final Physics physics = new PendingPhysics();
+        final GdxPhysics physics = new GdxPhysics();
         DefaultScenes scenes = new DefaultScenes(files, textures);
         scenes.addTeardownHook(
                 new SceneTeardownHook() {
@@ -111,60 +108,6 @@ public final class GdxEngineServices {
                 physics,
                 viewport,
                 new EngineServices.Extensions());
-    }
-
-    /**
-     * Stable non-null seat until {@code GdxPhysics} (T3). Create fails closed so authors do not get
-     * a silent no-op world on desktop before the adapter lands.
-     */
-    private static final class PendingPhysics implements Physics {
-        private float gravityX;
-        private float gravityY = -20f;
-        private float metersPerCell = DEFAULT_METERS_PER_CELL;
-
-        @Override
-        public Body2D createBody2D(Body2DConfig config, Transform2D transform) {
-            throw new EngineException("GdxPhysics is not wired yet");
-        }
-
-        @Override
-        public void setGravity(float gravityX, float gravityY) {
-            this.gravityX = gravityX;
-            this.gravityY = gravityY;
-        }
-
-        @Override
-        public float gravityX() {
-            return gravityX;
-        }
-
-        @Override
-        public float gravityY() {
-            return gravityY;
-        }
-
-        @Override
-        public void setMetersPerCell(float metersPerCell) {
-            if (!(metersPerCell > 0f)) {
-                throw new EngineException("metersPerCell must be positive");
-            }
-            this.metersPerCell = metersPerCell;
-        }
-
-        @Override
-        public float metersPerCell() {
-            return metersPerCell;
-        }
-
-        @Override
-        public void step(float delta) {
-            // no-op until GdxPhysics
-        }
-
-        @Override
-        public void clear() {
-            // no-op until GdxPhysics
-        }
     }
 
     /**
@@ -309,7 +252,7 @@ public final class GdxEngineServices {
      * EngineServices#assets()}, and dispose/pump helpers are valid.
      */
     static EngineServices bagForAssetsTest(GdxTextures textures, GdxPumpableAssets assets) {
-        return bagForAssetsTest(textures, assets, null);
+        return bagForAssetsTest(textures, assets, null, null);
     }
 
     /**
@@ -318,6 +261,14 @@ public final class GdxEngineServices {
      */
     static EngineServices bagForAssetsTest(
             GdxTextures textures, GdxPumpableAssets assets, Particles particles) {
+        return bagForAssetsTest(textures, assets, particles, null);
+    }
+
+    /**
+     * Headless bag with optional {@link Particles} and {@link Physics} seats (dispose-order tests).
+     */
+    static EngineServices bagForAssetsTest(
+            GdxTextures textures, GdxPumpableAssets assets, Particles particles, Physics physics) {
         return new Bag(
                 null,
                 null,
@@ -336,15 +287,15 @@ public final class GdxEngineServices {
                 null,
                 null,
                 particles,
-                null,
+                physics,
                 null,
                 new EngineServices.Extensions());
     }
 
     /**
-     * Disposes in-flight async loads, particle/pipeline adapters, then the engine-owned texture
-     * cache when {@code services} was assembled by a GDX factory. Adapters release shared texture
-     * refs before the cache disposes GPU objects. No-op for Fake / injected bags. Call from
+     * Disposes in-flight async loads, physics/particle/pipeline adapters, then the engine-owned
+     * texture cache when {@code services} was assembled by a GDX factory. Adapters release shared
+     * texture refs before the cache disposes GPU objects. No-op for Fake / injected bags. Call from
      * backend listener teardown after the scene renderer shuts down.
      */
     public static void disposeTextures(EngineServices services) {
@@ -353,6 +304,9 @@ public final class GdxEngineServices {
             bag.gdxAssets.dispose();
             if (bag.pipeline instanceof GdxPipeline) {
                 ((GdxPipeline) bag.pipeline).dispose();
+            }
+            if (bag.physics instanceof GdxPhysics) {
+                ((GdxPhysics) bag.physics).dispose();
             }
             if (bag.particles instanceof GdxParticles) {
                 ((GdxParticles) bag.particles).dispose();

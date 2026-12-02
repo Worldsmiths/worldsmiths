@@ -15,7 +15,7 @@ public final class AndroidPlugin implements Plugin<Project> {
 
     static final String BACKENDS_ANDROID = EngineModuleCoordinates.BACKENDS_ANDROID_NOTATION;
 
-    /** ABIs extracted from {@code gdx-platform} natives jars into {@code jniLibs}. */
+    /** ABIs extracted from {@code gdx-platform} / {@code gdx-box2d-platform} natives jars into {@code jniLibs}. */
     static final String[] NATIVES_ABIS = {
         "armeabi-v7a",
         "arm64-v8a",
@@ -88,6 +88,8 @@ public final class AndroidPlugin implements Plugin<Project> {
         for (String abi : NATIVES_ABIS) {
             project.getDependencies().add(
                     "natives", AndroidSdkPins.GDX_PLATFORM + ":natives-" + abi);
+            project.getDependencies().add(
+                    "natives", AndroidSdkPins.GDX_BOX2D_PLATFORM + ":natives-" + abi);
         }
 
         TaskProvider<ExtractAndroidNatives> copyNatives = project.getTasks()

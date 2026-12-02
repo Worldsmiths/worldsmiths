@@ -25,6 +25,9 @@ class IosPinContractTest {
         assertEquals(
                 "com.badlogicgames.gdx:gdx-platform:1.14.2",
                 IosPins.GDX_PLATFORM);
+        assertEquals(
+                "com.badlogicgames.gdx:gdx-box2d-platform:1.14.2",
+                IosPins.GDX_BOX2D_PLATFORM);
         assertEquals("natives-ios", IosPins.NATIVES_IOS_CLASSIFIER);
         assertEquals(
                 "com.mobidevelop.robovm:robovm-gradle-plugin:2.3.27",
@@ -48,6 +51,10 @@ class IosPinContractTest {
                 catalog);
         assertTrue(
                 catalog.contains(
+                        "gdx-box2d-platform = { module = \"com.badlogicgames.gdx:gdx-box2d-platform\", version.ref = \"gdx\" }"),
+                catalog);
+        assertTrue(
+                catalog.contains(
                         "robovm-gradle-plugin = { module = \"com.mobidevelop.robovm:robovm-gradle-plugin\", version.ref = \"robovm\" }"),
                 catalog);
     }
@@ -68,6 +75,7 @@ class IosPinContractTest {
                 readEngine("gradle-plugin/src/main/java/io/github/worldsmiths/gradle/IosPlugin.java");
         assertTrue(plugin.contains("IosPins.GDX_BACKEND_ROBOVM_METALANGLE"), plugin);
         assertTrue(plugin.contains("IosPins.GDX_PLATFORM"), plugin);
+        assertTrue(plugin.contains("IosPins.GDX_BOX2D_PLATFORM"), plugin);
         assertTrue(plugin.contains("IosPins.NATIVES_IOS_CLASSIFIER"), plugin);
         assertTrue(plugin.contains("IosPins.ROBOVM_VERSION"), plugin);
     }

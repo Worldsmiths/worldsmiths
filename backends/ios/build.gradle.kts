@@ -16,6 +16,7 @@ tasks.withType<JavaCompile>().configureEach {
 dependencies {
     api(project(":runtime:ws-core"))
     api(libs.gdx)
+    api(libs.gdx.box2d)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
 }

@@ -32,6 +32,10 @@ public final class AndroidSdkPins {
     public static final String GDX_PLATFORM =
             "com.badlogicgames.gdx:gdx-platform:" + GDX_VERSION;
 
+    /** Classic Box2D natives (ticket 06); same version as {@link #GDX_VERSION}, not Box2D v3. */
+    public static final String GDX_BOX2D_PLATFORM =
+            "com.badlogicgames.gdx:gdx-box2d-platform:" + GDX_VERSION;
+
     public static final String GDX_CONTROLLERS_ANDROID =
             "com.badlogicgames.gdx-controllers:gdx-controllers-android:" + GDX_CONTROLLERS_VERSION;
 
