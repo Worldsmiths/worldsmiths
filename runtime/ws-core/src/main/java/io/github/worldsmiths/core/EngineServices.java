@@ -2,6 +2,7 @@ package io.github.worldsmiths.core;
 
 import io.github.worldsmiths.core.d3.D3;
 import io.github.worldsmiths.core.particles.Particles;
+import io.github.worldsmiths.core.physics.Physics;
 import io.github.worldsmiths.core.pipeline.Pipeline;
 import io.github.worldsmiths.core.ui.UiKit;
 import io.github.worldsmiths.core.viewport.Viewport;
@@ -85,6 +86,13 @@ public interface EngineServices {
      * billboard adapters when assembled.
      */
     Particles particles();
+
+    /**
+     * 2D physics facade ({@link Physics#createBody2D}). Fake bags wire a recording {@link
+     * io.github.worldsmiths.core.physics.FakePhysics}; the GDX bag wires {@code GdxPhysics} when
+     * assembled (T3).
+     */
+    Physics physics();
 
     /**
      * Viewport / scale-mode facade ({@link Viewport#setScaleMode} / {@link

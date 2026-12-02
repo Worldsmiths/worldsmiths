@@ -1,0 +1,54 @@
+package io.github.worldsmiths.core.physics;
+
+import io.github.worldsmiths.core.Transform2D;
+
+/**
+ * Bag-owned 2D physics facade. Authors create bodies bound to live {@link Transform2D}; the engine
+ * steps the world once per frame after {@code update} (before particles). Create/bind fails closed
+ * with {@link io.github.worldsmiths.core.EngineException}.
+ */
+public interface Physics {
+
+    /**
+     * Default internal meters-per-cell scale: one author cell unit = one meter. Adapters convert to
+     * Box2D meters with this factor; Fake uses the same numeric space so headless rest matches.
+     */
+    float DEFAULT_METERS_PER_CELL = 1f;
+
+    /** Fixed step size used by the service accumulator (matches ~60 Hz rest contracts). */
+    float FIXED_DT = 1f / 60f;
+
+    /**
+     * Create a body bound to {@code transform}. Null transform or invalid config → {@link
+     * io.github.worldsmiths.core.EngineException}; no sticky body.
+     */
+    Body2D createBody2D(Body2DConfig config, Transform2D transform);
+
+    /**
+     * World gravity in cell units / s² (author space). Default {@code (0, -20)} so DYNAMIC bodies
+     * fall toward −Y without per-frame author forces.
+     */
+    void setGravity(float gravityX, float gravityY);
+
+    float gravityX();
+
+    float gravityY();
+
+    /** Optional override of {@link #DEFAULT_METERS_PER_CELL}. Must be positive. */
+    void setMetersPerCell(float metersPerCell);
+
+    float metersPerCell();
+
+    /**
+     * Engine-owned advance. Invoked once per frame after {@code update} by the shared pipeline
+     * schedule — authors do not call this. Fake exposes the same method so unit tests can drive
+     * collide/rest without the composite schedule.
+     */
+    void step(float delta);
+
+    /**
+     * Remove all live bodies and reset step accumulator. Idempotent. Scene teardown (T2) will call
+     * this; authors may also clear between harness setups.
+     */
+    void clear();
+}

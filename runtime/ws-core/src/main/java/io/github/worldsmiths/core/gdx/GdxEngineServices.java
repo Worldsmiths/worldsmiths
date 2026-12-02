@@ -11,6 +11,7 @@ import io.github.worldsmiths.core.DefaultActions;
 import io.github.worldsmiths.core.DefaultScenes;
 import io.github.worldsmiths.core.DeviceState;
 import io.github.worldsmiths.core.Draw2D;
+import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeAssets;
 import io.github.worldsmiths.core.FakeEngineServices;
@@ -21,9 +22,13 @@ import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Log;
 import io.github.worldsmiths.core.Scenes;
 import io.github.worldsmiths.core.Textures;
+import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.Ui;
 import io.github.worldsmiths.core.d3.D3;
 import io.github.worldsmiths.core.particles.Particles;
+import io.github.worldsmiths.core.physics.Body2D;
+import io.github.worldsmiths.core.physics.Body2DConfig;
+import io.github.worldsmiths.core.physics.Physics;
 import io.github.worldsmiths.core.pipeline.Pipeline;
 import io.github.worldsmiths.core.ui.DefaultUiKit;
 import io.github.worldsmiths.core.ui.UiKit;
@@ -92,8 +97,63 @@ public final class GdxEngineServices {
                 new DefaultScenes(files, textures),
                 new GdxPipeline(particles, viewport),
                 particles,
+                new PendingPhysics(),
                 viewport,
                 new EngineServices.Extensions());
+    }
+
+    /**
+     * Stable non-null seat until {@code GdxPhysics} (T3). Create fails closed so authors do not get
+     * a silent no-op world on desktop before the adapter lands.
+     */
+    private static final class PendingPhysics implements Physics {
+        private float gravityX;
+        private float gravityY = -20f;
+        private float metersPerCell = DEFAULT_METERS_PER_CELL;
+
+        @Override
+        public Body2D createBody2D(Body2DConfig config, Transform2D transform) {
+            throw new EngineException("GdxPhysics is not wired yet");
+        }
+
+        @Override
+        public void setGravity(float gravityX, float gravityY) {
+            this.gravityX = gravityX;
+            this.gravityY = gravityY;
+        }
+
+        @Override
+        public float gravityX() {
+            return gravityX;
+        }
+
+        @Override
+        public float gravityY() {
+            return gravityY;
+        }
+
+        @Override
+        public void setMetersPerCell(float metersPerCell) {
+            if (!(metersPerCell > 0f)) {
+                throw new EngineException("metersPerCell must be positive");
+            }
+            this.metersPerCell = metersPerCell;
+        }
+
+        @Override
+        public float metersPerCell() {
+            return metersPerCell;
+        }
+
+        @Override
+        public void step(float delta) {
+            // no-op until GdxPhysics
+        }
+
+        @Override
+        public void clear() {
+            // no-op until GdxPhysics
+        }
     }
 
     /**
@@ -266,6 +326,7 @@ public final class GdxEngineServices {
                 null,
                 particles,
                 null,
+                null,
                 new EngineServices.Extensions());
     }
 
@@ -307,6 +368,7 @@ public final class GdxEngineServices {
         private final Scenes scenes;
         private final Pipeline pipeline;
         private final Particles particles;
+        private final Physics physics;
         private final Viewport viewport;
         private final Extensions extensions;
         private HostPauseState pauseState;
@@ -329,6 +391,7 @@ public final class GdxEngineServices {
                 Scenes scenes,
                 Pipeline pipeline,
                 Particles particles,
+                Physics physics,
                 Viewport viewport,
                 Extensions extensions) {
             this.input = input;
@@ -348,6 +411,7 @@ public final class GdxEngineServices {
             this.scenes = scenes;
             this.pipeline = pipeline;
             this.particles = particles;
+            this.physics = physics;
             this.viewport = viewport;
             this.extensions = extensions;
         }
@@ -430,6 +494,11 @@ public final class GdxEngineServices {
         @Override
         public Particles particles() {
             return particles;
+        }
+
+        @Override
+        public Physics physics() {
+            return physics;
         }
 
         @Override

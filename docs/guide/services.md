@@ -26,6 +26,7 @@ Package: `io.github.worldsmiths.core`.
 | `scenes()` | [`Scenes`](scene-flow.md) | Replace-only scene flow (`load` / `switchTo` / `unload` / `current`) |
 | `pipeline()` | [`Pipeline`](pipeline.md) | Ordered frame driver (world → post → overlay); stock tint + stage hooks |
 | `particles()` | [`Particles`](particles.md) | CPU particle emitters (2D / thin 3D billboard); engine ticks after `update`; WORLD 2D ortho = logical / OVERLAY = display under scale modes (**05h**); GPU sim → **12b** |
+| `physics()` | `Physics` (guide TBD) | 2D bodies bound to live `Transform2D` (`STATIC` / `DYNAMIC`); author units = cell space with default **1 cell = 1 m** (`Physics.DEFAULT_METERS_PER_CELL`); Fake hybrid collide/rest for headless tests; GDX Box2D adapter follows (**06**) |
 | `viewport()` | [`Viewport`](viewport.md) | Scale modes, fixed logical/render res, present rect, window↔content remap (**05d**); retained ortho uses logical under scale modes (**05g**); world-pass particles (**05h**) |
 | `isPaused()` | `boolean` | Host freeze active — OS/app pause (**05f**); see [Lifecycle](lifecycle.md) |
 | `extensions()` | `EngineServices.Extensions` | Empty stub; unused in D9 |
