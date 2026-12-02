@@ -6,13 +6,20 @@ import io.github.worldsmiths.core.d3.Camera;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.IntSupplier;
 
 /**
  * Recording {@link Particles} for headless tests. Seed textures via the shared {@link FakeTextures}
  * (or {@link #putTexture}), then assert ordered CREATE/EMIT/UPDATE/DIE/DISPOSE kinds without GPU.
+ * Draw commands record pass-aware ortho W/H from bag-time IntSuppliers (WORLD=logical+fallback,
+ * OVERLAY=display).
  */
 public final class FakeParticles implements Particles {
     private final FakeTextures textures;
+    private final IntSupplier worldOrthoWidth;
+    private final IntSupplier worldOrthoHeight;
+    private final IntSupplier overlayOrthoWidth;
+    private final IntSupplier overlayOrthoHeight;
     private final List<Command> commands = new ArrayList<Command>();
     private final List<LiveEmitter> live = new ArrayList<LiveEmitter>();
     private Camera activeCamera;
@@ -21,10 +28,42 @@ public final class FakeParticles implements Particles {
     private int liveParticleCount;
 
     public FakeParticles(FakeTextures textures) {
+        this(textures, zeroSupplier(), zeroSupplier(), zeroSupplier(), zeroSupplier());
+    }
+
+    /**
+     * Bag-time wiring: WORLD suppliers are logical(+graphics fallback); OVERLAY suppliers are
+     * display/window sizes.
+     */
+    public FakeParticles(
+            FakeTextures textures,
+            IntSupplier worldOrthoWidth,
+            IntSupplier worldOrthoHeight,
+            IntSupplier overlayOrthoWidth,
+            IntSupplier overlayOrthoHeight) {
         if (textures == null) {
             throw new IllegalArgumentException("textures must be non-null");
         }
+        if (worldOrthoWidth == null
+                || worldOrthoHeight == null
+                || overlayOrthoWidth == null
+                || overlayOrthoHeight == null) {
+            throw new IllegalArgumentException("ortho suppliers must be non-null");
+        }
         this.textures = textures;
+        this.worldOrthoWidth = worldOrthoWidth;
+        this.worldOrthoHeight = worldOrthoHeight;
+        this.overlayOrthoWidth = overlayOrthoWidth;
+        this.overlayOrthoHeight = overlayOrthoHeight;
+    }
+
+    private static IntSupplier zeroSupplier() {
+        return new IntSupplier() {
+            @Override
+            public int getAsInt() {
+                return 0;
+            }
+        };
     }
 
     /** Marks an internal path as bindable for create (delegates to {@link FakeTextures#putTexture}). */
@@ -121,14 +160,28 @@ public final class FakeParticles implements Particles {
     }
 
     private void recordDraw(ParticlePass pass, Command.Kind kind) {
+        int orthoW =
+                pass == ParticlePass.WORLD
+                        ? worldOrthoWidth.getAsInt()
+                        : overlayOrthoWidth.getAsInt();
+        int orthoH =
+                pass == ParticlePass.WORLD
+                        ? worldOrthoHeight.getAsInt()
+                        : overlayOrthoHeight.getAsInt();
         for (int i = 0; i < live.size(); i++) {
             LiveEmitter emitter = live.get(i);
             if (emitter.isEmitting() && emitter.pass() == pass) {
                 if (emitter.is3D()) {
                     // Thin 3D still participates in the pass window; DRAW_3D is the 3D oracle.
-                    commands.add(Command.draw(Command.Kind.DRAW_3D, emitter.texturePath(), pass));
+                    commands.add(
+                            Command.draw(
+                                    Command.Kind.DRAW_3D,
+                                    emitter.texturePath(),
+                                    pass,
+                                    orthoW,
+                                    orthoH));
                 } else {
-                    commands.add(Command.draw(kind, emitter.texturePath(), pass));
+                    commands.add(Command.draw(kind, emitter.texturePath(), pass, orthoW, orthoH));
                 }
             }
         }
@@ -357,40 +410,52 @@ public final class FakeParticles implements Particles {
         public final String path;
         public final ParticlePass pass;
         public final float delta;
+        /** Ortho width for DRAW_* commands; {@code 0} for non-draw kinds. */
+        public final int orthoWidth;
+        /** Ortho height for DRAW_* commands; {@code 0} for non-draw kinds. */
+        public final int orthoHeight;
 
-        private Command(Kind kind, String path, ParticlePass pass, float delta) {
+        private Command(
+                Kind kind, String path, ParticlePass pass, float delta, int orthoWidth, int orthoHeight) {
             this.kind = kind;
             this.path = path;
             this.pass = pass;
             this.delta = delta;
+            this.orthoWidth = orthoWidth;
+            this.orthoHeight = orthoHeight;
         }
 
         static Command createEmitter2D(String path, ParticlePass pass) {
-            return new Command(Kind.CREATE_EMITTER_2D, path, pass, 0f);
+            return new Command(Kind.CREATE_EMITTER_2D, path, pass, 0f, 0, 0);
         }
 
         static Command createEmitter3D(String path, ParticlePass pass) {
-            return new Command(Kind.CREATE_EMITTER_3D, path, pass, 0f);
+            return new Command(Kind.CREATE_EMITTER_3D, path, pass, 0f, 0, 0);
         }
 
         static Command emit(String path, ParticlePass pass) {
-            return new Command(Kind.EMIT, path, pass, 0f);
+            return new Command(Kind.EMIT, path, pass, 0f, 0, 0);
         }
 
         static Command update(String path, float delta) {
-            return new Command(Kind.UPDATE, path, null, delta);
+            return new Command(Kind.UPDATE, path, null, delta, 0, 0);
         }
 
         static Command die(String path) {
-            return new Command(Kind.DIE, path, null, 0f);
+            return new Command(Kind.DIE, path, null, 0f, 0, 0);
         }
 
         static Command dispose(String path) {
-            return new Command(Kind.DISPOSE, path, null, 0f);
+            return new Command(Kind.DISPOSE, path, null, 0f, 0, 0);
         }
 
         static Command draw(Kind kind, String path, ParticlePass pass) {
-            return new Command(kind, path, pass, 0f);
+            return new Command(kind, path, pass, 0f, 0, 0);
+        }
+
+        static Command draw(
+                Kind kind, String path, ParticlePass pass, int orthoWidth, int orthoHeight) {
+            return new Command(kind, path, pass, 0f, orthoWidth, orthoHeight);
         }
     }
 }
