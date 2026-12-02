@@ -111,7 +111,9 @@ Neither mute nor save is implemented by the host freeze itself. Host dispose-onc
 
 ## Dispose and bag Draw2D
 
-The bag's `Draw2D` is host-teardown after author `dispose` (order: game → drawer → Draw2D → textures). Authors stop calling `services.draw2d().dispose()` for the bag instance. Leftover author calls remain leaf-safe on GDX but samples and guides drop them. First-dispose stage order is host-proven under Fake (closes bug **05e** texture-order assert). See [Draw2D](draw2d.md).
+The bag's `Draw2D` is host-teardown after author `dispose` (order: game → drawer → Draw2D → textures). Authors stop calling `services.draw2d().dispose()` for the bag instance. Leftover author calls remain leaf-safe on **GDX** but samples and guides drop them; **Fake** may still record multiple `DISPOSE`. First-dispose stage order is host-proven under Fake (closes bug **05e** texture-order assert). See [Draw2D](draw2d.md).
+
+**Breaking (05j / migrate):** Host dispose runs at most once, and the host frees bag `Draw2D` after author `dispose`. Stop calling `services.draw2d().dispose()` for the bag instance — leftover author calls stay leaf-safe on GDX (Fake may record multiple `DISPOSE`) but guides and samples no longer teach them.
 
 ## Out of scope here
 

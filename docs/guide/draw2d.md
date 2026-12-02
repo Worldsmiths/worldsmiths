@@ -6,7 +6,9 @@ Use this for author-drawn grids, debug overlays, and simple shapes. Retained spr
 
 ## Ownership / dispose
 
-The bag's `Draw2D` is **bag-owned**. The host frees it after author `WorldsmithsGame.dispose()` (GDX-backed impls own a `ShapeRenderer`). Do **not** call `services.draw2d().dispose()` for the bag instance — leftover author calls are leaf-safe on GDX but redundant. Do not create a second Draw2D; reuse the bag instance. See [Lifecycle](lifecycle.md).
+The bag's `Draw2D` is **bag-owned**. The host frees it after author `WorldsmithsGame.dispose()` (GDX-backed impls own a `ShapeRenderer`). Do **not** call `services.draw2d().dispose()` for the bag instance — leftover author calls are leaf-safe on **GDX** but redundant; **Fake** may still record multiple `DISPOSE`. Do not create a second Draw2D; reuse the bag instance. See [Lifecycle](lifecycle.md).
+
+**Breaking (05j / migrate):** Host owns bag Draw2D teardown after author `dispose`. Stop calling `services.draw2d().dispose()` for the bag instance — leftover author calls stay leaf-safe on GDX (Fake may record multiple `DISPOSE`) but guides and samples no longer teach them.
 
 ## API
 
@@ -18,7 +20,7 @@ The bag's `Draw2D` is **bag-owned**. The host frees it after author `Worldsmiths
 | `line(x1, y1, x2, y2)` | Stroke a line segment |
 | `rect(x, y, width, height)` | Draw a rect in the current mode |
 | `end()` | End the current batch |
-| `dispose()` | Release backend resources (host calls after author dispose; leaf-idempotent) |
+| `dispose()` | Release backend resources (host calls after author dispose; GDX leaf-idempotent; Fake may record multiple `DISPOSE`) |
 
 ## Ortho under scale modes
 

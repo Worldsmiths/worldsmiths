@@ -10,7 +10,7 @@ package io.github.worldsmiths.core;
  * <p><b>Ownership:</b> the bag's {@code Draw2D} is bag-owned. The host frees it after author {@code
  * WorldsmithsGame.dispose()} (GDX-backed bags own a ShapeRenderer). Authors must <strong>not</strong>
  * call {@code services.draw2d().dispose()} for the bag instance; leftover calls remain leaf-safe on
- * GDX but are redundant.
+ * GDX but are redundant. Fake/recording impls may record each {@link #dispose()} (not leaf-silent).
  */
 public interface Draw2D {
 
@@ -34,7 +34,9 @@ public interface Draw2D {
     void end();
 
     /**
-     * Releases backend resources. Safe to call more than once. Fake/recording impls are no-ops.
+     * Releases backend resources. The host calls this after author dispose for the bag instance.
+     * GDX-backed impls are leaf-idempotent (safe if a leftover author call still runs); Fake may
+     * record multiple {@code DISPOSE} commands.
      */
     void dispose();
 }
