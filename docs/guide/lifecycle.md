@@ -30,6 +30,17 @@ Web is the important asymmetry: the host must freeze even when the backend keeps
 
 So `EngineServices.isPaused()` is already `true` inside `pause()`, and still `true` for the duration of `resume()` until that callback returns. Duplicate pause or resume is a no-op (no second author callback). Pause then dispose fires one `pause` and one `dispose` — dispose does not re-fire pause. Full host dispose-once / quit tear-down hygiene is ticket **05j**, not this page.
 
+## Author callback exceptions
+
+The host does not catch author `pause()` / `resume()` throws. Ordering decides what the paused flag does:
+
+| Callback | If it throws | Host paused flag |
+| --- | --- | --- |
+| `WorldsmithsGame.pause()` | Propagates | Stays **true** (set before the callback) — safe freeze: frames stay idle |
+| `WorldsmithsGame.resume()` | Propagates | Stays **true** (cleared only after a successful `resume()` return) — freeze continues until a later resume path succeeds |
+
+A failed resume therefore leaves the engine paused; the next successful `resume()` (after the no-op guard sees the flag still set) clears it.
+
 ## Author surface
 
 | Hook / query | Meaning |
