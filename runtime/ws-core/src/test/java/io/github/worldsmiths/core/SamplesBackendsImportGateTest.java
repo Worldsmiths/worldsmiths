@@ -134,6 +134,9 @@ class SamplesBackendsImportGateTest {
         assertTrue(
                 sampleNames.contains("particles"),
                 "expected samples/particles/game among scanned trees, got " + sampleNames);
+        assertTrue(
+                sampleNames.contains("physics"),
+                "expected samples/physics/game among scanned trees, got " + sampleNames);
 
         List<String> backendHits = new ArrayList<String>();
         List<String> coreHits = new ArrayList<String>();

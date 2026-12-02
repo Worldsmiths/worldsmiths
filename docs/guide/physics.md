@@ -7,7 +7,11 @@ Game sources never import LibGDX or Box2D types.
 
 Fake bags wire a hybrid `FakePhysics` (record + toy collide/rest). GDX bags wire classic
 `gdx-box2d:1.14.2` via the internal adapter (desktop / Android / iOS natives; web via
-`gdx-box2d-gwt`). Box2D v3 is out of scope (**06**). 3D bodies are backlog **06b**.
+`gdx-box2d-gwt`). Box2D v3 is out of scope (**06**). 3D bodies are backlog **06b** (still open —
+this guide and [`samples/physics`](../../samples/physics/) cover **2D only**).
+
+Proof sample: [`samples/physics`](../../samples/physics/) — retained STATIC floor + two DYNAMIC
+crates; forces only in `update`; Fake `:game:test` collide-then-rest; desktop README M1 checklist.
 
 ## Frame contract
 
@@ -83,10 +87,11 @@ FakeEngineServices services = new FakeEngineServices();
 FakePhysics physics = services.physics();
 // create STATIC floor + DYNAMIC bodies, then:
 for (int i = 0; i < 120; i++) {
-  services.pipeline().runFrame(game, 1f / 60f, null);
+  services.pipeline().runFrame(game, 1f / 60f);
 }
 // assert collide-then-rest on Transform2D within epsilon
 ```
 
-GDX adapter unit tests inject Box2D stubs so default CI never constructs or steps a real
-`World` (native rest is desktop smoke — sample README in **T4**).
+See `FakePhysicsTest` and `samples/physics` `:game:test`. Fake lifecycle ≠ visual AC; desktop
+smoke is the sample README M1 checklist. GDX adapter unit tests inject Box2D stubs so default CI
+never constructs or steps a real `World`.
