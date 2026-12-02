@@ -55,6 +55,15 @@ smoke.emit();
 
 No per-frame sprite or `ModelInstance` spam — the engine advances and draws inside `runFrame`.
 
+## Emitter2D positions under scale modes
+
+Place **WORLD**-tagged `Emitter2D` positions in **logical / content** pixels
+(`viewport().logicalWidth()` / `logicalHeight()`) — the same space as world Draw2D and retained
+under FIT and other opt-in scale modes. **OVERLAY**-tagged emitters stay in **display / window**
+pixels (`graphics()` width/height). Raw 1:1 has logical = window, so existing window-pixel
+placements keep working. See [Viewport](viewport.md) and [Draw2D](draw2d.md). (`samples/particles`
+stays raw-only; scale-mode particle AT is in [`samples/postfx`](../../samples/postfx/).)
+
 ## Caps
 
 | Cap | Default | Behavior when exceeded |

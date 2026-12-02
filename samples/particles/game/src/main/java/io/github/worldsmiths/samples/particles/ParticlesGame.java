@@ -11,11 +11,16 @@ import io.github.worldsmiths.core.particles.Emitter2DConfig;
 import io.github.worldsmiths.core.particles.Emitter3D;
 import io.github.worldsmiths.core.particles.Emitter3DConfig;
 import io.github.worldsmiths.core.particles.ParticlePass;
+import io.github.worldsmiths.core.viewport.Viewport;
 
 /**
  * Particle facade proof for ticket 05c: world- and overlay-tagged 2D emitters plus a thin 3D
  * billboard emitter via {@code particles()}, with stock tint so world FX grade while overlay sparks
  * stay sharp. Engine ticks and draws — no per-frame sprite spam. Game sources stay free of LibGDX.
+ *
+ * <p>This sample stays <strong>raw 1:1</strong> (no scale mode). World Draw2D still orthos to
+ * {@code viewport().logicalWidth/Height} so the habit matches FIT content space; under raw,
+ * logical equals the window. Scale-mode particle AT lives in {@code samples/postfx}.
  */
 public final class ParticlesGame implements WorldsmithsGame {
 
@@ -110,8 +115,15 @@ public final class ParticlesGame implements WorldsmithsGame {
         if (services == null) {
             return;
         }
-        float w = services.graphics().getWidth();
-        float h = services.graphics().getHeight();
+        Viewport vp = services.viewport();
+        float w = vp.logicalWidth();
+        float h = vp.logicalHeight();
+        if (w <= 0f) {
+            w = services.graphics().getWidth();
+        }
+        if (h <= 0f) {
+            h = services.graphics().getHeight();
+        }
         if (w <= 0f) {
             w = 800f;
         }
