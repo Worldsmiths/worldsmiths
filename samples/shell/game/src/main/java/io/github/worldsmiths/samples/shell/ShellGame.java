@@ -100,17 +100,11 @@ public final class ShellGame implements WorldsmithsGame {
 
         UiKit kit = services.uiKit();
         UiActions.poll(services.actions(), kit.focusScope());
-        // Slider drag / Scroll pan — must run before edged hit so pan consume can suppress activate.
-        boolean pointerConsumed = UiPointers.poll(services.input(), kit);
+        // Slider drag / Scroll pan / same-target release activate (pan + drag-off cancel).
+        handleHit(UiPointers.poll(services.input(), kit));
 
         if (services.actions().justPressed("ui_accept")) {
             handleHit(kit.focusScope().activateFocused());
-        }
-
-        // Edged pointer only — hover / held touch must not multi-fire activate (AC9).
-        // Skip hit when UiPointers consumed the gesture as pan/drag (HLD §04/§06).
-        if (!pointerConsumed && services.input().justTouched()) {
-            handleHit(kit.hit(services.input().getX(), services.input().getY()));
         }
 
         if (mode == Mode.SETTINGS) {

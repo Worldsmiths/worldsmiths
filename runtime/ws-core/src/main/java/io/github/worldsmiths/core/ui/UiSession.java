@@ -826,6 +826,42 @@ final class UiSession {
   }
 
   UiHit hit(float x, float y) {
+    HitTarget target = resolveTargetAt(x, y);
+    if (target == null) {
+      recorder.onHit(null, false);
+      return UiHit.none();
+    }
+    boolean activated = target.activatable && target.enabled && !suppressActivate;
+    if (target.focusable != null) {
+      focusScope.focusLeaf(target.focusable);
+    }
+    if (activated && target.toggle != null) {
+      target.toggle.flip(recorder);
+    } else if (activated && target.slider != null) {
+      target.slider.seekFromX(x, recorder);
+    }
+    recorder.onHit(target.id, activated);
+    return new UiHit(target.id, activated);
+  }
+
+  /**
+   * Spatial id under {@code (x, y)} without activating: no toggle flip, slider seek, or activate
+   * record. Focuses focusables under the point so press feedback matches {@link #hit}. Used by
+   * {@link UiPointers} to latch / compare same-target release clicks (HLD Q1 probe).
+   */
+  String probeId(float x, float y) {
+    HitTarget target = resolveTargetAt(x, y);
+    if (target == null) {
+      return null;
+    }
+    if (target.focusable != null) {
+      focusScope.focusLeaf(target.focusable);
+    }
+    return target.id;
+  }
+
+  /** Topmost clip/bounds hit under {@code (x, y)}, or null. Shared by {@link #hit} / {@link #probeId}. */
+  private HitTarget resolveTargetAt(float x, float y) {
     if (!laidOut) {
       layout();
     }
@@ -840,20 +876,9 @@ final class UiSession {
       } else if (!hitBounds.contains(x, y)) {
         continue;
       }
-      boolean activated = target.activatable && target.enabled && !suppressActivate;
-      if (target.focusable != null) {
-        focusScope.focusLeaf(target.focusable);
-      }
-      if (activated && target.toggle != null) {
-        target.toggle.flip(recorder);
-      } else if (activated && target.slider != null) {
-        target.slider.seekFromX(x, recorder);
-      }
-      recorder.onHit(target.id, activated);
-      return new UiHit(target.id, activated);
+      return target;
     }
-    recorder.onHit(null, false);
-    return UiHit.none();
+    return null;
   }
 
   /**

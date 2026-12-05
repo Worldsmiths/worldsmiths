@@ -1,6 +1,7 @@
 package io.github.worldsmiths.core.gdx;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input.Buttons;
 import io.github.worldsmiths.core.DeviceState;
 import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Key;
@@ -8,16 +9,61 @@ import io.github.worldsmiths.core.Key;
 /**
  * GDX-backed {@link Input}. Keys read from the shared {@link DeviceState} filled each frame by
  * {@link GdxActionDevices#sync()} (same port as Actions). Pointer coords / touch edges stay on
- * {@code Gdx.input}. Not part of the author-facing API — backends assemble this.
+ * {@code Gdx.input}. Frame edges (release, scroll, delta) publish via {@link #beginFrame()} from
+ * {@link GdxEngineServices#pumpAssets}. Not part of the author-facing API — backends assemble this.
  */
 final class GdxInput implements Input {
     private final DeviceState devices;
+    private final PointerEdgeAccumulator edges;
+    private boolean prevPrimaryHeld;
+    private boolean justReleased;
+    private float scrollX;
+    private float scrollY;
+    private int deltaX;
+    private int deltaY;
 
     GdxInput(DeviceState devices) {
+        this(devices, new PointerEdgeAccumulator());
+    }
+
+    GdxInput(DeviceState devices, PointerEdgeAccumulator edges) {
         if (devices == null) {
             throw new IllegalArgumentException("DeviceState must not be null");
         }
+        if (edges == null) {
+            throw new IllegalArgumentException("PointerEdgeAccumulator must not be null");
+        }
         this.devices = devices;
+        this.edges = edges;
+    }
+
+    /**
+     * Publishes one author frame of release / scroll / delta from the accumulator and GDX polls.
+     * Call once per bag frame before {@code game.update}. Missing sink → Acc empty → soft-zero
+     * scroll; LEFT poll fall may still set {@link #justReleased()} for mouse.
+     */
+    void beginFrame() {
+        beginFrame(
+                Gdx.input.isButtonPressed(Buttons.LEFT),
+                Gdx.input.getDeltaX(),
+                Gdx.input.getDeltaY());
+    }
+
+    /**
+     * Headless {@link #beginFrame()} seam: inject LEFT held + deltas without {@code Gdx.input}.
+     * Production bag path samples those from GDX and delegates here.
+     */
+    void beginFrame(boolean primaryHeld, int frameDeltaX, int frameDeltaY) {
+        scrollX = edges.consumeScrollX();
+        scrollY = edges.consumeScrollY();
+
+        boolean pollFall = prevPrimaryHeld && !primaryHeld;
+        edges.orPrimaryUp(pollFall);
+        justReleased = edges.consumePrimaryUp();
+        prevPrimaryHeld = primaryHeld;
+
+        deltaX = frameDeltaX;
+        deltaY = frameDeltaY;
     }
 
     @Override
@@ -36,6 +82,11 @@ final class GdxInput implements Input {
     }
 
     @Override
+    public boolean justReleased() {
+        return justReleased;
+    }
+
+    @Override
     public int getX() {
         return Gdx.input.getX();
     }
@@ -43,5 +94,25 @@ final class GdxInput implements Input {
     @Override
     public int getY() {
         return Gdx.input.getY();
+    }
+
+    @Override
+    public float getScrollX() {
+        return scrollX;
+    }
+
+    @Override
+    public float getScrollY() {
+        return scrollY;
+    }
+
+    @Override
+    public int getDeltaX() {
+        return deltaX;
+    }
+
+    @Override
+    public int getDeltaY() {
+        return deltaY;
     }
 }
