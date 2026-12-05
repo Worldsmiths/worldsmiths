@@ -38,7 +38,7 @@ kinematic handoff (**06d**). See [Physics](physics.md).
 Animation anim = services.animation();
 
 Transform2D pose = mover.get(Transform2D.class);
-anim.tweenTransform2D(pose, 10f, 4f, 1f, Ease.SMOOTH);
+AnimationHandle handle = anim.tweenTransform2D(pose, 10f, 4f, 1f, Ease.SMOOTH);
 
 Sprite sprite = node.get(Sprite.class);
 anim.playSprite(
