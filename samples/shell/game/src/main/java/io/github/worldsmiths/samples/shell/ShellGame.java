@@ -1,0 +1,249 @@
+package io.github.worldsmiths.samples.shell;
+
+import io.github.worldsmiths.core.EngineServices;
+import io.github.worldsmiths.core.Font;
+import io.github.worldsmiths.core.Localization;
+import io.github.worldsmiths.core.Save;
+import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.ui.Button;
+import io.github.worldsmiths.core.ui.Insets;
+import io.github.worldsmiths.core.ui.Label;
+import io.github.worldsmiths.core.ui.ModalOverlay;
+import io.github.worldsmiths.core.ui.Theme;
+import io.github.worldsmiths.core.ui.UiActions;
+import io.github.worldsmiths.core.ui.UiHit;
+import io.github.worldsmiths.core.ui.UiKit;
+import io.github.worldsmiths.core.ui.VBox;
+
+/**
+ * Product-shell sample for ticket <b>11</b>: menu VBox Play/Settings, Settings modal locale
+ * toggle via save + {@link UiKit#refreshLocalized}, Play → {@code scenes().load} gameplay with
+ * UiKit clear on hop. Polls {@link UiActions} only while the menu (or Settings) is current; draws
+ * UiKit from {@link #renderOverlay()} using graphics width/height (not FIT logical).
+ */
+public final class ShellGame implements WorldsmithsGame {
+
+    public static final String STRINGS_PATH = "i18n/strings.csv";
+    public static final String HUD_FONT = "fonts/hud.fnt";
+    public static final String MENU_PATH = "scenes/menu.json";
+    public static final String GAMEPLAY_PATH = "scenes/gameplay.json";
+
+    public static final String KEY_LOCALE = "locale";
+
+    public static final String ID_MENU = "shell-menu";
+    public static final String ID_TITLE = "shell-title";
+    public static final String ID_PLAY = "play";
+    public static final String ID_SETTINGS = "settings";
+    public static final String ID_SETTINGS_MODAL = "settings-modal";
+    public static final String ID_LOCALE_TOGGLE = "locale-toggle";
+
+    public static final String TR_TITLE = "shell.title";
+    public static final String TR_PLAY = "shell.play";
+    public static final String TR_SETTINGS = "shell.settings";
+    public static final String TR_LOCALE_TOGGLE = "shell.locale_toggle";
+
+    private enum Mode {
+        MENU,
+        SETTINGS,
+        GAMEPLAY
+    }
+
+    private EngineServices services;
+    private Font hudFont;
+    private Mode mode = Mode.MENU;
+    private int lastOverlayW;
+    private int lastOverlayH;
+
+    @Override
+    public void create(EngineServices services) {
+        if (services == null) {
+            throw new NullPointerException("services");
+        }
+        this.services = services;
+
+        services.localization().load(STRINGS_PATH);
+        String locale = services.save().getString(KEY_LOCALE, "en");
+        services.localization().setLocale(locale);
+
+        services.scenes().load(MENU_PATH);
+        hudFont = services.ui().createFont(HUD_FONT);
+        mode = Mode.MENU;
+        buildMenuUi();
+        services.graphics().setTitle("Shell — ticket 11");
+    }
+
+    @Override
+    public void update(float delta) {
+        if (services == null || mode == Mode.GAMEPLAY) {
+            return;
+        }
+
+        UiKit kit = services.uiKit();
+        UiActions.poll(services.actions(), kit.focusScope());
+
+        if (services.actions().justPressed("ui_accept")) {
+            handleHit(kit.focusScope().activateFocused());
+        }
+
+        // Edged pointer only — hover / held touch must not multi-fire activate (AC9).
+        if (services.input().justTouched()) {
+            handleHit(kit.hit(services.input().getX(), services.input().getY()));
+        }
+    }
+
+    @Override
+    public void render() {
+        // World retained scene is drawn by the backend; overlay carries UiKit.
+    }
+
+    @Override
+    public void renderOverlay() {
+        if (services == null || mode == Mode.GAMEPLAY || hudFont == null) {
+            return;
+        }
+        float w = services.graphics().getWidth();
+        float h = services.graphics().getHeight();
+        if (w <= 0f) {
+            w = 800f;
+        }
+        if (h <= 0f) {
+            h = 600f;
+        }
+        lastOverlayW = (int) w;
+        lastOverlayH = (int) h;
+        UiKit kit = services.uiKit();
+        kit.setViewport(lastOverlayW, lastOverlayH, Insets.ZERO, 1f);
+        kit.layout();
+        kit.draw(services.draw2d(), hudFont);
+    }
+
+    @Override
+    public void pause() {
+        if (services == null) {
+            return;
+        }
+        services.save().flush();
+    }
+
+    @Override
+    public void dispose() {
+        if (hudFont != null) {
+            hudFont.dispose();
+            hudFont = null;
+        }
+    }
+
+    /** {@code true} while menu or Settings modal is current (UiActions polled). */
+    boolean menuMode() {
+        return mode == Mode.MENU || mode == Mode.SETTINGS;
+    }
+
+    /** {@code true} while the Settings modal is open. */
+    boolean settingsOpen() {
+        return mode == Mode.SETTINGS;
+    }
+
+    /** Last graphics width passed to {@link UiKit#setViewport} from {@link #renderOverlay()}. */
+    int lastOverlayViewportWidth() {
+        return lastOverlayW;
+    }
+
+    /** Last graphics height passed to {@link UiKit#setViewport} from {@link #renderOverlay()}. */
+    int lastOverlayViewportHeight() {
+        return lastOverlayH;
+    }
+
+    private void handleHit(UiHit hit) {
+        if (hit == null || !hit.activated()) {
+            return;
+        }
+        String id = hit.id();
+        if (ID_PLAY.equals(id)) {
+            if (mode == Mode.SETTINGS) {
+                return;
+            }
+            startGameplay();
+        } else if (ID_SETTINGS.equals(id)) {
+            if (mode == Mode.SETTINGS) {
+                return;
+            }
+            openSettings();
+        } else if (ID_LOCALE_TOGGLE.equals(id)) {
+            toggleLocaleAndCloseSettings();
+        }
+    }
+
+    private void startGameplay() {
+        services.uiKit().clear();
+        mode = Mode.GAMEPLAY;
+        services.scenes().load(GAMEPLAY_PATH);
+        services.log().info("Shell: gameplay — menu UiActions no longer polled");
+    }
+
+    private void openSettings() {
+        mode = Mode.SETTINGS;
+        buildSettingsUi();
+    }
+
+    private void toggleLocaleAndCloseSettings() {
+        Localization loc = services.localization();
+        String next = "en".equals(loc.locale()) ? "es" : "en";
+        loc.setLocale(next);
+        Save save = services.save();
+        save.putString(KEY_LOCALE, next);
+        save.flush();
+        // Rebuild menu so key-bound leaves resolve under the new locale without a stale modal.
+        mode = Mode.MENU;
+        buildMenuUi();
+    }
+
+    private void buildMenuUi() {
+        UiKit kit = services.uiKit();
+        kit.clear();
+        applyViewport(kit);
+        kit.setTheme(Theme.defaults());
+
+        VBox menu = kit.vbox(ID_MENU);
+        Label title = kit.labelKey(ID_TITLE, TR_TITLE);
+        Button play = kit.buttonKey(ID_PLAY, TR_PLAY);
+        Button settings = kit.buttonKey(ID_SETTINGS, TR_SETTINGS);
+        menu.add(title);
+        menu.add(play);
+        menu.add(settings);
+        kit.focusScope().add(play);
+        kit.focusScope().add(settings);
+        kit.refreshLocalized(services.localization());
+        kit.layout();
+    }
+
+    private void buildSettingsUi() {
+        UiKit kit = services.uiKit();
+        kit.clear();
+        applyViewport(kit);
+        kit.setTheme(Theme.defaults());
+
+        // Keep a title under the modal so Settings still paints localized chrome.
+        VBox menu = kit.vbox(ID_MENU);
+        menu.add(kit.labelKey(ID_TITLE, TR_TITLE));
+
+        ModalOverlay modal = kit.modalOverlay(ID_SETTINGS_MODAL);
+        // Modal dismiss API is literal-only; resolve the toggle label from the active locale.
+        Button localeToggle =
+                modal.dismiss(ID_LOCALE_TOGGLE, services.localization().tr(TR_LOCALE_TOGGLE));
+        kit.focusScope().add(localeToggle);
+        kit.refreshLocalized(services.localization());
+        kit.layout();
+    }
+
+    private void applyViewport(UiKit kit) {
+        float w = services.graphics().getWidth();
+        float h = services.graphics().getHeight();
+        if (w <= 0f) {
+            w = 800f;
+        }
+        if (h <= 0f) {
+            h = 600f;
+        }
+        kit.setViewport((int) w, (int) h, Insets.ZERO, 1f);
+    }
+}

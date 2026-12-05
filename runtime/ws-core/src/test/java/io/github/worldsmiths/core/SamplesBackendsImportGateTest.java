@@ -25,8 +25,8 @@ import org.junit.jupiter.api.Test;
  * Sample game import gate: every nested sample game main-sources tree
  * (samples/&lt;name&gt;/game/src/main/java) must not import platform backends,
  * ApplicationConfiguration types, or any com.badlogic.gdx (full D9b ban: snake + rollball +
- * minimal + relay + postfx + particles + physics + i18n + animation + save). Test sources under
- * game/src/test are out of scope so desktop regression harnesses may use Lwjgl3.
+ * minimal + relay + postfx + particles + physics + i18n + animation + save + shell). Test sources
+ * under game/src/test are out of scope so desktop regression harnesses may use Lwjgl3.
  *
  * <p>Runs under root {@code ./gradlew build} via {@code :runtime:ws-core:test} (no display).
  */
@@ -53,7 +53,8 @@ class SamplesBackendsImportGateTest {
                             "physics",
                             "i18n",
                             "animation",
-                            "save"));
+                            "save",
+                            "shell"));
 
     private static final Pattern IMPORT_LINE =
             Pattern.compile("^\\s*import\\s+(?:static\\s+)?([\\w.]+)\\s*;", Pattern.MULTILINE);
@@ -149,6 +150,9 @@ class SamplesBackendsImportGateTest {
         assertTrue(
                 sampleNames.contains("save"),
                 "expected samples/save/game among scanned trees, got " + sampleNames);
+        assertTrue(
+                sampleNames.contains("shell"),
+                "expected samples/shell/game among scanned trees, got " + sampleNames);
 
         List<String> backendHits = new ArrayList<String>();
         List<String> coreHits = new ArrayList<String>();
@@ -178,7 +182,7 @@ class SamplesBackendsImportGateTest {
                     + backendHits.stream().collect(Collectors.joining("\n")));
         }
         if (!coreHits.isEmpty()) {
-            fail("D9b: snake/rollball/minimal/relay/postfx/particles/physics/i18n/animation/save game sources must not import com.badlogic.gdx:\n"
+            fail("D9b: snake/rollball/minimal/relay/postfx/particles/physics/i18n/animation/save/shell game sources must not import com.badlogic.gdx:\n"
                     + coreHits.stream().collect(Collectors.joining("\n")));
         }
     }

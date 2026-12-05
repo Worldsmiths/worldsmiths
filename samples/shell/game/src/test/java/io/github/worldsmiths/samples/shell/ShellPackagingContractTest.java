@@ -1,0 +1,58 @@
+package io.github.worldsmiths.samples.shell;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Packaging contract for the shell sample: required assets exist and settings declare desktop /
+ * web / android so the engine plugin packages {@code assetsDir} on each. Deterministic — does not
+ * run TeaVM or APK builds.
+ */
+class ShellPackagingContractTest {
+
+    @Test
+    void shellAssetsAndTargetsDeclaredForDesktopWebAndAndroid() throws IOException {
+        Path sampleRoot = Paths.get("..").toAbsolutePath().normalize();
+        Path assets = sampleRoot.resolve("assets");
+
+        assertTrue(
+                Files.isRegularFile(assets.resolve("i18n/strings.csv")),
+                "missing packaged i18n CSV");
+        assertTrue(
+                Files.isRegularFile(assets.resolve("scenes/menu.json")),
+                "missing packaged menu scene");
+        assertTrue(
+                Files.isRegularFile(assets.resolve("scenes/gameplay.json")),
+                "missing packaged gameplay scene");
+        assertTrue(
+                Files.isRegularFile(assets.resolve("fonts/hud.fnt")),
+                "missing packaged hud.fnt");
+        assertTrue(
+                Files.isRegularFile(assets.resolve("ws-ship-marker.txt")),
+                "missing packaged ship marker");
+
+        Path settings = sampleRoot.resolve("settings.gradle.kts");
+        assertTrue(Files.isRegularFile(settings), "missing " + settings);
+        String settingsText = new String(Files.readAllBytes(settings), StandardCharsets.UTF_8);
+        assertTrue(settingsText.contains("desktop"), "settings must declare desktop target:\n" + settingsText);
+        assertTrue(settingsText.contains("web"), "settings must declare web target:\n" + settingsText);
+        assertTrue(settingsText.contains("android"), "settings must declare android target:\n" + settingsText);
+
+        for (String target : new String[] {"desktop", "web", "android"}) {
+            Path genScript =
+                    sampleRoot.resolve(".worldsmiths").resolve("gen").resolve(target).resolve("build.gradle.kts");
+            if (Files.isRegularFile(genScript)) {
+                String gen = new String(Files.readAllBytes(genScript), StandardCharsets.UTF_8);
+                assertTrue(
+                        gen.contains("assetsDir"),
+                        target + " generated script must wire assetsDir:\n" + gen);
+            }
+        }
+    }
+}
