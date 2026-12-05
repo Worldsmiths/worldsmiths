@@ -23,7 +23,7 @@ public final class DefaultUiKit implements UiKit {
   @Override
   public void bindMeasure(Font font) {
     Objects.requireNonNull(font, "font");
-    session.bindMeasure(new FontUiMeasure(font, TextStyle.body().size));
+    session.bindMeasure(new FontUiMeasure(font, session));
   }
 
   @Override

@@ -11,6 +11,7 @@ import io.github.worldsmiths.core.ui.Insets;
 import io.github.worldsmiths.core.ui.Label;
 import io.github.worldsmiths.core.ui.ModalOverlay;
 import io.github.worldsmiths.core.ui.Slider;
+import io.github.worldsmiths.core.ui.TextStyle;
 import io.github.worldsmiths.core.ui.Theme;
 import io.github.worldsmiths.core.ui.Toggle;
 import io.github.worldsmiths.core.ui.UiActions;
@@ -242,7 +243,7 @@ public final class ShellGame implements WorldsmithsGame {
         kit.setTheme(Theme.defaults());
 
         VBox menu = kit.vbox(ID_MENU);
-        Label title = kit.labelKey(ID_TITLE, TR_TITLE);
+        Label title = kit.labelKey(ID_TITLE, TR_TITLE).role(TextStyle.Role.TITLE);
         playButton = kit.buttonKey(ID_PLAY, TR_PLAY);
         Button settings = kit.buttonKey(ID_SETTINGS, TR_SETTINGS);
         menu.add(title);
@@ -263,7 +264,7 @@ public final class ShellGame implements WorldsmithsGame {
 
         // Keep a title under the modal so Settings still paints localized chrome.
         VBox menu = kit.vbox(ID_MENU);
-        menu.add(kit.labelKey(ID_TITLE, TR_TITLE));
+        menu.add(kit.labelKey(ID_TITLE, TR_TITLE).role(TextStyle.Role.TITLE));
 
         boolean musicOn = services.save().getFloat(KEY_MUSIC, 1f) >= 0.5f;
         float volume = services.save().getFloat(KEY_VOLUME, 0.5f);

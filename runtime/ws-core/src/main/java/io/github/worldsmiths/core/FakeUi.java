@@ -46,7 +46,12 @@ public final class FakeUi implements Ui {
 
         @Override
         public void drawString(String text, float x, float y) {
-            commands.add(Command.drawString(path, text, x, y));
+            commands.add(Command.drawString(path, text, x, y, Float.NaN));
+        }
+
+        @Override
+        public void drawString(String text, float x, float y, float sizePx) {
+            commands.add(Command.drawString(path, text, x, y, sizePx));
         }
 
         @Override
@@ -88,25 +93,31 @@ public final class FakeUi implements Ui {
         public final String text;
         public final float x;
         public final float y;
+        /**
+         * Absolute logical size for sized {@link Kind#DRAW_STRING}; {@link Float#NaN} when drawn at
+         * default face scale.
+         */
+        public final float sizePx;
 
-        private Command(Kind kind, String path, String text, float x, float y) {
+        private Command(Kind kind, String path, String text, float x, float y, float sizePx) {
             this.kind = kind;
             this.path = path;
             this.text = text;
             this.x = x;
             this.y = y;
+            this.sizePx = sizePx;
         }
 
         static Command createFont(String path) {
-            return new Command(Kind.CREATE_FONT, path, null, 0f, 0f);
+            return new Command(Kind.CREATE_FONT, path, null, 0f, 0f, Float.NaN);
         }
 
-        static Command drawString(String path, String text, float x, float y) {
-            return new Command(Kind.DRAW_STRING, path, text, x, y);
+        static Command drawString(String path, String text, float x, float y, float sizePx) {
+            return new Command(Kind.DRAW_STRING, path, text, x, y, sizePx);
         }
 
         static Command dispose(String path) {
-            return new Command(Kind.DISPOSE, path, null, 0f, 0f);
+            return new Command(Kind.DISPOSE, path, null, 0f, 0f, Float.NaN);
         }
     }
 }

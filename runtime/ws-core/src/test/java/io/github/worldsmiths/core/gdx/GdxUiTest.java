@@ -54,7 +54,8 @@ class GdxUiTest {
         font.dispose();
 
         assertEquals(java.util.Arrays.asList("begin", "end", "dispose"), batch.calls);
-        assertEquals(java.util.Arrays.asList("draw:1:23@8.0,24.0", "dispose"), gdxFont.calls);
+        assertEquals(
+                java.util.Arrays.asList("draw:1:23@8.0,24.0#scale=1.0", "dispose"), gdxFont.calls);
     }
 
     @Test
@@ -224,6 +225,29 @@ class GdxUiTest {
     }
 
     @Test
+    void sizedDrawAppliesSizeOverFaceAndRestoresScale() {
+        RecordingFont gdxFont = new RecordingFont();
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return gdxFont;
+                            }
+                        });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        font.drawString("Hi", 1f, 2f, 30f); // faceSize 15 → scale 2
+
+        assertEquals(1f, gdxFont.scaleX, 1e-5f);
+        assertEquals(1f, gdxFont.scaleY, 1e-5f);
+        assertTrue(
+                gdxFont.calls.contains("draw:Hi@1.0,2.0#scale=2.0"),
+                "sized draw must apply sizePx/faceSize before paint: " + gdxFont.calls);
+    }
+
+    @Test
     void disposeIsIdempotentAndDisposesFontThenBatchOnce() {
         RecordingFont gdxFont = new RecordingFont();
         RecordingFontBatch batch = new RecordingFontBatch();
@@ -258,7 +282,7 @@ class GdxUiTest {
 
         @Override
         public void draw(String text, float x, float y) {
-            calls.add("draw:" + text + "@" + x + "," + y);
+            calls.add("draw:" + text + "@" + x + "," + y + "#scale=" + scaleX);
         }
 
         @Override

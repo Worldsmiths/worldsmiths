@@ -299,6 +299,34 @@ final class GdxUi implements Ui {
         }
 
         @Override
+        public void drawString(String text, float x, float y, float sizePx) {
+            float oldX = delegate.getScaleX();
+            float oldY = delegate.getScaleY();
+            try {
+                float face = delegate.faceSizePx();
+                if (face > 0f && sizePx > 0f) {
+                    float scale = sizePx / face;
+                    delegate.setScale(scale, scale);
+                }
+                applyOrtho();
+                batch.begin();
+                try {
+                    delegate.draw(text, x, y);
+                } finally {
+                    batch.end();
+                }
+            } catch (RuntimeException ignored) {
+                // best-effort — never fail the game
+            } finally {
+                try {
+                    delegate.setScale(oldX, oldY);
+                } catch (RuntimeException ignored) {
+                    // best-effort restore
+                }
+            }
+        }
+
+        @Override
         public TextMetrics measure(String text, float sizePx) {
             if (disposed) {
                 throw new EngineException("Font is disposed");

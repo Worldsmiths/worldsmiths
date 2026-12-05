@@ -21,7 +21,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 - Scene2D, Skin, or `GdxUiKit`
 - Safe-area values on `Insets` (API present; platforms still pass zero)
 - Extra `Draw2D` author APIs beyond existing scissor
-- Theme `title`/`body` role wiring on leaves, ellipsis, and shell bind ritual (later slices)
+- Ellipsis and shell `bindMeasure` ritual (later slices)
 - CheckBox / ProgressBar / radio / dropdown / text field (backlog)
 - Theme UI sounds, custom shaders
 - Jam `traySlot` / `swatch` factories — **removed** from stock UiKit (do not author menus with tray)
@@ -30,10 +30,10 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 | Type | Role |
 | --- | --- |
-| `Theme` | Panel / button / focus / toggle / slider / scroll-track RGBA roles via `setTheme`; `Theme.defaults()` ships sensible colors |
-| `TextStyle` | Named size role (`body()`) — production measure currently uses body size; title role wiring comes later |
+| `Theme` | Panel / button / focus / toggle / slider / scroll-track RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography |
+| `TextStyle` | Absolute logical px size; factories `body()` (14) and `title()` (22); leaf `role(TITLE\|BODY)` (default body) |
 | `Insets` | `top` / `left` / `bottom` / `right` logical px subtracted from viewport; `Insets.ZERO` until a backend feeds safe area |
-| `uiScale` | Multiplier on content width/height inside insets (`setViewport`); values `<= 0` clamp to `1` |
+| `uiScale` | Multiplier on content width/height inside insets and on glyph `sizePx` (`role.size × uiScale`) once — chrome pads also scale; values `<= 0` clamp to `1` |
 
 ## API
 
@@ -68,8 +68,8 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 | --- | --- |
 | `UiNode` | Nestable tree node — `id()`, `bounds()`; all containers/leaves implement this |
 | `Focusable` | Focus-ring leaf — `id()`, `enabled()`; `Button` / `Toggle` / `Slider` implement |
-| `Button` | `id()`, `label()`, `enabled(boolean)` / `enabled()`, `bounds()` |
-| `Label` | `id()`, `text()`, `bounds()` |
+| `Button` | `id()`, `label()`, `enabled(boolean)` / `enabled()`, `role(TextStyle.Role)`, `bounds()` |
+| `Label` | `id()`, `text()`, `role(TextStyle.Role)`, `bounds()` |
 | `Toggle` | `id()`, `checked()` / `checked(boolean)`, `enabled(boolean)` / `enabled()`, `bounds()` — flips on accept or edged pointer hit |
 | `Slider` | `id()`, `value` / `min` / `max` / `step` (finite; min≤max or `EngineException`), `enabled`, `bounds()` — steps via `ui_left` / `ui_right`; drag via `UiPointers.poll` |
 | `Panel` | `id()`, `label(labelId, text)`, `bounds()` |
@@ -85,16 +85,18 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 ### Layout measure (production)
 
-`DefaultUiKit` lays out from a Font bound with `bindMeasure(font)` — advances and line height come from `Font.measure` at the body `TextStyle` size. Unbound `layout()` throws `EngineException`. Labels size to metrics + pad only (no 48px floor); Buttons, dismiss controls, Toggle, and Slider keep the **≥48** min-hit floor. Fake kits ignore bind and require `seedMeasureAdvance` (fail-closed when unseeded).
+`DefaultUiKit` lays out from a Font bound with `bindMeasure(font)` — advances and line height come from `Font.measure` at `theme.role.size × uiScale` (single glyph-scale owner; see [Ui / faceSize](ui.md)). Unbound `layout()` throws `EngineException`. Leaves default to body; call `label.role(TextStyle.Role.TITLE)` (or button) for title size. Labels size to metrics + pad only (no 48px floor); Buttons, dismiss controls, Toggle, and Slider keep the **≥48** min-hit floor. Fake kits ignore bind and require `seedMeasureAdvance` (fail-closed when unseeded; seeds are logical and multiplied by `uiScale` once).
 
 ```java
 Font hud = services.ui().createFont("fonts/hud.fnt");
 UiKit kit = services.uiKit();
+kit.setTheme(Theme.defaults()); // body 14 / title 22 absolute logical px
 kit.bindMeasure(hud);
 kit.setViewport(w, h, Insets.ZERO, 1f);
+Label title = kit.labelKey("shell-title", "shell.title").role(TextStyle.Role.TITLE);
 // build tree…
 kit.layout();
-kit.draw(services.draw2d(), hud);
+kit.draw(services.draw2d(), hud); // draw uses the same role size × uiScale
 ```
 
 ### Containers and nested settings rows

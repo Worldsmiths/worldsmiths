@@ -1,22 +1,29 @@
 package io.github.worldsmiths.core;
 
 /**
- * Author-owned bitmap font handle. {@link #drawString(String, float, float)} is best-effort and must
- * not throw to fail the game. {@link #measure(String, float)} is fail-closed — disposed or unusable
- * fonts throw {@link EngineException}. Call {@link #dispose()} when finished.
+ * Author-owned bitmap font handle. Draw methods are best-effort and must not throw to fail the game.
+ * {@link #measure(String, float)} is fail-closed — disposed or unusable fonts throw {@link
+ * EngineException}. Call {@link #dispose()} when finished.
  */
 public interface Font {
 
     /**
-     * Draws {@code text} at ({@code x}, {@code y}). Best-effort — must not throw to fail the game.
-     * Coordinate system / ortho are backend-defined.
+     * Draws {@code text} at ({@code x}, {@code y}) at the font's default face scale. Best-effort —
+     * must not throw to fail the game. Coordinate system / ortho are backend-defined.
      */
     void drawString(String text, float x, float y);
 
     /**
+     * Draws {@code text} at ({@code x}, {@code y}) at absolute logical size {@code sizePx}.
+     * Best-effort — must not throw to fail the game. Backends map {@code sizePx / faceSize} onto
+     * glyph scale with save/restore.
+     */
+    void drawString(String text, float x, float y, float sizePx);
+
+    /**
      * Measures {@code text} at absolute logical size {@code sizePx}. Fail-closed: throws {@link
-     * EngineException} when the font is disposed or otherwise unusable. Unlike {@link #drawString},
-     * measure failures are not swallowed.
+     * EngineException} when the font is disposed or otherwise unusable. Unlike draw, measure
+     * failures are not swallowed.
      */
     TextMetrics measure(String text, float sizePx);
 

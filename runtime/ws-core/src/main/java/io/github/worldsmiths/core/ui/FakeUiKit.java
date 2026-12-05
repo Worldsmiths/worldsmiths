@@ -327,7 +327,7 @@ public final class FakeUiKit implements UiKit {
   private final class FakeUiMeasure implements UiMeasure {
 
     @Override
-    public float advance(String text) {
+    public float advance(String text, TextStyle.Role role) {
       if (text == null || text.isEmpty()) {
         return 0f;
       }
@@ -335,13 +335,15 @@ public final class FakeUiKit implements UiKit {
       if (seeded == null) {
         throw new EngineException("unseeded measure for text: " + text);
       }
-      return seeded;
+      // Seeds are logical; apply uiScale once here (same owner as FontUiMeasure).
+      return seeded * session.uiScale();
     }
 
     @Override
-    public float lineHeight() {
+    public float lineHeight(TextStyle.Role role) {
       Float seeded = measureSeeds.get("\u0000lineHeight");
-      return seeded == null ? DefaultUiMeasure.LINE_HEIGHT : seeded;
+      float base = seeded == null ? DefaultUiMeasure.LINE_HEIGHT : seeded;
+      return base * session.uiScale();
     }
   }
 }

@@ -52,7 +52,16 @@ final class UiSession {
   void setTheme(Theme theme) {
     if (theme != null) {
       this.theme = theme;
+      laidOut = false;
     }
+  }
+
+  Theme theme() {
+    return theme;
+  }
+
+  float uiScale() {
+    return uiScale;
   }
 
   void setViewport(int width, int height, Insets insets, float uiScale) {
@@ -287,8 +296,8 @@ final class UiSession {
       panel.bounds = new UiBounds(left, yCursor, contentW, h);
       recorder.onLayout(panel.id, panel.bounds.x, panel.bounds.y, panel.bounds.width, panel.bounds.height);
       for (SessionLabel child : panel.labels) {
-        float cw = measure.advance(child.text) + BUTTON_PAD * uiScale;
-        float ch = measure.lineHeight() * uiScale;
+        float cw = measure.advance(child.text, child.role) + BUTTON_PAD * uiScale;
+        float ch = measure.lineHeight(child.role);
         child.bounds =
             new UiBounds(
                 panel.bounds.x + BUTTON_PAD,
@@ -335,7 +344,10 @@ final class UiSession {
           modal.id, modal.bounds.x, modal.bounds.y, modal.bounds.width, modal.bounds.height);
       if (modal.dismiss != null) {
         float dw =
-            Math.max(MIN_HIT, measure.advance(modal.dismiss.labelText) + BUTTON_PAD * 2f * uiScale);
+            Math.max(
+                MIN_HIT,
+                measure.advance(modal.dismiss.labelText, modal.dismiss.role)
+                    + BUTTON_PAD * 2f * uiScale);
         float dh = Math.max(MIN_HIT, 48f * uiScale);
         modal.dismiss.bounds =
             new UiBounds(mx + (modalW - dw) * 0.5f, my + modalH - dh - 12f * uiScale, dw, dh);
@@ -404,20 +416,26 @@ final class UiSession {
   }
 
   private float buttonHeight(SessionButton button) {
-    return Math.max(MIN_HIT, measure.lineHeight() * uiScale + BUTTON_PAD * uiScale);
+    // Glyph metrics already include uiScale via FontUiMeasure; only chrome pad scales here.
+    return Math.max(MIN_HIT, measure.lineHeight(button.role) + BUTTON_PAD * uiScale);
   }
 
   private float buttonWidth(SessionButton button) {
-    float textW = measure.advance(button.labelText) + BUTTON_PAD * 2f * uiScale;
+    float textW = measure.advance(button.labelText, button.role) + BUTTON_PAD * 2f * uiScale;
     return Math.max(MIN_HIT, textW);
   }
 
   private float labelHeight(SessionLabel label) {
-    return measure.lineHeight() * uiScale;
+    return measure.lineHeight(label.role);
   }
 
   private float labelWidth(SessionLabel label) {
-    return measure.advance(label.text) + BUTTON_PAD * uiScale;
+    return measure.advance(label.text, label.role) + BUTTON_PAD * uiScale;
+  }
+
+  private float textSizePx(TextStyle.Role role) {
+    TextStyle.Role safe = role == null ? TextStyle.Role.BODY : role;
+    return theme.styleFor(safe).size * uiScale;
   }
 
   private float toggleHeight() {
@@ -1024,7 +1042,7 @@ final class UiSession {
     }
     float tx = x + BUTTON_PAD * 0.5f;
     float ty = y + button.bounds.height * 0.35f;
-    font.drawString(button.labelText, tx, ty);
+    font.drawString(button.labelText, tx, ty, textSizePx(button.role));
   }
 
   private void drawLabel(Draw2D draw2d, Font font, SessionLabel label, float flipH) {
@@ -1034,7 +1052,7 @@ final class UiSession {
     recorder.onDraw(UiLeafType.LABEL, label.id);
     float x = label.bounds.x;
     float y = toDrawY(label.bounds, flipH);
-    font.drawString(label.text, x, y + label.bounds.height * 0.2f);
+    font.drawString(label.text, x, y + label.bounds.height * 0.2f, textSizePx(label.role));
   }
 
   private void drawToggle(Draw2D draw2d, SessionToggle toggle, float flipH, boolean focused) {
@@ -1260,6 +1278,7 @@ final class UiSession {
     /** Opaque localization key when key-bound; {@code null} for literal factories. */
     private final String localizationKey;
     private boolean enabled = true;
+    TextStyle.Role role = TextStyle.Role.BODY;
     SessionRoot parentContainer;
 
     SessionButton(String id, String labelText, String localizationKey) {
@@ -1286,6 +1305,13 @@ final class UiSession {
     }
 
     @Override
+    public Button role(TextStyle.Role next) {
+      this.role = next == null ? TextStyle.Role.BODY : next;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
     public boolean enabled() {
       return enabled;
     }
@@ -1295,6 +1321,7 @@ final class UiSession {
     private String text;
     /** Opaque localization key when key-bound; {@code null} for literal factories. */
     private final String localizationKey;
+    TextStyle.Role role = TextStyle.Role.BODY;
     SessionRoot parentContainer;
 
     SessionLabel(String id, String text, String localizationKey) {
@@ -1312,6 +1339,13 @@ final class UiSession {
     @Override
     public String text() {
       return text;
+    }
+
+    @Override
+    public Label role(TextStyle.Role next) {
+      this.role = next == null ? TextStyle.Role.BODY : next;
+      laidOut = false;
+      return this;
     }
   }
 

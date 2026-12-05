@@ -13,7 +13,8 @@ Loads use packaged **internal** asset paths only (same ceiling as [Files](files.
 | Type / method | Meaning |
 | --- | --- |
 | `createFont(internalPath)` | Load a bitmap font; returns an author-owned `Font` |
-| `Font.drawString(text, x, y)` | Draw text (best-effort; must not fail the game) |
+| `Font.drawString(text, x, y)` | Draw text at default face scale (best-effort; must not fail the game) |
+| `Font.drawString(text, x, y, sizePx)` | Draw at absolute logical size (best-effort; Gdx maps `sizePx / faceSize` with scale save/restore) |
 | `Font.measure(text, sizePx)` | Measure text at absolute logical size → `TextMetrics` (fail-closed) |
 | `Font.dispose()` | Release native resources when finished |
 
@@ -29,8 +30,10 @@ public void create(EngineServices services) {
 }
 
 public void render() {
+  // sizePx is absolute logical px (Theme body/title), not BMFont face units.
+  // Gdx backends scale glyphs as sizePx / faceSize (faceSize from .fnt `info size=`).
   TextMetrics m = hud.measure("1:23", 14f);
-  hud.drawString("1:23", 8f, 24f);
+  hud.drawString("1:23", 8f, 24f, 14f);
 }
 
 public void dispose() {
@@ -45,6 +48,7 @@ public void dispose() {
 
 - **Draw is best-effort.** Device or GPU glitches must not throw out of the facade to fail the game.
 - **Measure is fail-closed.** Disposed or unusable fonts throw `EngineException` from `measure` — never soft-return dishonest advances. Unlike draw, measure failures are not swallowed.
+- **Absolute `sizePx` vs faceSize.** Authors and UiKit pass absolute logical px (Theme `body`/`title`). Packaged `.fnt` `info size=` is the faceSize used only inside the Gdx seam as `scale = sizePx / faceSize` for measure and sized draw (save/restore). UiKit applies `uiScale` once when forming `sizePx` — do not multiply advances again in chrome layout.
 - **Internal paths only.** Same packaging rules as Files — classpath / assetsDir; no external disk paths through this facade.
 - Coordinate system / ortho are backend-defined (typically screen pixels with origin at bottom-left).
 - No widgets / layout API in this slice.

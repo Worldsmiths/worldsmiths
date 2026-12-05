@@ -10,7 +10,7 @@ final class DefaultUiMeasure implements UiMeasure {
   static final float LINE_HEIGHT = 16f;
 
   @Override
-  public float advance(String text) {
+  public float advance(String text, TextStyle.Role role) {
     if (text == null || text.isEmpty()) {
       return 0f;
     }
@@ -18,7 +18,7 @@ final class DefaultUiMeasure implements UiMeasure {
   }
 
   @Override
-  public float lineHeight() {
+  public float lineHeight(TextStyle.Role role) {
     return LINE_HEIGHT;
   }
 }

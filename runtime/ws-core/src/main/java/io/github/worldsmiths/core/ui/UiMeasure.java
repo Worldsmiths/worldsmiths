@@ -6,7 +6,7 @@ package io.github.worldsmiths.core.ui;
  */
 interface UiMeasure {
 
-  float advance(String text);
+  float advance(String text, TextStyle.Role role);
 
-  float lineHeight();
+  float lineHeight(TextStyle.Role role);
 }

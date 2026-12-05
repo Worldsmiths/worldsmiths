@@ -762,4 +762,62 @@ class UiKitTest {
     assertEquals(36f, thinW, 0.01f);
     assertEquals(96f, wideW, 0.01f);
   }
+
+  @Test
+  void titleRoleLabelTallerThanBodyRoleAtSameText() {
+    DefaultUiKit kit = new DefaultUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    bindHudFont(kit);
+
+    Label body = kit.label("body", "Hello");
+    Label title = kit.label("title", "Hello").role(TextStyle.Role.TITLE);
+    kit.layout();
+
+    assertNotNull(body.bounds());
+    assertNotNull(title.bounds());
+    assertTrue(
+        title.bounds().height > body.bounds().height + 0.5f,
+        "title role must lay out taller than body: title="
+            + title.bounds().height
+            + " body="
+            + body.bounds().height);
+    assertEquals(Theme.defaults().body.size, body.bounds().height, 0.01f);
+    assertEquals(Theme.defaults().title.size, title.bounds().height, 0.01f);
+  }
+
+  @Test
+  void uiScaleTwoYieldsAboutTwiceBodyTextMetricsWithoutDoubleScale() {
+    DefaultUiKit kit = new DefaultUiKit();
+    kit.setTheme(Theme.defaults());
+    Font font = bindHudFont(kit);
+
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    Label atOne = kit.label("one", "Scale");
+    kit.layout();
+    float heightOne = atOne.bounds().height;
+    float widthOne = atOne.bounds().width;
+
+    kit.clear();
+    kit.bindMeasure(font);
+    kit.setViewport(400, 600, Insets.ZERO, 2f);
+    Label atTwo = kit.label("two", "Scale");
+    kit.layout();
+    float heightTwo = atTwo.bounds().height;
+    float widthTwo = atTwo.bounds().width;
+
+    // FakeUi lineHeight == sizePx; body 14 → 14 vs 28 (~2×). Pad also × uiScale once.
+    assertEquals(Theme.defaults().body.size, heightOne, 0.01f);
+    assertEquals(Theme.defaults().body.size * 2f, heightTwo, 0.01f);
+    assertEquals(heightOne * 2f, heightTwo, 0.01f);
+    // advance stays len*8 on FakeUi; pad 16→32 so width grows by pad delta only — not 4× text
+    float padOne = 16f;
+    float padTwo = 32f;
+    float advance = "Scale".length() * 8f;
+    assertEquals(advance + padOne, widthOne, 0.01f);
+    assertEquals(advance + padTwo, widthTwo, 0.01f);
+    assertTrue(
+        widthTwo < widthOne * 2f - 1f,
+        "width must not double-scale text advance; got one=" + widthOne + " two=" + widthTwo);
+  }
 }

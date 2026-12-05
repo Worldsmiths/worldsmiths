@@ -39,6 +39,10 @@ public final class Theme {
   public final float scrollTrackG;
   public final float scrollTrackB;
   public final float scrollTrackA;
+  /** Absolute logical px for body leaves (default role). */
+  public final TextStyle body;
+  /** Absolute logical px for title leaves. */
+  public final TextStyle title;
 
   public static Theme defaults() {
     return new Theme(
@@ -77,10 +81,12 @@ public final class Theme {
         0.08f,
         0.08f,
         0.1f,
-        0.55f);
+        0.55f,
+        TextStyle.body(),
+        TextStyle.title());
   }
 
-  /** Panel / button / focus roles; toggle, slider, and scroll roles use defaults chrome. */
+  /** Panel / button / focus roles; toggle, slider, scroll, and typography use defaults. */
   public Theme(
       float panelR,
       float panelG,
@@ -130,7 +136,88 @@ public final class Theme {
         0.08f,
         0.08f,
         0.1f,
-        0.55f);
+        0.55f,
+        TextStyle.body(),
+        TextStyle.title());
+  }
+
+  /** Full color roles; typography uses {@link TextStyle#body()} / {@link TextStyle#title()}. */
+  public Theme(
+      float panelR,
+      float panelG,
+      float panelB,
+      float panelA,
+      float buttonR,
+      float buttonG,
+      float buttonB,
+      float buttonA,
+      float focusR,
+      float focusG,
+      float focusB,
+      float focusA,
+      float toggleOnR,
+      float toggleOnG,
+      float toggleOnB,
+      float toggleOnA,
+      float toggleOffR,
+      float toggleOffG,
+      float toggleOffB,
+      float toggleOffA,
+      float sliderTrackR,
+      float sliderTrackG,
+      float sliderTrackB,
+      float sliderTrackA,
+      float sliderFillR,
+      float sliderFillG,
+      float sliderFillB,
+      float sliderFillA,
+      float sliderThumbR,
+      float sliderThumbG,
+      float sliderThumbB,
+      float sliderThumbA,
+      float scrollTrackR,
+      float scrollTrackG,
+      float scrollTrackB,
+      float scrollTrackA) {
+    this(
+        panelR,
+        panelG,
+        panelB,
+        panelA,
+        buttonR,
+        buttonG,
+        buttonB,
+        buttonA,
+        focusR,
+        focusG,
+        focusB,
+        focusA,
+        toggleOnR,
+        toggleOnG,
+        toggleOnB,
+        toggleOnA,
+        toggleOffR,
+        toggleOffG,
+        toggleOffB,
+        toggleOffA,
+        sliderTrackR,
+        sliderTrackG,
+        sliderTrackB,
+        sliderTrackA,
+        sliderFillR,
+        sliderFillG,
+        sliderFillB,
+        sliderFillA,
+        sliderThumbR,
+        sliderThumbG,
+        sliderThumbB,
+        sliderThumbA,
+        scrollTrackR,
+        scrollTrackG,
+        scrollTrackB,
+        scrollTrackA,
+        TextStyle.body(),
+        TextStyle.title());
   }
 
   public Theme(
@@ -169,7 +256,9 @@ public final class Theme {
       float scrollTrackR,
       float scrollTrackG,
       float scrollTrackB,
-      float scrollTrackA) {
+      float scrollTrackA,
+      TextStyle body,
+      TextStyle title) {
     this.panelR = panelR;
     this.panelG = panelG;
     this.panelB = panelB;
@@ -206,5 +295,11 @@ public final class Theme {
     this.scrollTrackG = scrollTrackG;
     this.scrollTrackB = scrollTrackB;
     this.scrollTrackA = scrollTrackA;
+    this.body = body == null ? TextStyle.body() : body;
+    this.title = title == null ? TextStyle.title() : title;
+  }
+
+  TextStyle styleFor(TextStyle.Role role) {
+    return role == TextStyle.Role.TITLE ? title : body;
   }
 }

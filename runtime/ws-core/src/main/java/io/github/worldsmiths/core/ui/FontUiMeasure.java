@@ -4,28 +4,33 @@ import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.TextMetrics;
 import java.util.Objects;
 
-/** Production {@link UiMeasure} backed by public {@link Font#measure(String, float)}. */
+/**
+ * Production {@link UiMeasure} backed by public {@link Font#measure(String, float)}. Applies {@code
+ * themeRole.size × uiScale} once as {@code sizePx} (single glyph-scale owner).
+ */
 final class FontUiMeasure implements UiMeasure {
 
   private final Font font;
-  private final float sizePx;
+  private final UiSession session;
 
-  FontUiMeasure(Font font, float sizePx) {
+  FontUiMeasure(Font font, UiSession session) {
     this.font = Objects.requireNonNull(font, "font");
-    if (!(sizePx > 0f)) {
-      throw new IllegalArgumentException("sizePx must be > 0");
-    }
-    this.sizePx = sizePx;
+    this.session = Objects.requireNonNull(session, "session");
   }
 
   @Override
-  public float advance(String text) {
-    TextMetrics metrics = font.measure(text == null ? "" : text, sizePx);
+  public float advance(String text, TextStyle.Role role) {
+    TextMetrics metrics = font.measure(text == null ? "" : text, sizePx(role));
     return metrics.width;
   }
 
   @Override
-  public float lineHeight() {
-    return font.measure("", sizePx).lineHeight;
+  public float lineHeight(TextStyle.Role role) {
+    return font.measure("", sizePx(role)).lineHeight;
+  }
+
+  private float sizePx(TextStyle.Role role) {
+    TextStyle.Role safe = role == null ? TextStyle.Role.BODY : role;
+    return session.theme().styleFor(safe).size * session.uiScale();
   }
 }
