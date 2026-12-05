@@ -227,6 +227,24 @@ class UiKitTest {
   }
 
   @Test
+  void toggleEdgedHitFlipsCheckedAndRecordsValue() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    Toggle mute = kit.toggle("mute").checked(false);
+    kit.focusScope().add(mute);
+    kit.layout();
+    kit.clearCommands();
+
+    UiHit hit = kit.hit(mute.bounds().centerX(), mute.bounds().centerY());
+
+    assertEquals("mute", hit.id());
+    assertTrue(hit.activated());
+    assertTrue(mute.checked());
+    assertTrue(containsActivate(kit.commands(), "mute"));
+    assertTrue(containsValue(kit.commands(), "mute", 1f));
+  }
+
+  @Test
   void disabledToggleSkipsActivateAndValue() {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);

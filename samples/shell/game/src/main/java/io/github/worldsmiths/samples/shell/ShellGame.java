@@ -16,13 +16,15 @@ import io.github.worldsmiths.core.ui.Toggle;
 import io.github.worldsmiths.core.ui.UiActions;
 import io.github.worldsmiths.core.ui.UiHit;
 import io.github.worldsmiths.core.ui.UiKit;
+import io.github.worldsmiths.core.ui.UiPointers;
 import io.github.worldsmiths.core.ui.VBox;
 
 /**
  * Product-shell sample for ticket <b>11</b>: menu VBox Play/Settings, Settings modal locale
  * toggle via save + {@link UiKit#refreshLocalized}, Play → {@code scenes().load} gameplay with
- * UiKit clear on hop. Polls {@link UiActions} only while the menu (or Settings) is current; draws
- * UiKit from {@link #renderOverlay()} using graphics width/height (not FIT logical).
+ * UiKit clear on hop. Polls {@link UiActions} and {@link UiPointers} only while the menu (or
+ * Settings) is current; draws UiKit from {@link #renderOverlay()} using graphics width/height
+ * (not FIT logical).
  */
 public final class ShellGame implements WorldsmithsGame {
 
@@ -97,13 +99,16 @@ public final class ShellGame implements WorldsmithsGame {
 
         UiKit kit = services.uiKit();
         UiActions.poll(services.actions(), kit.focusScope());
+        // Slider drag / Scroll pan — must run before edged hit so pan consume can suppress activate.
+        boolean pointerConsumed = UiPointers.poll(services.input(), kit);
 
         if (services.actions().justPressed("ui_accept")) {
             handleHit(kit.focusScope().activateFocused());
         }
 
         // Edged pointer only — hover / held touch must not multi-fire activate (AC9).
-        if (services.input().justTouched()) {
+        // Skip hit when UiPointers consumed the gesture as pan/drag (HLD §04/§06).
+        if (!pointerConsumed && services.input().justTouched()) {
             handleHit(kit.hit(services.input().getX(), services.input().getY()));
         }
 
@@ -154,7 +159,7 @@ public final class ShellGame implements WorldsmithsGame {
         }
     }
 
-    /** {@code true} while menu or Settings modal is current (UiActions polled). */
+    /** {@code true} while menu or Settings modal is current (UiActions / UiPointers polled). */
     boolean menuMode() {
         return mode == Mode.MENU || mode == Mode.SETTINGS;
     }
