@@ -2,24 +2,23 @@ package io.github.worldsmiths.samples.i18n;
 
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.Font;
-import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.Localization;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.ui.Button;
 import io.github.worldsmiths.core.ui.Insets;
-import io.github.worldsmiths.core.ui.Panel;
+import io.github.worldsmiths.core.ui.Label;
 import io.github.worldsmiths.core.ui.Theme;
-import io.github.worldsmiths.core.ui.TraySlot;
 import io.github.worldsmiths.core.ui.UiKit;
+import io.github.worldsmiths.core.ui.VBox;
 
 /**
- * Localization facade proof for ticket **09**: packaged multi-locale CSV, {@code tr} for UiKit + one
- * HUD {@link Font#drawString}, locale toggle via {@code L} → {@link Localization#setLocale} →
- * {@link UiKit#clear()} + rebuild. Widget ids stay stable and differ from translation keys. The
- * {@code demo.missing} key is deliberately absent from the CSV to show the {@code ???key???}
- * sentinel on a label leaf.
+ * Localization facade proof for ticket **09** (ported for ticket **11**): packaged multi-locale CSV,
+ * key-bound UiKit leaves + one HUD {@link Font#drawString}, locale toggle via {@code L} → {@link
+ * Localization#setLocale} → {@link UiKit#refreshLocalized}. Widget ids stay stable and differ from
+ * translation keys. The {@code demo.missing} key is deliberately absent from the CSV to show the
+ * {@code ???key???} sentinel on a label leaf.
  */
 public final class I18nGame implements WorldsmithsGame {
 
@@ -43,7 +42,7 @@ public final class I18nGame implements WorldsmithsGame {
     static final String KEY_DEMO_MISSING = "demo.missing";
 
     private static final float HUD_X = 8f;
-    /** Under panel + missing label bands so UiKit paint does not cover the banner. */
+    /** Under the VBox stack so UiKit paint does not cover the banner. */
     private static final float HUD_Y = 112f;
 
     private EngineServices services;
@@ -101,8 +100,9 @@ public final class I18nGame implements WorldsmithsGame {
         Localization loc = services.localization();
         String next = "en".equals(loc.locale()) ? "es" : "en";
         loc.setLocale(next);
-        services.uiKit().clear();
-        buildUiKit();
+        UiKit kit = services.uiKit();
+        kit.refreshLocalized(loc);
+        kit.layout();
     }
 
     private void buildUiKit() {
@@ -121,12 +121,15 @@ public final class I18nGame implements WorldsmithsGame {
         }
         kit.setTheme(Theme.defaults());
         kit.setViewport((int) w, (int) h, Insets.ZERO, 1f);
-        Panel titlePanel = kit.panel("i18n-panel");
-        titlePanel.label(KIT_TITLE_ID, loc.tr(KEY_HUD_TITLE));
-        kit.label(KIT_MISSING_ID, loc.tr(KEY_DEMO_MISSING));
-        TraySlot tray = kit.traySlot("i18n-tray").length(1);
-        Button toggle = tray.slot(0, KIT_TOGGLE_ID, loc.tr(KEY_UI_GO));
+        VBox menu = kit.vbox("i18n-menu");
+        Label title = kit.labelKey(KIT_TITLE_ID, KEY_HUD_TITLE);
+        Label missing = kit.labelKey(KIT_MISSING_ID, KEY_DEMO_MISSING);
+        Button toggle = kit.buttonKey(KIT_TOGGLE_ID, KEY_UI_GO);
+        menu.add(title);
+        menu.add(missing);
+        menu.add(toggle);
         kit.focusScope().add(toggle);
+        kit.refreshLocalized(loc);
         kit.layout();
         uiKitBuilt = true;
     }
