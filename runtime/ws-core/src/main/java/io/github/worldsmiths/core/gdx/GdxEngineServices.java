@@ -3,6 +3,7 @@ package io.github.worldsmiths.core.gdx;
 import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Application.ApplicationType;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.InputMultiplexer;
 import io.github.worldsmiths.core.Actions;
 import io.github.worldsmiths.core.Assets;
 import io.github.worldsmiths.core.Audio;
@@ -96,8 +97,10 @@ public final class GdxEngineServices {
                         animation.clear();
                     }
                 });
+        PointerEdgeAccumulator pointerEdges = new PointerEdgeAccumulator();
+        installPointerEdgeMultiplexer(pointerEdges);
         return new Bag(
-                new GdxInput(devices),
+                new GdxInput(devices, pointerEdges),
                 new DefaultActions(devices),
                 actionDevices,
                 new GdxClock(),
@@ -163,6 +166,9 @@ public final class GdxEngineServices {
     public static void pumpAssets(EngineServices services) {
         if (services instanceof Bag) {
             Bag bag = (Bag) services;
+            if (bag.input instanceof GdxInput) {
+                ((GdxInput) bag.input).beginFrame();
+            }
             bag.gdxAssets.pump();
             if (bag.actionDevices != null && bag.actions != null) {
                 bag.actionDevices.sync();
@@ -244,6 +250,20 @@ public final class GdxEngineServices {
         if (services instanceof Bag) {
             ((Bag) services).bindPauseState(pauseState);
         }
+    }
+
+    /**
+     * Installs an {@link InputMultiplexer} with {@link PointerEdgeSink} first so wheel and primary
+     * touchUp reach the accumulator before any later processor. No-op when {@code Gdx.input} is
+     * absent (headless) — Acc stays empty → soft-zero scroll / event-path release.
+     */
+    static void installPointerEdgeMultiplexer(PointerEdgeAccumulator edges) {
+        if (Gdx.input == null) {
+            return;
+        }
+        InputMultiplexer mux = new InputMultiplexer();
+        mux.addProcessor(new PointerEdgeSink(edges));
+        Gdx.input.setInputProcessor(mux);
     }
 
     /**

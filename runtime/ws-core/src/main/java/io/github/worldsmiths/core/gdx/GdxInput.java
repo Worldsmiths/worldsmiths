@@ -1,6 +1,7 @@
 package io.github.worldsmiths.core.gdx;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input.Buttons;
 import io.github.worldsmiths.core.DeviceState;
 import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Key;
@@ -8,16 +9,51 @@ import io.github.worldsmiths.core.Key;
 /**
  * GDX-backed {@link Input}. Keys read from the shared {@link DeviceState} filled each frame by
  * {@link GdxActionDevices#sync()} (same port as Actions). Pointer coords / touch edges stay on
- * {@code Gdx.input}. Not part of the author-facing API — backends assemble this.
+ * {@code Gdx.input}. Frame edges (release, scroll, delta) publish via {@link #beginFrame()} from
+ * {@link GdxEngineServices#pumpAssets}. Not part of the author-facing API — backends assemble this.
  */
 final class GdxInput implements Input {
     private final DeviceState devices;
+    private final PointerEdgeAccumulator edges;
+    private boolean prevPrimaryHeld;
+    private boolean justReleased;
+    private float scrollX;
+    private float scrollY;
+    private int deltaX;
+    private int deltaY;
 
     GdxInput(DeviceState devices) {
+        this(devices, new PointerEdgeAccumulator());
+    }
+
+    GdxInput(DeviceState devices, PointerEdgeAccumulator edges) {
         if (devices == null) {
             throw new IllegalArgumentException("DeviceState must not be null");
         }
+        if (edges == null) {
+            throw new IllegalArgumentException("PointerEdgeAccumulator must not be null");
+        }
         this.devices = devices;
+        this.edges = edges;
+    }
+
+    /**
+     * Publishes one author frame of release / scroll / delta from the accumulator and GDX polls.
+     * Call once per bag frame before {@code game.update}. Missing sink → Acc empty → soft-zero
+     * scroll; LEFT poll fall may still set {@link #justReleased()} for mouse.
+     */
+    void beginFrame() {
+        scrollX = edges.consumeScrollX();
+        scrollY = edges.consumeScrollY();
+
+        boolean primaryHeld = Gdx.input.isButtonPressed(Buttons.LEFT);
+        boolean pollFall = prevPrimaryHeld && !primaryHeld;
+        edges.orPrimaryUp(pollFall);
+        justReleased = edges.consumePrimaryUp();
+        prevPrimaryHeld = primaryHeld;
+
+        deltaX = Gdx.input.getDeltaX();
+        deltaY = Gdx.input.getDeltaY();
     }
 
     @Override
@@ -37,8 +73,7 @@ final class GdxInput implements Input {
 
     @Override
     public boolean justReleased() {
-        // Soft-absent until T2 bag beginFrame / accumulator publishes a primary-up bit.
-        return false;
+        return justReleased;
     }
 
     @Override
@@ -53,23 +88,21 @@ final class GdxInput implements Input {
 
     @Override
     public float getScrollX() {
-        // Soft-absent until T2 multiplexer sink + beginFrame consume.
-        return 0f;
+        return scrollX;
     }
 
     @Override
     public float getScrollY() {
-        return 0f;
+        return scrollY;
     }
 
     @Override
     public int getDeltaX() {
-        // Soft-absent until T2 beginFrame samples Gdx.input deltas.
-        return 0;
+        return deltaX;
     }
 
     @Override
     public int getDeltaY() {
-        return 0;
+        return deltaY;
     }
 }
