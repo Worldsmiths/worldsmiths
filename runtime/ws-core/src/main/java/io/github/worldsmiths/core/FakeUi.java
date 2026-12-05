@@ -55,6 +55,50 @@ public final class FakeUi implements Ui {
         }
 
         @Override
+        public void drawString(String text, float x, float y, float sizePx, float maxWidth) {
+            String painted = text == null ? "" : text;
+            if (maxWidth >= 0f && !painted.isEmpty()) {
+                painted = truncateToWidth(painted, sizePx, maxWidth);
+            }
+            commands.add(Command.drawString(path, painted, x, y, sizePx));
+        }
+
+        /**
+         * ASCII {@code "..."} fallback — Fake has no glyph atlas; sample {@code hud.fnt} also lacks
+         * U+2026, so tests and production share the same ellipsis policy.
+         */
+        private String truncateToWidth(String text, float sizePx, float maxWidth) {
+            if (!(sizePx > 0f)) {
+                return text;
+            }
+            final String ellipsis = "...";
+            try {
+                if (measure(text, sizePx).width <= maxWidth + 0.01f) {
+                    return text;
+                }
+                if (measure(ellipsis, sizePx).width > maxWidth + 0.01f) {
+                    return "";
+                }
+                int lo = 0;
+                int hi = text.length();
+                String best = ellipsis;
+                while (lo < hi) {
+                    int mid = (lo + hi + 1) / 2;
+                    String candidate = text.substring(0, mid) + ellipsis;
+                    if (measure(candidate, sizePx).width <= maxWidth + 0.01f) {
+                        best = candidate;
+                        lo = mid;
+                    } else {
+                        hi = mid - 1;
+                    }
+                }
+                return best;
+            } catch (RuntimeException ignored) {
+                return text;
+            }
+        }
+
+        @Override
         public TextMetrics measure(String text, float sizePx) {
             if (disposed) {
                 throw new EngineException("Font is disposed");

@@ -15,6 +15,7 @@ Loads use packaged **internal** asset paths only (same ceiling as [Files](files.
 | `createFont(internalPath)` | Load a bitmap font; returns an author-owned `Font` |
 | `Font.drawString(text, x, y)` | Draw text at default face scale (best-effort; must not fail the game) |
 | `Font.drawString(text, x, y, sizePx)` | Draw at absolute logical size (best-effort; Gdx maps `sizePx / faceSize` with scale save/restore) |
+| `Font.drawString(text, x, y, sizePx, maxWidth)` | Sized draw truncated to `maxWidth` with ellipsis (best-effort; prefers `…`, falls back to `"..."` when the face lacks U+2026 — sample `hud.fnt` uses ASCII) |
 | `Font.measure(text, sizePx)` | Measure text at absolute logical size → `TextMetrics` (fail-closed) |
 | `Font.dispose()` | Release native resources when finished |
 

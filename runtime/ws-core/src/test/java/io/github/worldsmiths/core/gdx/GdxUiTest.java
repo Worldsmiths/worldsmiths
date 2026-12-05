@@ -286,6 +286,11 @@ class GdxUiTest {
         }
 
         @Override
+        public void drawTruncated(String text, float x, float y, float maxWidth) {
+            calls.add("drawTruncated:" + text + "@" + x + "," + y + "#max=" + maxWidth);
+        }
+
+        @Override
         public float faceSizePx() {
             return 15f;
         }
@@ -328,6 +333,12 @@ class GdxUiTest {
         }
 
         @Override
+        public void drawTruncated(String text, float x, float y, float maxWidth) {
+            attempts++;
+            throw new IllegalStateException("gpu busy");
+        }
+
+        @Override
         public float faceSizePx() {
             return 15f;
         }
@@ -365,6 +376,9 @@ class GdxUiTest {
 
         @Override
         public void draw(String text, float x, float y) {}
+
+        @Override
+        public void drawTruncated(String text, float x, float y, float maxWidth) {}
 
         @Override
         public float faceSizePx() {

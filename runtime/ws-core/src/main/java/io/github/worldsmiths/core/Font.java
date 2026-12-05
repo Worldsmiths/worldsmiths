@@ -21,6 +21,14 @@ public interface Font {
     void drawString(String text, float x, float y, float sizePx);
 
     /**
+     * Draws {@code text} at ({@code x}, {@code y}) at absolute logical size {@code sizePx},
+     * truncating with an ellipsis when the advance exceeds {@code maxWidth}. Best-effort — must not
+     * throw to fail the game. Prefers {@code …} (U+2026) when the face has that glyph; otherwise
+     * falls back to ASCII {@code "..."}.
+     */
+    void drawString(String text, float x, float y, float sizePx, float maxWidth);
+
+    /**
      * Measures {@code text} at absolute logical size {@code sizePx}. Fail-closed: throws {@link
      * EngineException} when the font is disposed or otherwise unusable. Unlike draw, measure
      * failures are not swallowed.

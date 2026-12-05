@@ -3,8 +3,10 @@ package io.github.worldsmiths.core.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeLocalization;
 import java.util.HashMap;
@@ -113,6 +115,26 @@ class UiKitLocalizationTest {
     assertTrue(missing.bounds().width >= UiSession.MIN_HIT - 0.01f);
     assertTrue(missing.bounds().height > 0f);
     assertTrue(missing.bounds().height < UiSession.MIN_HIT);
+  }
+
+  @Test
+  void localeRefreshUnseededNewStringsStillFailClosed() {
+    FakeUiKit kit = new FakeUiKit();
+    FakeLocalization loc = locWithMenus();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    // Seed only the EN strings — ES resolves longer/different text that must be seeded too
+    seedAllText(kit, "Title", "Play", "Settings");
+
+    VBox menu = kit.vbox("menu");
+    menu.add(kit.labelKey("title", "shell.title"));
+    menu.add(kit.buttonKey("play", "shell.play"));
+    kit.refreshLocalized(loc);
+    kit.layout();
+
+    loc.setLocale("es");
+    kit.refreshLocalized(loc);
+    assertThrows(EngineException.class, kit::layout);
   }
 
   @Test

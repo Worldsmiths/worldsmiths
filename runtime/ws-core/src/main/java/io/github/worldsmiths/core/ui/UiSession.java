@@ -349,6 +349,7 @@ final class UiSession {
                 measure.advance(modal.dismiss.labelText, modal.dismiss.role)
                     + BUTTON_PAD * 2f * uiScale);
         float dh = Math.max(MIN_HIT, 48f * uiScale);
+        modal.dismiss.ellipsize = false;
         modal.dismiss.bounds =
             new UiBounds(mx + (modalW - dw) * 0.5f, my + modalH - dh - 12f * uiScale, dw, dh);
         recorder.onLayout(
@@ -461,18 +462,22 @@ final class UiSession {
     for (SessionRoot child : box.children) {
       if (child instanceof SessionButton) {
         SessionButton btn = (SessionButton) child;
-        float bw = Math.min(maxW, buttonWidth(btn));
+        float natural = buttonWidth(btn);
+        float bw = Math.min(maxW, natural);
         float bh = buttonHeight(btn);
         bw = Math.max(MIN_HIT, bw);
         bh = Math.max(MIN_HIT, bh);
+        btn.ellipsize = bw + 0.01f < natural;
         btn.bounds = new UiBounds(x, cursor, bw, bh);
         recorder.onLayout(btn.id, btn.bounds.x, btn.bounds.y, btn.bounds.width, btn.bounds.height);
         maxChildW = Math.max(maxChildW, bw);
         cursor += bh + gap;
       } else if (child instanceof SessionLabel) {
         SessionLabel lbl = (SessionLabel) child;
-        float lw = Math.min(maxW, labelWidth(lbl));
+        float natural = labelWidth(lbl);
+        float lw = Math.min(maxW, natural);
         float lh = labelHeight(lbl);
+        lbl.ellipsize = lw + 0.01f < natural;
         lbl.bounds = new UiBounds(x, cursor, lw, lh);
         recorder.onLayout(lbl.id, lbl.bounds.x, lbl.bounds.y, lbl.bounds.width, lbl.bounds.height);
         maxChildW = Math.max(maxChildW, lw);
@@ -542,6 +547,7 @@ final class UiSession {
         float bw = buttonWidth(btn);
         float bh = Math.max(MIN_HIT, rowH);
         bw = Math.max(MIN_HIT, bw);
+        btn.ellipsize = false; // HBox rarely clamps — no single-line ellipsis here
         btn.bounds = new UiBounds(cursor, y, bw, bh);
         recorder.onLayout(btn.id, btn.bounds.x, btn.bounds.y, btn.bounds.width, btn.bounds.height);
         cursor += bw + gap;
@@ -549,6 +555,7 @@ final class UiSession {
         SessionLabel lbl = (SessionLabel) child;
         float lw = labelWidth(lbl);
         float lh = rowH;
+        lbl.ellipsize = false; // HBox rarely clamps — no single-line ellipsis here
         lbl.bounds = new UiBounds(cursor, y, lw, lh);
         recorder.onLayout(lbl.id, lbl.bounds.x, lbl.bounds.y, lbl.bounds.width, lbl.bounds.height);
         cursor += lw + gap;
@@ -597,6 +604,7 @@ final class UiSession {
   private float layoutButton(SessionButton button, float x, float y) {
     float bw = buttonWidth(button);
     float bh = buttonHeight(button);
+    button.ellipsize = false;
     button.bounds = new UiBounds(x, y, bw, bh);
     recorder.onLayout(
         button.id, button.bounds.x, button.bounds.y, button.bounds.width, button.bounds.height);
@@ -606,6 +614,7 @@ final class UiSession {
   private float layoutLabel(SessionLabel label, float x, float y) {
     float lw = labelWidth(label);
     float lh = labelHeight(label);
+    label.ellipsize = false;
     label.bounds = new UiBounds(x, y, lw, lh);
     recorder.onLayout(
         label.id, label.bounds.x, label.bounds.y, label.bounds.width, label.bounds.height);
@@ -1042,7 +1051,13 @@ final class UiSession {
     }
     float tx = x + BUTTON_PAD * 0.5f;
     float ty = y + button.bounds.height * 0.35f;
-    font.drawString(button.labelText, tx, ty, textSizePx(button.role));
+    float sizePx = textSizePx(button.role);
+    if (button.ellipsize) {
+      float contentW = Math.max(0f, button.bounds.width - BUTTON_PAD * 2f * uiScale);
+      font.drawString(button.labelText, tx, ty, sizePx, contentW);
+    } else {
+      font.drawString(button.labelText, tx, ty, sizePx);
+    }
   }
 
   private void drawLabel(Draw2D draw2d, Font font, SessionLabel label, float flipH) {
@@ -1052,7 +1067,14 @@ final class UiSession {
     recorder.onDraw(UiLeafType.LABEL, label.id);
     float x = label.bounds.x;
     float y = toDrawY(label.bounds, flipH);
-    font.drawString(label.text, x, y + label.bounds.height * 0.2f, textSizePx(label.role));
+    float sizePx = textSizePx(label.role);
+    float drawY = y + label.bounds.height * 0.2f;
+    if (label.ellipsize) {
+      float contentW = Math.max(0f, label.bounds.width - BUTTON_PAD * uiScale);
+      font.drawString(label.text, x, drawY, sizePx, contentW);
+    } else {
+      font.drawString(label.text, x, drawY, sizePx);
+    }
   }
 
   private void drawToggle(Draw2D draw2d, SessionToggle toggle, float flipH, boolean focused) {
@@ -1279,6 +1301,8 @@ final class UiSession {
     private final String localizationKey;
     private boolean enabled = true;
     TextStyle.Role role = TextStyle.Role.BODY;
+    /** True when VBox (or similar) assigned width &lt; natural advance + pad. */
+    boolean ellipsize;
     SessionRoot parentContainer;
 
     SessionButton(String id, String labelText, String localizationKey) {
@@ -1322,6 +1346,8 @@ final class UiSession {
     /** Opaque localization key when key-bound; {@code null} for literal factories. */
     private final String localizationKey;
     TextStyle.Role role = TextStyle.Role.BODY;
+    /** True when VBox (or similar) assigned width &lt; natural advance + pad. */
+    boolean ellipsize;
     SessionRoot parentContainer;
 
     SessionLabel(String id, String text, String localizationKey) {

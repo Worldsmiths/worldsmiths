@@ -787,6 +787,43 @@ class UiKitTest {
   }
 
   @Test
+  void vboxClampEllipsizesFakeUiDrawStringAndBoundsStayWithinMaxW() {
+    FakeUiKit kit = new FakeUiKit();
+    // bodyMaxW = viewportW - BUTTON_PAD*2 = 152 - 32 = 120
+    int viewportW = 152;
+    float maxW = 120f;
+    kit.setViewport(viewportW, 600, Insets.ZERO, 1f);
+    String longText = "AVeryLongLabelThatWillNotFit";
+    kit.seedMeasureAdvance(longText, 400f);
+
+    VBox box = kit.vbox("col");
+    Label label = kit.label("long", longText);
+    box.add(label);
+    kit.layout();
+
+    assertNotNull(label.bounds());
+    assertTrue(
+        label.bounds().width <= maxW + 0.01f,
+        "leaf bounds must not exceed VBox clamp; got " + label.bounds().width);
+
+    FakeDraw2D draw2d = new FakeDraw2D();
+    FakeUi ui = new FakeUi();
+    ui.putFont("fonts/hud.fnt");
+    Font font = ui.createFont("fonts/hud.fnt");
+    kit.draw(draw2d, font);
+
+    boolean sawEllipsis = false;
+    for (FakeUi.Command c : ui.commands()) {
+      if (c.kind == FakeUi.Command.Kind.DRAW_STRING && c.text != null) {
+        if (c.text.contains("\u2026") || c.text.contains("...")) {
+          sawEllipsis = true;
+        }
+      }
+    }
+    assertTrue(sawEllipsis, "clamped FakeUi DRAW_STRING must contain … or ...");
+  }
+
+  @Test
   void uiScaleTwoYieldsAboutTwiceBodyTextMetricsWithoutDoubleScale() {
     DefaultUiKit kit = new DefaultUiKit();
     kit.setTheme(Theme.defaults());

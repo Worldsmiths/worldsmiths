@@ -21,7 +21,8 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 - Scene2D, Skin, or `GdxUiKit`
 - Safe-area values on `Insets` (API present; platforms still pass zero)
 - Extra `Draw2D` author APIs beyond existing scissor
-- Ellipsis and shell `bindMeasure` ritual (later slices)
+- Shell `bindMeasure` ritual (later slice)
+- Multi-line wrap (ticket `11f`)
 - CheckBox / ProgressBar / radio / dropdown / text field (backlog)
 - Theme UI sounds, custom shaders
 - Jam `traySlot` / `swatch` factories — **removed** from stock UiKit (do not author menus with tray)
@@ -87,6 +88,10 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 `DefaultUiKit` lays out from a Font bound with `bindMeasure(font)` — advances and line height come from `Font.measure` at `theme.role.size × uiScale` (single glyph-scale owner; see [Ui / faceSize](ui.md)). Unbound `layout()` throws `EngineException`. Leaves default to body; call `label.role(TextStyle.Role.TITLE)` (or button) for title size. Labels size to metrics + pad only (no 48px floor); Buttons, dismiss controls, Toggle, and Slider keep the **≥48** min-hit floor. Fake kits ignore bind and require `seedMeasureAdvance` (fail-closed when unseeded; seeds are logical and multiplied by `uiScale` once).
 
+### Single-line ellipsis
+
+When a `VBox` (or nested VBox under Scroll) assigns a Label/Button width narrower than the full string advance + pad, the kit marks that leaf and paint truncates with an ellipsis so chrome does not overflow. Prefer `…` (U+2026) when the face has that glyph; sample `fonts/hud.fnt` does **not**, so backends fall back to ASCII `"..."`. Leaf bounds never exceed the clamped width (Buttons may still floor at 48 for hit). **HBox rarely ellipsizes** — it sizes children to their natural advance and does not width-clamp leaves today; revisit with wrap (`11f`). There is no leaf-level ellipsis opt-out. Multi-line wrap stays out of this slice.
+
 ```java
 Font hud = services.ui().createFont("fonts/hud.fnt");
 UiKit kit = services.uiKit();
@@ -122,7 +127,8 @@ Place multiple actions inside a `VBox` (or `HBox`) — do **not** pile bare root
 `buttonKey` / `labelKey` store opaque localization keys. After `localization().setLocale(...)`:
 
 1. Call `kit.refreshLocalized(loc)` — re-resolves text in place; focus id stays stable; no required `DISPOSE` / `CREATE`.
-2. Call `layout()` if bounds may change with string length.
+2. Call `layout()` if bounds may change with string length — longer locales grow leaf bounds or ellipsize under the container clamp.
+3. On Fake, seed advances for the newly resolved strings before `layout()` (unseeded text still fails closed).
 
 Literal `button` / `label` are unchanged by `refreshLocalized`. Missing keys resolve to the existing `???key???` sentinel and still lay out. Key-bound text is empty until the first `refreshLocalized`. Widget **id** is what `UiHit` / Fake `ACTIVATE` report — never the localization key.
 

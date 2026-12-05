@@ -2,11 +2,13 @@ package io.github.worldsmiths.core.gdx;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.utils.Align;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.TextMetrics;
@@ -41,6 +43,24 @@ final class GdxUi implements Ui {
                             @Override
                             public void draw(String text, float x, float y) {
                                 font.draw(batch, text, x, y);
+                            }
+
+                            @Override
+                            public void drawTruncated(String text, float x, float y, float maxWidth) {
+                                String safe = text == null ? "" : text;
+                                String ellipsis =
+                                        font.getData().getGlyph('\u2026') != null ? "\u2026" : "...";
+                                layout.setText(
+                                        font,
+                                        safe,
+                                        0,
+                                        safe.length(),
+                                        Color.WHITE,
+                                        maxWidth,
+                                        Align.left,
+                                        false,
+                                        ellipsis);
+                                font.draw(batch, layout, x, y);
                             }
 
                             @Override
@@ -132,6 +152,12 @@ final class GdxUi implements Ui {
      */
     interface LoadedBitmapFont {
         void draw(String text, float x, float y);
+
+        /**
+         * Draws {@code text} truncated to {@code maxWidth} with an ellipsis (U+2026 when present in
+         * the face, otherwise ASCII {@code "..."}).
+         */
+        void drawTruncated(String text, float x, float y, float maxWidth);
 
         /** Design face size in px from the packaged {@code .fnt} ({@code info size=}). */
         float faceSizePx();
@@ -312,6 +338,38 @@ final class GdxUi implements Ui {
                 batch.begin();
                 try {
                     delegate.draw(text, x, y);
+                } finally {
+                    batch.end();
+                }
+            } catch (RuntimeException ignored) {
+                // best-effort — never fail the game
+            } finally {
+                try {
+                    delegate.setScale(oldX, oldY);
+                } catch (RuntimeException ignored) {
+                    // best-effort restore
+                }
+            }
+        }
+
+        @Override
+        public void drawString(String text, float x, float y, float sizePx, float maxWidth) {
+            float oldX = delegate.getScaleX();
+            float oldY = delegate.getScaleY();
+            try {
+                float face = delegate.faceSizePx();
+                if (face > 0f && sizePx > 0f) {
+                    float scale = sizePx / face;
+                    delegate.setScale(scale, scale);
+                }
+                applyOrtho();
+                batch.begin();
+                try {
+                    if (maxWidth < 0f) {
+                        delegate.draw(text, x, y);
+                    } else {
+                        delegate.drawTruncated(text, x, y, maxWidth);
+                    }
                 } finally {
                     batch.end();
                 }
