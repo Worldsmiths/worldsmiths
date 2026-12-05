@@ -29,7 +29,7 @@ import io.github.worldsmiths.core.SceneTeardownHook;
 import io.github.worldsmiths.core.Textures;
 import io.github.worldsmiths.core.Ui;
 import io.github.worldsmiths.core.animation.Animation;
-import io.github.worldsmiths.core.animation.UnwiredAnimation;
+import io.github.worldsmiths.core.animation.DefaultAnimation;
 import io.github.worldsmiths.core.d3.D3;
 import io.github.worldsmiths.core.particles.Particles;
 import io.github.worldsmiths.core.physics.Physics;
@@ -113,7 +113,7 @@ public final class GdxEngineServices {
                 physics,
                 viewport,
                 new DefaultLocalization(files),
-                new UnwiredAnimation(),
+                new DefaultAnimation(),
                 new EngineServices.Extensions());
     }
 
@@ -297,7 +297,7 @@ public final class GdxEngineServices {
                 physics,
                 null,
                 new DefaultLocalization(new FakeFiles()),
-                new UnwiredAnimation(),
+                new DefaultAnimation(),
                 new EngineServices.Extensions());
     }
 
