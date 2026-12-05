@@ -36,6 +36,12 @@ final class GdxInput implements Input {
     }
 
     @Override
+    public boolean justReleased() {
+        // Soft-absent until T2 bag beginFrame / accumulator publishes a primary-up bit.
+        return false;
+    }
+
+    @Override
     public int getX() {
         return Gdx.input.getX();
     }
@@ -43,5 +49,27 @@ final class GdxInput implements Input {
     @Override
     public int getY() {
         return Gdx.input.getY();
+    }
+
+    @Override
+    public float getScrollX() {
+        // Soft-absent until T2 multiplexer sink + beginFrame consume.
+        return 0f;
+    }
+
+    @Override
+    public float getScrollY() {
+        return 0f;
+    }
+
+    @Override
+    public int getDeltaX() {
+        // Soft-absent until T2 beginFrame samples Gdx.input deltas.
+        return 0;
+    }
+
+    @Override
+    public int getDeltaY() {
+        return 0;
     }
 }
