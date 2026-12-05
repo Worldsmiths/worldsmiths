@@ -126,27 +126,27 @@ class ScrollHonestyTest {
     float startX = topB.centerX();
     float startY = topB.centerY();
     FakeInput input = new FakeInput();
-    input.setPointer((int) startX, (int) startY);
-    input.setTouched(true);
-    input.setJustTouched(true);
 
     kit.clearCommands();
-    assertFalse(UiPointers.poll(input, kit), "press alone is not yet a pan");
+    // Two-frame ritual: tap → pan past threshold → release must not activate (V9).
+    input.tap((int) startX, (int) startY);
+    UiHit down = UiPointers.poll(input, kit);
+    assertFalse(down.activated(), "press alone must not activate");
 
-    // Drag upward past threshold (reveal lower content → offset increases).
     float dragY = startY - (UiPointers.PAN_THRESHOLD + 12f);
-    input.setJustTouched(false);
+    input.beginFrame();
     input.setPointer((int) startX, (int) dragY);
-    assertTrue(UiPointers.poll(input, kit), "drag past threshold must consume as pan");
+    UiHit dragged = UiPointers.poll(input, kit);
+    assertFalse(dragged.activated(), "pan motion must not activate");
     assertTrue(tree.scroll.offset() > 0.01f, "pan must change Scroll offset");
 
-    // Author still owns edged activate: hit under finger must not activate after pan consume.
-    UiHit hit = kit.hit(startX, Math.max(tree.scroll.bounds().y + 1f, dragY));
-    assertFalse(hit.activated(), "pan past threshold must not activate child under finger");
+    input.beginFrame();
+    input.release();
+    UiHit released = UiPointers.poll(input, kit);
+    assertFalse(
+        released.activated(), "pan past threshold then release must not activate child under finger");
     assertFalse(containsActivate(kit.commands()));
 
-    input.setTouched(false);
-    UiPointers.poll(input, kit);
     UiPointers.reset();
   }
 
