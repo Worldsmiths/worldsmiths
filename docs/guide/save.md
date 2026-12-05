@@ -2,7 +2,7 @@
 
 Preferences-shaped writable KV on `EngineServices.save()`. Package: `io.github.worldsmiths.core`. No LibGDX types in the author contract.
 
-Proof sample lands in ticket **10** T3 (`samples/save`). Until then use Fake bags or the GDX bag’s `DefaultSave`. See also [Lifecycle](lifecycle.md) for the pause flush seat and [Localization](localization.md) for restoring locale from save data.
+Proof sample: [`samples/save`](../../samples/save/README.md). See also [Lifecycle](lifecycle.md) for the pause flush seat and [Localization](localization.md) for restoring locale from save data.
 
 ## API
 

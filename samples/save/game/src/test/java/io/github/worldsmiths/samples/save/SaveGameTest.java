@@ -1,0 +1,129 @@
+package io.github.worldsmiths.samples.save;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.FakeLocalization;
+import io.github.worldsmiths.core.ui.FakeUiKit;
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Headless save sample: empty-store defaults, two-session restore via shared Fake map, and
+ * unflushed isolation.
+ */
+class SaveGameTest {
+
+    private static final String PACKAGED_CSV =
+            "key,en,es\n"
+                    + "hud.title,Save demo,Demostración save\n"
+                    + "hud.banner,Press L locale · P progress · S save,Pulse L idioma · P progreso · S guardar\n"
+                    + "hud.progress,Progress,Progreso\n"
+                    + "ui.save,Save,Guardar\n";
+
+    @Test
+    void emptyStoreCreateUsesDefaultLocaleAndProgressZero() {
+        Map<String, Object> durable = new HashMap<String, Object>();
+        FakeEngineServices services = seededServices(durable);
+
+        SaveGame game = new SaveGame();
+        assertDoesNotThrow(() -> game.create(services));
+
+        assertEquals("en", services.localization().locale());
+        assertEquals(0, game.progress());
+    }
+
+    @Test
+    void flushedSessionRestoresLocaleAndProgressOnNewBag() {
+        Map<String, Object> durable = new HashMap<String, Object>();
+
+        FakeEngineServices bagA = seededServices(durable);
+        SaveGame sessionA = new SaveGame();
+        sessionA.create(bagA);
+        sessionA.toggleLocale();
+        sessionA.bumpProgress();
+        sessionA.bumpProgress();
+        sessionA.bumpProgress();
+        sessionA.persistNow();
+
+        assertEquals("es", bagA.localization().locale());
+        assertEquals(3, sessionA.progress());
+
+        FakeEngineServices bagB = seededServices(durable);
+        SaveGame sessionB = new SaveGame();
+        sessionB.create(bagB);
+
+        assertEquals("es", bagB.localization().locale());
+        assertEquals(3, sessionB.progress());
+    }
+
+    @Test
+    void unflushedPutsAreNotRestoredOnNewBag() {
+        Map<String, Object> durable = new HashMap<String, Object>();
+
+        FakeEngineServices bagA = seededServices(durable);
+        SaveGame sessionA = new SaveGame();
+        sessionA.create(bagA);
+        sessionA.toggleLocale();
+        sessionA.bumpProgress();
+        sessionA.bumpProgress();
+        sessionA.bumpProgress();
+        // Intentionally no persistNow() / pause() flush.
+
+        FakeEngineServices bagB = seededServices(durable);
+        SaveGame sessionB = new SaveGame();
+        sessionB.create(bagB);
+
+        assertEquals("en", bagB.localization().locale());
+        assertEquals(0, sessionB.progress());
+    }
+
+    @Test
+    void pauseFlushesPutsForNextSession() {
+        Map<String, Object> durable = new HashMap<String, Object>();
+
+        FakeEngineServices bagA = seededServices(durable);
+        SaveGame sessionA = new SaveGame();
+        sessionA.create(bagA);
+        sessionA.toggleLocale();
+        sessionA.bumpProgress();
+        sessionA.pause();
+
+        FakeEngineServices bagB = seededServices(durable);
+        SaveGame sessionB = new SaveGame();
+        sessionB.create(bagB);
+
+        assertEquals("es", bagB.localization().locale());
+        assertEquals(1, sessionB.progress());
+    }
+
+    private static FakeEngineServices seededServices(Map<String, Object> durable) {
+        FakeEngineServices services = new FakeEngineServices(durable);
+        services.graphics().setSize(800, 600);
+        services.files().putInternal(SaveGame.STRINGS_PATH, PACKAGED_CSV);
+        services.ui().putFont(SaveGame.HUD_FONT);
+
+        FakeLocalization loc = services.localization();
+        Map<String, String> en = new HashMap<String, String>();
+        en.put("hud.title", "Save demo");
+        en.put("hud.banner", "Press L locale · P progress · S save");
+        en.put("hud.progress", "Progress");
+        en.put("ui.save", "Save");
+        Map<String, String> es = new HashMap<String, String>();
+        es.put("hud.title", "Demostración save");
+        es.put("hud.banner", "Pulse L idioma · P progreso · S guardar");
+        es.put("hud.progress", "Progreso");
+        es.put("ui.save", "Guardar");
+        loc.putTable("en", en);
+        loc.putTable("es", es);
+
+        FakeUiKit uiKit = services.uiKit();
+        uiKit.seedMeasureAdvance("Save demo", 120f);
+        uiKit.seedMeasureAdvance("Demostración save", 160f);
+        uiKit.seedMeasureAdvance("Save", 48f);
+        uiKit.seedMeasureAdvance("Guardar", 72f);
+        return services;
+    }
+}

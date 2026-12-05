@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
  * Sample game import gate: every nested sample game main-sources tree
  * (samples/&lt;name&gt;/game/src/main/java) must not import platform backends,
  * ApplicationConfiguration types, or any com.badlogic.gdx (full D9b ban: snake + rollball +
- * minimal + relay + postfx + particles + physics + i18n + animation). Test sources under
+ * minimal + relay + postfx + particles + physics + i18n + animation + save). Test sources under
  * game/src/test are out of scope so desktop regression harnesses may use Lwjgl3.
  *
  * <p>Runs under root {@code ./gradlew build} via {@code :runtime:ws-core:test} (no display).
@@ -52,7 +52,8 @@ class SamplesBackendsImportGateTest {
                             "particles",
                             "physics",
                             "i18n",
-                            "animation"));
+                            "animation",
+                            "save"));
 
     private static final Pattern IMPORT_LINE =
             Pattern.compile("^\\s*import\\s+(?:static\\s+)?([\\w.]+)\\s*;", Pattern.MULTILINE);
