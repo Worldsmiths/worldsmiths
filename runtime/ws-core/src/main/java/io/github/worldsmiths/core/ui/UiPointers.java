@@ -3,9 +3,10 @@ package io.github.worldsmiths.core.ui;
 import io.github.worldsmiths.core.Input;
 
 /**
- * Thin pointer helper for Slider drag and Scroll pan. Authors poll each frame; when the gesture is
- * consumed by a pan past {@link #PAN_THRESHOLD}, they must not activate the child under the finger.
- * Uses existing {@link Input#isTouched()} + coords only; the kit does not auto-tick.
+ * Thin pointer helper for Slider drag, Scroll pan, and same-target release activate. Authors poll
+ * each frame. A pan past {@link #PAN_THRESHOLD} suppresses child activate for that gesture; drag-off
+ * (release on a different target than press) also cancels. Uses {@link Input} touch edges + coords;
+ * the kit does not auto-tick.
  */
 public final class UiPointers {
 
@@ -18,35 +19,34 @@ public final class UiPointers {
   private static float startY;
   private static float lastY;
   private static UiSession.SessionScroll activeScroll;
+  /** Hit id latched on pointer down for same-target release activate. */
+  private static String latchedId;
 
   private UiPointers() {}
 
   /**
-   * Applies held-pointer Scroll pan and/or Slider drag. Returns {@code true} when the gesture was
-   * consumed as a pan (past threshold) so the author must skip edged activate / {@link UiKit#hit}
-   * activation for this gesture; also {@code true} when a Slider consumed drag.
+   * Applies held-pointer Scroll pan and/or Slider drag, and completes same-target release activate.
+   *
+   * @return activated {@link UiHit} when a same-target release click completes this frame;
+   *     {@link UiHit#none()} otherwise (including pan/drag frames and drag-off / pan-suppressed
+   *     release)
    */
-  public static boolean poll(Input input, UiKit kit) {
+  public static UiHit poll(Input input, UiKit kit) {
     UiSession session = sessionOf(kit);
     if (input == null || kit == null || session == null) {
-      return false;
+      return UiHit.none();
     }
     float x = input.getX();
     float y = input.getY();
+
     if (!input.isTouched()) {
-      boolean wasPan = panning;
-      tracking = false;
-      panning = false;
-      activeScroll = null;
-      session.setSuppressActivate(false);
-      // Clear any in-progress Slider drag on release.
-      if (kit instanceof FakeUiKit) {
-        ((FakeUiKit) kit).handlePointer(x, y, false);
-      } else if (kit instanceof DefaultUiKit) {
-        ((DefaultUiKit) kit).handlePointer(x, y, false);
+      if (tracking && input.justReleased()) {
+        return finishClick(session, kit, x, y);
       }
-      return wasPan;
+      clearGesture(session, kit, x, y);
+      return UiHit.none();
     }
+
     if (!tracking) {
       tracking = true;
       panning = false;
@@ -55,15 +55,18 @@ public final class UiPointers {
       lastY = y;
       activeScroll = findScrollAt(session, x, y);
       session.setSuppressActivate(false);
+      latchedId = session.probeId(x, y);
       // First frame: allow Slider seek immediately when not on a Scroll.
       if (activeScroll == null) {
-        return dragSlider(kit, x, y);
+        dragSlider(kit, x, y);
       }
-      return false;
+      return UiHit.none();
     }
+
     float dx = x - startX;
     float dy = y - startY;
-    if (!panning && activeScroll != null
+    if (!panning
+        && activeScroll != null
         && (Math.abs(dx) >= PAN_THRESHOLD || Math.abs(dy) >= PAN_THRESHOLD)) {
       panning = true;
       session.setSuppressActivate(true);
@@ -75,11 +78,50 @@ public final class UiPointers {
       session.applyScrollOffset(activeScroll);
       lastY = y;
       session.setSuppressActivate(true);
-      return true;
+      return UiHit.none();
     }
     lastY = y;
     // Not panning a Scroll: allow Slider drag under the pointer.
-    return dragSlider(kit, x, y);
+    dragSlider(kit, x, y);
+    return UiHit.none();
+  }
+
+  private static UiHit finishClick(UiSession session, UiKit kit, float x, float y) {
+    boolean wasPan = panning;
+    String downId = latchedId;
+    clearGestureState();
+    session.setSuppressActivate(false);
+    endSliderDrag(kit, x, y);
+
+    if (wasPan || downId == null) {
+      return UiHit.none();
+    }
+    String upId = session.probeId(x, y);
+    if (!downId.equals(upId)) {
+      return UiHit.none();
+    }
+    return session.hit(x, y);
+  }
+
+  private static void clearGesture(UiSession session, UiKit kit, float x, float y) {
+    clearGestureState();
+    session.setSuppressActivate(false);
+    endSliderDrag(kit, x, y);
+  }
+
+  private static void clearGestureState() {
+    tracking = false;
+    panning = false;
+    activeScroll = null;
+    latchedId = null;
+  }
+
+  private static void endSliderDrag(UiKit kit, float x, float y) {
+    if (kit instanceof FakeUiKit) {
+      ((FakeUiKit) kit).handlePointer(x, y, false);
+    } else if (kit instanceof DefaultUiKit) {
+      ((DefaultUiKit) kit).handlePointer(x, y, false);
+    }
   }
 
   private static boolean dragSlider(UiKit kit, float x, float y) {
@@ -94,9 +136,7 @@ public final class UiPointers {
 
   /** Resets gesture state (tests). */
   public static void reset() {
-    tracking = false;
-    panning = false;
-    activeScroll = null;
+    clearGestureState();
     startX = 0f;
     startY = 0f;
     lastY = 0f;

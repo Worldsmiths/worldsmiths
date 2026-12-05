@@ -329,7 +329,7 @@ class UiKitTest {
     UiBounds b = vol.bounds();
     services.input().setPointer((int) (b.x + b.width - 1f), (int) b.centerY());
     services.input().setTouched(true);
-    assertTrue(UiPointers.poll(services.input(), kit));
+    UiPointers.poll(services.input(), kit);
     assertEquals(1f, vol.value(), 0.0001f);
     assertTrue(containsValue(kit.commands(), "volume", 1f));
 

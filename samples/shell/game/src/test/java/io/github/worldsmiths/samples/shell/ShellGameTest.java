@@ -88,13 +88,73 @@ class ShellGameTest {
         float cx = playLayout.x + playLayout.width * 0.5f;
         float cy = playLayout.y + playLayout.height * 0.5f;
 
-        services.input().setPointer((int) cx, (int) cy);
-        services.input().setJustTouched(true);
+        // Two-frame same-target click: tap → update → release → update (V7).
+        services.input().tap((int) cx, (int) cy);
         game.update(0.016f);
-        services.input().setJustTouched(false);
+        assertEquals("Menu", services.scenes().current().name, "press alone must not load");
+
+        services.input().beginFrame();
+        services.input().release();
+        game.update(0.016f);
 
         assertEquals("Gameplay", services.scenes().current().name);
         assertFalse(game.menuMode());
+    }
+
+    @Test
+    void pointerPlayHeldWithoutReleaseDoesNotLoadGameplay() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        game.renderOverlay();
+
+        FakeUiKit.Command playLayout = lastLayout(services.uiKit().commands(), ShellGame.ID_PLAY);
+        assertNotNull(playLayout);
+        float cx = playLayout.x + playLayout.width * 0.5f;
+        float cy = playLayout.y + playLayout.height * 0.5f;
+
+        services.input().tap((int) cx, (int) cy);
+        game.update(0.016f);
+        services.input().beginFrame();
+        for (int frame = 0; frame < 5; frame++) {
+            game.update(0.016f);
+        }
+
+        assertEquals(
+                0,
+                countLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH),
+                "held press without release must not load gameplay");
+        assertEquals("Menu", services.scenes().current().name);
+        assertTrue(game.menuMode());
+    }
+
+    @Test
+    void pointerPlayDragOffDoesNotLoadGameplay() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        game.renderOverlay();
+
+        FakeUiKit.Command playLayout = lastLayout(services.uiKit().commands(), ShellGame.ID_PLAY);
+        assertNotNull(playLayout);
+        float cx = playLayout.x + playLayout.width * 0.5f;
+        float cy = playLayout.y + playLayout.height * 0.5f;
+
+        services.input().tap((int) cx, (int) cy);
+        game.update(0.016f);
+
+        services.input().beginFrame();
+        // Release well outside Play (and typical menu chrome).
+        services.input().setPointer(1, 1);
+        services.input().release();
+        game.update(0.016f);
+
+        assertEquals(
+                0,
+                countLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH),
+                "drag-off release must not load gameplay");
+        assertEquals("Menu", services.scenes().current().name);
+        assertTrue(game.menuMode());
     }
 
     @Test
@@ -151,7 +211,7 @@ class ShellGameTest {
         assertEquals(
                 0,
                 countLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH),
-                "held/hover without justTouched must not thrash scenes().load");
+                "hover without press/release must not thrash scenes().load");
         assertEquals("Menu", services.scenes().current().name);
         assertTrue(game.menuMode());
         assertFalse(
@@ -340,10 +400,11 @@ class ShellGameTest {
         assertEquals(ShellGame.ID_SETTINGS_MODAL, shellHit.id());
         assertFalse(shellHit.activated());
 
-        services.input().setPointer(400, 300);
-        services.input().setJustTouched(true);
+        services.input().tap(400, 300);
         game.update(0.016f);
-        services.input().setJustTouched(false);
+        services.input().beginFrame();
+        services.input().release();
+        game.update(0.016f);
 
         assertEquals("Menu", services.scenes().current().name);
         assertTrue(game.menuMode());

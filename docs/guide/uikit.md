@@ -79,7 +79,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 | `ModalOverlay` | `id()`, `dismiss(dismissId, label)`, `bounds()` |
 | `FocusScope` | `add(Focusable)`, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` |
 | `UiActions` | Pure helper — `UiActions.poll(Actions, FocusScope)` maps focus edges (incl. left/right); does **not** activate |
-| `UiPointers` | Thin helper — `UiPointers.poll(Input, UiKit)` for Slider drag and Scroll pan (pan past threshold suppresses child activate) |
+| `UiPointers` | Thin helper — `UiPointers.poll(Input, UiKit)` → `UiHit` for Slider drag, Scroll pan, and same-target release activate (pan / drag-off cancel) |
 | `UiHit` | `id()`, `activated()` — `UiHit.none()` when miss / empty focus |
 | `UiBounds` | `x`, `y`, `width`, `height`, `centerX` / `centerY`, `contains` — logical top-left space |
 
@@ -119,7 +119,7 @@ Place multiple actions inside a `VBox` (or `HBox`) — do **not** pile bare root
 - **Hit** — child hit targets are clipped to the Scroll viewport (`hit ∩ clip`). A point outside the viewport does not activate a scrolled-away child even if that child's layout bounds still cover the point.
 - **Focus** — with `followFocus(true)`, moving focus to an off-viewport focusable child adjusts `offset` so the focused leaf enters the viewport (Fake can observe `offset()`).
 - **Paint** — draw pushes a Draw2D scissor around the viewport before painting content, then pops; Fake records scissor + `DRAW_SCROLL`.
-- **Pan** — `UiPointers.poll` pans when the finger moves past `UiPointers.PAN_THRESHOLD` on a Scroll; a consumed pan suppresses child activate for that gesture.
+- **Pan** — `UiPointers.poll` pans when the finger moves past `UiPointers.PAN_THRESHOLD` on a Scroll; a pan past threshold suppresses child activate on release for that gesture.
 
 ### Key-bound leaves + locale
 
@@ -144,18 +144,32 @@ if (services.actions().justPressed("ui_accept")) {
   UiHit hit = kit.focusScope().activateFocused();
   handle(hit);
 }
-UiPointers.poll(services.input(), kit); // optional: Slider drag / Scroll pan
+// Slider drag / Scroll pan / same-target release activate
+UiHit pointer = UiPointers.poll(services.input(), kit);
+handle(pointer);
 ```
 
 - `UiActions.poll` never calls `activateFocused` and never ticks Actions — authors own accept.
 - Kit `layout` / `draw` do **not** auto-poll Actions or pointers.
 - Disabled focused leaf → `UiHit(id, false)` and no Fake `ACTIVATE` / `VALUE`.
 - Empty focus → `UiHit.none()`.
-- Toggle accept / edged hit flips `checked` and records Fake `ACTIVATE` + `VALUE`. Slider left/right / drag records `VALUE` within min/max.
+- Toggle accept / release-click flips `checked` and records Fake `ACTIVATE` + `VALUE`. Slider left/right / drag records `VALUE` within min/max.
 
-### Pointer hit (edged)
+### Pointer activate (same-target release)
 
-`hit(x, y)` reports the top-most target and focuses focusables under the point. `activated()` is true for enabled activatable leaves under the point — **edge with `input().justTouched()`** (or equivalent) so hover / held touch does not multi-fire every frame. Inside a Scroll, hit is clipped to the viewport (see [Scroll honesty](#scroll-honesty)).
+Stock menus poll `UiPointers.poll(input, kit)` each frame. The helper latches the spatial id on press (non-activating probe), runs Slider drag / Scroll pan while held, and activates only on `input.justReleased()` when the release is still on that same id and the gesture was not pan-suppressed. Drag-off (release on a different target) and pan past `UiPointers.PAN_THRESHOLD` cancel activate. Hover / held press without release never activates.
+
+`hit(x, y)` remains the spatial primitive: top-most target, focuses focusables, and `activated()` is true for enabled activatable leaves under the point (useful for hover tests and focus accept). Prefer `UiPointers.poll` for pointer clicks so held touch does not multi-fire. Inside a Scroll, hit is clipped to the viewport (see [Scroll honesty](#scroll-honesty)).
+
+Fake two-frame click ritual:
+
+```java
+input.tap(x, y);
+game.update(dt);          // latch / pan start — no activate
+input.beginFrame();
+input.release();          // or move off then release to cancel
+game.update(dt);          // same-target → activated UiHit
+```
 
 ### Modal hit-stack
 

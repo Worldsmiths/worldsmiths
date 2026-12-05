@@ -857,6 +857,34 @@ final class UiSession {
   }
 
   /**
+   * Spatial id under {@code (x, y)} without activating: no toggle flip, slider seek, or activate
+   * record. Focuses focusables under the point so press feedback matches {@link #hit}. Used by
+   * {@link UiPointers} to latch / compare same-target release clicks (HLD Q1 probe).
+   */
+  String probeId(float x, float y) {
+    if (!laidOut) {
+      layout();
+    }
+    List<HitTarget> targets = collectHitTargets();
+    for (int i = targets.size() - 1; i >= 0; i--) {
+      HitTarget target = targets.get(i);
+      UiBounds hitBounds = target.bounds.expandToMinSize(MIN_HIT);
+      if (target.clip != null) {
+        if (!target.clip.contains(x, y) || !hitBounds.contains(x, y)) {
+          continue;
+        }
+      } else if (!hitBounds.contains(x, y)) {
+        continue;
+      }
+      if (target.focusable != null) {
+        focusScope.focusLeaf(target.focusable);
+      }
+      return target.id;
+    }
+    return null;
+  }
+
+  /**
    * Thin pointer-drag path for focused/under-finger {@link Slider}. Clamps value in-range only.
    * Returns true when a Slider consumed the drag.
    */
