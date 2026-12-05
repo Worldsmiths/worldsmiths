@@ -7,7 +7,7 @@ import io.github.worldsmiths.core.Localization;
 /** Pure-Java session kit for production bags. */
 public final class DefaultUiKit implements UiKit {
 
-  private final UiSession session = new UiSession(new DefaultUiMeasure(), UiRecorder.NONE);
+  final UiSession session = new UiSession(new DefaultUiMeasure(), UiRecorder.NONE);
 
   @Override
   public void setTheme(Theme theme) {
@@ -57,6 +57,11 @@ public final class DefaultUiKit implements UiKit {
   @Override
   public HBox hbox(String id) {
     return session.hbox(id);
+  }
+
+  @Override
+  public Scroll scroll(String id) {
+    return session.scroll(id);
   }
 
   @Override

@@ -7,6 +7,7 @@ enum UiLeafType {
   PANEL,
   VBOX,
   HBOX,
+  SCROLL,
   MODAL,
   /** @deprecated jam tray; demoted from stock UiKit factories (T2). */
   @Deprecated
