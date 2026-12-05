@@ -731,15 +731,32 @@ class UiKitTest {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);
     kit.seedMeasureAdvance("Hi", 8f);
-    // lineHeight stays default 16 — Labels use metrics only; Buttons keep MIN_HIT
+    kit.seedMeasureLineHeight(12f);
     Label label = kit.label("lbl", "Hi");
     Button button = kit.button("btn", "Hi");
     kit.layout();
 
     assertTrue(label.bounds().height < UiSession.MIN_HIT);
-    assertEquals(16f, label.bounds().height, 0.01f);
+    assertEquals(12f, label.bounds().height, 0.01f);
     assertTrue(button.bounds().height >= UiSession.MIN_HIT - 0.01f);
     assertTrue(button.bounds().width >= UiSession.MIN_HIT - 0.01f);
+  }
+
+  @Test
+  void seedMeasureLineHeightControlsLabelHeightWithoutNullCharSeed() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    kit.seedMeasureAdvance("Hi", 8f);
+    kit.seedMeasureLineHeight(22f);
+    // Hidden null-char advance must not override the public line-height seed.
+    kit.seedMeasureAdvance("\u0000lineHeight", 99f);
+
+    Label label = kit.label("lbl", "Hi");
+    kit.layout();
+    assertEquals(22f, label.bounds().height, 0.01f);
+    assertTrue(label.bounds().height < 99f - 0.01f);
+
+    assertThrows(EngineException.class, () -> kit.seedMeasureLineHeight(30f));
   }
 
   @Test

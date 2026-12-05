@@ -138,6 +138,32 @@ class UiKitLocalizationTest {
   }
 
   @Test
+  void localeRefreshWithHonestNonEightSeedsGrowsLongerTitleBounds() {
+    FakeUiKit kit = new FakeUiKit();
+    FakeLocalization loc = locWithMenus();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    // Honesty seeds: unequal advances, not length×8 theatre (Title=5 → 40, Titulo=6 → 48).
+    kit.seedMeasureAdvance("Title", 28f);
+    kit.seedMeasureAdvance("Titulo", 70f);
+    kit.seedMeasureLineHeight(14f);
+
+    Label title = kit.labelKey("title", "shell.title");
+    kit.refreshLocalized(loc);
+    kit.layout();
+    float enWidth = title.bounds().width;
+
+    loc.setLocale("es");
+    kit.refreshLocalized(loc);
+    kit.layout();
+    float esWidth = title.bounds().width;
+
+    assertTrue(esWidth > enWidth + 1f, "longer locale seed must grow Label width");
+    assertTrue(Math.abs(enWidth - ("Title".length() * 8f + 16f)) > 0.5f);
+    assertTrue(Math.abs(esWidth - ("Titulo".length() * 8f + 16f)) > 0.5f);
+  }
+
+  @Test
   void literalLeavesUnchangedAfterRefreshLocaleSwitch() {
     FakeUiKit kit = new FakeUiKit();
     FakeLocalization loc = locWithMenus();

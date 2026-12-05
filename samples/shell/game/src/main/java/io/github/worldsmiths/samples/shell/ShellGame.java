@@ -241,6 +241,7 @@ public final class ShellGame implements WorldsmithsGame {
         volumeSlider = null;
         applyViewport(kit);
         kit.setTheme(Theme.defaults());
+        kit.bindMeasure(hudFont);
 
         VBox menu = kit.vbox(ID_MENU);
         Label title = kit.labelKey(ID_TITLE, TR_TITLE).role(TextStyle.Role.TITLE);
@@ -261,6 +262,7 @@ public final class ShellGame implements WorldsmithsGame {
         playButton = null;
         applyViewport(kit);
         kit.setTheme(Theme.defaults());
+        kit.bindMeasure(hudFont);
 
         // Keep a title under the modal so Settings still paints localized chrome.
         VBox menu = kit.vbox(ID_MENU);

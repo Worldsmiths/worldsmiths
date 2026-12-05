@@ -18,6 +18,7 @@ public final class FakeUiKit implements UiKit {
 
   private final List<Command> commands = new ArrayList<Command>();
   private final Map<String, Float> measureSeeds = new HashMap<String, Float>();
+  private Float seededLineHeight;
   private final FakeUiMeasure measure = new FakeUiMeasure();
   final UiSession session;
 
@@ -81,6 +82,19 @@ public final class FakeUiKit implements UiKit {
       throw new EngineException("measure already seeded for: " + text);
     }
     measureSeeds.put(text, advance);
+  }
+
+  /**
+   * Seeds Fake layout line height (logical px, multiplied by {@code uiScale} once). Prefer this over
+   * any hidden advance-map key.
+   *
+   * @throws EngineException if line height is already seeded
+   */
+  public void seedMeasureLineHeight(float lineHeight) {
+    if (seededLineHeight != null) {
+      throw new EngineException("measure lineHeight already seeded");
+    }
+    seededLineHeight = lineHeight;
   }
 
   @Override
@@ -341,8 +355,7 @@ public final class FakeUiKit implements UiKit {
 
     @Override
     public float lineHeight(TextStyle.Role role) {
-      Float seeded = measureSeeds.get("\u0000lineHeight");
-      float base = seeded == null ? DefaultUiMeasure.LINE_HEIGHT : seeded;
+      float base = seededLineHeight == null ? DefaultUiMeasure.LINE_HEIGHT : seededLineHeight;
       return base * session.uiScale();
     }
   }

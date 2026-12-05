@@ -109,6 +109,6 @@ Locale persistence across sessions is [Save](save.md) (ticket **10**): restore w
 - Use `FakeLocalization.clearCommands()` to drop recorded commands between phases (e.g. after `create`, before locale toggle) while keeping seeded tables and the active locale.
 - Assert `SET_LOCALE`, `MISS`, and sentinel text without a display.
 
-**UiKit Fake layout:** call `uiKit().seedMeasureAdvance(text, width)` once per **distinct** visible string before `layout()` / `draw`. After a locale switch + `refreshLocalized`, seed the newly resolved strings if tests render both phases (duplicate seed for the same text throws). Seed sentinel strings such as `???demo.missing???` if layout measures them.
+**UiKit Fake layout:** call `uiKit().seedMeasureAdvance(text, width)` once per **distinct** visible string before `layout()` / `draw`. After a locale switch + `refreshLocalized`, seed the newly resolved strings if tests render both phases (duplicate seed for the same text throws). Seed sentinel strings such as `???demo.missing???` if layout measures them. When a proof needs a non-default line height, call `seedMeasureLineHeight(height)` once (not a hidden seed key). For locale growth honesty, seed unequal advances that are not `length×8` theatre so longer resolved strings can widen bounds under Fake.
 
 Sample harnesses: `./gradlew -p samples/i18n :game:test` (`I18nGameTest`); shell locale+save: `./gradlew -p samples/shell :game:test`.

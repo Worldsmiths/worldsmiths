@@ -21,7 +21,6 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 - Scene2D, Skin, or `GdxUiKit`
 - Safe-area values on `Insets` (API present; platforms still pass zero)
 - Extra `Draw2D` author APIs beyond existing scissor
-- Shell `bindMeasure` ritual (later slice)
 - Multi-line wrap (ticket `11f`)
 - CheckBox / ProgressBar / radio / dropdown / text field (backlog)
 - Theme UI sounds, custom shaders
@@ -86,7 +85,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 ### Layout measure (production)
 
-`DefaultUiKit` lays out from a Font bound with `bindMeasure(font)` — advances and line height come from `Font.measure` at `theme.role.size × uiScale` (single glyph-scale owner; see [Ui / faceSize](ui.md)). Unbound `layout()` throws `EngineException`. Leaves default to body; call `label.role(TextStyle.Role.TITLE)` (or button) for title size. Labels size to metrics + pad only (no 48px floor); Buttons, dismiss controls, Toggle, and Slider keep the **≥48** min-hit floor. Fake kits ignore bind and require `seedMeasureAdvance` (fail-closed when unseeded; seeds are logical and multiplied by `uiScale` once).
+`DefaultUiKit` lays out from a Font bound with `bindMeasure(font)` — advances and line height come from `Font.measure` at `theme.role.size × uiScale` (single glyph-scale owner; see [Ui / faceSize](ui.md)). Unbound `layout()` throws `EngineException`. Leaves default to body; call `label.role(TextStyle.Role.TITLE)` (or button) for title size. Labels size to metrics + pad only (no 48px floor); Buttons, dismiss controls, Toggle, and Slider keep the **≥48** min-hit floor. Fake kits ignore bind and require `seedMeasureAdvance` / optional `seedMeasureLineHeight` (fail-closed when advances are unseeded; seeds are logical and multiplied by `uiScale` once).
 
 ### Single-line ellipsis
 
@@ -273,7 +272,7 @@ kit.layout();
 
 `CREATE`, `LAYOUT`, `HIT`, `FOCUS`, `ACTIVATE`, `VALUE`, `DISPOSE`, and draw markers `DRAW_BUTTON`, `DRAW_LABEL`, `DRAW_PANEL`, `DRAW_MODAL`, `DRAW_TOGGLE`, `DRAW_SLIDER`, `DRAW_SCROLL` (each carries `id` and, on `CREATE`, `leafType` including `VBOX` / `HBOX` / `TOGGLE` / `SLIDER` / `SCROLL`).
 
-**Measure seed (Fake-only):** before `layout()` on Fake, call `seedMeasureAdvance(text, advance)` for every distinct label string the tree measures. Unseeded text throws `EngineException` on layout (fail-closed). Re-seeding the same `text` throws `EngineException`. After `refreshLocalized`, seed the newly resolved strings if tests lay out both locales.
+**Measure seed (Fake-only):** before `layout()` on Fake, call `seedMeasureAdvance(text, advance)` for every distinct label string the tree measures. Unseeded text throws `EngineException` on layout (fail-closed). Re-seeding the same `text` throws `EngineException`. Optionally call `seedMeasureLineHeight(height)` once when a proof needs a non-default Fake line height (default is 16 logical px); re-seeding line height also throws. Do **not** rely on hidden advance-map keys for line height. After `refreshLocalized`, seed the newly resolved strings if tests lay out both locales — use unequal / non-`length×8` advances when proving locale growth honesty.
 
 **`clear()` vs `clearCommands()`:** `clear()` resets the widget session and appends `DISPOSE` commands. `clearCommands()` wipes the interaction log only — use between test phases without destroying leaves.
 
@@ -286,6 +285,7 @@ services.graphics().setSize(800, 600);
 kit.setViewport(800, 600, Insets.ZERO, 1f);
 kit.seedMeasureAdvance("Play", 48f);
 kit.seedMeasureAdvance("Settings", 64f);
+kit.seedMeasureLineHeight(16f); // optional; omit to keep the Fake default
 VBox menu = kit.vbox("menu");
 Button play = kit.button("play", "Play");
 Button settings = kit.button("settings", "Settings");
