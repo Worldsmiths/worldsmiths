@@ -52,6 +52,11 @@ public final class FakeUiKit implements UiKit {
               }
 
               @Override
+              public void onValue(String id, float value) {
+                commands.add(Command.value(id, value));
+              }
+
+              @Override
               public void onDispose(String id) {
                 commands.add(Command.dispose(id));
               }
@@ -114,6 +119,16 @@ public final class FakeUiKit implements UiKit {
   }
 
   @Override
+  public Toggle toggle(String id) {
+    return session.toggle(id);
+  }
+
+  @Override
+  public Slider slider(String id) {
+    return session.slider(id);
+  }
+
+  @Override
   public Panel panel(String id) {
     return session.panel(id);
   }
@@ -158,6 +173,10 @@ public final class FakeUiKit implements UiKit {
     session.draw(draw2d, font);
   }
 
+  boolean handlePointer(float x, float y, boolean touched) {
+    return session.handlePointer(x, y, touched);
+  }
+
   /** Append-only interaction log. */
   public List<Command> commands() {
     return Collections.unmodifiableList(commands);
@@ -176,10 +195,13 @@ public final class FakeUiKit implements UiKit {
       HIT,
       FOCUS,
       ACTIVATE,
+      VALUE,
       DISPOSE,
       DRAW_BUTTON,
       DRAW_LABEL,
       DRAW_PANEL,
+      DRAW_TOGGLE,
+      DRAW_SLIDER,
       DRAW_TRAY_SLOT,
       DRAW_SWATCH,
       DRAW_MODAL
@@ -193,6 +215,8 @@ public final class FakeUiKit implements UiKit {
     public final float width;
     public final float height;
     public final boolean activated;
+    /** Payload for {@link Kind#VALUE}; otherwise {@link Float#NaN}. */
+    public final float value;
 
     private Command(
         Kind kind,
@@ -202,7 +226,8 @@ public final class FakeUiKit implements UiKit {
         float y,
         float width,
         float height,
-        boolean activated) {
+        boolean activated,
+        float value) {
       this.kind = kind;
       this.id = id;
       this.leafType = leafType;
@@ -211,30 +236,41 @@ public final class FakeUiKit implements UiKit {
       this.width = width;
       this.height = height;
       this.activated = activated;
+      this.value = value;
     }
 
     static Command create(String id, UiLeafType type) {
-      return new Command(Kind.CREATE, id, type, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false);
+      return new Command(
+          Kind.CREATE, id, type, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false, Float.NaN);
     }
 
     static Command layout(String id, float x, float y, float w, float h) {
-      return new Command(Kind.LAYOUT, id, null, x, y, w, h, false);
+      return new Command(Kind.LAYOUT, id, null, x, y, w, h, false, Float.NaN);
     }
 
     static Command hit(String id, boolean activated) {
-      return new Command(Kind.HIT, id, null, Float.NaN, Float.NaN, Float.NaN, Float.NaN, activated);
+      return new Command(
+          Kind.HIT, id, null, Float.NaN, Float.NaN, Float.NaN, Float.NaN, activated, Float.NaN);
     }
 
     static Command focus(String id) {
-      return new Command(Kind.FOCUS, id, null, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false);
+      return new Command(
+          Kind.FOCUS, id, null, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false, Float.NaN);
     }
 
     static Command activate(String id) {
-      return new Command(Kind.ACTIVATE, id, null, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false);
+      return new Command(
+          Kind.ACTIVATE, id, null, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false, Float.NaN);
+    }
+
+    static Command value(String id, float value) {
+      return new Command(
+          Kind.VALUE, id, null, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false, value);
     }
 
     static Command dispose(String id) {
-      return new Command(Kind.DISPOSE, id, null, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false);
+      return new Command(
+          Kind.DISPOSE, id, null, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false, Float.NaN);
     }
 
     static Command draw(UiLeafType type, String id) {
@@ -248,6 +284,12 @@ public final class FakeUiKit implements UiKit {
           break;
         case PANEL:
           kind = Kind.DRAW_PANEL;
+          break;
+        case TOGGLE:
+          kind = Kind.DRAW_TOGGLE;
+          break;
+        case SLIDER:
+          kind = Kind.DRAW_SLIDER;
           break;
         case TRAY_SLOT:
           kind = Kind.DRAW_TRAY_SLOT;
@@ -264,7 +306,7 @@ public final class FakeUiKit implements UiKit {
           kind = Kind.DRAW_BUTTON;
           break;
       }
-      return new Command(kind, id, type, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false);
+      return new Command(kind, id, type, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false, Float.NaN);
     }
   }
 

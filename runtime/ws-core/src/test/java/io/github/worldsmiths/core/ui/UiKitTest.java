@@ -181,6 +181,169 @@ class UiKitTest {
   }
 
   @Test
+  void nestedSettingsRowLabelToggleCreateLayoutNonOverlapMinHit() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Mute");
+    VBox list = kit.vbox("settings-list");
+    HBox row = kit.hbox("mute-row");
+    Label muteLabel = kit.label("mute-label", "Mute");
+    Toggle mute = kit.toggle("mute");
+    row.add(muteLabel);
+    row.add(mute);
+    list.add(row);
+    kit.focusScope().add(mute);
+    kit.layout();
+
+    UiBounds labelB = muteLabel.bounds();
+    UiBounds toggleB = mute.bounds();
+    assertNotNull(labelB);
+    assertNotNull(toggleB);
+    assertMinHit(labelB);
+    assertMinHit(toggleB);
+    assertNoOverlap(labelB, toggleB);
+    assertOnScreen(labelB, 400, 600);
+    assertOnScreen(toggleB, 400, 600);
+
+    assertTrue(containsCreate(kit.commands(), "mute", UiLeafType.TOGGLE));
+    assertTrue(containsLayout(kit.commands(), "mute"));
+  }
+
+  @Test
+  void toggleActivateFlipsCheckedAndRecordsValue() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    Toggle mute = kit.toggle("mute").checked(false);
+    kit.focusScope().add(mute);
+    kit.layout();
+    kit.clearCommands();
+
+    UiHit hit = kit.focusScope().activateFocused();
+
+    assertTrue(hit.activated());
+    assertTrue(mute.checked());
+    assertTrue(containsActivate(kit.commands(), "mute"));
+    assertTrue(containsValue(kit.commands(), "mute", 1f));
+  }
+
+  @Test
+  void disabledToggleSkipsActivateAndValue() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    Toggle mute = kit.toggle("mute").checked(false).enabled(false);
+    kit.focusScope().add(mute);
+    kit.layout();
+    kit.clearCommands();
+
+    UiHit focused = kit.focusScope().activateFocused();
+    assertEquals("mute", focused.id());
+    assertFalse(focused.activated());
+    assertFalse(mute.checked());
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.ACTIVATE));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.VALUE));
+
+    UiHit hit = kit.hit(mute.bounds().centerX(), mute.bounds().centerY());
+    assertEquals("mute", hit.id());
+    assertFalse(hit.activated());
+    assertFalse(mute.checked());
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.ACTIVATE));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.VALUE));
+  }
+
+  @Test
+  void nestedSettingsRowLabelSliderCreateLayoutFocusableMinHit() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Volume");
+    VBox list = kit.vbox("settings-list");
+    HBox row = kit.hbox("vol-row");
+    Label volLabel = kit.label("vol-label", "Volume");
+    Slider vol = kit.slider("volume").min(0f).max(1f).step(0.05f).value(0.5f);
+    row.add(volLabel);
+    row.add(vol);
+    list.add(row);
+    kit.focusScope().add(vol);
+    kit.layout();
+
+    UiBounds labelB = volLabel.bounds();
+    UiBounds sliderB = vol.bounds();
+    assertNotNull(labelB);
+    assertNotNull(sliderB);
+    assertMinHit(labelB);
+    assertMinHit(sliderB);
+    assertTrue(sliderB.height >= UiSession.MIN_HIT - 0.01f);
+    assertNoOverlap(labelB, sliderB);
+    assertEquals("volume", kit.focusScope().focusedId());
+    assertTrue(containsCreate(kit.commands(), "volume", UiLeafType.SLIDER));
+    assertTrue(containsLayout(kit.commands(), "volume"));
+  }
+
+  @Test
+  void sliderRejectsMinGreaterThanMax() {
+    FakeUiKit kit = new FakeUiKit();
+    assertThrows(EngineException.class, () -> kit.slider("bad").min(1f).max(0f));
+  }
+
+  @Test
+  void sliderRejectsNaNBound() {
+    FakeUiKit kit = new FakeUiKit();
+    assertThrows(EngineException.class, () -> kit.slider("bad").min(Float.NaN));
+  }
+
+  @Test
+  void uiPointersDragSeeksSliderValueWithinRange() {
+    FakeEngineServices services = new FakeEngineServices();
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    Slider vol = kit.slider("volume").min(0f).max(1f).step(0.25f).value(0f);
+    kit.focusScope().add(vol);
+    kit.layout();
+    kit.clearCommands();
+
+    UiBounds b = vol.bounds();
+    services.input().setPointer((int) (b.x + b.width - 1f), (int) b.centerY());
+    services.input().setTouched(true);
+    assertTrue(UiPointers.poll(services.input(), kit));
+    assertEquals(1f, vol.value(), 0.0001f);
+    assertTrue(containsValue(kit.commands(), "volume", 1f));
+
+    services.input().setTouched(false);
+    UiPointers.poll(services.input(), kit);
+  }
+
+  private static boolean containsCreate(
+      List<FakeUiKit.Command> commands, String id, UiLeafType type) {
+    for (FakeUiKit.Command cmd : commands) {
+      if (cmd.kind == FakeUiKit.Command.Kind.CREATE
+          && id.equals(cmd.id)
+          && cmd.leafType == type) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean containsLayout(List<FakeUiKit.Command> commands, String id) {
+    for (FakeUiKit.Command cmd : commands) {
+      if (cmd.kind == FakeUiKit.Command.Kind.LAYOUT && id.equals(cmd.id)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean containsValue(List<FakeUiKit.Command> commands, String id, float value) {
+    for (FakeUiKit.Command cmd : commands) {
+      if (cmd.kind == FakeUiKit.Command.Kind.VALUE
+          && id.equals(cmd.id)
+          && Math.abs(cmd.value - value) < 0.0001f) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @Test
   void modalOpenBlocksHitThroughToUnderlyingPlay() {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);

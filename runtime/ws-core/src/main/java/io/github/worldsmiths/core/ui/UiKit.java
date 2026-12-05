@@ -33,6 +33,12 @@ public interface UiKit {
   /** Key-bound label: widget {@code id} is distinct from opaque localization {@code key}. */
   Label labelKey(String id, String key);
 
+  /** Unlabeled boolean control; pair with a {@link Label} in an {@link HBox} for settings rows. */
+  Toggle toggle(String id);
+
+  /** Interactive range control with {@link Slider#min(float)} / {@link Slider#max(float)} / step. */
+  Slider slider(String id);
+
   Panel panel(String id);
 
   VBox vbox(String id);

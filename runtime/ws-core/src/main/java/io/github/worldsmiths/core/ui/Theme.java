@@ -15,9 +15,110 @@ public final class Theme {
   public final float focusG;
   public final float focusB;
   public final float focusA;
+  public final float toggleOnR;
+  public final float toggleOnG;
+  public final float toggleOnB;
+  public final float toggleOnA;
+  public final float toggleOffR;
+  public final float toggleOffG;
+  public final float toggleOffB;
+  public final float toggleOffA;
+  public final float sliderTrackR;
+  public final float sliderTrackG;
+  public final float sliderTrackB;
+  public final float sliderTrackA;
+  public final float sliderFillR;
+  public final float sliderFillG;
+  public final float sliderFillB;
+  public final float sliderFillA;
+  public final float sliderThumbR;
+  public final float sliderThumbG;
+  public final float sliderThumbB;
+  public final float sliderThumbA;
 
   public static Theme defaults() {
-    return new Theme(0.12f, 0.12f, 0.14f, 0.9f, 0.25f, 0.45f, 0.85f, 1f, 1f, 0.85f, 0.2f, 1f);
+    return new Theme(
+        0.12f,
+        0.12f,
+        0.14f,
+        0.9f,
+        0.25f,
+        0.45f,
+        0.85f,
+        1f,
+        1f,
+        0.85f,
+        0.2f,
+        1f,
+        0.2f,
+        0.7f,
+        0.35f,
+        1f,
+        0.35f,
+        0.35f,
+        0.4f,
+        1f,
+        0.22f,
+        0.22f,
+        0.26f,
+        1f,
+        0.25f,
+        0.55f,
+        0.9f,
+        1f,
+        0.95f,
+        0.95f,
+        0.98f,
+        1f);
+  }
+
+  /** Panel / button / focus roles; toggle and slider roles use {@link #defaults()} chrome. */
+  public Theme(
+      float panelR,
+      float panelG,
+      float panelB,
+      float panelA,
+      float buttonR,
+      float buttonG,
+      float buttonB,
+      float buttonA,
+      float focusR,
+      float focusG,
+      float focusB,
+      float focusA) {
+    this(
+        panelR,
+        panelG,
+        panelB,
+        panelA,
+        buttonR,
+        buttonG,
+        buttonB,
+        buttonA,
+        focusR,
+        focusG,
+        focusB,
+        focusA,
+        0.2f,
+        0.7f,
+        0.35f,
+        1f,
+        0.35f,
+        0.35f,
+        0.4f,
+        1f,
+        0.22f,
+        0.22f,
+        0.26f,
+        1f,
+        0.25f,
+        0.55f,
+        0.9f,
+        1f,
+        0.95f,
+        0.95f,
+        0.98f,
+        1f);
   }
 
   public Theme(
@@ -32,7 +133,27 @@ public final class Theme {
       float focusR,
       float focusG,
       float focusB,
-      float focusA) {
+      float focusA,
+      float toggleOnR,
+      float toggleOnG,
+      float toggleOnB,
+      float toggleOnA,
+      float toggleOffR,
+      float toggleOffG,
+      float toggleOffB,
+      float toggleOffA,
+      float sliderTrackR,
+      float sliderTrackG,
+      float sliderTrackB,
+      float sliderTrackA,
+      float sliderFillR,
+      float sliderFillG,
+      float sliderFillB,
+      float sliderFillA,
+      float sliderThumbR,
+      float sliderThumbG,
+      float sliderThumbB,
+      float sliderThumbA) {
     this.panelR = panelR;
     this.panelG = panelG;
     this.panelB = panelB;
@@ -45,5 +166,25 @@ public final class Theme {
     this.focusG = focusG;
     this.focusB = focusB;
     this.focusA = focusA;
+    this.toggleOnR = toggleOnR;
+    this.toggleOnG = toggleOnG;
+    this.toggleOnB = toggleOnB;
+    this.toggleOnA = toggleOnA;
+    this.toggleOffR = toggleOffR;
+    this.toggleOffG = toggleOffG;
+    this.toggleOffB = toggleOffB;
+    this.toggleOffA = toggleOffA;
+    this.sliderTrackR = sliderTrackR;
+    this.sliderTrackG = sliderTrackG;
+    this.sliderTrackB = sliderTrackB;
+    this.sliderTrackA = sliderTrackA;
+    this.sliderFillR = sliderFillR;
+    this.sliderFillG = sliderFillG;
+    this.sliderFillB = sliderFillB;
+    this.sliderFillA = sliderFillA;
+    this.sliderThumbR = sliderThumbR;
+    this.sliderThumbG = sliderThumbG;
+    this.sliderThumbB = sliderThumbB;
+    this.sliderThumbA = sliderThumbA;
   }
 }

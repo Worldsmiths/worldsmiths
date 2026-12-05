@@ -114,6 +114,26 @@ class ActionsTest {
     }
 
     @Test
+    void uiLeftRightRespondViaPadAndKeyboardArrows() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeActions actions = services.actions();
+
+        actions.setPadButtonDown(PadButton.DPAD_RIGHT, true);
+        actions.tick();
+        assertTrue(actions.justPressed("ui_right"));
+        assertTrue(actions.isDown("ui_right"));
+
+        actions.setPadButtonDown(PadButton.DPAD_RIGHT, false);
+        actions.tick();
+        assertFalse(actions.isDown("ui_right"));
+
+        actions.setKeyDown(Key.LEFT, true);
+        actions.tick();
+        assertTrue(actions.justPressed("ui_left"));
+        assertTrue(actions.isDown("ui_left"));
+    }
+
+    @Test
     void pointerButtonBindIsIndependentOfKeyAndPad() {
         FakeEngineServices services = new FakeEngineServices();
         FakeActions actions = services.actions();

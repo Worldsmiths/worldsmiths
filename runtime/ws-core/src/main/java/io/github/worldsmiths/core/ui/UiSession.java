@@ -112,6 +112,20 @@ final class UiSession {
     return leaf;
   }
 
+  SessionToggle toggle(String id) {
+    SessionToggle leaf = new SessionToggle(id);
+    roots.add(leaf);
+    recorder.onCreate(id, UiLeafType.TOGGLE);
+    return leaf;
+  }
+
+  SessionSlider slider(String id) {
+    SessionSlider leaf = new SessionSlider(id);
+    roots.add(leaf);
+    recorder.onCreate(id, UiLeafType.SLIDER);
+    return leaf;
+  }
+
   void refreshLocalized(Localization localization) {
     Objects.requireNonNull(localization, "localization");
     for (SessionRoot root : roots) {
@@ -179,6 +193,10 @@ final class UiSession {
       ((SessionButton) child).parentContainer = container;
     } else if (child instanceof SessionLabel) {
       ((SessionLabel) child).parentContainer = container;
+    } else if (child instanceof SessionToggle) {
+      ((SessionToggle) child).parentContainer = container;
+    } else if (child instanceof SessionSlider) {
+      ((SessionSlider) child).parentContainer = container;
     } else if (child instanceof SessionVBox) {
       ((SessionVBox) child).parentContainer = container;
     } else if (child instanceof SessionHBox) {
@@ -260,6 +278,10 @@ final class UiSession {
         y = layoutButton((SessionButton) root, x, y) + CHILD_GAP * uiScale;
       } else if (root instanceof SessionLabel) {
         y = layoutLabel((SessionLabel) root, x, y) + CHILD_GAP * uiScale;
+      } else if (root instanceof SessionToggle) {
+        y = layoutToggle((SessionToggle) root, x, y) + CHILD_GAP * uiScale;
+      } else if (root instanceof SessionSlider) {
+        y = layoutSlider((SessionSlider) root, x, y) + CHILD_GAP * uiScale;
       }
     }
 
@@ -298,6 +320,10 @@ final class UiSession {
         h = Math.max(h, buttonHeight((SessionButton) child));
       } else if (child instanceof SessionLabel) {
         h = Math.max(h, labelHeight((SessionLabel) child));
+      } else if (child instanceof SessionToggle) {
+        h = Math.max(h, toggleHeight());
+      } else if (child instanceof SessionSlider) {
+        h = Math.max(h, sliderHeight());
       } else if (child instanceof SessionVBox) {
         h = Math.max(h, measureVBoxHeight((SessionVBox) child));
       } else if (child instanceof SessionHBox) {
@@ -319,6 +345,10 @@ final class UiSession {
         height += buttonHeight((SessionButton) child);
       } else if (child instanceof SessionLabel) {
         height += labelHeight((SessionLabel) child);
+      } else if (child instanceof SessionToggle) {
+        height += toggleHeight();
+      } else if (child instanceof SessionSlider) {
+        height += sliderHeight();
       } else if (child instanceof SessionHBox) {
         height += measureHBoxHeight((SessionHBox) child);
       } else if (child instanceof SessionVBox) {
@@ -346,6 +376,22 @@ final class UiSession {
     return Math.max(MIN_HIT, measure.advance(label.text) + BUTTON_PAD * uiScale);
   }
 
+  private float toggleHeight() {
+    return MIN_HIT * uiScale;
+  }
+
+  private float toggleWidth() {
+    return Math.max(MIN_HIT, 72f * uiScale);
+  }
+
+  private float sliderHeight() {
+    return MIN_HIT * uiScale;
+  }
+
+  private float sliderWidth() {
+    return Math.max(MIN_HIT, 160f * uiScale);
+  }
+
   private float layoutVBox(SessionVBox box, float x, float y, float maxW) {
     float cursor = y;
     float gap = CHILD_GAP * uiScale;
@@ -369,6 +415,29 @@ final class UiSession {
         recorder.onLayout(lbl.id, lbl.bounds.x, lbl.bounds.y, lbl.bounds.width, lbl.bounds.height);
         maxChildW = Math.max(maxChildW, lw);
         cursor += lh + gap;
+      } else if (child instanceof SessionToggle) {
+        SessionToggle toggle = (SessionToggle) child;
+        float tw = Math.min(maxW, toggleWidth());
+        float th = toggleHeight();
+        tw = Math.max(MIN_HIT, tw);
+        th = Math.max(MIN_HIT, th);
+        toggle.bounds = new UiBounds(x, cursor, tw, th);
+        recorder.onLayout(
+            toggle.id, toggle.bounds.x, toggle.bounds.y, toggle.bounds.width, toggle.bounds.height);
+        maxChildW = Math.max(maxChildW, tw);
+        cursor += th + gap;
+      } else if (child instanceof SessionSlider) {
+        SessionSlider slider = (SessionSlider) child;
+        slider.validateRange();
+        float sw = Math.min(maxW, sliderWidth());
+        float sh = sliderHeight();
+        sw = Math.max(MIN_HIT, sw);
+        sh = Math.max(MIN_HIT, sh);
+        slider.bounds = new UiBounds(x, cursor, sw, sh);
+        recorder.onLayout(
+            slider.id, slider.bounds.x, slider.bounds.y, slider.bounds.width, slider.bounds.height);
+        maxChildW = Math.max(maxChildW, sw);
+        cursor += sh + gap;
       } else if (child instanceof SessionHBox) {
         float after = layoutHBox((SessionHBox) child, x, cursor, maxW);
         SessionHBox nested = (SessionHBox) child;
@@ -414,6 +483,25 @@ final class UiSession {
         lbl.bounds = new UiBounds(cursor, y, lw, lh);
         recorder.onLayout(lbl.id, lbl.bounds.x, lbl.bounds.y, lbl.bounds.width, lbl.bounds.height);
         cursor += lw + gap;
+      } else if (child instanceof SessionToggle) {
+        SessionToggle toggle = (SessionToggle) child;
+        float tw = toggleWidth();
+        float th = Math.max(MIN_HIT, rowH);
+        tw = Math.max(MIN_HIT, tw);
+        toggle.bounds = new UiBounds(cursor, y, tw, th);
+        recorder.onLayout(
+            toggle.id, toggle.bounds.x, toggle.bounds.y, toggle.bounds.width, toggle.bounds.height);
+        cursor += tw + gap;
+      } else if (child instanceof SessionSlider) {
+        SessionSlider slider = (SessionSlider) child;
+        slider.validateRange();
+        float sw = sliderWidth();
+        float sh = Math.max(MIN_HIT, rowH);
+        sw = Math.max(MIN_HIT, sw);
+        slider.bounds = new UiBounds(cursor, y, sw, sh);
+        recorder.onLayout(
+            slider.id, slider.bounds.x, slider.bounds.y, slider.bounds.width, slider.bounds.height);
+        cursor += sw + gap;
       } else if (child instanceof SessionVBox) {
         float nestedMaxW = Math.max(0f, maxW - (cursor - x));
         layoutVBox((SessionVBox) child, cursor, y, nestedMaxW);
@@ -455,6 +543,25 @@ final class UiSession {
     return y + lh;
   }
 
+  private float layoutToggle(SessionToggle toggle, float x, float y) {
+    float tw = toggleWidth();
+    float th = toggleHeight();
+    toggle.bounds = new UiBounds(x, y, tw, th);
+    recorder.onLayout(
+        toggle.id, toggle.bounds.x, toggle.bounds.y, toggle.bounds.width, toggle.bounds.height);
+    return y + th;
+  }
+
+  private float layoutSlider(SessionSlider slider, float x, float y) {
+    slider.validateRange();
+    float sw = sliderWidth();
+    float sh = sliderHeight();
+    slider.bounds = new UiBounds(x, y, sw, sh);
+    recorder.onLayout(
+        slider.id, slider.bounds.x, slider.bounds.y, slider.bounds.width, slider.bounds.height);
+    return y + sh;
+  }
+
   UiHit hit(float x, float y) {
     if (!laidOut) {
       layout();
@@ -465,8 +572,13 @@ final class UiSession {
       UiBounds hitBounds = target.bounds.expandToMinSize(MIN_HIT);
       if (hitBounds.contains(x, y)) {
         boolean activated = target.activatable && target.enabled;
-        if (target.button != null) {
-          focusScope.focusButton(target.button);
+        if (target.focusable != null) {
+          focusScope.focusLeaf(target.focusable);
+        }
+        if (activated && target.toggle != null) {
+          target.toggle.flip(recorder);
+        } else if (activated && target.slider != null) {
+          target.slider.seekFromX(x, recorder);
         }
         recorder.onHit(target.id, activated);
         return new UiHit(target.id, activated);
@@ -474,6 +586,40 @@ final class UiSession {
     }
     recorder.onHit(null, false);
     return UiHit.none();
+  }
+
+  /**
+   * Thin pointer-drag path for focused/under-finger {@link Slider}. Clamps value in-range only.
+   * Returns true when a Slider consumed the drag.
+   */
+  boolean handlePointer(float x, float y, boolean touched) {
+    if (!touched) {
+      focusScope.clearPointerDrag();
+      return false;
+    }
+    if (!laidOut) {
+      layout();
+    }
+    SessionSlider dragging = focusScope.pointerDragSlider();
+    if (dragging != null && dragging.enabled && dragging.bounds != null) {
+      dragging.seekFromX(x, recorder);
+      return true;
+    }
+    List<HitTarget> targets = collectHitTargets();
+    for (int i = targets.size() - 1; i >= 0; i--) {
+      HitTarget target = targets.get(i);
+      if (target.slider == null || !target.enabled || target.bounds == null) {
+        continue;
+      }
+      UiBounds hitBounds = target.bounds.expandToMinSize(MIN_HIT);
+      if (hitBounds.contains(x, y)) {
+        focusScope.focusLeaf(target.slider);
+        focusScope.beginPointerDrag(target.slider);
+        target.slider.seekFromX(x, recorder);
+        return true;
+      }
+    }
+    return false;
   }
 
   void draw(Draw2D draw2d, Font font) {
@@ -510,14 +656,18 @@ final class UiSession {
         drawNode(draw2d, font, child, flipH);
       }
     } else if (root instanceof SessionButton) {
-      drawButton(draw2d, font, (SessionButton) root, flipH, isFocused((SessionButton) root));
+      drawButton(draw2d, font, (SessionButton) root, flipH, isFocused(root.id));
     } else if (root instanceof SessionLabel) {
       drawLabel(draw2d, font, (SessionLabel) root, flipH);
+    } else if (root instanceof SessionToggle) {
+      drawToggle(draw2d, (SessionToggle) root, flipH, isFocused(root.id));
+    } else if (root instanceof SessionSlider) {
+      drawSlider(draw2d, (SessionSlider) root, flipH, isFocused(root.id));
     }
   }
 
-  private boolean isFocused(SessionButton button) {
-    return button.id.equals(focusScope.focusedId());
+  private boolean isFocused(String id) {
+    return id.equals(focusScope.focusedId());
   }
 
   private void drawModal(Draw2D draw2d, Font font, SessionModal modal, float flipH) {
@@ -532,7 +682,7 @@ final class UiSession {
     UiGlyphs.roundedPanel(draw2d, x, y, modal.bounds.width, modal.bounds.height, 8f);
     draw2d.end();
     if (modal.dismiss != null && modal.dismiss.bounds != null) {
-      drawButton(draw2d, font, modal.dismiss, flipH, isFocused(modal.dismiss));
+      drawButton(draw2d, font, modal.dismiss, flipH, isFocused(modal.dismiss.id));
     }
   }
 
@@ -591,6 +741,84 @@ final class UiSession {
     font.drawString(label.text, x, y + label.bounds.height * 0.2f);
   }
 
+  private void drawToggle(Draw2D draw2d, SessionToggle toggle, float flipH, boolean focused) {
+    if (toggle.bounds == null) {
+      return;
+    }
+    recorder.onDraw(UiLeafType.TOGGLE, toggle.id);
+    float x = toggle.bounds.x;
+    float y = toDrawY(toggle.bounds, flipH);
+    float alpha = toggle.enabled ? 1f : 0.4f;
+    if (toggle.checked) {
+      draw2d.setColor(
+          theme.toggleOnR, theme.toggleOnG, theme.toggleOnB, theme.toggleOnA * alpha);
+    } else {
+      draw2d.setColor(
+          theme.toggleOffR, theme.toggleOffG, theme.toggleOffB, theme.toggleOffA * alpha);
+    }
+    UiGlyphs.beginFilled(draw2d);
+    UiGlyphs.roundedPanel(draw2d, x, y, toggle.bounds.width, toggle.bounds.height, 12f);
+    float knob = Math.min(toggle.bounds.height - 8f, toggle.bounds.width * 0.4f);
+    float kx =
+        toggle.checked
+            ? x + toggle.bounds.width - knob - 4f
+            : x + 4f;
+    float ky = y + (toggle.bounds.height - knob) * 0.5f;
+    draw2d.setColor(theme.sliderThumbR, theme.sliderThumbG, theme.sliderThumbB, alpha);
+    UiGlyphs.roundedPanel(draw2d, kx, ky, knob, knob, knob * 0.5f);
+    draw2d.end();
+    if (focused) {
+      draw2d.setColor(theme.focusR, theme.focusG, theme.focusB, theme.focusA);
+      UiGlyphs.beginLine(draw2d);
+      float pad = 2f;
+      draw2d.rect(
+          x - pad,
+          y - pad,
+          toggle.bounds.width + 2f * pad,
+          toggle.bounds.height + 2f * pad);
+      draw2d.end();
+    }
+  }
+
+  private void drawSlider(Draw2D draw2d, SessionSlider slider, float flipH, boolean focused) {
+    if (slider.bounds == null) {
+      return;
+    }
+    recorder.onDraw(UiLeafType.SLIDER, slider.id);
+    float x = slider.bounds.x;
+    float y = toDrawY(slider.bounds, flipH);
+    float alpha = slider.enabled ? 1f : 0.4f;
+    float trackH = Math.max(6f, slider.bounds.height * 0.2f);
+    float trackY = y + (slider.bounds.height - trackH) * 0.5f;
+    draw2d.setColor(
+        theme.sliderTrackR, theme.sliderTrackG, theme.sliderTrackB, theme.sliderTrackA * alpha);
+    UiGlyphs.beginFilled(draw2d);
+    UiGlyphs.roundedPanel(draw2d, x, trackY, slider.bounds.width, trackH, 3f);
+    float t = slider.normalized();
+    float fillW = Math.max(0f, slider.bounds.width * t);
+    draw2d.setColor(
+        theme.sliderFillR, theme.sliderFillG, theme.sliderFillB, theme.sliderFillA * alpha);
+    UiGlyphs.roundedPanel(draw2d, x, trackY, fillW, trackH, 3f);
+    float thumb = Math.min(slider.bounds.height * 0.7f, 24f * uiScale);
+    float tx = x + fillW - thumb * 0.5f;
+    float ty = y + (slider.bounds.height - thumb) * 0.5f;
+    draw2d.setColor(
+        theme.sliderThumbR, theme.sliderThumbG, theme.sliderThumbB, theme.sliderThumbA * alpha);
+    UiGlyphs.roundedPanel(draw2d, tx, ty, thumb, thumb, thumb * 0.5f);
+    draw2d.end();
+    if (focused) {
+      draw2d.setColor(theme.focusR, theme.focusG, theme.focusB, theme.focusA);
+      UiGlyphs.beginLine(draw2d);
+      float pad = 2f;
+      draw2d.rect(
+          x - pad,
+          y - pad,
+          slider.bounds.width + 2f * pad,
+          slider.bounds.height + 2f * pad);
+      draw2d.end();
+    }
+  }
+
   private static float toDrawY(UiBounds bounds, float viewportHeight) {
     return viewportHeight - bounds.y - bounds.height;
   }
@@ -605,15 +833,9 @@ final class UiSession {
       if (root instanceof SessionModal) {
         SessionModal modal = (SessionModal) root;
         if (modal.bounds != null) {
-          out.add(new HitTarget(modal.id, modal.bounds, false, false, null));
+          out.add(HitTarget.inert(modal.id, modal.bounds));
           if (modal.dismiss != null && modal.dismiss.bounds != null) {
-            out.add(
-                new HitTarget(
-                    modal.dismiss.id,
-                    modal.dismiss.bounds,
-                    modal.dismiss.enabled,
-                    true,
-                    modal.dismiss));
+            out.add(HitTarget.button(modal.dismiss));
           }
         }
       }
@@ -636,7 +858,17 @@ final class UiSession {
     } else if (root instanceof SessionButton) {
       SessionButton btn = (SessionButton) root;
       if (btn.bounds != null) {
-        out.add(new HitTarget(btn.id, btn.bounds, btn.enabled, true, btn));
+        out.add(HitTarget.button(btn));
+      }
+    } else if (root instanceof SessionToggle) {
+      SessionToggle toggle = (SessionToggle) root;
+      if (toggle.bounds != null) {
+        out.add(HitTarget.toggle(toggle));
+      }
+    } else if (root instanceof SessionSlider) {
+      SessionSlider slider = (SessionSlider) root;
+      if (slider.bounds != null) {
+        out.add(HitTarget.slider(slider));
       }
     }
   }
@@ -646,15 +878,41 @@ final class UiSession {
     final UiBounds bounds;
     final boolean enabled;
     final boolean activatable;
-    final SessionButton button;
+    final Focusable focusable;
+    final SessionToggle toggle;
+    final SessionSlider slider;
 
-    HitTarget(
-        String id, UiBounds bounds, boolean enabled, boolean activatable, SessionButton button) {
+    private HitTarget(
+        String id,
+        UiBounds bounds,
+        boolean enabled,
+        boolean activatable,
+        Focusable focusable,
+        SessionToggle toggle,
+        SessionSlider slider) {
       this.id = id;
       this.bounds = bounds;
       this.enabled = enabled;
       this.activatable = activatable;
-      this.button = button;
+      this.focusable = focusable;
+      this.toggle = toggle;
+      this.slider = slider;
+    }
+
+    static HitTarget button(SessionButton button) {
+      return new HitTarget(button.id, button.bounds, button.enabled, true, button, null, null);
+    }
+
+    static HitTarget toggle(SessionToggle toggle) {
+      return new HitTarget(toggle.id, toggle.bounds, toggle.enabled, true, toggle, toggle, null);
+    }
+
+    static HitTarget slider(SessionSlider slider) {
+      return new HitTarget(slider.id, slider.bounds, slider.enabled, true, slider, null, slider);
+    }
+
+    static HitTarget inert(String id, UiBounds bounds) {
+      return new HitTarget(id, bounds, false, false, null, null, null);
     }
   }
 
@@ -737,6 +995,191 @@ final class UiSession {
     }
   }
 
+  final class SessionToggle extends SessionRoot implements Toggle {
+    private boolean checked;
+    private boolean enabled = true;
+    SessionRoot parentContainer;
+
+    SessionToggle(String id) {
+      super(id);
+    }
+
+    void flip(UiRecorder recorder) {
+      checked = !checked;
+      recorder.onActivate(id);
+      recorder.onValue(id, checked ? 1f : 0f);
+    }
+
+    @Override
+    public boolean checked() {
+      return checked;
+    }
+
+    @Override
+    public Toggle checked(boolean value) {
+      this.checked = value;
+      return this;
+    }
+
+    @Override
+    public Toggle enabled(boolean value) {
+      this.enabled = value;
+      return this;
+    }
+
+    @Override
+    public boolean enabled() {
+      return enabled;
+    }
+  }
+
+  final class SessionSlider extends SessionRoot implements Slider {
+    private float min = 0f;
+    private float max = 1f;
+    private float step = 0.1f;
+    private float value = 0f;
+    private boolean enabled = true;
+    SessionRoot parentContainer;
+
+    SessionSlider(String id) {
+      super(id);
+    }
+
+    void validateRange() {
+      if (Float.isNaN(min) || Float.isNaN(max) || Float.isNaN(step) || Float.isNaN(value)) {
+        throw new EngineException("Slider range must not contain NaN");
+      }
+      if (min > max) {
+        throw new EngineException("Slider min must not exceed max");
+      }
+    }
+
+    void stepBy(int direction, UiRecorder recorder) {
+      if (!enabled) {
+        return;
+      }
+      validateRange();
+      float next = value + direction * step;
+      if (next < min) {
+        next = min;
+      } else if (next > max) {
+        next = max;
+      }
+      if (next == value) {
+        return;
+      }
+      value = next;
+      recorder.onValue(id, value);
+    }
+
+    void seekFromX(float pointerX, UiRecorder recorder) {
+      if (!enabled || bounds == null) {
+        return;
+      }
+      validateRange();
+      float span = Math.max(1f, bounds.width);
+      float t = (pointerX - bounds.x) / span;
+      if (t < 0f) {
+        t = 0f;
+      } else if (t > 1f) {
+        t = 1f;
+      }
+      float next = min + t * (max - min);
+      if (step > 0f && !Float.isInfinite(step)) {
+        float steps = Math.round((next - min) / step);
+        next = min + steps * step;
+      }
+      if (next < min) {
+        next = min;
+      } else if (next > max) {
+        next = max;
+      }
+      if (next == value) {
+        return;
+      }
+      value = next;
+      recorder.onValue(id, value);
+    }
+
+    float normalized() {
+      if (max <= min) {
+        return 0f;
+      }
+      return (value - min) / (max - min);
+    }
+
+    @Override
+    public float value() {
+      return value;
+    }
+
+    @Override
+    public Slider value(float value) {
+      requireFinite("value", value);
+      this.value = value;
+      return this;
+    }
+
+    @Override
+    public float min() {
+      return min;
+    }
+
+    @Override
+    public Slider min(float min) {
+      requireFinite("min", min);
+      this.min = min;
+      if (this.min > this.max) {
+        throw new EngineException("Slider min must not exceed max");
+      }
+      return this;
+    }
+
+    @Override
+    public float max() {
+      return max;
+    }
+
+    @Override
+    public Slider max(float max) {
+      requireFinite("max", max);
+      this.max = max;
+      if (this.min > this.max) {
+        throw new EngineException("Slider min must not exceed max");
+      }
+      return this;
+    }
+
+    @Override
+    public float step() {
+      return step;
+    }
+
+    @Override
+    public Slider step(float step) {
+      requireFinite("step", step);
+      this.step = step;
+      return this;
+    }
+
+    @Override
+    public Slider enabled(boolean value) {
+      this.enabled = value;
+      return this;
+    }
+
+    @Override
+    public boolean enabled() {
+      return enabled;
+    }
+
+    private void requireFinite(String name, float v) {
+      if (Float.isNaN(v)) {
+        throw new EngineException("Slider " + name + " must not be NaN");
+      }
+    }
+  }
+
   final class SessionPanel extends SessionRoot implements Panel {
     final List<SessionLabel> labels = new ArrayList<SessionLabel>();
 
@@ -767,14 +1210,8 @@ final class UiSession {
       return this;
     }
 
-    List<SessionButton> buttonsInChildOrder() {
-      List<SessionButton> out = new ArrayList<SessionButton>();
-      for (SessionRoot child : children) {
-        if (child instanceof SessionButton) {
-          out.add((SessionButton) child);
-        }
-      }
-      return out;
+    List<Focusable> focusablesInChildOrder() {
+      return focusablesIn(children);
     }
   }
 
@@ -791,6 +1228,20 @@ final class UiSession {
       addChild(this, children, child);
       return this;
     }
+
+    List<Focusable> focusablesInChildOrder() {
+      return focusablesIn(children);
+    }
+  }
+
+  private static List<Focusable> focusablesIn(List<SessionRoot> children) {
+    List<Focusable> out = new ArrayList<Focusable>();
+    for (SessionRoot child : children) {
+      if (child instanceof Focusable) {
+        out.add((Focusable) child);
+      }
+    }
+    return out;
   }
 
   final class SessionModal extends SessionRoot implements ModalOverlay {
@@ -809,42 +1260,61 @@ final class UiSession {
   }
 
   final class SessionFocusScope implements FocusScope {
-    private final List<SessionButton> ring = new ArrayList<SessionButton>();
+    private final List<Focusable> ring = new ArrayList<Focusable>();
     private int index = -1;
+    private SessionSlider pointerDragSlider;
 
     void reset() {
       ring.clear();
       index = -1;
+      pointerDragSlider = null;
     }
 
-    void focusButton(SessionButton button) {
-      if (button == null) {
+    void focusLeaf(Focusable leaf) {
+      if (leaf == null) {
         return;
       }
-      int at = ring.indexOf(button);
+      int at = ring.indexOf(leaf);
       if (at < 0) {
-        ring.add(button);
+        ring.add(leaf);
         at = ring.size() - 1;
       }
       if (index != at) {
         index = at;
-        recorder.onFocus(button.id);
+        recorder.onFocus(leaf.id());
       } else if (index < 0) {
         index = at;
-        recorder.onFocus(button.id);
+        recorder.onFocus(leaf.id());
       }
+    }
+
+    void beginPointerDrag(SessionSlider slider) {
+      pointerDragSlider = slider;
+    }
+
+    void clearPointerDrag() {
+      pointerDragSlider = null;
+    }
+
+    SessionSlider pointerDragSlider() {
+      return pointerDragSlider;
     }
 
     @Override
     public void add(Focusable focusable) {
-      if (focusable instanceof SessionButton) {
-        SessionButton sb = (SessionButton) focusable;
-        if (!ring.contains(sb)) {
-          ring.add(sb);
-          if (index < 0) {
-            index = 0;
-            recorder.onFocus(sb.id);
-          }
+      if (focusable == null) {
+        return;
+      }
+      if (!(focusable instanceof SessionButton)
+          && !(focusable instanceof SessionToggle)
+          && !(focusable instanceof SessionSlider)) {
+        return;
+      }
+      if (!ring.contains(focusable)) {
+        ring.add(focusable);
+        if (index < 0) {
+          index = 0;
+          recorder.onFocus(focusable.id());
         }
       }
     }
@@ -855,7 +1325,7 @@ final class UiSession {
         return;
       }
       index = (index + 1) % ring.size();
-      recorder.onFocus(ring.get(index).id);
+      recorder.onFocus(ring.get(index).id());
     }
 
     @Override
@@ -864,7 +1334,7 @@ final class UiSession {
         return;
       }
       index = (index - 1 + ring.size()) % ring.size();
-      recorder.onFocus(ring.get(index).id);
+      recorder.onFocus(ring.get(index).id());
     }
 
     @Override
@@ -881,18 +1351,62 @@ final class UiSession {
       }
     }
 
+    @Override
+    public void focusLeft() {
+      if (stepFocusedSlider(-1)) {
+        return;
+      }
+      moveInHBox(-1);
+    }
+
+    @Override
+    public void focusRight() {
+      if (stepFocusedSlider(1)) {
+        return;
+      }
+      moveInHBox(1);
+    }
+
+    private boolean stepFocusedSlider(int direction) {
+      Focusable focused = focusedLeaf();
+      if (!(focused instanceof SessionSlider)) {
+        return false;
+      }
+      SessionSlider slider = (SessionSlider) focused;
+      if (!slider.enabled) {
+        return true;
+      }
+      slider.stepBy(direction, recorder);
+      return true;
+    }
+
     private boolean moveInVBox(int delta) {
+      return moveInBox(delta, true);
+    }
+
+    private boolean moveInHBox(int delta) {
+      return moveInBox(delta, false);
+    }
+
+    private boolean moveInBox(int delta, boolean vertical) {
       if (ring.isEmpty() || index < 0) {
         return false;
       }
-      SessionButton focused = ring.get(index);
-      if (!(focused.parentContainer instanceof SessionVBox)) {
+      Focusable focused = ring.get(index);
+      SessionRoot parent = parentOf(focused);
+      if (vertical) {
+        if (!(parent instanceof SessionVBox)) {
+          return false;
+        }
+      } else if (!(parent instanceof SessionHBox)) {
         return false;
       }
-      SessionVBox box = (SessionVBox) focused.parentContainer;
-      List<SessionButton> siblings = box.buttonsInChildOrder();
-      List<SessionButton> inRing = new ArrayList<SessionButton>();
-      for (SessionButton sibling : siblings) {
+      List<Focusable> siblings =
+          vertical
+              ? ((SessionVBox) parent).focusablesInChildOrder()
+              : ((SessionHBox) parent).focusablesInChildOrder();
+      List<Focusable> inRing = new ArrayList<Focusable>();
+      for (Focusable sibling : siblings) {
         if (ring.contains(sibling)) {
           inRing.add(sibling);
         }
@@ -905,10 +1419,30 @@ final class UiSession {
         return false;
       }
       int next = (pos + delta + inRing.size()) % inRing.size();
-      SessionButton target = inRing.get(next);
+      Focusable target = inRing.get(next);
       index = ring.indexOf(target);
-      recorder.onFocus(target.id);
+      recorder.onFocus(target.id());
       return true;
+    }
+
+    private SessionRoot parentOf(Focusable focusable) {
+      if (focusable instanceof SessionButton) {
+        return ((SessionButton) focusable).parentContainer;
+      }
+      if (focusable instanceof SessionToggle) {
+        return ((SessionToggle) focusable).parentContainer;
+      }
+      if (focusable instanceof SessionSlider) {
+        return ((SessionSlider) focusable).parentContainer;
+      }
+      return null;
+    }
+
+    private Focusable focusedLeaf() {
+      if (ring.isEmpty() || index < 0) {
+        return null;
+      }
+      return ring.get(index);
     }
 
     @Override
@@ -916,20 +1450,26 @@ final class UiSession {
       if (ring.isEmpty() || index < 0) {
         return UiHit.none();
       }
-      SessionButton focused = ring.get(index);
-      if (focused.enabled) {
-        recorder.onActivate(focused.id);
-        return new UiHit(focused.id, true);
+      Focusable focused = ring.get(index);
+      if (!focused.enabled()) {
+        return new UiHit(focused.id(), false);
       }
-      return new UiHit(focused.id, false);
+      if (focused instanceof SessionToggle) {
+        ((SessionToggle) focused).flip(recorder);
+        return new UiHit(focused.id(), true);
+      }
+      if (focused instanceof SessionSlider) {
+        recorder.onActivate(focused.id());
+        return new UiHit(focused.id(), true);
+      }
+      recorder.onActivate(focused.id());
+      return new UiHit(focused.id(), true);
     }
 
     @Override
     public String focusedId() {
-      if (ring.isEmpty() || index < 0) {
-        return null;
-      }
-      return ring.get(index).id;
+      Focusable focused = focusedLeaf();
+      return focused == null ? null : focused.id();
     }
   }
 }

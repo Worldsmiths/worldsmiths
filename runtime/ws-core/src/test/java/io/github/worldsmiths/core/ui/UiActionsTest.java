@@ -10,6 +10,7 @@ import io.github.worldsmiths.core.FakeUi;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.PadButton;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class UiActionsTest {
@@ -156,5 +157,83 @@ class UiActionsTest {
     for (FakeUiKit.Command cmd : kit.commands()) {
       assertTrue(cmd.kind != FakeUiKit.Command.Kind.ACTIVATE, "poll must not activate");
     }
+  }
+
+  @Test
+  void pollStepsFocusedSliderViaUiRightLeftDevicePath() {
+    FakeEngineServices services = new FakeEngineServices();
+    FakeActions actions = services.actions();
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Volume");
+    HBox row = kit.hbox("vol-row");
+    row.add(kit.label("vol-label", "Volume"));
+    Slider vol = kit.slider("volume").min(0f).max(1f).step(0.05f).value(0.5f);
+    row.add(vol);
+    FocusScope focus = kit.focusScope();
+    focus.add(vol);
+    kit.layout();
+    kit.clearCommands();
+
+    actions.setKeyDown(Key.RIGHT, true);
+    actions.tick();
+    assertTrue(actions.justPressed("ui_right"));
+    UiActions.poll(actions, focus);
+    assertEquals(0.55f, vol.value(), 0.0001f);
+    assertTrue(containsValue(kit.commands(), "volume", 0.55f));
+    assertEquals("volume", focus.focusedId());
+
+    actions.setKeyDown(Key.RIGHT, false);
+    actions.tick();
+    kit.clearCommands();
+
+    actions.setPadButtonDown(PadButton.DPAD_LEFT, true);
+    actions.tick();
+    assertTrue(actions.justPressed("ui_left"));
+    UiActions.poll(actions, focus);
+    assertEquals(0.5f, vol.value(), 0.0001f);
+    assertTrue(containsValue(kit.commands(), "volume", 0.5f));
+  }
+
+  @Test
+  void pollMovesHBoxFocusableSiblingsWhenNotSlider() {
+    FakeEngineServices services = new FakeEngineServices();
+    FakeActions actions = services.actions();
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "A", "B");
+    HBox row = kit.hbox("row");
+    Button a = kit.button("a", "A");
+    Button b = kit.button("b", "B");
+    row.add(a);
+    row.add(b);
+    FocusScope focus = kit.focusScope();
+    focus.add(a);
+    focus.add(b);
+    kit.layout();
+    assertEquals("a", focus.focusedId());
+
+    actions.setKeyDown(Key.RIGHT, true);
+    actions.tick();
+    UiActions.poll(actions, focus);
+    assertEquals("b", focus.focusedId());
+
+    actions.setKeyDown(Key.RIGHT, false);
+    actions.tick();
+    actions.setKeyDown(Key.LEFT, true);
+    actions.tick();
+    UiActions.poll(actions, focus);
+    assertEquals("a", focus.focusedId());
+  }
+
+  private static boolean containsValue(List<FakeUiKit.Command> commands, String id, float value) {
+    for (FakeUiKit.Command cmd : commands) {
+      if (cmd.kind == FakeUiKit.Command.Kind.VALUE
+          && id.equals(cmd.id)
+          && Math.abs(cmd.value - value) < 0.0001f) {
+        return true;
+      }
+    }
+    return false;
   }
 }

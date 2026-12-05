@@ -13,6 +13,8 @@ interface UiRecorder {
 
   void onActivate(String id);
 
+  void onValue(String id, float value);
+
   void onDispose(String id);
 
   void onDraw(UiLeafType type, String id);
@@ -33,6 +35,9 @@ interface UiRecorder {
 
         @Override
         public void onActivate(String id) {}
+
+        @Override
+        public void onValue(String id, float value) {}
 
         @Override
         public void onDispose(String id) {}

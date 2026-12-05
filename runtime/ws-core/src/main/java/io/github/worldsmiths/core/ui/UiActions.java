@@ -26,5 +26,10 @@ public final class UiActions {
     } else if (actions.justPressed("ui_down")) {
       focus.focusDown();
     }
+    if (actions.justPressed("ui_left")) {
+      focus.focusLeft();
+    } else if (actions.justPressed("ui_right")) {
+      focus.focusRight();
+    }
   }
 }

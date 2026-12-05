@@ -8,6 +8,8 @@ enum UiLeafType {
   VBOX,
   HBOX,
   MODAL,
+  TOGGLE,
+  SLIDER,
   /** @deprecated jam tray; demoted from stock UiKit factories (T2). */
   @Deprecated
   TRAY_SLOT,

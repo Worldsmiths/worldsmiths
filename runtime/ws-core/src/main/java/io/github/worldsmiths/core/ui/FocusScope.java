@@ -22,6 +22,18 @@ public interface FocusScope {
   void focusDown();
 
   /**
+   * When the focused leaf is an enabled {@link Slider}, steps value down by one step; otherwise
+   * moves among {@link HBox} Focusable siblings when applicable; else no-op.
+   */
+  void focusLeft();
+
+  /**
+   * When the focused leaf is an enabled {@link Slider}, steps value up by one step; otherwise moves
+   * among {@link HBox} Focusable siblings when applicable; else no-op.
+   */
+  void focusRight();
+
+  /**
    * Enter / Space activate on the focused enabled control.
    *
    * @return hit identifying the focused id; {@code activated} is true only when the focused

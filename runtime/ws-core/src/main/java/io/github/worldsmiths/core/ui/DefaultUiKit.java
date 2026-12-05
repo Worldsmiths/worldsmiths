@@ -45,6 +45,16 @@ public final class DefaultUiKit implements UiKit {
   }
 
   @Override
+  public Toggle toggle(String id) {
+    return session.toggle(id);
+  }
+
+  @Override
+  public Slider slider(String id) {
+    return session.slider(id);
+  }
+
+  @Override
   public Panel panel(String id) {
     return session.panel(id);
   }
@@ -87,5 +97,9 @@ public final class DefaultUiKit implements UiKit {
   @Override
   public void draw(Draw2D draw2d, Font font) {
     session.draw(draw2d, font);
+  }
+
+  boolean handlePointer(float x, float y, boolean touched) {
+    return session.handlePointer(x, y, touched);
   }
 }
