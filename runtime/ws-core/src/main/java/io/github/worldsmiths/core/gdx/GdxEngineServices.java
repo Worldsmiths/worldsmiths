@@ -84,12 +84,14 @@ public final class GdxEngineServices {
                         OrthoSizeHelper.displayWidth(displayW),
                         OrthoSizeHelper.displayHeight(displayH));
         final GdxPhysics physics = new GdxPhysics();
+        final Animation animation = new UnwiredAnimation();
         DefaultScenes scenes = new DefaultScenes(files, textures);
         scenes.addTeardownHook(
                 new SceneTeardownHook() {
                     @Override
                     public void onTeardown(Scene leaving) {
                         physics.clear();
+                        animation.clear();
                     }
                 });
         return new Bag(
@@ -108,12 +110,12 @@ public final class GdxEngineServices {
                 createLog(gdxAppLogging()),
                 new DefaultUiKit(),
                 scenes,
-                new GdxPipeline(physics, particles, viewport),
+                new GdxPipeline(physics, animation, particles, viewport),
                 particles,
                 physics,
                 viewport,
                 new DefaultLocalization(files),
-                new UnwiredAnimation(),
+                animation,
                 new EngineServices.Extensions());
     }
 

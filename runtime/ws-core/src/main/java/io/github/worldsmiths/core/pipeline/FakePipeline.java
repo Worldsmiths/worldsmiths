@@ -14,8 +14,8 @@ import java.util.List;
  * touching GL. <strong>Breaking (05d / migrate from 05b):</strong> {@link #onResize} / {@link
  * Command.Kind#RESIZE_RECREATE} dimensions are the policy <em>render</em> target size (not always
  * the window). When constructed with {@link Physics} / {@link Animation} / {@link Particles}, steps
- * physics then ticks animation then particles after {@code update} via the shared {@link
- * PipelineFrameSchedule}.
+ * physics then ticks animation then particles after {@code update} via {@link
+ * PipelineAfterUpdate} and {@link PipelineFrameSchedule}.
  */
 public final class FakePipeline implements Pipeline {
     private final List<Command> commands = new ArrayList<Command>();
@@ -73,30 +73,13 @@ public final class FakePipeline implements Pipeline {
 
     @Override
     public void runFrame(WorldsmithsGame game, float delta, Runnable worldPassExtra) {
-        final Physics stepTarget = physics;
-        final Animation animTarget = animation;
         final Particles drawTarget = particles;
         PipelineFrameSchedule.run(
                 game,
                 delta,
                 worldPassExtra,
                 stockTintEnabled,
-                stepTarget == null && animTarget == null && drawTarget == null
-                        ? null
-                        : new Runnable() {
-                            @Override
-                            public void run() {
-                                if (stepTarget != null) {
-                                    stepTarget.step(delta);
-                                }
-                                if (animTarget != null) {
-                                    animTarget.tickAll(delta);
-                                }
-                                if (drawTarget != null) {
-                                    drawTarget.tickAll(delta);
-                                }
-                            }
-                        },
+                PipelineAfterUpdate.runnable(physics, animation, particles, delta),
                 new Runnable() {
                     @Override
                     public void run() {

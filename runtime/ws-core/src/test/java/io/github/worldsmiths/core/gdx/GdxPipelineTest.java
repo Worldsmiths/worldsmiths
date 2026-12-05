@@ -7,7 +7,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.EngineServices;
+import io.github.worldsmiths.core.FakeScheduleSeq;
+import io.github.worldsmiths.core.FakeTextures;
+import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.animation.Ease;
+import io.github.worldsmiths.core.animation.FakeAnimation;
+import io.github.worldsmiths.core.particles.Emitter2D;
+import io.github.worldsmiths.core.particles.Emitter2DConfig;
+import io.github.worldsmiths.core.particles.FakeParticles;
+import io.github.worldsmiths.core.particles.ParticlePass;
+import io.github.worldsmiths.core.physics.Body2DConfig;
+import io.github.worldsmiths.core.physics.BodyMode;
+import io.github.worldsmiths.core.physics.FakePhysics;
 import io.github.worldsmiths.core.pipeline.PipelineStage;
 import io.github.worldsmiths.core.viewport.FakeViewport;
 import io.github.worldsmiths.core.viewport.PresentRect;
@@ -16,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.IntSupplier;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -256,6 +269,86 @@ class GdxPipelineTest {
         pipeline.onResize(viewport.renderWidth(), viewport.renderHeight());
 
         assertEquals(Arrays.asList(960, 540), gpu.ensureSizes.get(0));
+    }
+
+    @Test
+    void runFrameRecordsPhysicsStepBeforeAnimationTickBeforeParticleUpdate() {
+        FakeScheduleSeq scheduleSeq = new FakeScheduleSeq();
+        FakePhysics physics = new FakePhysics(scheduleSeq);
+        FakeAnimation animation = new FakeAnimation(scheduleSeq);
+        FakeTextures textures = new FakeTextures();
+        IntSupplier zero =
+                new IntSupplier() {
+                    @Override
+                    public int getAsInt() {
+                        return 0;
+                    }
+                };
+        FakeParticles particles =
+                new FakeParticles(textures, zero, zero, zero, zero, scheduleSeq);
+        particles.putTexture("textures/spark.png");
+
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(10f, 1f).density(1f),
+                new Transform2D(0f, 0f));
+        animation.tweenTransform2D(new Transform2D(0f, 0f), 1f, 0f, 1f, Ease.LINEAR);
+        Emitter2D sparks =
+                particles.createEmitter2D(
+                        new Emitter2DConfig()
+                                .texture("textures/spark.png")
+                                .pass(ParticlePass.WORLD));
+        sparks.emit();
+
+        physics.clearCommands();
+        animation.clearCommands();
+        particles.clear();
+
+        GdxPipeline pipeline =
+                new GdxPipeline(
+                        new RecordingGpu(),
+                        physics,
+                        animation,
+                        particles,
+                        null,
+                        GdxPipeline.IdentityHdpiScale.INSTANCE);
+        pipeline.runFrame(new RecordingGame(), 1f / 60f);
+
+        FakePhysics.Command step = null;
+        for (FakePhysics.Command c : physics.commands()) {
+            if (c.kind == FakePhysics.Command.Kind.STEP) {
+                step = c;
+                break;
+            }
+        }
+        FakeAnimation.Command tick = null;
+        for (FakeAnimation.Command c : animation.commands()) {
+            if (c.kind == FakeAnimation.Command.Kind.TICK) {
+                tick = c;
+                break;
+            }
+        }
+        FakeParticles.Command update = null;
+        for (FakeParticles.Command c : particles.commands()) {
+            if (c.kind == FakeParticles.Command.Kind.UPDATE) {
+                update = c;
+                break;
+            }
+        }
+        assertTrue(step != null, "expected physics STEP from GdxPipeline after-update");
+        assertTrue(tick != null, "expected animation TICK from GdxPipeline after-update");
+        assertTrue(update != null, "expected particle UPDATE from GdxPipeline after-update");
+        assertTrue(
+                step.scheduleIndex < tick.scheduleIndex,
+                "physics STEP scheduleIndex "
+                        + step.scheduleIndex
+                        + " must precede animation TICK "
+                        + tick.scheduleIndex);
+        assertTrue(
+                tick.scheduleIndex < update.scheduleIndex,
+                "animation TICK scheduleIndex "
+                        + tick.scheduleIndex
+                        + " must precede particle UPDATE "
+                        + update.scheduleIndex);
     }
 
     private static final class RecordingGpu implements GdxPipeline.Gpu {

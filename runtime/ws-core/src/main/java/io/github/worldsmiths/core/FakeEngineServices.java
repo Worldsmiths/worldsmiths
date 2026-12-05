@@ -57,6 +57,7 @@ public final class FakeEngineServices implements EngineServices {
                     @Override
                     public void onTeardown(Scene leaving) {
                         physics.clear();
+                        animation.clear();
                     }
                 });
     }
