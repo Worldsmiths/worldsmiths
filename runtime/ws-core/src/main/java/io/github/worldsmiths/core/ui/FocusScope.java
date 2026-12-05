@@ -3,7 +3,7 @@ package io.github.worldsmiths.core.ui;
 /** Tab ring for focusable leaves. */
 public interface FocusScope {
 
-  void add(Button button);
+  void add(Focusable focusable);
 
   void focusNext();
 
@@ -22,10 +22,10 @@ public interface FocusScope {
   void focusDown();
 
   /**
-   * Enter / Space activate on the focused enabled button.
+   * Enter / Space activate on the focused enabled control.
    *
-   * @return hit identifying the focused id; {@code activated} is true only when the focused button
-   *     was enabled and activation was recorded
+   * @return hit identifying the focused id; {@code activated} is true only when the focused
+   *     control was enabled and activation was recorded
    */
   UiHit activateFocused();
 

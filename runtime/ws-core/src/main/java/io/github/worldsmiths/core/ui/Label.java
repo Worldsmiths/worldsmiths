@@ -1,11 +1,7 @@
 package io.github.worldsmiths.core.ui;
 
 /** Read-only text leaf. */
-public interface Label {
-
-  String id();
+public interface Label extends UiNode {
 
   String text();
-
-  UiBounds bounds();
 }

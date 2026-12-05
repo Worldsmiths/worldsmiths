@@ -131,6 +131,56 @@ class UiKitTest {
   }
 
   @Test
+  void focusScopeAcceptsFocusableAndButtonStillActivates() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play");
+    Button play = kit.button("play", "Play");
+    Focusable focusable = play;
+    FocusScope focus = kit.focusScope();
+    focus.add(focusable);
+    kit.layout();
+    kit.clearCommands();
+
+    assertEquals("play", focus.focusedId());
+    UiHit hit = focus.activateFocused();
+    assertEquals("play", hit.id());
+    assertTrue(hit.activated());
+    assertTrue(containsActivate(kit.commands(), "play"));
+  }
+
+  @Test
+  void nestedVBoxHBoxLabelButtonNonOverlappingMinHit() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Mute", "Toggle");
+    VBox list = kit.vbox("settings-list");
+    HBox row = kit.hbox("mute-row");
+    Label muteLabel = kit.label("mute-label", "Mute");
+    Button toggle = kit.button("mute-toggle", "Toggle");
+    row.add(muteLabel);
+    row.add(toggle);
+    list.add(row);
+    kit.focusScope().add(toggle);
+    kit.layout();
+
+    UiBounds labelB = muteLabel.bounds();
+    UiBounds buttonB = toggle.bounds();
+    assertNotNull(labelB);
+    assertNotNull(buttonB);
+    assertMinHit(labelB);
+    assertMinHit(buttonB);
+    assertNoOverlap(labelB, buttonB);
+    assertOnScreen(labelB, 400, 600);
+    assertOnScreen(buttonB, 400, 600);
+
+    kit.clearCommands();
+    UiHit hit = kit.hit(buttonB.centerX(), buttonB.centerY());
+    assertEquals("mute-toggle", hit.id());
+    assertTrue(hit.activated());
+  }
+
+  @Test
   void modalOpenBlocksHitThroughToUnderlyingPlay() {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);

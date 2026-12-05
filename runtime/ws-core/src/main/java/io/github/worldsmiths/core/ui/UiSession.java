@@ -179,7 +179,23 @@ final class UiSession {
       ((SessionButton) child).parentContainer = container;
     } else if (child instanceof SessionLabel) {
       ((SessionLabel) child).parentContainer = container;
+    } else if (child instanceof SessionVBox) {
+      ((SessionVBox) child).parentContainer = container;
+    } else if (child instanceof SessionHBox) {
+      ((SessionHBox) child).parentContainer = container;
     }
+  }
+
+  private void addChild(SessionRoot container, List<SessionRoot> children, UiNode node) {
+    if (!(node instanceof SessionRoot)) {
+      return;
+    }
+    SessionRoot child = (SessionRoot) node;
+    reparent(child, container);
+    if (!children.contains(child)) {
+      children.add(child);
+    }
+    laidOut = false;
   }
 
   void layout() {
@@ -282,9 +298,35 @@ final class UiSession {
         h = Math.max(h, buttonHeight((SessionButton) child));
       } else if (child instanceof SessionLabel) {
         h = Math.max(h, labelHeight((SessionLabel) child));
+      } else if (child instanceof SessionVBox) {
+        h = Math.max(h, measureVBoxHeight((SessionVBox) child));
+      } else if (child instanceof SessionHBox) {
+        h = Math.max(h, measureHBoxHeight((SessionHBox) child));
       }
     }
     return h;
+  }
+
+  private float measureVBoxHeight(SessionVBox box) {
+    float gap = CHILD_GAP * uiScale;
+    float height = 0f;
+    boolean any = false;
+    for (SessionRoot child : box.children) {
+      if (any) {
+        height += gap;
+      }
+      if (child instanceof SessionButton) {
+        height += buttonHeight((SessionButton) child);
+      } else if (child instanceof SessionLabel) {
+        height += labelHeight((SessionLabel) child);
+      } else if (child instanceof SessionHBox) {
+        height += measureHBoxHeight((SessionHBox) child);
+      } else if (child instanceof SessionVBox) {
+        height += measureVBoxHeight((SessionVBox) child);
+      }
+      any = true;
+    }
+    return height;
   }
 
   private float buttonHeight(SessionButton button) {
@@ -327,6 +369,20 @@ final class UiSession {
         recorder.onLayout(lbl.id, lbl.bounds.x, lbl.bounds.y, lbl.bounds.width, lbl.bounds.height);
         maxChildW = Math.max(maxChildW, lw);
         cursor += lh + gap;
+      } else if (child instanceof SessionHBox) {
+        float after = layoutHBox((SessionHBox) child, x, cursor, maxW);
+        SessionHBox nested = (SessionHBox) child;
+        if (nested.bounds != null) {
+          maxChildW = Math.max(maxChildW, nested.bounds.width);
+        }
+        cursor = after;
+      } else if (child instanceof SessionVBox) {
+        float after = layoutVBox((SessionVBox) child, x, cursor, maxW);
+        SessionVBox nested = (SessionVBox) child;
+        if (nested.bounds != null) {
+          maxChildW = Math.max(maxChildW, nested.bounds.width);
+        }
+        cursor = after;
       }
     }
     if (!box.children.isEmpty()) {
@@ -358,6 +414,18 @@ final class UiSession {
         lbl.bounds = new UiBounds(cursor, y, lw, lh);
         recorder.onLayout(lbl.id, lbl.bounds.x, lbl.bounds.y, lbl.bounds.width, lbl.bounds.height);
         cursor += lw + gap;
+      } else if (child instanceof SessionVBox) {
+        float nestedMaxW = Math.max(0f, maxW - (cursor - x));
+        layoutVBox((SessionVBox) child, cursor, y, nestedMaxW);
+        SessionVBox nested = (SessionVBox) child;
+        float used = nested.bounds != null ? nested.bounds.width : 0f;
+        cursor += used + gap;
+      } else if (child instanceof SessionHBox) {
+        float nestedMaxW = Math.max(0f, maxW - (cursor - x));
+        layoutHBox((SessionHBox) child, cursor, y, nestedMaxW);
+        SessionHBox nested = (SessionHBox) child;
+        float used = nested.bounds != null ? nested.bounds.width : 0f;
+        cursor += used + gap;
       }
     }
     if (!box.children.isEmpty()) {
@@ -590,12 +658,22 @@ final class UiSession {
     }
   }
 
-  abstract static class SessionRoot {
+  abstract static class SessionRoot implements UiNode {
     final String id;
     UiBounds bounds;
 
     SessionRoot(String id) {
       this.id = id;
+    }
+
+    @Override
+    public String id() {
+      return id;
+    }
+
+    @Override
+    public UiBounds bounds() {
+      return bounds;
     }
   }
 
@@ -619,11 +697,6 @@ final class UiSession {
     }
 
     @Override
-    public String id() {
-      return id;
-    }
-
-    @Override
     public String label() {
       return labelText;
     }
@@ -637,11 +710,6 @@ final class UiSession {
     @Override
     public boolean enabled() {
       return enabled;
-    }
-
-    @Override
-    public UiBounds bounds() {
-      return bounds;
     }
   }
 
@@ -664,18 +732,8 @@ final class UiSession {
     }
 
     @Override
-    public String id() {
-      return id;
-    }
-
-    @Override
     public String text() {
       return text;
-    }
-
-    @Override
-    public UiBounds bounds() {
-      return bounds;
     }
   }
 
@@ -687,65 +745,26 @@ final class UiSession {
     }
 
     @Override
-    public String id() {
-      return id;
-    }
-
-    @Override
     public Label label(String labelId, String text) {
       SessionLabel child = new SessionLabel(labelId, text == null ? "" : text, null);
       labels.add(child);
       recorder.onCreate(labelId, UiLeafType.LABEL);
       return child;
     }
-
-    @Override
-    public UiBounds bounds() {
-      return bounds;
-    }
   }
 
   final class SessionVBox extends SessionRoot implements VBox {
     final List<SessionRoot> children = new ArrayList<SessionRoot>();
+    SessionRoot parentContainer;
 
     SessionVBox(String id) {
       super(id);
     }
 
     @Override
-    public String id() {
-      return id;
-    }
-
-    @Override
-    public VBox add(Button button) {
-      if (button instanceof SessionButton) {
-        SessionButton sb = (SessionButton) button;
-        reparent(sb, this);
-        if (!children.contains(sb)) {
-          children.add(sb);
-        }
-        laidOut = false;
-      }
+    public VBox add(UiNode child) {
+      addChild(this, children, child);
       return this;
-    }
-
-    @Override
-    public VBox add(Label label) {
-      if (label instanceof SessionLabel) {
-        SessionLabel sl = (SessionLabel) label;
-        reparent(sl, this);
-        if (!children.contains(sl)) {
-          children.add(sl);
-        }
-        laidOut = false;
-      }
-      return this;
-    }
-
-    @Override
-    public UiBounds bounds() {
-      return bounds;
     }
 
     List<SessionButton> buttonsInChildOrder() {
@@ -761,45 +780,16 @@ final class UiSession {
 
   final class SessionHBox extends SessionRoot implements HBox {
     final List<SessionRoot> children = new ArrayList<SessionRoot>();
+    SessionRoot parentContainer;
 
     SessionHBox(String id) {
       super(id);
     }
 
     @Override
-    public String id() {
-      return id;
-    }
-
-    @Override
-    public HBox add(Button button) {
-      if (button instanceof SessionButton) {
-        SessionButton sb = (SessionButton) button;
-        reparent(sb, this);
-        if (!children.contains(sb)) {
-          children.add(sb);
-        }
-        laidOut = false;
-      }
+    public HBox add(UiNode child) {
+      addChild(this, children, child);
       return this;
-    }
-
-    @Override
-    public HBox add(Label label) {
-      if (label instanceof SessionLabel) {
-        SessionLabel sl = (SessionLabel) label;
-        reparent(sl, this);
-        if (!children.contains(sl)) {
-          children.add(sl);
-        }
-        laidOut = false;
-      }
-      return this;
-    }
-
-    @Override
-    public UiBounds bounds() {
-      return bounds;
     }
   }
 
@@ -811,20 +801,10 @@ final class UiSession {
     }
 
     @Override
-    public String id() {
-      return id;
-    }
-
-    @Override
     public Button dismiss(String dismissId, String label) {
       dismiss = new SessionButton(dismissId, label == null ? "" : label, null);
       recorder.onCreate(dismissId, UiLeafType.BUTTON);
       return dismiss;
-    }
-
-    @Override
-    public UiBounds bounds() {
-      return bounds;
     }
   }
 
@@ -856,9 +836,9 @@ final class UiSession {
     }
 
     @Override
-    public void add(Button button) {
-      if (button instanceof SessionButton) {
-        SessionButton sb = (SessionButton) button;
+    public void add(Focusable focusable) {
+      if (focusable instanceof SessionButton) {
+        SessionButton sb = (SessionButton) focusable;
         if (!ring.contains(sb)) {
           ring.add(sb);
           if (index < 0) {
