@@ -220,15 +220,9 @@ public final class DefaultAnimation implements Animation {
         live.clear();
     }
 
-    /** Active (not stopped/completed) live plays — test observation. */
+    /** Retained live-set entries (test observation). Stopped/completed plays are not retained. */
     public int livePlayCount() {
-        int n = 0;
-        for (int i = 0; i < live.size(); i++) {
-            if (!live.get(i).stopped && !live.get(i).completed) {
-                n++;
-            }
-        }
-        return n;
+        return live.size();
     }
 
     /** Firewall: author {@link Ease} → LibGDX {@link Interpolation}. */
@@ -342,7 +336,7 @@ public final class DefaultAnimation implements Animation {
         }
     }
 
-    private abstract static class LivePlay implements AnimationHandle {
+    private abstract class LivePlay implements AnimationHandle {
         float duration;
         float elapsed;
         boolean stopped;
@@ -372,6 +366,7 @@ public final class DefaultAnimation implements Animation {
                 return;
             }
             stopped = true;
+            live.remove(this);
         }
     }
 }

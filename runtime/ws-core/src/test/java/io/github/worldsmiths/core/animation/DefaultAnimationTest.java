@@ -73,12 +73,14 @@ class DefaultAnimationTest {
 
         float frozenX = pose.x;
         assertEquals(midX, frozenX, 1e-5f);
+        assertEquals(0, animation.livePlayCount(), "stop must drop the play from the live set");
 
         for (int i = 0; i < 30; i++) {
             animation.tickAll(1f / 60f);
         }
         assertEquals(frozenX, pose.x, 1e-5f);
         assertEquals(0f, pose.y, 1e-5f);
+        assertEquals(0, animation.livePlayCount());
     }
 
     @Test

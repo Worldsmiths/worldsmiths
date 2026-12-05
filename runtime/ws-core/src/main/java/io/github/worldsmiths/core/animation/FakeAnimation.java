@@ -230,11 +230,8 @@ public final class FakeAnimation implements Animation {
             commands.add(Command.tick(delta, scheduleSeq.next()));
         }
         for (int i = live.size() - 1; i >= 0; i--) {
-            if (live.get(i).completed || live.get(i).stopped) {
-                // Keep stopped/completed out of further writes; drop completed only.
-                if (live.get(i).completed) {
-                    live.remove(i);
-                }
+            if (live.get(i).completed) {
+                live.remove(i);
             }
         }
     }
@@ -257,14 +254,9 @@ public final class FakeAnimation implements Animation {
         commands.clear();
     }
 
+    /** Retained live-set entries (test observation). Stopped/completed plays are not retained. */
     public int livePlayCount() {
-        int n = 0;
-        for (int i = 0; i < live.size(); i++) {
-            if (!live.get(i).stopped && !live.get(i).completed) {
-                n++;
-            }
-        }
-        return n;
+        return live.size();
     }
 
     private void validateTween(Object target, float duration) {
@@ -412,6 +404,7 @@ public final class FakeAnimation implements Animation {
                 return;
             }
             stopped = true;
+            live.remove(this);
             commands.add(Command.stop());
         }
     }
