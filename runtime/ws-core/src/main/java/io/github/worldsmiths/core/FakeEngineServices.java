@@ -1,5 +1,6 @@
 package io.github.worldsmiths.core;
 
+import io.github.worldsmiths.core.animation.FakeAnimation;
 import io.github.worldsmiths.core.d3.FakeD3;
 import io.github.worldsmiths.core.particles.FakeParticles;
 import io.github.worldsmiths.core.physics.FakePhysics;
@@ -12,8 +13,9 @@ import java.util.function.IntSupplier;
 /**
  * Always-non-null services bag for unit tests and headless game harnesses. Exposes typed fakes so
  * tests can set key/pointer/actions/clock/graphics/files/audio/ui/textures/log/assets/scenes
- * /pipeline/particles/physics/viewport state and assert Draw2D / D3 / Audio / Ui / Textures / Log /
- * Assets / Scenes / Pipeline / Particles / Physics / Viewport recordings without a display.
+ * /pipeline/particles/physics/viewport/animation state and assert Draw2D / D3 / Audio / Ui /
+ * Textures / Log / Assets / Scenes / Pipeline / Particles / Physics / Viewport / Animation
+ * recordings without a display.
  */
 public final class FakeEngineServices implements EngineServices {
     /** Shared held/edge port for {@link #input()} keys and {@link #actions()} Control polls. */
@@ -43,7 +45,8 @@ public final class FakeEngineServices implements EngineServices {
     /** Shares {@link #textures}; WORLD/OVERLAY ortho from {@link OrthoSizeHelper} + graphics. */
     private final FakeParticles particles = newParticles(textures, viewport, graphics, scheduleSeq);
     private final FakePhysics physics = new FakePhysics(scheduleSeq);
-    private final FakePipeline pipeline = new FakePipeline(physics, particles);
+    private final FakeAnimation animation = new FakeAnimation(scheduleSeq);
+    private final FakePipeline pipeline = new FakePipeline(physics, animation, particles);
     private final Extensions extensions = new Extensions();
     /** Host rebinds this to its owned holder in {@code GdxEngineHost#create}. */
     private HostPauseState pauseState = new HostPauseState();
@@ -181,6 +184,11 @@ public final class FakeEngineServices implements EngineServices {
     @Override
     public FakeLocalization localization() {
         return localization;
+    }
+
+    @Override
+    public FakeAnimation animation() {
+        return animation;
     }
 
     @Override

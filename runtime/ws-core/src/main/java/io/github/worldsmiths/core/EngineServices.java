@@ -1,5 +1,6 @@
 package io.github.worldsmiths.core;
 
+import io.github.worldsmiths.core.animation.Animation;
 import io.github.worldsmiths.core.d3.D3;
 import io.github.worldsmiths.core.particles.Particles;
 import io.github.worldsmiths.core.physics.Physics;
@@ -108,6 +109,14 @@ public interface EngineServices {
      * wires {@code DefaultLocalization} when assembled.
      */
     Localization localization();
+
+    /**
+     * Tween / keyed-play facade ({@link Animation#tweenTransform2D} / {@link
+     * Animation#playTransform2D}). Fake bags wire a recording {@link
+     * io.github.worldsmiths.core.animation.FakeAnimation} with field writeback; the GDX bag wires
+     * {@code DefaultAnimation} when assembled (Unwired stub until then).
+     */
+    Animation animation();
 
     /**
      * Whether the host currently holds the OS-paused freeze. Reflects the same host-owned bit as
