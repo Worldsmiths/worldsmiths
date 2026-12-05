@@ -72,8 +72,8 @@ public final class MyGame implements WorldsmithsGame {
   @Override
   public void pause() {
     // Optional: stop one-shots and author Music. Engine mute → backlog 07b.
-    // Optional: flush author save seam. Save store → ticket 10.
-    // Flush stays seated on pause — dispose is not a flush bus.
+    // Flush portable save here — dispose is not a flush bus. See Save guide.
+    services.save().flush();
   }
 
   @Override
@@ -109,9 +109,9 @@ Pause is the documented seat for author stop/flush and for later engine work. En
 - **Music** — streaming BGM is `request(MUSIC)` → `COMPLETE` → `createMusicFromLoaded` ([Audio](audio.md)). Stop it in `pause` or `dispose`. `Music.dispose()` drops the author handle; the native stream stays with the assets registry until bag teardown. The host freeze leaves playback running until the game stops it.
 - **Mute** — engine mute and Music-vs-SFX master volume are backlog **07b**. Authors stop sounds and Music in `pause` themselves.
 - **Positional audio** — pan and location playback are backlog **07c**.
-- **Save / flush** — authors may flush their own state in `pause`; the portable save store is ticket **10**. Flush remains on pause only — do not move flush into `dispose` for quit coverage (mobile kill may never reach dispose).
+- **Save / flush** — call `services.save().flush()` in `pause` (and/or an explicit Save action); see [Save](save.md). Flush remains on pause only — do not move flush into `dispose` for quit coverage (mobile kill may never reach dispose).
 
-Neither mute nor save is implemented by the host freeze itself. Host dispose-once keeps a future flush-on-pause path from double-firing if dispose is re-entered.
+Neither mute nor save is implemented by the host freeze itself. Host dispose-once keeps a flush-on-pause path from double-firing if dispose is re-entered.
 
 ## Dispose and bag Draw2D
 

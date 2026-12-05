@@ -8,6 +8,7 @@ import io.github.worldsmiths.core.Assets;
 import io.github.worldsmiths.core.Audio;
 import io.github.worldsmiths.core.Clock;
 import io.github.worldsmiths.core.DefaultActions;
+import io.github.worldsmiths.core.DefaultSave;
 import io.github.worldsmiths.core.DefaultScenes;
 import io.github.worldsmiths.core.DeviceState;
 import io.github.worldsmiths.core.Draw2D;
@@ -117,7 +118,7 @@ public final class GdxEngineServices {
                 viewport,
                 new DefaultLocalization(files),
                 animation,
-                UnwiredGdxSave.INSTANCE,
+                new DefaultSave(new GdxPreferencesSaveBackend()),
                 new EngineServices.Extensions());
     }
 
@@ -302,7 +303,7 @@ public final class GdxEngineServices {
                 null,
                 new DefaultLocalization(new FakeFiles()),
                 new DefaultAnimation(),
-                UnwiredGdxSave.INSTANCE,
+                new DefaultSave(HeadlessSaveBackend.INSTANCE),
                 new EngineServices.Extensions());
     }
 
