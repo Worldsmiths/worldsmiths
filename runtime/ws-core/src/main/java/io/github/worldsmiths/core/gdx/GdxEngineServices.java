@@ -28,6 +28,8 @@ import io.github.worldsmiths.core.Scenes;
 import io.github.worldsmiths.core.SceneTeardownHook;
 import io.github.worldsmiths.core.Textures;
 import io.github.worldsmiths.core.Ui;
+import io.github.worldsmiths.core.animation.Animation;
+import io.github.worldsmiths.core.animation.DefaultAnimation;
 import io.github.worldsmiths.core.d3.D3;
 import io.github.worldsmiths.core.particles.Particles;
 import io.github.worldsmiths.core.physics.Physics;
@@ -82,12 +84,14 @@ public final class GdxEngineServices {
                         OrthoSizeHelper.displayWidth(displayW),
                         OrthoSizeHelper.displayHeight(displayH));
         final GdxPhysics physics = new GdxPhysics();
+        final Animation animation = new DefaultAnimation();
         DefaultScenes scenes = new DefaultScenes(files, textures);
         scenes.addTeardownHook(
                 new SceneTeardownHook() {
                     @Override
                     public void onTeardown(Scene leaving) {
                         physics.clear();
+                        animation.clear();
                     }
                 });
         return new Bag(
@@ -106,11 +110,12 @@ public final class GdxEngineServices {
                 createLog(gdxAppLogging()),
                 new DefaultUiKit(),
                 scenes,
-                new GdxPipeline(physics, particles, viewport),
+                new GdxPipeline(physics, animation, particles, viewport),
                 particles,
                 physics,
                 viewport,
                 new DefaultLocalization(files),
+                animation,
                 new EngineServices.Extensions());
     }
 
@@ -294,6 +299,7 @@ public final class GdxEngineServices {
                 physics,
                 null,
                 new DefaultLocalization(new FakeFiles()),
+                new DefaultAnimation(),
                 new EngineServices.Extensions());
     }
 
@@ -341,6 +347,7 @@ public final class GdxEngineServices {
         private final Physics physics;
         private final Viewport viewport;
         private final Localization localization;
+        private final Animation animation;
         private final Extensions extensions;
         private HostPauseState pauseState;
 
@@ -365,6 +372,7 @@ public final class GdxEngineServices {
                 Physics physics,
                 Viewport viewport,
                 Localization localization,
+                Animation animation,
                 Extensions extensions) {
             this.input = input;
             this.actions = actions;
@@ -386,6 +394,7 @@ public final class GdxEngineServices {
             this.physics = physics;
             this.viewport = viewport;
             this.localization = localization;
+            this.animation = animation;
             this.extensions = extensions;
         }
 
@@ -482,6 +491,11 @@ public final class GdxEngineServices {
         @Override
         public Localization localization() {
             return localization;
+        }
+
+        @Override
+        public Animation animation() {
+            return animation;
         }
 
         @Override

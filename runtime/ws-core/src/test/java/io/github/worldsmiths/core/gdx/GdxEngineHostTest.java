@@ -21,6 +21,8 @@ import io.github.worldsmiths.core.SceneWalk;
 import io.github.worldsmiths.core.Sprite;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.animation.Ease;
+import io.github.worldsmiths.core.animation.FakeAnimation;
 import io.github.worldsmiths.core.pipeline.FakePipeline;
 import io.github.worldsmiths.core.pipeline.PipelineStage;
 import io.github.worldsmiths.core.viewport.PresentRect;
@@ -349,6 +351,36 @@ class GdxEngineHostTest {
         host.updateAndRender(0.016f);
 
         assertTrue(host.isPaused());
+        assertEquals(Arrays.asList("pause"), game.calls);
+        assertTrue(pipeline.commands().isEmpty());
+    }
+
+    @Test
+    void pauseMidTweenFreezesTransformAndDoesNotAdvancePipeline() {
+        FakeEngineServices fake = new FakeEngineServices();
+        FakeAnimation animation = fake.animation();
+        FakePipeline pipeline = fake.pipeline();
+        final Transform2D pose = new Transform2D(0f, 0f);
+        RecordingGame game = new RecordingGame();
+        GdxEngineHost host =
+                new GdxEngineHost(game, SceneShapeRenderer.recordingOnly(), fake);
+        host.create();
+
+        animation.tweenTransform2D(pose, 10f, 0f, 1f, Ease.LINEAR);
+        for (int i = 0; i < 15; i++) {
+            host.updateAndRender(1f / 60f);
+        }
+        float midX = pose.x;
+        assertTrue(midX > 0f && midX < 10f, "precondition: mid-tween value");
+
+        game.calls.clear();
+        pipeline.clear();
+        host.pause();
+        host.updateAndRender(1f / 60f);
+
+        assertTrue(host.isPaused());
+        assertEquals(midX, pose.x, 1e-5f);
+        assertEquals(0f, pose.y, 1e-5f);
         assertEquals(Arrays.asList("pause"), game.calls);
         assertTrue(pipeline.commands().isEmpty());
     }

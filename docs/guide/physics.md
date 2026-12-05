@@ -21,12 +21,14 @@ Each displayed frame (`GdxEngineHost` → `pipeline().runFrame`):
 
 1. **update** — `game.update(delta)` (apply forces / impulses / spawn poses here)
 2. **physics** — `physics().step(delta)` (engine-owned; authors do not call)
-3. **particle tick** — `particles().tickAll(delta)`
-4. **world** — `game.render()` / retained scene reads updated transforms
-5. **post** / **overlay** — as usual
+3. **animation** — `animation().tickAll(delta)` (engine-owned; see [Animation](animation.md))
+4. **particle tick** — `particles().tickAll(delta)`
+5. **world** — `game.render()` / retained scene reads updated transforms
+6. **post** / **overlay** — as usual
 
 While the host is paused, `runFrame` is skipped — physics freezes with the frame. See
-[Lifecycle](lifecycle.md) and [Pipeline](pipeline.md).
+[Lifecycle](lifecycle.md) and [Pipeline](pipeline.md). Do **not** animate `DYNAMIC` body
+transforms — physics owns those poses (kinematic handoff → **06d**).
 
 ## Units and scale
 
