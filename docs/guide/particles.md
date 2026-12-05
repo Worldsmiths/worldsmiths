@@ -17,10 +17,11 @@ Each displayed frame (`GdxEngineHost` → `pipeline().runFrame`):
 
 1. **update** — `game.update(delta)`
 2. **physics** — `physics().step(delta)` (engine-owned; authors do not call)
-3. **particle tick** — `particles().tickAll(delta)` (engine-owned; authors do not call)
-4. **world** — `game.render()` / retained scene, then world-tagged particle draw
-5. **post** — optional stock fullscreen tint
-6. **overlay** — `game.renderOverlay()`, then overlay-tagged particle draw
+3. **animation** — `animation().tickAll(delta)` (engine-owned; see [Animation](animation.md))
+4. **particle tick** — `particles().tickAll(delta)` (engine-owned; authors do not call)
+5. **world** — `game.render()` / retained scene, then world-tagged particle draw
+6. **post** — optional stock fullscreen tint
+7. **overlay** — `game.renderOverlay()`, then overlay-tagged particle draw
 
 With stock tint on, **world-tagged** particles are captured and graded with the world.
 **Overlay-tagged** particles draw after post and stay sharp. See [Pipeline](pipeline.md) and

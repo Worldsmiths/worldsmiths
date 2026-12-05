@@ -23,6 +23,7 @@ How-to pages for engine facades. ADRs under [`../adr/`](../adr/) record decision
 | [Pipeline](pipeline.md) | Frame order, stock tint, stage hooks (05b) |
 | [Particles](particles.md) | CPU emitters 2D / thin 3D; caps; world vs overlay (05c) |
 | [Physics](physics.md) | 2D bodies + transform writeback; Fake hybrid; classic Box2D (**06**); sample `samples/physics`; 3D → **06b** |
+| [Animation](animation.md) | Tween / keyed play on Transform2D / Sprite / Transform3D; physics → animation → particles (**08**); sample `samples/animation` |
 | [Viewport](viewport.md) | Scale modes, fixed res, present/remap, resize hook (**05d**) |
 | [Viewport human AT](viewport-human-at-checklist.md) | Manual checklist: modes + click (desktop; web if easy) |
 | [Lifecycle](lifecycle.md) | OS/app pause/resume/dispose-once, asymmetries, Draw2D ownership (**05f** / **05j**) |

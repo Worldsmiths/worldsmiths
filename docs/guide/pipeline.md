@@ -13,11 +13,12 @@ sharp HUD in `renderOverlay()`.
 Each displayed frame (`GdxEngineHost` → `pipeline().runFrame(game, delta, worldPassExtra)`):
 
 1. **update** — `game.update(delta)`
-2. **physics** — engine steps [`physics()`](services.md) (after update, before particles)
-3. **particle tick** — engine advances live [`particles()`](particles.md) emitters
-4. **world** — `game.render()` then retained scene (shared `core.gdx` `SceneShapeRenderer` as `worldPassExtra`), then world-tagged particle draw
-5. **post** — optional stock fullscreen tint when enabled
-6. **overlay** — `game.renderOverlay()` then overlay-tagged particle draw / `AFTER_POST` hooks
+2. **physics** — engine steps [`physics()`](physics.md) (after update)
+3. **animation** — engine advances live [`animation()`](animation.md) plays (after physics, before particles)
+4. **particle tick** — engine advances live [`particles()`](particles.md) emitters
+5. **world** — `game.render()` then retained scene (shared `core.gdx` `SceneShapeRenderer` as `worldPassExtra`), then world-tagged particle draw
+6. **post** — optional stock fullscreen tint when enabled
+7. **overlay** — `game.renderOverlay()` then overlay-tagged particle draw / `AFTER_POST` hooks
 
 ### HUD / sharp UI (do not miss)
 
