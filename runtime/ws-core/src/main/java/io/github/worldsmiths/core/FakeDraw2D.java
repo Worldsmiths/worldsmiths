@@ -1,7 +1,9 @@
 package io.github.worldsmiths.core;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.List;
 
 /**
@@ -20,6 +22,7 @@ public final class FakeDraw2D implements Draw2D {
     private DrawMode activeMode;
     private boolean disposed;
     private final List<Command> commands = new ArrayList<Command>();
+    private final Deque<float[]> scissorStack = new ArrayDeque<float[]>();
 
     @Override
     public void setOrtho2D(float x, float y, float width, float height) {
@@ -62,6 +65,25 @@ public final class FakeDraw2D implements Draw2D {
     }
 
     @Override
+    public void pushScissor(float x, float y, float width, float height) {
+        float[] rect = new float[] {x, y, width, height};
+        if (!scissorStack.isEmpty()) {
+            float[] cur = scissorStack.peek();
+            rect = intersect(cur, rect);
+        }
+        scissorStack.push(rect);
+        commands.add(Command.pushScissor(x, y, width, height));
+    }
+
+    @Override
+    public void popScissor() {
+        if (!scissorStack.isEmpty()) {
+            scissorStack.pop();
+        }
+        commands.add(Command.popScissor());
+    }
+
+    @Override
     public void dispose() {
         disposed = true;
         commands.add(Command.dispose());
@@ -96,8 +118,29 @@ public final class FakeDraw2D implements Draw2D {
         return Collections.unmodifiableList(commands);
     }
 
+    /** Active scissor X, or {@link Float#NaN} when cleared. */
+    public float currentScissorX() {
+        return scissorStack.isEmpty() ? Float.NaN : scissorStack.peek()[0];
+    }
+
+    /** Active scissor Y, or {@link Float#NaN} when cleared. */
+    public float currentScissorY() {
+        return scissorStack.isEmpty() ? Float.NaN : scissorStack.peek()[1];
+    }
+
+    /** Active scissor width, or {@link Float#NaN} when cleared. */
+    public float currentScissorWidth() {
+        return scissorStack.isEmpty() ? Float.NaN : scissorStack.peek()[2];
+    }
+
+    /** Active scissor height, or {@link Float#NaN} when cleared. */
+    public float currentScissorHeight() {
+        return scissorStack.isEmpty() ? Float.NaN : scissorStack.peek()[3];
+    }
+
     public void clear() {
         commands.clear();
+        scissorStack.clear();
         activeMode = null;
         orthoX = Float.NaN;
         orthoY = Float.NaN;
@@ -110,6 +153,16 @@ public final class FakeDraw2D implements Draw2D {
         disposed = false;
     }
 
+    private static float[] intersect(float[] a, float[] b) {
+        float x1 = Math.max(a[0], b[0]);
+        float y1 = Math.max(a[1], b[1]);
+        float x2 = Math.min(a[0] + a[2], b[0] + b[2]);
+        float y2 = Math.min(a[1] + a[3], b[1] + b[3]);
+        float w = Math.max(0f, x2 - x1);
+        float h = Math.max(0f, y2 - y1);
+        return new float[] {x1, y1, w, h};
+    }
+
     /** One recorded Draw2D call. */
     public static final class Command {
         public enum Kind {
@@ -119,6 +172,8 @@ public final class FakeDraw2D implements Draw2D {
             LINE,
             RECT,
             END,
+            PUSH_SCISSOR,
+            POP_SCISSOR,
             DISPOSE
         }
 
@@ -183,6 +238,15 @@ public final class FakeDraw2D implements Draw2D {
 
         static Command end() {
             return new Command(Kind.END, null, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
+        }
+
+        /** PUSH_SCISSOR: x1/y1 = origin, x2/y2 = width/height (requested rect). */
+        static Command pushScissor(float x, float y, float width, float height) {
+            return new Command(Kind.PUSH_SCISSOR, null, x, y, width, height, 0f, 0f, 0f, 0f);
+        }
+
+        static Command popScissor() {
+            return new Command(Kind.POP_SCISSOR, null, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
         }
 
         static Command dispose() {

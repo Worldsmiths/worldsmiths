@@ -34,6 +34,19 @@ public interface Draw2D {
     void end();
 
     /**
+     * Pushes a scissor clip in current Draw2D / ortho space (origin bottom-left, same as {@link
+     * #line} / {@link #rect}). Nested pushes intersect with the active rect. Pair with {@link
+     * #popScissor()}. Primarily used by UiKit around Scroll content; safe for overlay clipping.
+     */
+    void pushScissor(float x, float y, float width, float height);
+
+    /**
+     * Pops the top scissor from {@link #pushScissor}. Restores the previous rect, or clears
+     * scissor when the stack is empty.
+     */
+    void popScissor();
+
+    /**
      * Releases backend resources. The host calls this after author dispose for the bag instance.
      * GDX-backed impls are leaf-idempotent (safe if a leftover author call still runs); Fake may
      * record multiple {@code DISPOSE} commands.
