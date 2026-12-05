@@ -8,13 +8,15 @@ import io.github.worldsmiths.core.pipeline.FakePipeline;
 import io.github.worldsmiths.core.ui.FakeUiKit;
 import io.github.worldsmiths.core.viewport.FakeViewport;
 import io.github.worldsmiths.core.viewport.OrthoSizeHelper;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.IntSupplier;
 
 /**
  * Always-non-null services bag for unit tests and headless game harnesses. Exposes typed fakes so
  * tests can set key/pointer/actions/clock/graphics/files/audio/ui/textures/log/assets/scenes
- * /pipeline/particles/physics/viewport/animation state and assert Draw2D / D3 / Audio / Ui /
- * Textures / Log / Assets / Scenes / Pipeline / Particles / Physics / Viewport / Animation
+ * /pipeline/particles/physics/viewport/animation/save state and assert Draw2D / D3 / Audio / Ui /
+ * Textures / Log / Assets / Scenes / Pipeline / Particles / Physics / Viewport / Animation / Save
  * recordings without a display.
  */
 public final class FakeEngineServices implements EngineServices {
@@ -47,9 +49,22 @@ public final class FakeEngineServices implements EngineServices {
     private final FakePhysics physics = new FakePhysics(scheduleSeq);
     private final FakeAnimation animation = new FakeAnimation(scheduleSeq);
     private final FakePipeline pipeline = new FakePipeline(physics, animation, particles);
+    private final FakeSave save;
     private final Extensions extensions = new Extensions();
     /** Host rebinds this to its owned holder in {@code GdxEngineHost#create}. */
     private HostPauseState pauseState = new HostPauseState();
+
+    public FakeEngineServices() {
+        this(new HashMap<String, Object>());
+    }
+
+    /**
+     * Build a Fake bag whose {@link #save()} shares {@code durableSave} with other bags/sessions.
+     * Needed by two-session sample tests that flush in bag A then construct bag B over the same map.
+     */
+    public FakeEngineServices(Map<String, Object> durableSave) {
+        this.save = new FakeSave(durableSave);
+    }
 
     {
         scenes.addTeardownHook(
@@ -190,6 +205,11 @@ public final class FakeEngineServices implements EngineServices {
     @Override
     public FakeAnimation animation() {
         return animation;
+    }
+
+    @Override
+    public FakeSave save() {
+        return save;
     }
 
     @Override
