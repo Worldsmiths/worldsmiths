@@ -30,6 +30,7 @@ Package: `io.github.worldsmiths.core`.
 | `viewport()` | [`Viewport`](viewport.md) | Scale modes, fixed logical/render res, present rect, window↔content remap (**05d**); retained ortho uses logical under scale modes (**05g**); world-pass particles (**05h**) |
 | `localization()` | [`Localization`](localization.md) | Multi-locale CSV tables, `setLocale`, `tr` (missing key → `???key???` sentinel); rebuild UiKit after switch — **09**; proof [`samples/i18n`](../../samples/i18n/) |
 | `animation()` | [`Animation`](animation.md) | Tween / keyed play over live `Transform2D` / `Sprite` / `Transform3D`; engine ticks after physics before particles; Dynamic bodies are not targets (kinematic → **06d**); proof [`samples/animation`](../../samples/animation/) — **08** |
+| `save()` | [`Save`](save.md) | Preferences-shaped KV put/get + `flush`; missing keys → defaults; flush fail → `EngineException`; pause flush seat — **10** |
 | `isPaused()` | `boolean` | Host freeze active — OS/app pause (**05f**); see [Lifecycle](lifecycle.md) |
 | `extensions()` | `EngineServices.Extensions` | Empty stub; unused in D9 |
 

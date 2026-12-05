@@ -79,7 +79,7 @@ When `tr` finds no value for the active locale, it returns `???key???` (marked, 
 
 ## Out of scope (later tickets)
 
-- **Locale persistence** across sessions → ticket **10** (`save/load`); call `setLocale` from save data when that ships, still with manual UI rebuild.
+- **Locale persistence** across sessions → ticket **10** ([Save](save.md)); restore with `setLocale(services.save().getString("locale", "en"))` after load, still with manual UI rebuild.
 - **Key-bound UiKit leaves** / automatic locale refresh → ticket **11** (full UiKit); until then pass resolved `tr` strings into `button` / `label`.
 - Plurals, format args, RTL, non-Latin font shaping, async table assets, public LibGDX `I18NBundle`.
 

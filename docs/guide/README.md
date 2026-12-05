@@ -29,5 +29,6 @@ How-to pages for engine facades. ADRs under [`../adr/`](../adr/) record decision
 | [Lifecycle](lifecycle.md) | OS/app pause/resume/dispose-once, asymmetries, Draw2D ownership (**05f** / **05j**) |
 | [UiKit](uikit.md) | Engine UI slice (hybrid leaves) |
 | [Localization](localization.md) | CSV string tables, `tr`, locale switch, sentinel (**09**) |
+| [Save](save.md) | Preferences-shaped KV put/get + flush; pause seat; web/Android honesty (**10**) |
 
 Each facade ships its guide page in the same change-set as the API. Cursor skills / agent knowledge later consume these pages (no second source of truth).
