@@ -1,0 +1,147 @@
+package io.github.worldsmiths.core.ui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.FakeLocalization;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class UiKitLocalizationTest {
+
+  private static FakeLocalization locWithMenus() {
+    FakeLocalization loc = new FakeEngineServices().localization();
+    Map<String, String> en = new HashMap<String, String>();
+    en.put("shell.title", "Title");
+    en.put("shell.play", "Play");
+    en.put("shell.settings", "Settings");
+    Map<String, String> es = new HashMap<String, String>();
+    es.put("shell.title", "Titulo");
+    es.put("shell.play", "Jugar");
+    es.put("shell.settings", "Ajustes");
+    loc.putTable("en", en);
+    loc.putTable("es", es);
+    loc.setLocale("en");
+    return loc;
+  }
+
+  private static void seedAllText(FakeUiKit kit, String... texts) {
+    for (String t : texts) {
+      kit.seedMeasureAdvance(t, Math.max(UiSession.MIN_HIT, t.length() * 8f));
+    }
+  }
+
+  @Test
+  void keyBoundLeavesRefreshInPlaceWithoutDisposeCreateAndKeepFocus() {
+    FakeUiKit kit = new FakeUiKit();
+    FakeLocalization loc = locWithMenus();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "Title", "Play", "Settings", "Titulo", "Jugar", "Ajustes");
+
+    VBox menu = kit.vbox("menu");
+    Label title = kit.labelKey("title", "shell.title");
+    Button play = kit.buttonKey("play", "shell.play");
+    Button settings = kit.buttonKey("settings", "shell.settings");
+    menu.add(title);
+    menu.add(play);
+    menu.add(settings);
+    kit.focusScope().add(play);
+    kit.focusScope().add(settings);
+    kit.refreshLocalized(loc);
+    kit.layout();
+    kit.focusScope().focusNext();
+    assertEquals("settings", kit.focusScope().focusedId());
+
+    assertEquals("Title", title.text());
+    assertEquals("Play", play.label());
+    assertEquals("Settings", settings.label());
+
+    kit.clearCommands();
+    loc.setLocale("es");
+    kit.refreshLocalized(loc);
+    kit.layout();
+
+    assertEquals("Titulo", title.text());
+    assertEquals("Jugar", play.label());
+    assertEquals("Ajustes", settings.label());
+    assertEquals("settings", kit.focusScope().focusedId());
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DISPOSE));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.CREATE));
+  }
+
+  @Test
+  void activateUiHitIdIsWidgetIdNotTranslationKey() {
+    FakeUiKit kit = new FakeUiKit();
+    FakeLocalization loc = locWithMenus();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "Play");
+
+    Button play = kit.buttonKey("play", "shell.play");
+    kit.focusScope().add(play);
+    kit.refreshLocalized(loc);
+    kit.layout();
+
+    UiHit hit = kit.focusScope().activateFocused();
+    assertEquals("play", hit.id());
+    assertTrue(hit.activated());
+    assertFalse("shell.play".equals(hit.id()));
+  }
+
+  @Test
+  void missingKeyShowsSentinelAndLayoutDoesNotThrow() {
+    FakeUiKit kit = new FakeUiKit();
+    FakeLocalization loc = locWithMenus();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    String sentinel = "???shell.missing???";
+    seedAllText(kit, sentinel);
+
+    Label missing = kit.labelKey("missing", "shell.missing");
+    kit.refreshLocalized(loc);
+    kit.layout();
+
+    assertEquals(sentinel, missing.text());
+    assertNotNull(missing.bounds());
+    assertTrue(missing.bounds().width >= UiSession.MIN_HIT - 0.01f);
+    assertTrue(missing.bounds().height >= UiSession.MIN_HIT - 0.01f);
+  }
+
+  @Test
+  void literalLeavesUnchangedAfterRefreshLocaleSwitch() {
+    FakeUiKit kit = new FakeUiKit();
+    FakeLocalization loc = locWithMenus();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "Chrome", "Play", "Jugar");
+
+    Label chrome = kit.label("chrome", "Chrome");
+    Button play = kit.buttonKey("play", "shell.play");
+    kit.refreshLocalized(loc);
+    kit.layout();
+    assertEquals("Chrome", chrome.text());
+    assertEquals("Play", play.label());
+
+    loc.setLocale("es");
+    kit.refreshLocalized(loc);
+    kit.layout();
+
+    assertEquals("Chrome", chrome.text());
+    assertEquals("Jugar", play.label());
+  }
+
+  private static boolean containsKind(List<FakeUiKit.Command> commands, FakeUiKit.Command.Kind kind) {
+    for (FakeUiKit.Command cmd : commands) {
+      if (cmd.kind == kind) {
+        return true;
+      }
+    }
+    return false;
+  }
+}
