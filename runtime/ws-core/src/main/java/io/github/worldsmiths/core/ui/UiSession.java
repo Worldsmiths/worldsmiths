@@ -59,6 +59,7 @@ final class UiSession {
     }
     roots.clear();
     focusScope.reset();
+    suppressActivate = false;
     laidOut = false;
   }
 
@@ -69,6 +70,11 @@ final class UiSession {
       }
     } else if (root instanceof SessionHBox) {
       for (SessionRoot child : ((SessionHBox) root).children) {
+        disposeTree(child);
+      }
+    } else if (root instanceof SessionScroll) {
+      SessionRoot child = ((SessionScroll) root).child;
+      if (child != null) {
         disposeTree(child);
       }
     } else if (root instanceof SessionPanel) {
@@ -147,6 +153,11 @@ final class UiSession {
       for (SessionRoot child : ((SessionHBox) root).children) {
         refreshLocalizedNode(child, localization);
       }
+    } else if (root instanceof SessionScroll) {
+      SessionRoot child = ((SessionScroll) root).child;
+      if (child != null) {
+        refreshLocalizedNode(child, localization);
+      }
     } else if (root instanceof SessionPanel) {
       for (SessionLabel child : ((SessionPanel) root).labels) {
         child.refreshLocalized(localization);
@@ -180,6 +191,13 @@ final class UiSession {
     return box;
   }
 
+  SessionScroll scroll(String id) {
+    SessionScroll scroll = new SessionScroll(id);
+    roots.add(scroll);
+    recorder.onCreate(id, UiLeafType.SCROLL);
+    return scroll;
+  }
+
   SessionModal modalOverlay(String id) {
     SessionModal modal = new SessionModal(id);
     roots.add(modal);
@@ -201,6 +219,8 @@ final class UiSession {
       ((SessionVBox) child).parentContainer = container;
     } else if (child instanceof SessionHBox) {
       ((SessionHBox) child).parentContainer = container;
+    } else if (child instanceof SessionScroll) {
+      ((SessionScroll) child).parentContainer = container;
     }
   }
 
@@ -269,11 +289,15 @@ final class UiSession {
 
     float x = left + BUTTON_PAD * uiScale;
     float y = yCursor;
+    float bodyMaxW = contentW - BUTTON_PAD * 2f * uiScale;
     for (SessionRoot root : bodyRoots) {
       if (root instanceof SessionVBox) {
-        y = layoutVBox((SessionVBox) root, x, y, contentW - BUTTON_PAD * 2f * uiScale);
+        y = layoutVBox((SessionVBox) root, x, y, bodyMaxW);
       } else if (root instanceof SessionHBox) {
-        y = layoutHBox((SessionHBox) root, x, y, contentW - BUTTON_PAD * 2f * uiScale);
+        y = layoutHBox((SessionHBox) root, x, y, bodyMaxW);
+      } else if (root instanceof SessionScroll) {
+        float remaining = Math.max(0f, top + contentH - y);
+        y = layoutScroll((SessionScroll) root, x, y, bodyMaxW, remaining);
       } else if (root instanceof SessionButton) {
         y = layoutButton((SessionButton) root, x, y) + CHILD_GAP * uiScale;
       } else if (root instanceof SessionLabel) {
@@ -328,6 +352,9 @@ final class UiSession {
         h = Math.max(h, measureVBoxHeight((SessionVBox) child));
       } else if (child instanceof SessionHBox) {
         h = Math.max(h, measureHBoxHeight((SessionHBox) child));
+      } else if (child instanceof SessionScroll) {
+        SessionScroll scroll = (SessionScroll) child;
+        h = Math.max(h, scroll.bounds != null ? scroll.bounds.height : MIN_HIT);
       }
     }
     return h;
@@ -353,6 +380,9 @@ final class UiSession {
         height += measureHBoxHeight((SessionHBox) child);
       } else if (child instanceof SessionVBox) {
         height += measureVBoxHeight((SessionVBox) child);
+      } else if (child instanceof SessionScroll) {
+        SessionScroll scroll = (SessionScroll) child;
+        height += scroll.bounds != null ? scroll.bounds.height : MIN_HIT;
       }
       any = true;
     }
@@ -448,6 +478,13 @@ final class UiSession {
       } else if (child instanceof SessionVBox) {
         float after = layoutVBox((SessionVBox) child, x, cursor, maxW);
         SessionVBox nested = (SessionVBox) child;
+        if (nested.bounds != null) {
+          maxChildW = Math.max(maxChildW, nested.bounds.width);
+        }
+        cursor = after;
+      } else if (child instanceof SessionScroll) {
+        float after = layoutScroll((SessionScroll) child, x, cursor, maxW, Math.max(MIN_HIT, maxW));
+        SessionScroll nested = (SessionScroll) child;
         if (nested.bounds != null) {
           maxChildW = Math.max(maxChildW, nested.bounds.width);
         }
@@ -562,6 +599,191 @@ final class UiSession {
     return y + sh;
   }
 
+  private float layoutScroll(
+      SessionScroll scroll, float x, float y, float maxW, float remainingHeight) {
+    float viewportH = scroll.requestedViewportHeight;
+    if (viewportH <= 0f) {
+      viewportH = Math.max(MIN_HIT, remainingHeight);
+    }
+    viewportH = Math.max(MIN_HIT, viewportH);
+    scroll.bounds = new UiBounds(x, y, Math.max(MIN_HIT, maxW), viewportH);
+    recorder.onLayout(
+        scroll.id, scroll.bounds.x, scroll.bounds.y, scroll.bounds.width, scroll.bounds.height);
+
+    SessionRoot child = scroll.child;
+    if (child != null) {
+      layoutScrollChild(scroll, x, y, maxW, viewportH, 0f);
+      scroll.contentHeight = measureContentHeight(child);
+      float maxOffset = Math.max(0f, scroll.contentHeight - viewportH);
+      if (scroll.offsetY < 0f) {
+        scroll.offsetY = 0f;
+      } else if (scroll.offsetY > maxOffset) {
+        scroll.offsetY = maxOffset;
+      }
+      layoutScrollChild(scroll, x, y, maxW, viewportH, scroll.offsetY);
+    } else {
+      scroll.contentHeight = 0f;
+      scroll.offsetY = 0f;
+    }
+    return y + viewportH + CHILD_GAP * uiScale;
+  }
+
+  private void layoutScrollChild(
+      SessionScroll scroll, float x, float y, float maxW, float viewportH, float offset) {
+    SessionRoot child = scroll.child;
+    if (child == null) {
+      return;
+    }
+    float contentTop = y - offset;
+    if (child instanceof SessionVBox) {
+      layoutVBox((SessionVBox) child, x, contentTop, maxW);
+    } else if (child instanceof SessionHBox) {
+      layoutHBox((SessionHBox) child, x, contentTop, maxW);
+    } else if (child instanceof SessionButton) {
+      layoutButton((SessionButton) child, x, contentTop);
+    } else if (child instanceof SessionLabel) {
+      layoutLabel((SessionLabel) child, x, contentTop);
+    } else if (child instanceof SessionToggle) {
+      layoutToggle((SessionToggle) child, x, contentTop);
+    } else if (child instanceof SessionSlider) {
+      layoutSlider((SessionSlider) child, x, contentTop);
+    } else if (child instanceof SessionScroll) {
+      layoutScroll((SessionScroll) child, x, contentTop, maxW, viewportH);
+    }
+  }
+
+  private float measureContentHeight(SessionRoot node) {
+    if (node instanceof SessionButton) {
+      return buttonHeight((SessionButton) node);
+    }
+    if (node instanceof SessionLabel) {
+      return labelHeight((SessionLabel) node);
+    }
+    if (node instanceof SessionToggle) {
+      return toggleHeight();
+    }
+    if (node instanceof SessionSlider) {
+      return sliderHeight();
+    }
+    if (node instanceof SessionVBox) {
+      return measureVBoxHeight((SessionVBox) node);
+    }
+    if (node instanceof SessionHBox) {
+      return measureHBoxHeight((SessionHBox) node);
+    }
+    if (node instanceof SessionScroll) {
+      SessionScroll nested = (SessionScroll) node;
+      return nested.bounds != null ? nested.bounds.height : MIN_HIT;
+    }
+    return 0f;
+  }
+
+  /** Clamp and re-apply content positions after an offset change without full session layout. */
+  void applyScrollOffset(SessionScroll scroll) {
+    if (scroll.bounds == null) {
+      return;
+    }
+    float maxOffset = Math.max(0f, scroll.contentHeight - scroll.bounds.height);
+    if (scroll.offsetY < 0f) {
+      scroll.offsetY = 0f;
+    } else if (scroll.offsetY > maxOffset) {
+      scroll.offsetY = maxOffset;
+    }
+    SessionRoot child = scroll.child;
+    if (child == null) {
+      return;
+    }
+    float contentTop = scroll.bounds.y - scroll.offsetY;
+    float maxW = scroll.bounds.width;
+    if (child instanceof SessionVBox) {
+      layoutVBox((SessionVBox) child, scroll.bounds.x, contentTop, maxW);
+    } else if (child instanceof SessionHBox) {
+      layoutHBox((SessionHBox) child, scroll.bounds.x, contentTop, maxW);
+    } else if (child instanceof SessionButton) {
+      layoutButton((SessionButton) child, scroll.bounds.x, contentTop);
+    } else if (child instanceof SessionLabel) {
+      layoutLabel((SessionLabel) child, scroll.bounds.x, contentTop);
+    } else if (child instanceof SessionToggle) {
+      layoutToggle((SessionToggle) child, scroll.bounds.x, contentTop);
+    } else if (child instanceof SessionSlider) {
+      layoutSlider((SessionSlider) child, scroll.bounds.x, contentTop);
+    } else if (child instanceof SessionScroll) {
+      layoutScroll((SessionScroll) child, scroll.bounds.x, contentTop, maxW, scroll.bounds.height);
+    }
+  }
+
+  void followFocusIntoView(Focusable focused) {
+    if (focused == null) {
+      return;
+    }
+    SessionRoot node = asSessionRoot(focused);
+    if (node == null || node.bounds == null) {
+      return;
+    }
+    SessionScroll scroll = findAncestorScroll(node);
+    if (scroll == null || !scroll.followFocus || scroll.bounds == null) {
+      return;
+    }
+    UiBounds view = scroll.bounds;
+    UiBounds child = node.bounds;
+    float newOffset = scroll.offsetY;
+    if (child.y < view.y) {
+      newOffset -= (view.y - child.y);
+    } else if (child.y + child.height > view.y + view.height) {
+      newOffset += (child.y + child.height) - (view.y + view.height);
+    } else {
+      return;
+    }
+    if (Math.abs(newOffset - scroll.offsetY) < 0.01f) {
+      return;
+    }
+    scroll.offsetY = newOffset;
+    applyScrollOffset(scroll);
+  }
+
+  private SessionRoot asSessionRoot(Focusable focusable) {
+    if (focusable instanceof SessionRoot) {
+      return (SessionRoot) focusable;
+    }
+    return null;
+  }
+
+  private SessionScroll findAncestorScroll(SessionRoot node) {
+    SessionRoot cursor = parentOfRoot(node);
+    while (cursor != null) {
+      if (cursor instanceof SessionScroll) {
+        return (SessionScroll) cursor;
+      }
+      cursor = parentOfRoot(cursor);
+    }
+    return null;
+  }
+
+  private SessionRoot parentOfRoot(SessionRoot node) {
+    if (node instanceof SessionButton) {
+      return ((SessionButton) node).parentContainer;
+    }
+    if (node instanceof SessionLabel) {
+      return ((SessionLabel) node).parentContainer;
+    }
+    if (node instanceof SessionToggle) {
+      return ((SessionToggle) node).parentContainer;
+    }
+    if (node instanceof SessionSlider) {
+      return ((SessionSlider) node).parentContainer;
+    }
+    if (node instanceof SessionVBox) {
+      return ((SessionVBox) node).parentContainer;
+    }
+    if (node instanceof SessionHBox) {
+      return ((SessionHBox) node).parentContainer;
+    }
+    if (node instanceof SessionScroll) {
+      return ((SessionScroll) node).parentContainer;
+    }
+    return null;
+  }
+
   UiHit hit(float x, float y) {
     if (!laidOut) {
       layout();
@@ -570,19 +792,24 @@ final class UiSession {
     for (int i = targets.size() - 1; i >= 0; i--) {
       HitTarget target = targets.get(i);
       UiBounds hitBounds = target.bounds.expandToMinSize(MIN_HIT);
-      if (hitBounds.contains(x, y)) {
-        boolean activated = target.activatable && target.enabled;
-        if (target.focusable != null) {
-          focusScope.focusLeaf(target.focusable);
+      if (target.clip != null) {
+        if (!target.clip.contains(x, y) || !hitBounds.contains(x, y)) {
+          continue;
         }
-        if (activated && target.toggle != null) {
-          target.toggle.flip(recorder);
-        } else if (activated && target.slider != null) {
-          target.slider.seekFromX(x, recorder);
-        }
-        recorder.onHit(target.id, activated);
-        return new UiHit(target.id, activated);
+      } else if (!hitBounds.contains(x, y)) {
+        continue;
       }
+      boolean activated = target.activatable && target.enabled && !suppressActivate;
+      if (target.focusable != null) {
+        focusScope.focusLeaf(target.focusable);
+      }
+      if (activated && target.toggle != null) {
+        target.toggle.flip(recorder);
+      } else if (activated && target.slider != null) {
+        target.slider.seekFromX(x, recorder);
+      }
+      recorder.onHit(target.id, activated);
+      return new UiHit(target.id, activated);
     }
     recorder.onHit(null, false);
     return UiHit.none();
@@ -620,6 +847,39 @@ final class UiSession {
       }
     }
     return false;
+  }
+
+  /** When true, the next hit path records the id but does not activate (pan-consumed gesture). */
+  private boolean suppressActivate;
+
+  void setSuppressActivate(boolean suppress) {
+    this.suppressActivate = suppress;
+  }
+
+  boolean suppressActivate() {
+    return suppressActivate;
+  }
+
+  List<SessionScroll> scrolls() {
+    List<SessionScroll> out = new ArrayList<SessionScroll>();
+    collectScrolls(roots, out);
+    return out;
+  }
+
+  private void collectScrolls(List<SessionRoot> nodes, List<SessionScroll> out) {
+    for (SessionRoot root : nodes) {
+      if (root instanceof SessionScroll) {
+        out.add((SessionScroll) root);
+        SessionRoot child = ((SessionScroll) root).child;
+        if (child != null) {
+          collectScrolls(java.util.Collections.singletonList(child), out);
+        }
+      } else if (root instanceof SessionVBox) {
+        collectScrolls(((SessionVBox) root).children, out);
+      } else if (root instanceof SessionHBox) {
+        collectScrolls(((SessionHBox) root).children, out);
+      }
+    }
   }
 
   void draw(Draw2D draw2d, Font font) {
@@ -663,7 +923,29 @@ final class UiSession {
       drawToggle(draw2d, (SessionToggle) root, flipH, isFocused(root.id));
     } else if (root instanceof SessionSlider) {
       drawSlider(draw2d, (SessionSlider) root, flipH, isFocused(root.id));
+    } else if (root instanceof SessionScroll) {
+      drawScroll(draw2d, font, (SessionScroll) root, flipH);
     }
+  }
+
+  private void drawScroll(Draw2D draw2d, Font font, SessionScroll scroll, float flipH) {
+    if (scroll.bounds == null) {
+      return;
+    }
+    recorder.onDraw(UiLeafType.SCROLL, scroll.id);
+    float x = scroll.bounds.x;
+    float y = toDrawY(scroll.bounds, flipH);
+    float w = scroll.bounds.width;
+    float h = scroll.bounds.height;
+    draw2d.setColor(theme.scrollTrackR, theme.scrollTrackG, theme.scrollTrackB, theme.scrollTrackA);
+    UiGlyphs.beginFilled(draw2d);
+    UiGlyphs.roundedPanel(draw2d, x, y, w, h, 4f);
+    draw2d.end();
+    draw2d.pushScissor(x, y, w, h);
+    if (scroll.child != null) {
+      drawNode(draw2d, font, scroll.child, flipH);
+    }
+    draw2d.popScissor();
   }
 
   private boolean isFocused(String id) {
@@ -844,31 +1126,40 @@ final class UiSession {
   }
 
   private void collectHitTargets(SessionRoot root, List<HitTarget> out) {
+    collectHitTargets(root, out, null);
+  }
+
+  private void collectHitTargets(SessionRoot root, List<HitTarget> out, UiBounds clip) {
     if (root instanceof SessionModal) {
       return;
     }
-    if (root instanceof SessionVBox) {
+    if (root instanceof SessionScroll) {
+      SessionScroll scroll = (SessionScroll) root;
+      if (scroll.child != null && scroll.bounds != null) {
+        collectHitTargets(scroll.child, out, scroll.bounds);
+      }
+    } else if (root instanceof SessionVBox) {
       for (SessionRoot child : ((SessionVBox) root).children) {
-        collectHitTargets(child, out);
+        collectHitTargets(child, out, clip);
       }
     } else if (root instanceof SessionHBox) {
       for (SessionRoot child : ((SessionHBox) root).children) {
-        collectHitTargets(child, out);
+        collectHitTargets(child, out, clip);
       }
     } else if (root instanceof SessionButton) {
       SessionButton btn = (SessionButton) root;
       if (btn.bounds != null) {
-        out.add(HitTarget.button(btn));
+        out.add(HitTarget.button(btn, clip));
       }
     } else if (root instanceof SessionToggle) {
       SessionToggle toggle = (SessionToggle) root;
       if (toggle.bounds != null) {
-        out.add(HitTarget.toggle(toggle));
+        out.add(HitTarget.toggle(toggle, clip));
       }
     } else if (root instanceof SessionSlider) {
       SessionSlider slider = (SessionSlider) root;
       if (slider.bounds != null) {
-        out.add(HitTarget.slider(slider));
+        out.add(HitTarget.slider(slider, clip));
       }
     }
   }
@@ -881,6 +1172,7 @@ final class UiSession {
     final Focusable focusable;
     final SessionToggle toggle;
     final SessionSlider slider;
+    final UiBounds clip;
 
     private HitTarget(
         String id,
@@ -889,7 +1181,8 @@ final class UiSession {
         boolean activatable,
         Focusable focusable,
         SessionToggle toggle,
-        SessionSlider slider) {
+        SessionSlider slider,
+        UiBounds clip) {
       this.id = id;
       this.bounds = bounds;
       this.enabled = enabled;
@@ -897,22 +1190,35 @@ final class UiSession {
       this.focusable = focusable;
       this.toggle = toggle;
       this.slider = slider;
+      this.clip = clip;
     }
 
     static HitTarget button(SessionButton button) {
-      return new HitTarget(button.id, button.bounds, button.enabled, true, button, null, null);
+      return button(button, null);
+    }
+
+    static HitTarget button(SessionButton button, UiBounds clip) {
+      return new HitTarget(button.id, button.bounds, button.enabled, true, button, null, null, clip);
     }
 
     static HitTarget toggle(SessionToggle toggle) {
-      return new HitTarget(toggle.id, toggle.bounds, toggle.enabled, true, toggle, toggle, null);
+      return toggle(toggle, null);
+    }
+
+    static HitTarget toggle(SessionToggle toggle, UiBounds clip) {
+      return new HitTarget(toggle.id, toggle.bounds, toggle.enabled, true, toggle, toggle, null, clip);
     }
 
     static HitTarget slider(SessionSlider slider) {
-      return new HitTarget(slider.id, slider.bounds, slider.enabled, true, slider, null, slider);
+      return slider(slider, null);
+    }
+
+    static HitTarget slider(SessionSlider slider, UiBounds clip) {
+      return new HitTarget(slider.id, slider.bounds, slider.enabled, true, slider, null, slider, clip);
     }
 
     static HitTarget inert(String id, UiBounds bounds) {
-      return new HitTarget(id, bounds, false, false, null, null, null);
+      return new HitTarget(id, bounds, false, false, null, null, null, null);
     }
   }
 
@@ -1244,6 +1550,74 @@ final class UiSession {
     return out;
   }
 
+
+  final class SessionScroll extends SessionRoot implements Scroll {
+    SessionRoot child;
+    SessionRoot parentContainer;
+    float offsetY;
+    float contentHeight;
+    float requestedViewportHeight;
+    boolean followFocus;
+
+    SessionScroll(String id) {
+      super(id);
+    }
+
+    @Override
+    public Scroll add(UiNode node) {
+      if (!(node instanceof SessionRoot)) {
+        return this;
+      }
+      SessionRoot next = (SessionRoot) node;
+      if (child != null && child != next) {
+        child = null;
+      }
+      reparent(next, this);
+      child = next;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public float offset() {
+      return offsetY;
+    }
+
+    @Override
+    public Scroll offset(float offset) {
+      this.offsetY = offset;
+      if (laidOut) {
+        applyScrollOffset(this);
+      } else {
+        laidOut = false;
+      }
+      return this;
+    }
+
+    @Override
+    public boolean followFocus() {
+      return followFocus;
+    }
+
+    @Override
+    public Scroll followFocus(boolean enabled) {
+      this.followFocus = enabled;
+      return this;
+    }
+
+    @Override
+    public float viewportHeight() {
+      return requestedViewportHeight;
+    }
+
+    @Override
+    public Scroll viewportHeight(float height) {
+      this.requestedViewportHeight = height;
+      laidOut = false;
+      return this;
+    }
+  }
+
   final class SessionModal extends SessionRoot implements ModalOverlay {
     SessionButton dismiss;
 
@@ -1325,7 +1699,9 @@ final class UiSession {
         return;
       }
       index = (index + 1) % ring.size();
-      recorder.onFocus(ring.get(index).id());
+      Focusable focused = ring.get(index);
+      recorder.onFocus(focused.id());
+      followFocusIntoView(focused);
     }
 
     @Override
@@ -1334,7 +1710,9 @@ final class UiSession {
         return;
       }
       index = (index - 1 + ring.size()) % ring.size();
-      recorder.onFocus(ring.get(index).id());
+      Focusable focused = ring.get(index);
+      recorder.onFocus(focused.id());
+      followFocusIntoView(focused);
     }
 
     @Override
@@ -1393,12 +1771,8 @@ final class UiSession {
         return false;
       }
       Focusable focused = ring.get(index);
-      SessionRoot parent = parentOf(focused);
-      if (vertical) {
-        if (!(parent instanceof SessionVBox)) {
-          return false;
-        }
-      } else if (!(parent instanceof SessionHBox)) {
+      SessionRoot parent = findFocusBox(focused, vertical);
+      if (parent == null) {
         return false;
       }
       List<Focusable> siblings =
@@ -1422,7 +1796,26 @@ final class UiSession {
       Focusable target = inRing.get(next);
       index = ring.indexOf(target);
       recorder.onFocus(target.id());
+      followFocusIntoView(target);
       return true;
+    }
+
+    private SessionRoot findFocusBox(Focusable focusable, boolean vertical) {
+      SessionRoot cursor = parentOf(focusable);
+      while (cursor != null) {
+        if (vertical && cursor instanceof SessionVBox) {
+          return cursor;
+        }
+        if (!vertical && cursor instanceof SessionHBox) {
+          return cursor;
+        }
+        if (cursor instanceof SessionScroll) {
+          cursor = parentOfRoot(cursor);
+          continue;
+        }
+        return null;
+      }
+      return null;
     }
 
     private SessionRoot parentOf(Focusable focusable) {

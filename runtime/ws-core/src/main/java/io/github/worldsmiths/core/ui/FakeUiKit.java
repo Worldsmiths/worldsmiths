@@ -19,7 +19,7 @@ public final class FakeUiKit implements UiKit {
   private final List<Command> commands = new ArrayList<Command>();
   private final Map<String, Float> measureSeeds = new HashMap<String, Float>();
   private final FakeUiMeasure measure = new FakeUiMeasure();
-  private final UiSession session;
+  final UiSession session;
 
   public FakeUiKit() {
     session =
@@ -144,6 +144,11 @@ public final class FakeUiKit implements UiKit {
   }
 
   @Override
+  public Scroll scroll(String id) {
+    return session.scroll(id);
+  }
+
+  @Override
   public ModalOverlay modalOverlay(String id) {
     return session.modalOverlay(id);
   }
@@ -204,7 +209,8 @@ public final class FakeUiKit implements UiKit {
       DRAW_SLIDER,
       DRAW_TRAY_SLOT,
       DRAW_SWATCH,
-      DRAW_MODAL
+      DRAW_MODAL,
+      DRAW_SCROLL
     }
 
     public final Kind kind;
@@ -299,6 +305,9 @@ public final class FakeUiKit implements UiKit {
           break;
         case MODAL:
           kind = Kind.DRAW_MODAL;
+          break;
+        case SCROLL:
+          kind = Kind.DRAW_SCROLL;
           break;
         case VBOX:
         case HBOX:

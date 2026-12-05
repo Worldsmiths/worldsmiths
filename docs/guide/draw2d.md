@@ -20,7 +20,11 @@ The bag's `Draw2D` is **bag-owned**. The host frees it after author `Worldsmiths
 | `line(x1, y1, x2, y2)` | Stroke a line segment |
 | `rect(x, y, width, height)` | Draw a rect in the current mode |
 | `end()` | End the current batch |
+| `pushScissor(x, y, width, height)` | Push a GL/Fake scissor clip in ortho space (origin bottom-left); nested pushes intersect. Primarily UiKit around Scroll; safe for overlay clipping |
+| `popScissor()` | Pop the top scissor; restores previous, or clears when the stack is empty |
 | `dispose()` | Release backend resources (host calls after author dispose; GDX leaf-idempotent; Fake may record multiple `DISPOSE`) |
+
+**Scissor notes:** Coordinates match `line` / `rect` (current ortho, bottom-left). GDX uses GL scissor so Font draws after a push are clipped too. UiKit owns push/pop around Scroll content; authors rarely call these. Fake records `PUSH_SCISSOR` / `POP_SCISSOR` and exposes `currentScissor*()`. Platform quirks (web/Android) may need a follow-up note after desktop smoke.
 
 ## Ortho under scale modes
 
@@ -82,4 +86,4 @@ Hold the bag from `create(EngineServices)`. Pair every `begin` with `end`. Do no
 
 ## Tests
 
-`FakeEngineServices.draw2d()` returns a recording `FakeDraw2D`: inspect `lastOrthoWidth` / `lastOrthoHeight`, `commands()`, and `disposed()`.
+`FakeEngineServices.draw2d()` returns a recording `FakeDraw2D`: inspect `lastOrthoWidth` / `lastOrthoHeight`, `commands()`, `currentScissor*()`, and `disposed()`.

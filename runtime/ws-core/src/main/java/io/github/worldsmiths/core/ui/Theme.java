@@ -35,6 +35,10 @@ public final class Theme {
   public final float sliderThumbG;
   public final float sliderThumbB;
   public final float sliderThumbA;
+  public final float scrollTrackR;
+  public final float scrollTrackG;
+  public final float scrollTrackB;
+  public final float scrollTrackA;
 
   public static Theme defaults() {
     return new Theme(
@@ -69,10 +73,14 @@ public final class Theme {
         0.95f,
         0.95f,
         0.98f,
-        1f);
+        1f,
+        0.08f,
+        0.08f,
+        0.1f,
+        0.55f);
   }
 
-  /** Panel / button / focus roles; toggle and slider roles use {@link #defaults()} chrome. */
+  /** Panel / button / focus roles; toggle, slider, and scroll roles use defaults chrome. */
   public Theme(
       float panelR,
       float panelG,
@@ -118,7 +126,11 @@ public final class Theme {
         0.95f,
         0.95f,
         0.98f,
-        1f);
+        1f,
+        0.08f,
+        0.08f,
+        0.1f,
+        0.55f);
   }
 
   public Theme(
@@ -153,7 +165,11 @@ public final class Theme {
       float sliderThumbR,
       float sliderThumbG,
       float sliderThumbB,
-      float sliderThumbA) {
+      float sliderThumbA,
+      float scrollTrackR,
+      float scrollTrackG,
+      float scrollTrackB,
+      float scrollTrackA) {
     this.panelR = panelR;
     this.panelG = panelG;
     this.panelB = panelB;
@@ -186,5 +202,9 @@ public final class Theme {
     this.sliderThumbG = sliderThumbG;
     this.sliderThumbB = sliderThumbB;
     this.sliderThumbA = sliderThumbA;
+    this.scrollTrackR = scrollTrackR;
+    this.scrollTrackG = scrollTrackG;
+    this.scrollTrackB = scrollTrackB;
+    this.scrollTrackA = scrollTrackA;
   }
 }

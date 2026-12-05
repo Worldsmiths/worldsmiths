@@ -45,6 +45,9 @@ public interface UiKit {
 
   HBox hbox(String id);
 
+  /** Scroll viewport with one content child, offset, and optional follow_focus. */
+  Scroll scroll(String id);
+
   ModalOverlay modalOverlay(String id);
 
   FocusScope focusScope();

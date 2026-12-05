@@ -7,6 +7,7 @@ enum UiLeafType {
   PANEL,
   VBOX,
   HBOX,
+  SCROLL,
   MODAL,
   TOGGLE,
   SLIDER,
