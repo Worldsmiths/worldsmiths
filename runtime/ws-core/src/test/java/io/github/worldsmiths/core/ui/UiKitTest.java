@@ -13,7 +13,6 @@ import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeUi;
 import io.github.worldsmiths.core.Font;
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,91 +41,219 @@ class UiKitTest {
     assertFalse(a.overlaps(b), a + " vs " + b);
   }
 
-  private static MatrixTree buildMatrixTree(FakeUiKit kit, int w, int h) {
-    kit.setTheme(Theme.defaults());
-    kit.setViewport(w, h, Insets.ZERO, 1f);
-    seedAllText(kit, "Go", "Slot0", "Slot1", "Slot2", "Slot3", "Slot4", "OK");
-    Button go = kit.button("go", "Go");
-    TraySlot tray = kit.traySlot("tray").length(5);
-    List<Button> slots = new ArrayList<Button>();
-    for (int i = 0; i < 5; i++) {
-      slots.add(tray.slot(i, "slot-" + i, "Slot" + i));
+  private static final class MenuTree {
+    final Button play;
+    final Button settings;
+    final VBox menu;
+
+    MenuTree(Button play, Button settings, VBox menu) {
+      this.play = play;
+      this.settings = settings;
+      this.menu = menu;
     }
-    ModalOverlay modal = kit.modalOverlay("modal");
-    Button dismiss = modal.dismiss("dismiss", "OK");
-    kit.focusScope().add(go);
-    kit.layout();
-    return new MatrixTree(go, slots, dismiss, modal);
   }
 
-  private static final class MatrixTree {
-    final Button go;
-    final List<Button> slots;
-    final Button dismiss;
-    final ModalOverlay modal;
-
-    MatrixTree(Button go, List<Button> slots, Button dismiss, ModalOverlay modal) {
-      this.go = go;
-      this.slots = slots;
-      this.dismiss = dismiss;
-      this.modal = modal;
-    }
+  private static MenuTree buildVBoxMenu(FakeUiKit kit, int w, int h) {
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(w, h, Insets.ZERO, 1f);
+    seedAllText(kit, "Play", "Settings");
+    VBox menu = kit.vbox("menu");
+    Button play = kit.button("play", "Play");
+    Button settings = kit.button("settings", "Settings");
+    menu.add(play);
+    menu.add(settings);
+    kit.focusScope().add(play);
+    kit.focusScope().add(settings);
+    kit.layout();
+    return new MenuTree(play, settings, menu);
   }
 
   @ParameterizedTest
   @CsvSource({"360,640", "1280,720"})
-  void layoutHitMatrixCentersResolveIds(int w, int h) {
+  void vboxPlaySettingsNonOverlappingMinHitAndHittableCenters(int w, int h) {
     FakeUiKit kit = new FakeUiKit();
-    MatrixTree tree = buildMatrixTree(kit, w, h);
+    MenuTree tree = buildVBoxMenu(kit, w, h);
 
-    UiBounds goB = tree.go.bounds();
-    UiBounds dismissB = tree.dismiss.bounds();
-    UiBounds modalB = tree.modal.bounds();
-    assertOnScreen(goB, w, h);
-    assertOnScreen(dismissB, w, h);
-    assertOnScreen(modalB, w, h);
-    assertMinHit(goB);
-    assertMinHit(dismissB);
+    UiBounds playB = tree.play.bounds();
+    UiBounds settingsB = tree.settings.bounds();
+    assertNotNull(playB);
+    assertNotNull(settingsB);
+    assertOnScreen(playB, w, h);
+    assertOnScreen(settingsB, w, h);
+    assertMinHit(playB);
+    assertMinHit(settingsB);
+    assertNoOverlap(playB, settingsB);
 
     kit.clearCommands();
+    UiHit hitPlay = kit.hit(playB.centerX(), playB.centerY());
+    assertEquals("play", hitPlay.id());
+    assertTrue(hitPlay.activated());
+    assertEquals("play", kit.focusScope().focusedId());
 
-    UiHit hitGo = kit.hit(goB.centerX(), goB.centerY());
-    assertEquals("go", hitGo.id());
-    assertTrue(hitGo.activated());
-    assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.HIT));
-
-    UiHit hitDismiss = kit.hit(dismissB.centerX(), dismissB.centerY());
-    assertEquals("dismiss", hitDismiss.id());
-    assertTrue(hitDismiss.activated());
-    assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.HIT));
-
-    for (int i = 0; i < tree.slots.size(); i++) {
-      Button slot = tree.slots.get(i);
-      UiBounds slotB = slot.bounds();
-      assertOnScreen(slotB, w, h);
-      assertMinHit(slotB);
-      assertNoOverlap(goB, slotB);
-      assertNoOverlap(modalB, goB);
-      assertNoOverlap(modalB, slotB);
-      assertNoOverlap(dismissB, goB);
-      assertNoOverlap(dismissB, slotB);
-      UiHit slotHit = kit.hit(slotB.centerX(), slotB.centerY());
-      assertEquals("slot-" + i, slotHit.id());
-      assertTrue(slotHit.activated());
-      assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.HIT));
-    }
+    UiHit hitSettings = kit.hit(settingsB.centerX(), settingsB.centerY());
+    assertEquals("settings", hitSettings.id());
+    assertTrue(hitSettings.activated());
+    assertEquals("settings", kit.focusScope().focusedId());
   }
 
   @Test
-  void traySlotLengthZeroLayoutAndHitWithoutNpe() {
+  void twoBareRootButtonsFailClosedNotLastWinsOnly() {
     FakeUiKit kit = new FakeUiKit();
-    kit.setViewport(360, 640, Insets.ZERO, 1f);
-    seedAllText(kit, "Go");
-    Button go = kit.button("go", "Go");
-    kit.traySlot("empty").length(0);
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play", "Settings");
+    Button play = kit.button("play", "Play");
+    Button settings = kit.button("settings", "Settings");
+
+    EngineException thrown = assertThrows(EngineException.class, kit::layout);
+    assertTrue(
+        thrown.getMessage() != null && thrown.getMessage().toLowerCase().contains("container"),
+        "author error should mention container: " + thrown.getMessage());
+
+    // Never silent last-wins: earlier root must not be the only laid-out leaf while the other is
+    // null, and layout must not succeed with only the last button placed.
+    assertNull(play.bounds());
+    assertNull(settings.bounds());
+  }
+
+  @Test
+  void smallLabelButtonInVBoxExpandsToMinHit() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    kit.seedMeasureAdvance("Hi", 8f);
+    VBox menu = kit.vbox("menu");
+    Button tiny = kit.button("tiny", "Hi");
+    menu.add(tiny);
     kit.layout();
-    assertNotNull(go.bounds());
-    assertEquals("go", kit.hit(go.bounds().centerX(), go.bounds().centerY()).id());
+
+    assertMinHit(tiny.bounds());
+    assertEquals(UiSession.MIN_HIT, tiny.bounds().width, 0.01f);
+    assertEquals(UiSession.MIN_HIT, tiny.bounds().height, 0.01f);
+  }
+
+  @Test
+  void modalOpenBlocksHitThroughToUnderlyingPlay() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "spacer", "Play", "Settings", "OK");
+    VBox menu = kit.vbox("menu");
+    // Push Play into the centered modal band so the hit point is under the shell.
+    for (int i = 0; i < 4; i++) {
+      menu.add(kit.label("sp-" + i, "spacer"));
+    }
+    Button play = kit.button("play", "Play");
+    Button settings = kit.button("settings", "Settings");
+    menu.add(play);
+    menu.add(settings);
+    kit.focusScope().add(play);
+    ModalOverlay modal = kit.modalOverlay("settings-modal");
+    modal.dismiss("dismiss", "OK");
+    kit.layout();
+
+    UiBounds modalB = modal.bounds();
+    UiBounds playB = play.bounds();
+    assertNotNull(modalB);
+    assertNotNull(playB);
+    assertTrue(
+        modalB.contains(playB.centerX(), playB.centerY()),
+        "test requires Play center under modal shell for hit-stack proof");
+
+    kit.clearCommands();
+    UiHit hit = kit.hit(playB.centerX(), playB.centerY());
+    assertFalse(hit.activated() && "play".equals(hit.id()), "Play must not activate through modal");
+    assertEquals("settings-modal", hit.id());
+    assertFalse(hit.activated());
+  }
+
+  @Test
+  void focusUpDownFollowVBoxChildOrder() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "A", "B", "C");
+    VBox menu = kit.vbox("menu");
+    Button a = kit.button("a", "A");
+    Button b = kit.button("b", "B");
+    Button c = kit.button("c", "C");
+    // Child order A, B, C — focus ring add order deliberately different (C, A, B)
+    menu.add(a);
+    menu.add(b);
+    menu.add(c);
+    FocusScope focus = kit.focusScope();
+    focus.add(c);
+    focus.add(a);
+    focus.add(b);
+    kit.layout();
+
+    // Start on B (container middle)
+    focus.focusNext(); // C → A
+    focus.focusNext(); // A → B
+    assertEquals("b", focus.focusedId());
+
+    focus.focusDown();
+    assertEquals("c", focus.focusedId());
+    focus.focusUp();
+    assertEquals("b", focus.focusedId());
+    focus.focusUp();
+    assertEquals("a", focus.focusedId());
+  }
+
+  @Test
+  void focusUpDownFallbackAddOrderWhenNotInContainer() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Solo");
+    // Single orphan root is allowed; ring still needs ≥2 for navigation — use VBox-less path by
+    // placing two buttons via HBox so they are not in a VBox (up/down fall back to add-order).
+    HBox row = kit.hbox("row");
+    Button a = kit.button("a", "Solo");
+    Button b = kit.button("b", "Solo");
+    row.add(a);
+    row.add(b);
+    FocusScope focus = kit.focusScope();
+    focus.add(a);
+    focus.add(b);
+    kit.layout();
+
+    assertEquals("a", focus.focusedId());
+    focus.focusDown();
+    assertEquals("b", focus.focusedId());
+    focus.focusUp();
+    assertEquals("a", focus.focusedId());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"360,640", "1280,720"})
+  void layoutHitMatrixVBoxAndModal(int w, int h) {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(w, h, Insets.ZERO, 1f);
+    seedAllText(kit, "Play", "Settings", "OK");
+    VBox menu = kit.vbox("menu");
+    Button play = kit.button("play", "Play");
+    Button settings = kit.button("settings", "Settings");
+    menu.add(play);
+    menu.add(settings);
+    ModalOverlay modal = kit.modalOverlay("modal");
+    Button dismiss = modal.dismiss("dismiss", "OK");
+    kit.focusScope().add(play);
+    kit.layout();
+
+    UiBounds playB = play.bounds();
+    UiBounds settingsB = settings.bounds();
+    UiBounds dismissB = dismiss.bounds();
+    UiBounds modalB = modal.bounds();
+    assertOnScreen(playB, w, h);
+    assertOnScreen(settingsB, w, h);
+    assertOnScreen(dismissB, w, h);
+    assertOnScreen(modalB, w, h);
+    assertMinHit(playB);
+    assertMinHit(settingsB);
+    assertMinHit(dismissB);
+    assertNoOverlap(playB, settingsB);
+
+    kit.clearCommands();
+    assertEquals("play", kit.hit(playB.centerX(), playB.centerY()).id());
+    assertEquals("dismiss", kit.hit(dismissB.centerX(), dismissB.centerY()).id());
+    assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.HIT));
   }
 
   @Test
@@ -193,8 +320,11 @@ class UiKitTest {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(800, 600, Insets.ZERO, 1f);
     seedAllText(kit, "A", "B");
+    VBox menu = kit.vbox("menu");
     Button a = kit.button("a", "A");
     Button b = kit.button("b", "B");
+    menu.add(a);
+    menu.add(b);
     kit.focusScope().add(a);
     kit.focusScope().add(b);
     kit.layout();
@@ -205,12 +335,25 @@ class UiKitTest {
     kit.focusScope().focusPrev();
     kit.focusScope().activateFocused();
 
-    assertTrue(
-        containsKind(kit.commands(), FakeUiKit.Command.Kind.FOCUS),
-        "FOCUS recorded");
-    assertTrue(
-        containsKind(kit.commands(), FakeUiKit.Command.Kind.ACTIVATE),
-        "ACTIVATE recorded");
+    assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.FOCUS), "FOCUS recorded");
+    assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.ACTIVATE), "ACTIVATE recorded");
+  }
+
+  @Test
+  void activateFocusedReturnsUiHitAndRecordsActivate() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play");
+    Button play = kit.button("play", "Play");
+    kit.focusScope().add(play);
+    kit.layout();
+    kit.clearCommands();
+
+    UiHit hit = kit.focusScope().activateFocused();
+
+    assertEquals("play", hit.id());
+    assertTrue(hit.activated());
+    assertTrue(containsActivate(kit.commands(), "play"));
   }
 
   @Test
@@ -222,8 +365,12 @@ class UiKitTest {
     kit.focusScope().add(off);
     kit.layout();
     kit.clearCommands();
-    kit.focusScope().activateFocused();
+
+    UiHit focused = kit.focusScope().activateFocused();
+    assertEquals("off", focused.id());
+    assertFalse(focused.activated());
     assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.ACTIVATE));
+
     UiHit hit = kit.hit(off.bounds().centerX(), off.bounds().centerY());
     assertEquals("off", hit.id());
     assertFalse(hit.activated());
@@ -245,19 +392,21 @@ class UiKitTest {
   }
 
   @Test
-  void defaultUiKitLayoutAtTwoViewports() {
+  void defaultUiKitVBoxLayoutAtTwoViewports() {
     for (int[] size : new int[][] {{360, 640}, {1280, 720}}) {
       DefaultUiKit kit = new DefaultUiKit();
       kit.setViewport(size[0], size[1], Insets.ZERO, 1f);
-      Button go = kit.button("go", "Go");
-      TraySlot tray = kit.traySlot("tray").length(5);
-      for (int i = 0; i < 5; i++) {
-        tray.slot(i, "s" + i, "S" + i);
-      }
+      VBox menu = kit.vbox("menu");
+      Button play = kit.button("play", "Play");
+      Button settings = kit.button("settings", "Settings");
+      menu.add(play);
+      menu.add(settings);
       kit.modalOverlay("m").dismiss("d", "OK");
       kit.layout();
-      assertMinHit(go.bounds());
-      assertOnScreen(go.bounds(), size[0], size[1]);
+      assertMinHit(play.bounds());
+      assertMinHit(settings.bounds());
+      assertNoOverlap(play.bounds(), settings.bounds());
+      assertOnScreen(play.bounds(), size[0], size[1]);
     }
   }
 
@@ -281,8 +430,7 @@ class UiKitTest {
         draw2d.commands().stream()
             .anyMatch(c -> c.kind == io.github.worldsmiths.core.FakeDraw2D.Command.Kind.RECT));
     assertTrue(
-        ui.commands().stream()
-            .anyMatch(c -> c.kind == FakeUi.Command.Kind.DRAW_STRING));
+        ui.commands().stream().anyMatch(c -> c.kind == FakeUi.Command.Kind.DRAW_STRING));
   }
 
   @Test
@@ -293,6 +441,15 @@ class UiKitTest {
 
   private static void assertSame(Object a, Object b) {
     assertTrue(a == b);
+  }
+
+  private static boolean containsActivate(List<FakeUiKit.Command> commands, String id) {
+    for (FakeUiKit.Command cmd : commands) {
+      if (cmd.kind == FakeUiKit.Command.Kind.ACTIVATE && id.equals(cmd.id)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static boolean containsKind(List<FakeUiKit.Command> commands, FakeUiKit.Command.Kind kind) {

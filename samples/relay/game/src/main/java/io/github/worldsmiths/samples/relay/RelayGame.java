@@ -18,8 +18,10 @@ import io.github.worldsmiths.core.d3.PerspectiveCamera;
 import io.github.worldsmiths.core.d3.D3;
 import io.github.worldsmiths.core.ui.Button;
 import io.github.worldsmiths.core.ui.Insets;
+import io.github.worldsmiths.core.ui.Label;
 import io.github.worldsmiths.core.ui.Theme;
 import io.github.worldsmiths.core.ui.UiKit;
+import io.github.worldsmiths.core.ui.VBox;
 
 /**
  * P2 relay: ordered two-leg race (+X then −X), hard run-par FAIL, freeze-on-terminal. Keyboard
@@ -327,8 +329,11 @@ public final class RelayGame implements WorldsmithsGame {
         kit.setTheme(Theme.defaults());
         kit.setViewport(width, height, Insets.ZERO, 1f);
         kit.clear();
+        VBox hud = kit.vbox("relay-hud");
         Button go = kit.button(KIT_GO_ID, KIT_GO_LABEL);
-        kit.label(KIT_LABEL_ID, KIT_STATUS_TEXT);
+        Label status = kit.label(KIT_LABEL_ID, KIT_STATUS_TEXT);
+        hud.add(go);
+        hud.add(status);
         kit.focusScope().add(go);
         kit.layout();
         uiKitBuilt = true;

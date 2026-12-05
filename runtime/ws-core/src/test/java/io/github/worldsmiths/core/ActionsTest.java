@@ -93,6 +93,27 @@ class ActionsTest {
     }
 
     @Test
+    void uiUpDownRespondViaFakePadDevicePath() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeActions actions = services.actions();
+
+        actions.setPadButtonDown(PadButton.DPAD_UP, true);
+        actions.tick();
+        assertTrue(actions.justPressed("ui_up"));
+        assertTrue(actions.isDown("ui_up"));
+        assertFalse(actions.isDown("ui_down"));
+
+        actions.setPadButtonDown(PadButton.DPAD_UP, false);
+        actions.tick();
+        assertFalse(actions.isDown("ui_up"));
+
+        actions.setPadButtonDown(PadButton.DPAD_DOWN, true);
+        actions.tick();
+        assertTrue(actions.justPressed("ui_down"));
+        assertTrue(actions.isDown("ui_down"));
+    }
+
+    @Test
     void pointerButtonBindIsIndependentOfKeyAndPad() {
         FakeEngineServices services = new FakeEngineServices();
         FakeActions actions = services.actions();

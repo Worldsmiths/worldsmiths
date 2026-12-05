@@ -14,8 +14,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * Headless localization sample: load packaged CSV path, UiKit + HUD from {@code tr}, locale toggle
- * rebuilds kit and updates HUD; missing-key leaf resolves to the marked sentinel.
+ * Headless localization sample: load packaged CSV path, key-bound UiKit + HUD from {@code tr},
+ * locale toggle refreshes leaves in place and updates HUD; missing-key leaf resolves to the marked
+ * sentinel.
  */
 class I18nGameTest {
 
@@ -53,14 +54,13 @@ class I18nGameTest {
     }
 
     @Test
-    void toggleLocaleRebuildsUiKitAndSpanishHudBanner() {
+    void toggleLocaleRefreshesUiKitInPlaceAndSpanishHudBanner() {
         FakeEngineServices services = seededServices();
         I18nGame game = new I18nGame();
         game.create(services);
 
         FakeLocalization loc = services.localization();
         FakeUiKit uiKit = services.uiKit();
-        int createsAfterCreate = countUiKitKind(uiKit.commands(), FakeUiKit.Command.Kind.CREATE);
 
         loc.clearCommands();
         uiKit.clearCommands();
@@ -73,10 +73,14 @@ class I18nGameTest {
         List<FakeLocalization.Command> toggleLoc = loc.commands();
         assertTrue(containsLocKind(toggleLoc, FakeLocalization.Command.Kind.SET_LOCALE));
         assertEquals("es", loc.locale());
-        assertTrue(
-                countUiKitKind(uiKit.commands(), FakeUiKit.Command.Kind.CREATE) >= createsAfterCreate,
-                "locale toggle should rebuild UiKit leaves");
-        assertTrue(containsUiKitCreate(uiKit.commands(), I18nGame.KIT_TOGGLE_ID));
+        assertEquals(
+                0,
+                countUiKitKind(uiKit.commands(), FakeUiKit.Command.Kind.CREATE),
+                "locale toggle should refresh key-bound leaves without CREATE");
+        assertEquals(
+                0,
+                countUiKitKind(uiKit.commands(), FakeUiKit.Command.Kind.DISPOSE),
+                "locale toggle should not dispose UiKit leaves");
 
         game.renderOverlay();
         List<FakeUi.Command> drawn = services.ui().commands();

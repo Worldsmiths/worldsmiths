@@ -2,10 +2,17 @@ package io.github.worldsmiths.core.ui;
 
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.Font;
+import io.github.worldsmiths.core.Localization;
 
 /**
- * Session widget toolkit: hybrid leaves, layout, hit, focus, and draw via {@link Draw2D} / {@link
- * Font}. Obtain via {@link io.github.worldsmiths.core.EngineServices#uiKit()}.
+ * Session widget toolkit: retained containers and leaves, layout, hit, focus, and draw via {@link
+ * Draw2D} / {@link Font}. Obtain via {@link io.github.worldsmiths.core.EngineServices#uiKit()}.
+ *
+ * <p>Menus use {@link #vbox(String)} / {@link #hbox(String)} to place multiple buttons. Two or more
+ * bare root buttons without a container fail closed at {@link #layout()}.
+ *
+ * <p>Key-bound leaves ({@link #buttonKey}/{@link #labelKey}) store opaque localization keys; call
+ * {@link #refreshLocalized(Localization)} after {@code setLocale} to re-resolve text in place.
  */
 public interface UiKit {
 
@@ -18,17 +25,29 @@ public interface UiKit {
 
   Button button(String id, String label);
 
+  /** Key-bound button: widget {@code id} is distinct from opaque localization {@code key}. */
+  Button buttonKey(String id, String key);
+
   Label label(String id, String text);
+
+  /** Key-bound label: widget {@code id} is distinct from opaque localization {@code key}. */
+  Label labelKey(String id, String key);
 
   Panel panel(String id);
 
-  TraySlot traySlot(String id);
+  VBox vbox(String id);
 
-  Swatch swatch(String id);
+  HBox hbox(String id);
 
   ModalOverlay modalOverlay(String id);
 
   FocusScope focusScope();
+
+  /**
+   * Re-resolve text on key-bound leaves via {@link Localization#tr(String)}. Literal {@link
+   * #button}/{@link #label} leaves are unchanged. Does not clear or recreate widgets.
+   */
+  void refreshLocalized(Localization localization);
 
   void layout();
 

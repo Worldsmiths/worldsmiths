@@ -2,14 +2,14 @@
 
 Multi-locale string tables on `EngineServices.localization()`. Package: `io.github.worldsmiths.core`. No LibGDX types in the contract.
 
-Proof sample: [`samples/i18n`](../../samples/i18n/). See also [Files](files.md) for packaged paths, [UiKit](uikit.md) for overlay widgets, [Ui](ui.md) for `Font.drawString`.
+Proof samples: [`samples/i18n`](../../samples/i18n/) (key-bound refresh), [`samples/shell`](../../samples/shell/) (Settings locale + save), [`samples/save`](../../samples/save/). See also [Files](files.md) for packaged paths, [UiKit](uikit.md) for key-bound leaves + `refreshLocalized`, [Ui](ui.md) for `Font.drawString`, [Save](save.md) for persisting locale.
 
 ## API
 
 | Method | Meaning |
 | --- | --- |
 | `load(internalPath)` | Read a packaged multi-locale CSV via [Files](files.md); **second call replaces all** prior locale maps from the earlier load |
-| `setLocale(localeId)` | Switch the active locale used by `tr` (no notify callback — authors rebuild UI) |
+| `setLocale(localeId)` | Switch the active locale used by `tr` (no notify callback — authors refresh or rebuild UI) |
 | `locale()` | Active locale id; default `"en"` before the first meaningful load |
 | `tr(key)` | Resolve opaque key for the active locale; **missing keys** return `???` + key + `???` and **never throw** |
 
@@ -33,7 +33,9 @@ ui.go,Go,Ir
 hud.title,Localization demo,Demostración i18n
 ```
 
-## Usage
+## Usage — key-bound UiKit (preferred)
+
+Build leaves once with `buttonKey` / `labelKey`, then after `setLocale` call `refreshLocalized` — **no** required `clear()` / recreate for UiKit text:
 
 ```java
 @Override
@@ -45,47 +47,56 @@ public void create(EngineServices services) {
 void buildLocalizedUi(EngineServices services) {
   Localization loc = services.localization();
   UiKit kit = services.uiKit();
-  kit.clear();
-  kit.button("menu-go", loc.tr("ui.go"));  // widget id ≠ key
-  kit.label("menu-title", loc.tr("hud.title"));
+  kit.setViewport(w, h, Insets.ZERO, 1f);
+  VBox menu = kit.vbox("menu");
+  Label title = kit.labelKey("menu-title", "hud.title"); // widget id ≠ key
+  Button go = kit.buttonKey("menu-go", "ui.go");
+  menu.add(title);
+  menu.add(go);
+  kit.focusScope().add(go);
+  kit.refreshLocalized(loc); // first resolve (key-bound text empty until refresh)
   kit.layout();
 }
 
 void onLocaleSwitched(EngineServices services, String localeId) {
-  services.localization().setLocale(localeId);
-  services.uiKit().clear();
-  buildLocalizedUi(services);
-  // Re-resolve HUD Font strings the same way — leaves are immutable after create.
+  Localization loc = services.localization();
+  loc.setLocale(localeId);
+  UiKit kit = services.uiKit();
+  kit.refreshLocalized(loc);
+  kit.layout();
+  // Re-resolve author-owned Font.drawString HUD the same way (no key binding on Font).
 }
 ```
 
 Call `load` with forward-slash **internal** paths (packaged under the sample `assets/` root). On web, only internal packaged files are available ([Files](files.md)).
 
-## Locale switch ritual (UiKit + HUD)
+## Locale switch ritual
 
-`UiKit` `button` / `label` text is **fixed at create time**. `Font.drawString` has no key binding either. After `setLocale`:
+There is **no** locale-change notify API — games decide when to refresh.
 
-1. `services.uiKit().clear()`
-2. Recreate leaves with fresh `loc.tr(...)` strings (keep **stable widget ids**; only visible text changes)
-3. Repaint HUD / title strings that still hold the old locale
+| Surface | After `setLocale` |
+| --- | --- |
+| Key-bound UiKit leaves (`buttonKey` / `labelKey`) | `uiKit().refreshLocalized(loc)` then `layout()` — focus stays; no required DISPOSE/CREATE |
+| Literal UiKit leaves / full tree swap / scene hop | `clear()` and rebuild (still valid; not required for locale-only key-bound updates) |
+| `Font.drawString` HUD | Re-call `loc.tr(...)` when painting (or cache and refresh yourself) |
 
-The [`samples/i18n`](../../samples/i18n/) demo binds **L** (edge-detected) to toggle `en` ↔ `es` and runs this ritual every switch.
+The [`samples/i18n`](../../samples/i18n/) demo binds **L** (edge-detected) to toggle `en` ↔ `es` and runs `refreshLocalized`. [`samples/shell`](../../samples/shell/) Settings persists locale via [Save](save.md) and refreshes the menu.
 
 ## Missing-key sentinel
 
-When `tr` finds no value for the active locale, it returns `???key???` (marked, visible, non-throwing). Use this in demos to prove fail-safe behaviour — the sample's `demo.missing` key is **not** in `assets/i18n/strings.csv`; the `i18n-missing` label shows the sentinel.
+When `tr` finds no value for the active locale, it returns `???key???` (marked, visible, non-throwing). Use this in demos to prove fail-safe behaviour — the sample's `demo.missing` key is **not** in `assets/i18n/strings.csv`; the `i18n-missing` label shows the sentinel. UiKit layout does not throw on sentinel text.
 
 `FakeLocalization` records a `MISS` command when a sentinel is returned (assert in tests).
 
 ## Out of scope (later tickets)
 
-- **Locale persistence** across sessions → ticket **10** ([Save](save.md)); restore with `setLocale(services.save().getString("locale", "en"))` after load, still with manual UI rebuild.
-- **Key-bound UiKit leaves** / automatic locale refresh → ticket **11** (full UiKit); until then pass resolved `tr` strings into `button` / `label`.
 - Plurals, format args, RTL, non-Latin font shaping, async table assets, public LibGDX `I18NBundle`.
+
+Locale persistence across sessions is [Save](save.md) (ticket **10**): restore with `setLocale(services.save().getString("locale", "en"))` after load, then `refreshLocalized` for key-bound UiKit (shell proves the path).
 
 ## Honesty limits
 
-- No notify API when locale changes — games must know when to rebuild.
+- No notify API when locale changes — games must know when to refresh or rebuild.
 - `FakeLocalization.load` records `LOAD` and calls `Files#readString` on the path but does **not** parse CSV; headless games seed maps with `putTable` (production `DefaultLocalization` parses on GDX; tests may use `FakeFiles` + `DefaultLocalization` or `FakeLocalization` + `putTable`).
 - Second `load` **replaces all** locale data from the previous load (documented replace-all; not merge-by-key).
 
@@ -98,6 +109,6 @@ When `tr` finds no value for the active locale, it returns `???key???` (marked, 
 - Use `FakeLocalization.clearCommands()` to drop recorded commands between phases (e.g. after `create`, before locale toggle) while keeping seeded tables and the active locale.
 - Assert `SET_LOCALE`, `MISS`, and sentinel text without a display.
 
-**UiKit Fake layout:** call `uiKit().seedMeasureAdvance(text, width)` once per **distinct** visible string before `layout()` / `draw`. After a locale switch, seed **both** locales' strings if tests render both phases (duplicate seed for the same text throws). Seed sentinel strings such as `???demo.missing???` if layout measures them.
+**UiKit Fake layout:** call `uiKit().seedMeasureAdvance(text, width)` once per **distinct** visible string before `layout()` / `draw`. After a locale switch + `refreshLocalized`, seed the newly resolved strings if tests render both phases (duplicate seed for the same text throws). Seed sentinel strings such as `???demo.missing???` if layout measures them.
 
-Sample harness: `./gradlew -p samples/i18n :game:test` (`I18nGameTest`).
+Sample harnesses: `./gradlew -p samples/i18n :game:test` (`I18nGameTest`); shell locale+save: `./gradlew -p samples/shell :game:test`.

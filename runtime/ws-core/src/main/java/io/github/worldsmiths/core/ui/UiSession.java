@@ -1,19 +1,20 @@
 package io.github.worldsmiths.core.ui;
 
 import io.github.worldsmiths.core.Draw2D;
+import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
+import io.github.worldsmiths.core.Localization;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** Shared hybrid-leaf session: layout, hit, focus, and draw for Default and Fake kits. */
+/** Shared retained-tree session: layout, hit, focus, and draw for Default and Fake kits. */
 final class UiSession {
 
   static final float MIN_HIT = 48f;
-  private static final float TRAY_BAND = 72f;
-  private static final float ACTION_BAND = 64f;
   private static final float PANEL_BAND = 40f;
   private static final float BUTTON_PAD = 16f;
+  private static final float CHILD_GAP = 8f;
 
   private final UiMeasure measure;
   private final UiRecorder recorder;
@@ -54,25 +55,94 @@ final class UiSession {
 
   void clear() {
     for (SessionRoot root : roots) {
-      recorder.onDispose(root.id);
+      disposeTree(root);
     }
     roots.clear();
     focusScope.reset();
     laidOut = false;
   }
 
+  private void disposeTree(SessionRoot root) {
+    if (root instanceof SessionVBox) {
+      for (SessionRoot child : ((SessionVBox) root).children) {
+        disposeTree(child);
+      }
+    } else if (root instanceof SessionHBox) {
+      for (SessionRoot child : ((SessionHBox) root).children) {
+        disposeTree(child);
+      }
+    } else if (root instanceof SessionPanel) {
+      for (SessionLabel child : ((SessionPanel) root).labels) {
+        recorder.onDispose(child.id);
+      }
+    } else if (root instanceof SessionModal) {
+      SessionModal modal = (SessionModal) root;
+      if (modal.dismiss != null) {
+        recorder.onDispose(modal.dismiss.id);
+      }
+    }
+    recorder.onDispose(root.id);
+  }
+
   SessionButton button(String id, String label) {
-    SessionButton btn = new SessionButton(id, label == null ? "" : label);
+    SessionButton btn = new SessionButton(id, label == null ? "" : label, null);
+    roots.add(btn);
+    recorder.onCreate(id, UiLeafType.BUTTON);
+    return btn;
+  }
+
+  SessionButton buttonKey(String id, String key) {
+    SessionButton btn = new SessionButton(id, "", key == null ? "" : key);
     roots.add(btn);
     recorder.onCreate(id, UiLeafType.BUTTON);
     return btn;
   }
 
   SessionLabel label(String id, String text) {
-    SessionLabel leaf = new SessionLabel(id, text == null ? "" : text);
+    SessionLabel leaf = new SessionLabel(id, text == null ? "" : text, null);
     roots.add(leaf);
     recorder.onCreate(id, UiLeafType.LABEL);
     return leaf;
+  }
+
+  SessionLabel labelKey(String id, String key) {
+    SessionLabel leaf = new SessionLabel(id, "", key == null ? "" : key);
+    roots.add(leaf);
+    recorder.onCreate(id, UiLeafType.LABEL);
+    return leaf;
+  }
+
+  void refreshLocalized(Localization localization) {
+    Objects.requireNonNull(localization, "localization");
+    for (SessionRoot root : roots) {
+      refreshLocalizedNode(root, localization);
+    }
+    laidOut = false;
+  }
+
+  private void refreshLocalizedNode(SessionRoot root, Localization localization) {
+    if (root instanceof SessionButton) {
+      ((SessionButton) root).refreshLocalized(localization);
+    } else if (root instanceof SessionLabel) {
+      ((SessionLabel) root).refreshLocalized(localization);
+    } else if (root instanceof SessionVBox) {
+      for (SessionRoot child : ((SessionVBox) root).children) {
+        refreshLocalizedNode(child, localization);
+      }
+    } else if (root instanceof SessionHBox) {
+      for (SessionRoot child : ((SessionHBox) root).children) {
+        refreshLocalizedNode(child, localization);
+      }
+    } else if (root instanceof SessionPanel) {
+      for (SessionLabel child : ((SessionPanel) root).labels) {
+        child.refreshLocalized(localization);
+      }
+    } else if (root instanceof SessionModal) {
+      SessionModal modal = (SessionModal) root;
+      if (modal.dismiss != null) {
+        modal.dismiss.refreshLocalized(localization);
+      }
+    }
   }
 
   SessionPanel panel(String id) {
@@ -82,18 +152,18 @@ final class UiSession {
     return panel;
   }
 
-  SessionTraySlot traySlot(String id) {
-    SessionTraySlot tray = new SessionTraySlot(id);
-    roots.add(tray);
-    recorder.onCreate(id, UiLeafType.TRAY_SLOT);
-    return tray;
+  SessionVBox vbox(String id) {
+    SessionVBox box = new SessionVBox(id);
+    roots.add(box);
+    recorder.onCreate(id, UiLeafType.VBOX);
+    return box;
   }
 
-  SessionSwatch swatch(String id) {
-    SessionSwatch sw = new SessionSwatch(id);
-    roots.add(sw);
-    recorder.onCreate(id, UiLeafType.SWATCH);
-    return sw;
+  SessionHBox hbox(String id) {
+    SessionHBox box = new SessionHBox(id);
+    roots.add(box);
+    recorder.onCreate(id, UiLeafType.HBOX);
+    return box;
   }
 
   SessionModal modalOverlay(String id) {
@@ -103,39 +173,51 @@ final class UiSession {
     return modal;
   }
 
+  private void reparent(SessionRoot child, SessionRoot container) {
+    roots.remove(child);
+    if (child instanceof SessionButton) {
+      ((SessionButton) child).parentContainer = container;
+    } else if (child instanceof SessionLabel) {
+      ((SessionLabel) child).parentContainer = container;
+    }
+  }
+
   void layout() {
     float left = insets.left;
     float top = insets.top;
     float contentW = Math.max(0, viewportWidth - insets.left - insets.right) * uiScale;
     float contentH = Math.max(0, viewportHeight - insets.top - insets.bottom) * uiScale;
 
-    SessionModal modal = null;
-    SessionTraySlot tray = null;
-    SessionButton actionBtn = null;
-    SessionPanel panel = null;
-    SessionSwatch swatch = null;
-  List<SessionLabel> labels = new ArrayList<SessionLabel>();
-
+    int bareRootButtons = 0;
     for (SessionRoot root : roots) {
-      if (root instanceof SessionModal) {
-        modal = (SessionModal) root;
-      } else if (root instanceof SessionTraySlot) {
-        tray = (SessionTraySlot) root;
-      } else if (root instanceof SessionButton) {
-        actionBtn = (SessionButton) root;
-      } else if (root instanceof SessionPanel) {
+      if (root instanceof SessionButton) {
+        bareRootButtons++;
+      }
+    }
+    if (bareRootButtons > 1) {
+      throw new EngineException(
+          "multiple root buttons require a VBox/HBox container; got "
+              + bareRootButtons
+              + " bare root buttons");
+    }
+
+    SessionPanel panel = null;
+    SessionModal modal = null;
+    List<SessionRoot> bodyRoots = new ArrayList<SessionRoot>();
+    for (SessionRoot root : roots) {
+      if (root instanceof SessionPanel) {
         panel = (SessionPanel) root;
-      } else if (root instanceof SessionSwatch) {
-        swatch = (SessionSwatch) root;
-      } else if (root instanceof SessionLabel) {
-        labels.add((SessionLabel) root);
+      } else if (root instanceof SessionModal) {
+        modal = (SessionModal) root;
+      } else {
+        bodyRoots.add(root);
       }
     }
 
-    float yPanel = top;
+    float yCursor = top;
     if (panel != null) {
       float h = PANEL_BAND * uiScale;
-      panel.bounds = new UiBounds(left, yPanel, contentW, h);
+      panel.bounds = new UiBounds(left, yCursor, contentW, h);
       recorder.onLayout(panel.id, panel.bounds.x, panel.bounds.y, panel.bounds.width, panel.bounds.height);
       for (SessionLabel child : panel.labels) {
         float cw = Math.max(MIN_HIT, measure.advance(child.text) + BUTTON_PAD * uiScale);
@@ -148,70 +230,21 @@ final class UiSession {
         recorder.onLayout(
             child.id, child.bounds.x, child.bounds.y, child.bounds.width, child.bounds.height);
       }
-      yPanel += h;
+      yCursor += h + CHILD_GAP * uiScale;
     }
 
-    float trayTop = top + contentH - TRAY_BAND * uiScale;
-    if (tray != null) {
-      tray.bounds = new UiBounds(left, trayTop, contentW, TRAY_BAND * uiScale);
-      recorder.onLayout(tray.id, tray.bounds.x, tray.bounds.y, tray.bounds.width, tray.bounds.height);
-      int count = tray.slotCount;
-      if (count > 0) {
-        float slotW = contentW / count;
-        if (slotW < MIN_HIT) {
-          slotW = MIN_HIT;
-        }
-        for (int i = 0; i < count; i++) {
-          if (i >= tray.slots.size()) {
-            break;
-          }
-          SessionButton slot = tray.slots.get(i);
-          if (slot == null) {
-            continue;
-          }
-          float sx = left + i * slotW;
-          float sw = Math.max(MIN_HIT, slotW);
-          float textW = measure.advance(slot.labelText) + BUTTON_PAD * uiScale;
-          float bw = Math.max(MIN_HIT, Math.max(sw, textW));
-          float bh = Math.max(MIN_HIT, TRAY_BAND * uiScale - 8f * uiScale);
-          slot.bounds = new UiBounds(sx + (slotW - bw) * 0.5f, trayTop + 4f * uiScale, bw, bh);
-          recorder.onLayout(
-              slot.id, slot.bounds.x, slot.bounds.y, slot.bounds.width, slot.bounds.height);
-        }
+    float x = left + BUTTON_PAD * uiScale;
+    float y = yCursor;
+    for (SessionRoot root : bodyRoots) {
+      if (root instanceof SessionVBox) {
+        y = layoutVBox((SessionVBox) root, x, y, contentW - BUTTON_PAD * 2f * uiScale);
+      } else if (root instanceof SessionHBox) {
+        y = layoutHBox((SessionHBox) root, x, y, contentW - BUTTON_PAD * 2f * uiScale);
+      } else if (root instanceof SessionButton) {
+        y = layoutButton((SessionButton) root, x, y) + CHILD_GAP * uiScale;
+      } else if (root instanceof SessionLabel) {
+        y = layoutLabel((SessionLabel) root, x, y) + CHILD_GAP * uiScale;
       }
-    }
-
-    float actionY = tray != null ? trayTop - ACTION_BAND * uiScale : top + contentH - ACTION_BAND * uiScale;
-    if (actionBtn != null) {
-      float textW = measure.advance(actionBtn.labelText) + BUTTON_PAD * 2f * uiScale;
-      float bw = Math.max(MIN_HIT, textW);
-      float bh = Math.max(MIN_HIT, ACTION_BAND * uiScale - 8f * uiScale);
-      actionBtn.bounds = new UiBounds(left + 8f * uiScale, actionY + 4f * uiScale, bw, bh);
-      recorder.onLayout(
-          actionBtn.id,
-          actionBtn.bounds.x,
-          actionBtn.bounds.y,
-          actionBtn.bounds.width,
-          actionBtn.bounds.height);
-    }
-
-    if (swatch != null) {
-      float size = Math.max(MIN_HIT, 32f * uiScale);
-      swatch.bounds = new UiBounds(left + contentW - size - 8f, yPanel + 4f, size, size);
-      recorder.onLayout(
-          swatch.id, swatch.bounds.x, swatch.bounds.y, swatch.bounds.width, swatch.bounds.height);
-    }
-
-    for (SessionLabel free : labels) {
-      float cw = Math.max(MIN_HIT, measure.advance(free.text) + BUTTON_PAD * uiScale);
-      free.bounds =
-          new UiBounds(
-              left + BUTTON_PAD,
-              yPanel + BUTTON_PAD,
-              cw,
-              Math.max(MIN_HIT, measure.lineHeight() * uiScale));
-      recorder.onLayout(
-          free.id, free.bounds.x, free.bounds.y, free.bounds.width, free.bounds.height);
     }
 
     if (modal != null) {
@@ -225,14 +258,11 @@ final class UiSession {
       recorder.onLayout(
           modal.id, modal.bounds.x, modal.bounds.y, modal.bounds.width, modal.bounds.height);
       if (modal.dismiss != null) {
-        float dw = Math.max(MIN_HIT, measure.advance(modal.dismiss.labelText) + BUTTON_PAD * 2f * uiScale);
+        float dw =
+            Math.max(MIN_HIT, measure.advance(modal.dismiss.labelText) + BUTTON_PAD * 2f * uiScale);
         float dh = Math.max(MIN_HIT, 48f * uiScale);
         modal.dismiss.bounds =
-            new UiBounds(
-                mx + (modalW - dw) * 0.5f,
-                my + modalH - dh - 12f * uiScale,
-                dw,
-                dh);
+            new UiBounds(mx + (modalW - dw) * 0.5f, my + modalH - dh - 12f * uiScale, dw, dh);
         recorder.onLayout(
             modal.dismiss.id,
             modal.dismiss.bounds.x,
@@ -245,6 +275,118 @@ final class UiSession {
     laidOut = true;
   }
 
+  private float measureHBoxHeight(SessionHBox box) {
+    float h = MIN_HIT;
+    for (SessionRoot child : box.children) {
+      if (child instanceof SessionButton) {
+        h = Math.max(h, buttonHeight((SessionButton) child));
+      } else if (child instanceof SessionLabel) {
+        h = Math.max(h, labelHeight((SessionLabel) child));
+      }
+    }
+    return h;
+  }
+
+  private float buttonHeight(SessionButton button) {
+    return Math.max(MIN_HIT, measure.lineHeight() * uiScale + BUTTON_PAD * uiScale);
+  }
+
+  private float buttonWidth(SessionButton button) {
+    float textW = measure.advance(button.labelText) + BUTTON_PAD * 2f * uiScale;
+    return Math.max(MIN_HIT, textW);
+  }
+
+  private float labelHeight(SessionLabel label) {
+    return Math.max(MIN_HIT, measure.lineHeight() * uiScale);
+  }
+
+  private float labelWidth(SessionLabel label) {
+    return Math.max(MIN_HIT, measure.advance(label.text) + BUTTON_PAD * uiScale);
+  }
+
+  private float layoutVBox(SessionVBox box, float x, float y, float maxW) {
+    float cursor = y;
+    float gap = CHILD_GAP * uiScale;
+    float maxChildW = 0f;
+    for (SessionRoot child : box.children) {
+      if (child instanceof SessionButton) {
+        SessionButton btn = (SessionButton) child;
+        float bw = Math.min(maxW, buttonWidth(btn));
+        float bh = buttonHeight(btn);
+        bw = Math.max(MIN_HIT, bw);
+        bh = Math.max(MIN_HIT, bh);
+        btn.bounds = new UiBounds(x, cursor, bw, bh);
+        recorder.onLayout(btn.id, btn.bounds.x, btn.bounds.y, btn.bounds.width, btn.bounds.height);
+        maxChildW = Math.max(maxChildW, bw);
+        cursor += bh + gap;
+      } else if (child instanceof SessionLabel) {
+        SessionLabel lbl = (SessionLabel) child;
+        float lw = Math.min(maxW, labelWidth(lbl));
+        float lh = labelHeight(lbl);
+        lbl.bounds = new UiBounds(x, cursor, lw, lh);
+        recorder.onLayout(lbl.id, lbl.bounds.x, lbl.bounds.y, lbl.bounds.width, lbl.bounds.height);
+        maxChildW = Math.max(maxChildW, lw);
+        cursor += lh + gap;
+      }
+    }
+    if (!box.children.isEmpty()) {
+      cursor -= gap;
+    }
+    float height = Math.max(0f, cursor - y);
+    box.bounds = new UiBounds(x, y, Math.max(MIN_HIT, maxChildW), Math.max(0f, height));
+    recorder.onLayout(box.id, box.bounds.x, box.bounds.y, box.bounds.width, box.bounds.height);
+    return cursor + gap;
+  }
+
+  private float layoutHBox(SessionHBox box, float x, float y, float maxW) {
+    float cursor = x;
+    float gap = CHILD_GAP * uiScale;
+    float rowH = measureHBoxHeight(box);
+    for (SessionRoot child : box.children) {
+      if (child instanceof SessionButton) {
+        SessionButton btn = (SessionButton) child;
+        float bw = buttonWidth(btn);
+        float bh = Math.max(MIN_HIT, rowH);
+        bw = Math.max(MIN_HIT, bw);
+        btn.bounds = new UiBounds(cursor, y, bw, bh);
+        recorder.onLayout(btn.id, btn.bounds.x, btn.bounds.y, btn.bounds.width, btn.bounds.height);
+        cursor += bw + gap;
+      } else if (child instanceof SessionLabel) {
+        SessionLabel lbl = (SessionLabel) child;
+        float lw = labelWidth(lbl);
+        float lh = Math.max(MIN_HIT, rowH);
+        lbl.bounds = new UiBounds(cursor, y, lw, lh);
+        recorder.onLayout(lbl.id, lbl.bounds.x, lbl.bounds.y, lbl.bounds.width, lbl.bounds.height);
+        cursor += lw + gap;
+      }
+    }
+    if (!box.children.isEmpty()) {
+      cursor -= gap;
+    }
+    float width = Math.max(0f, cursor - x);
+    box.bounds = new UiBounds(x, y, width, rowH);
+    recorder.onLayout(box.id, box.bounds.x, box.bounds.y, box.bounds.width, box.bounds.height);
+    return y + rowH + gap;
+  }
+
+  private float layoutButton(SessionButton button, float x, float y) {
+    float bw = buttonWidth(button);
+    float bh = buttonHeight(button);
+    button.bounds = new UiBounds(x, y, bw, bh);
+    recorder.onLayout(
+        button.id, button.bounds.x, button.bounds.y, button.bounds.width, button.bounds.height);
+    return y + bh;
+  }
+
+  private float layoutLabel(SessionLabel label, float x, float y) {
+    float lw = labelWidth(label);
+    float lh = labelHeight(label);
+    label.bounds = new UiBounds(x, y, lw, lh);
+    recorder.onLayout(
+        label.id, label.bounds.x, label.bounds.y, label.bounds.width, label.bounds.height);
+    return y + lh;
+  }
+
   UiHit hit(float x, float y) {
     if (!laidOut) {
       layout();
@@ -255,6 +397,9 @@ final class UiSession {
       UiBounds hitBounds = target.bounds.expandToMinSize(MIN_HIT);
       if (hitBounds.contains(x, y)) {
         boolean activated = target.activatable && target.enabled;
+        if (target.button != null) {
+          focusScope.focusButton(target.button);
+        }
         recorder.onHit(target.id, activated);
         return new UiHit(target.id, activated);
       }
@@ -273,22 +418,33 @@ final class UiSession {
     float flip = viewportHeight;
 
     for (SessionRoot root : roots) {
+      drawNode(draw2d, font, root, flip);
+    }
+    for (SessionRoot root : roots) {
       if (root instanceof SessionModal) {
         drawModal(draw2d, font, (SessionModal) root, flip);
       }
     }
-    for (SessionRoot root : roots) {
-      if (root instanceof SessionPanel) {
-        drawPanel(draw2d, font, (SessionPanel) root, flip);
-      } else if (root instanceof SessionTraySlot) {
-        drawTray(draw2d, font, (SessionTraySlot) root, flip);
-      } else if (root instanceof SessionButton) {
-        drawButton(draw2d, font, (SessionButton) root, flip, isFocused((SessionButton) root));
-      } else if (root instanceof SessionSwatch) {
-        drawSwatch(draw2d, (SessionSwatch) root, flip);
-      } else if (root instanceof SessionLabel) {
-        drawLabel(draw2d, font, (SessionLabel) root, flip);
+  }
+
+  private void drawNode(Draw2D draw2d, Font font, SessionRoot root, float flipH) {
+    if (root instanceof SessionModal) {
+      return;
+    }
+    if (root instanceof SessionPanel) {
+      drawPanel(draw2d, font, (SessionPanel) root, flipH);
+    } else if (root instanceof SessionVBox) {
+      for (SessionRoot child : ((SessionVBox) root).children) {
+        drawNode(draw2d, font, child, flipH);
       }
+    } else if (root instanceof SessionHBox) {
+      for (SessionRoot child : ((SessionHBox) root).children) {
+        drawNode(draw2d, font, child, flipH);
+      }
+    } else if (root instanceof SessionButton) {
+      drawButton(draw2d, font, (SessionButton) root, flipH, isFocused((SessionButton) root));
+    } else if (root instanceof SessionLabel) {
+      drawLabel(draw2d, font, (SessionLabel) root, flipH);
     }
   }
 
@@ -328,18 +484,6 @@ final class UiSession {
     }
   }
 
-  private void drawTray(Draw2D draw2d, Font font, SessionTraySlot tray, float flipH) {
-    if (tray.bounds == null) {
-      return;
-    }
-    recorder.onDraw(UiLeafType.TRAY_SLOT, tray.id);
-    for (SessionButton slot : tray.slots) {
-      if (slot.bounds != null) {
-        drawButton(draw2d, font, slot, flipH, isFocused(slot));
-      }
-    }
-  }
-
   private void drawButton(
       Draw2D draw2d, Font font, SessionButton button, float flipH, boolean focused) {
     if (button.bounds == null) {
@@ -369,19 +513,6 @@ final class UiSession {
     font.drawString(button.labelText, tx, ty);
   }
 
-  private void drawSwatch(Draw2D draw2d, SessionSwatch swatch, float flipH) {
-    if (swatch.bounds == null) {
-      return;
-    }
-    recorder.onDraw(UiLeafType.SWATCH, swatch.id);
-    float x = swatch.bounds.x;
-    float y = toDrawY(swatch.bounds, flipH);
-    draw2d.setColor(swatch.r, swatch.g, swatch.b, swatch.a);
-    UiGlyphs.beginFilled(draw2d);
-    UiGlyphs.swatchFill(draw2d, x, y, swatch.bounds.width);
-    draw2d.end();
-  }
-
   private void drawLabel(Draw2D draw2d, Font font, SessionLabel label, float flipH) {
     if (label.bounds == null) {
       return;
@@ -399,33 +530,47 @@ final class UiSession {
   private List<HitTarget> collectHitTargets() {
     List<HitTarget> out = new ArrayList<HitTarget>();
     for (SessionRoot root : roots) {
+      collectHitTargets(root, out);
+    }
+    // Modal last so reverse iteration hits it first (captures over underlying menu).
+    for (SessionRoot root : roots) {
       if (root instanceof SessionModal) {
         SessionModal modal = (SessionModal) root;
         if (modal.bounds != null) {
-          out.add(new HitTarget(modal.id, modal.bounds, false, false));
+          out.add(new HitTarget(modal.id, modal.bounds, false, false, null));
           if (modal.dismiss != null && modal.dismiss.bounds != null) {
             out.add(
                 new HitTarget(
                     modal.dismiss.id,
                     modal.dismiss.bounds,
                     modal.dismiss.enabled,
-                    true));
+                    true,
+                    modal.dismiss));
           }
-        }
-      } else if (root instanceof SessionTraySlot) {
-        for (SessionButton slot : ((SessionTraySlot) root).slots) {
-          if (slot.bounds != null) {
-            out.add(new HitTarget(slot.id, slot.bounds, slot.enabled, true));
-          }
-        }
-      } else if (root instanceof SessionButton) {
-        SessionButton btn = (SessionButton) root;
-        if (btn.bounds != null) {
-          out.add(new HitTarget(btn.id, btn.bounds, btn.enabled, true));
         }
       }
     }
     return out;
+  }
+
+  private void collectHitTargets(SessionRoot root, List<HitTarget> out) {
+    if (root instanceof SessionModal) {
+      return;
+    }
+    if (root instanceof SessionVBox) {
+      for (SessionRoot child : ((SessionVBox) root).children) {
+        collectHitTargets(child, out);
+      }
+    } else if (root instanceof SessionHBox) {
+      for (SessionRoot child : ((SessionHBox) root).children) {
+        collectHitTargets(child, out);
+      }
+    } else if (root instanceof SessionButton) {
+      SessionButton btn = (SessionButton) root;
+      if (btn.bounds != null) {
+        out.add(new HitTarget(btn.id, btn.bounds, btn.enabled, true, btn));
+      }
+    }
   }
 
   private static final class HitTarget {
@@ -433,12 +578,15 @@ final class UiSession {
     final UiBounds bounds;
     final boolean enabled;
     final boolean activatable;
+    final SessionButton button;
 
-    HitTarget(String id, UiBounds bounds, boolean enabled, boolean activatable) {
+    HitTarget(
+        String id, UiBounds bounds, boolean enabled, boolean activatable, SessionButton button) {
       this.id = id;
       this.bounds = bounds;
       this.enabled = enabled;
       this.activatable = activatable;
+      this.button = button;
     }
   }
 
@@ -452,12 +600,22 @@ final class UiSession {
   }
 
   final class SessionButton extends SessionRoot implements Button {
-    private final String labelText;
+    private String labelText;
+    /** Opaque localization key when key-bound; {@code null} for literal factories. */
+    private final String localizationKey;
     private boolean enabled = true;
+    SessionRoot parentContainer;
 
-    SessionButton(String id, String labelText) {
+    SessionButton(String id, String labelText, String localizationKey) {
       super(id);
       this.labelText = labelText;
+      this.localizationKey = localizationKey;
+    }
+
+    void refreshLocalized(Localization localization) {
+      if (localizationKey != null) {
+        labelText = localization.tr(localizationKey);
+      }
     }
 
     @Override
@@ -488,11 +646,21 @@ final class UiSession {
   }
 
   final class SessionLabel extends SessionRoot implements Label {
-    private final String text;
+    private String text;
+    /** Opaque localization key when key-bound; {@code null} for literal factories. */
+    private final String localizationKey;
+    SessionRoot parentContainer;
 
-    SessionLabel(String id, String text) {
+    SessionLabel(String id, String text, String localizationKey) {
       super(id);
       this.text = text;
+      this.localizationKey = localizationKey;
+    }
+
+    void refreshLocalized(Localization localization) {
+      if (localizationKey != null) {
+        text = localization.tr(localizationKey);
+      }
     }
 
     @Override
@@ -525,7 +693,7 @@ final class UiSession {
 
     @Override
     public Label label(String labelId, String text) {
-      SessionLabel child = new SessionLabel(labelId, text == null ? "" : text);
+      SessionLabel child = new SessionLabel(labelId, text == null ? "" : text, null);
       labels.add(child);
       recorder.onCreate(labelId, UiLeafType.LABEL);
       return child;
@@ -537,11 +705,10 @@ final class UiSession {
     }
   }
 
-  final class SessionTraySlot extends SessionRoot implements TraySlot {
-    int slotCount;
-    final List<SessionButton> slots = new ArrayList<SessionButton>();
+  final class SessionVBox extends SessionRoot implements VBox {
+    final List<SessionRoot> children = new ArrayList<SessionRoot>();
 
-    SessionTraySlot(String id) {
+    SessionVBox(String id) {
       super(id);
     }
 
@@ -551,43 +718,51 @@ final class UiSession {
     }
 
     @Override
-    public TraySlot length(int count) {
-      this.slotCount = Math.max(0, count);
+    public VBox add(Button button) {
+      if (button instanceof SessionButton) {
+        SessionButton sb = (SessionButton) button;
+        reparent(sb, this);
+        if (!children.contains(sb)) {
+          children.add(sb);
+        }
+        laidOut = false;
+      }
       return this;
     }
 
     @Override
-    public int length() {
-      return slotCount;
-    }
-
-    @Override
-    public Button slot(int index, String slotId, String label) {
-      if (index < 0 || index >= slotCount) {
-        throw new IllegalArgumentException("slot index out of range");
+    public VBox add(Label label) {
+      if (label instanceof SessionLabel) {
+        SessionLabel sl = (SessionLabel) label;
+        reparent(sl, this);
+        if (!children.contains(sl)) {
+          children.add(sl);
+        }
+        laidOut = false;
       }
-      SessionButton btn = new SessionButton(slotId, label == null ? "" : label);
-      while (slots.size() <= index) {
-        slots.add(null);
-      }
-      slots.set(index, btn);
-      recorder.onCreate(slotId, UiLeafType.BUTTON);
-      return btn;
+      return this;
     }
 
     @Override
     public UiBounds bounds() {
       return bounds;
     }
+
+    List<SessionButton> buttonsInChildOrder() {
+      List<SessionButton> out = new ArrayList<SessionButton>();
+      for (SessionRoot child : children) {
+        if (child instanceof SessionButton) {
+          out.add((SessionButton) child);
+        }
+      }
+      return out;
+    }
   }
 
-  final class SessionSwatch extends SessionRoot implements Swatch {
-    float r = 0.8f;
-    float g = 0.2f;
-    float b = 0.2f;
-    float a = 1f;
+  final class SessionHBox extends SessionRoot implements HBox {
+    final List<SessionRoot> children = new ArrayList<SessionRoot>();
 
-    SessionSwatch(String id) {
+    SessionHBox(String id) {
       super(id);
     }
 
@@ -597,11 +772,28 @@ final class UiSession {
     }
 
     @Override
-    public Swatch color(float r, float g, float b, float a) {
-      this.r = r;
-      this.g = g;
-      this.b = b;
-      this.a = a;
+    public HBox add(Button button) {
+      if (button instanceof SessionButton) {
+        SessionButton sb = (SessionButton) button;
+        reparent(sb, this);
+        if (!children.contains(sb)) {
+          children.add(sb);
+        }
+        laidOut = false;
+      }
+      return this;
+    }
+
+    @Override
+    public HBox add(Label label) {
+      if (label instanceof SessionLabel) {
+        SessionLabel sl = (SessionLabel) label;
+        reparent(sl, this);
+        if (!children.contains(sl)) {
+          children.add(sl);
+        }
+        laidOut = false;
+      }
       return this;
     }
 
@@ -625,7 +817,7 @@ final class UiSession {
 
     @Override
     public Button dismiss(String dismissId, String label) {
-      dismiss = new SessionButton(dismissId, label == null ? "" : label);
+      dismiss = new SessionButton(dismissId, label == null ? "" : label, null);
       recorder.onCreate(dismissId, UiLeafType.BUTTON);
       return dismiss;
     }
@@ -643,6 +835,24 @@ final class UiSession {
     void reset() {
       ring.clear();
       index = -1;
+    }
+
+    void focusButton(SessionButton button) {
+      if (button == null) {
+        return;
+      }
+      int at = ring.indexOf(button);
+      if (at < 0) {
+        ring.add(button);
+        at = ring.size() - 1;
+      }
+      if (index != at) {
+        index = at;
+        recorder.onFocus(button.id);
+      } else if (index < 0) {
+        index = at;
+        recorder.onFocus(button.id);
+      }
     }
 
     @Override
@@ -678,14 +888,60 @@ final class UiSession {
     }
 
     @Override
-    public void activateFocused() {
+    public void focusUp() {
+      if (!moveInVBox(-1)) {
+        focusPrev();
+      }
+    }
+
+    @Override
+    public void focusDown() {
+      if (!moveInVBox(1)) {
+        focusNext();
+      }
+    }
+
+    private boolean moveInVBox(int delta) {
       if (ring.isEmpty() || index < 0) {
-        return;
+        return false;
+      }
+      SessionButton focused = ring.get(index);
+      if (!(focused.parentContainer instanceof SessionVBox)) {
+        return false;
+      }
+      SessionVBox box = (SessionVBox) focused.parentContainer;
+      List<SessionButton> siblings = box.buttonsInChildOrder();
+      List<SessionButton> inRing = new ArrayList<SessionButton>();
+      for (SessionButton sibling : siblings) {
+        if (ring.contains(sibling)) {
+          inRing.add(sibling);
+        }
+      }
+      if (inRing.size() < 2) {
+        return false;
+      }
+      int pos = inRing.indexOf(focused);
+      if (pos < 0) {
+        return false;
+      }
+      int next = (pos + delta + inRing.size()) % inRing.size();
+      SessionButton target = inRing.get(next);
+      index = ring.indexOf(target);
+      recorder.onFocus(target.id);
+      return true;
+    }
+
+    @Override
+    public UiHit activateFocused() {
+      if (ring.isEmpty() || index < 0) {
+        return UiHit.none();
       }
       SessionButton focused = ring.get(index);
       if (focused.enabled) {
         recorder.onActivate(focused.id);
+        return new UiHit(focused.id, true);
       }
+      return new UiHit(focused.id, false);
     }
 
     @Override

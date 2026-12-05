@@ -9,8 +9,25 @@ public interface FocusScope {
 
   void focusPrev();
 
-  /** Enter / Space activate on the focused enabled button. */
-  void activateFocused();
+  /**
+   * Move focus toward the previous sibling in a parent {@link VBox} child order when applicable;
+   * otherwise walks the focus ring in reverse add-order.
+   */
+  void focusUp();
+
+  /**
+   * Move focus toward the next sibling in a parent {@link VBox} child order when applicable;
+   * otherwise walks the focus ring in add-order.
+   */
+  void focusDown();
+
+  /**
+   * Enter / Space activate on the focused enabled button.
+   *
+   * @return hit identifying the focused id; {@code activated} is true only when the focused button
+   *     was enabled and activation was recorded
+   */
+  UiHit activateFocused();
 
   String focusedId();
 }

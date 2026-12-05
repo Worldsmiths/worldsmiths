@@ -3,6 +3,7 @@ package io.github.worldsmiths.core.ui;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
+import io.github.worldsmiths.core.Localization;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -71,7 +72,7 @@ public final class FakeUiKit implements UiKit {
     if (text == null) {
       throw new IllegalArgumentException("text must be non-null");
     }
-  if (measureSeeds.containsKey(text)) {
+    if (measureSeeds.containsKey(text)) {
       throw new EngineException("measure already seeded for: " + text);
     }
     measureSeeds.put(text, advance);
@@ -98,8 +99,18 @@ public final class FakeUiKit implements UiKit {
   }
 
   @Override
+  public Button buttonKey(String id, String key) {
+    return session.buttonKey(id, key);
+  }
+
+  @Override
   public Label label(String id, String text) {
     return session.label(id, text);
+  }
+
+  @Override
+  public Label labelKey(String id, String key) {
+    return session.labelKey(id, key);
   }
 
   @Override
@@ -108,13 +119,13 @@ public final class FakeUiKit implements UiKit {
   }
 
   @Override
-  public TraySlot traySlot(String id) {
-    return session.traySlot(id);
+  public VBox vbox(String id) {
+    return session.vbox(id);
   }
 
   @Override
-  public Swatch swatch(String id) {
-    return session.swatch(id);
+  public HBox hbox(String id) {
+    return session.hbox(id);
   }
 
   @Override
@@ -125,6 +136,11 @@ public final class FakeUiKit implements UiKit {
   @Override
   public FocusScope focusScope() {
     return session.focusScope();
+  }
+
+  @Override
+  public void refreshLocalized(Localization localization) {
+    session.refreshLocalized(localization);
   }
 
   @Override
@@ -242,6 +258,8 @@ public final class FakeUiKit implements UiKit {
         case MODAL:
           kind = Kind.DRAW_MODAL;
           break;
+        case VBOX:
+        case HBOX:
         default:
           kind = Kind.DRAW_BUTTON;
           break;

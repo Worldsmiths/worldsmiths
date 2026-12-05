@@ -1,0 +1,425 @@
+package io.github.worldsmiths.samples.shell;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.FakeLocalization;
+import io.github.worldsmiths.core.FakeScenes;
+import io.github.worldsmiths.core.Key;
+import io.github.worldsmiths.core.FakeUi;
+import io.github.worldsmiths.core.ui.FakeUiKit;
+import io.github.worldsmiths.core.ui.UiHit;
+import io.github.worldsmiths.core.viewport.ScaleMode;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Headless Fake composition E2E for the shell sample: menu focus/accept → gameplay, pointer Play,
+ * locale+save restore, gameplay does not poll menu UiActions, clear on hop, overlay uses graphics
+ * size (not FIT logical).
+ */
+class ShellGameTest {
+
+    private static final String PACKAGED_CSV =
+            "key,en,es\n"
+                    + "shell.title,Shell,Caparazón\n"
+                    + "shell.play,Play,Jugar\n"
+                    + "shell.settings,Settings,Ajustes\n"
+                    + "shell.locale_toggle,Español,English\n";
+
+    private static final String MENU_JSON =
+            "{\"schemaVersion\":1,\"name\":\"Menu\",\"nodes\":["
+                    + "{\"name\":\"title\",\"components\":["
+                    + "{\"type\":\"Transform2D\",\"x\":0.0,\"y\":0.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
+                    + "{\"type\":\"Sprite\",\"texture\":null,\"r\":0.2,\"g\":0.2,\"b\":0.5,\"a\":1.0,\"layer\":0,\"visible\":true}"
+                    + "],\"children\":[]}"
+                    + "]}";
+
+    private static final String GAMEPLAY_JSON =
+            "{\"schemaVersion\":1,\"name\":\"Gameplay\",\"nodes\":["
+                    + "{\"name\":\"player\",\"components\":["
+                    + "{\"type\":\"Transform2D\",\"x\":1.0,\"y\":1.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
+                    + "{\"type\":\"Sprite\",\"texture\":null,\"r\":0.2,\"g\":0.8,\"b\":0.2,\"a\":1.0,\"layer\":0,\"visible\":true}"
+                    + "],\"children\":[]}"
+                    + "]}";
+
+    @Test
+    void focusAcceptLoadsGameplayViaScenes() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+
+        assertEquals("Menu", services.scenes().current().name);
+        assertTrue(game.menuMode());
+        assertEquals(ShellGame.ID_PLAY, services.uiKit().focusScope().focusedId());
+
+        pressAccept(services, game);
+
+        assertEquals("Gameplay", services.scenes().current().name);
+        assertFalse(game.menuMode());
+        assertTrue(
+                containsLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH),
+                "expected LOAD " + ShellGame.GAMEPLAY_PATH);
+        assertTrue(
+                countKind(services.scenes().commands(), FakeScenes.Command.Kind.EXIT) >= 1,
+                "menu should EXIT on hop");
+        assertTrue(
+                countKind(services.scenes().commands(), FakeScenes.Command.Kind.ENTER) >= 2,
+                "gameplay ENTER after menu ENTER");
+    }
+
+    @Test
+    void pointerPlayLoadsGameplay() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        game.renderOverlay();
+
+        FakeUiKit.Command playLayout = lastLayout(services.uiKit().commands(), ShellGame.ID_PLAY);
+        assertNotNull(playLayout);
+        float cx = playLayout.x + playLayout.width * 0.5f;
+        float cy = playLayout.y + playLayout.height * 0.5f;
+
+        services.input().setPointer((int) cx, (int) cy);
+        services.input().setJustTouched(true);
+        game.update(0.016f);
+        services.input().setJustTouched(false);
+
+        assertEquals("Gameplay", services.scenes().current().name);
+        assertFalse(game.menuMode());
+    }
+
+    @Test
+    void disabledFocusedPlayDoesNotLoadGameplay() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+
+        assertEquals(ShellGame.ID_PLAY, services.uiKit().focusScope().focusedId());
+        assertNotNull(game.playButton());
+        game.playButton().enabled(false);
+        assertFalse(game.playButton().enabled());
+
+        UiHit focused = services.uiKit().focusScope().activateFocused();
+        assertEquals(ShellGame.ID_PLAY, focused.id());
+        assertFalse(focused.activated());
+
+        pressAccept(services, game);
+
+        assertEquals("Menu", services.scenes().current().name);
+        assertTrue(game.menuMode());
+        assertFalse(
+                containsLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH),
+                "disabled focused Play must not scenes().load gameplay");
+        assertFalse(
+                containsEnterNamed(services.scenes().commands(), "Gameplay"),
+                "FakeScenes must not ENTER gameplay for disabled Play");
+    }
+
+    @Test
+    void hoverHeldOnPlayDoesNotLoadGameplay() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        game.renderOverlay();
+
+        FakeUiKit.Command playLayout = lastLayout(services.uiKit().commands(), ShellGame.ID_PLAY);
+        assertNotNull(playLayout);
+        float cx = playLayout.x + playLayout.width * 0.5f;
+        float cy = playLayout.y + playLayout.height * 0.5f;
+
+        assertEquals(0, countLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH));
+
+        // Pointer rests on Play across frames with no touch edge (AC9).
+        services.input().setPointer((int) cx, (int) cy);
+        services.input().setJustTouched(false);
+        for (int frame = 0; frame < 5; frame++) {
+            game.update(0.016f);
+            UiHit hover = services.uiKit().hit(cx, cy);
+            assertEquals(ShellGame.ID_PLAY, hover.id());
+            assertTrue(hover.activated(), "hover hit still reports Play as activatable");
+        }
+
+        assertEquals(
+                0,
+                countLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH),
+                "held/hover without justTouched must not thrash scenes().load");
+        assertEquals("Menu", services.scenes().current().name);
+        assertTrue(game.menuMode());
+        assertFalse(
+                containsEnterNamed(services.scenes().commands(), "Gameplay"),
+                "FakeScenes must not ENTER gameplay on hover");
+    }
+
+    @Test
+    void localeTogglePersistsAndRestoresOnNewBag() {
+        Map<String, Object> durable = new HashMap<String, Object>();
+
+        FakeEngineServices bagA = seededServices(durable);
+        ShellGame sessionA = new ShellGame();
+        sessionA.create(bagA);
+        assertEquals("en", bagA.localization().locale());
+
+        openSettingsAndToggleLocale(bagA, sessionA);
+        assertEquals("es", bagA.localization().locale());
+
+        FakeEngineServices bagB = seededServices(durable);
+        ShellGame sessionB = new ShellGame();
+        sessionB.create(bagB);
+
+        assertEquals("es", bagB.localization().locale());
+        bagB.ui().clear();
+        sessionB.renderOverlay();
+        assertTrue(
+                containsDrawnText(bagB.ui().commands(), "Jugar"),
+                "restored Spanish should paint Play as Jugar");
+        assertTrue(
+                containsDrawnText(bagB.ui().commands(), "Ajustes"),
+                "restored Spanish should paint Settings as Ajustes");
+    }
+
+    @Test
+    void gameplayDoesNotPollMenuAccept() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        pressAccept(services, game);
+        assertEquals("Gameplay", services.scenes().current().name);
+
+        int loadsAfterPlay =
+                countLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH);
+        String focusedBefore = services.uiKit().focusScope().focusedId();
+
+        // SPACE / ui_accept edges must not thrash menu handling in gameplay.
+        services.actions().setKeyDown(Key.SPACE, true);
+        services.actions().tick();
+        game.update(0.016f);
+        services.actions().setKeyDown(Key.SPACE, false);
+        services.actions().tick();
+        game.update(0.016f);
+
+        services.actions().setKeyDown(Key.TAB, true);
+        services.actions().tick();
+        game.update(0.016f);
+        services.actions().setKeyDown(Key.TAB, false);
+        services.actions().tick();
+
+        assertEquals("Gameplay", services.scenes().current().name);
+        assertEquals(
+                loadsAfterPlay,
+                countLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH),
+                "gameplay must not re-load from menu ui_accept");
+        assertEquals(
+                focusedBefore,
+                services.uiKit().focusScope().focusedId(),
+                "gameplay must not poll UiActions focus moves");
+    }
+
+    @Test
+    void sceneHopClearsUiKit() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        FakeUiKit kit = services.uiKit();
+        assertTrue(containsUiKitCreate(kit.commands(), ShellGame.ID_PLAY));
+
+        kit.clearCommands();
+        pressAccept(services, game);
+
+        assertTrue(
+                countUiKitKind(kit.commands(), FakeUiKit.Command.Kind.DISPOSE) >= 1,
+                "Play hop must clear UiKit (DISPOSE)");
+        assertEquals("Gameplay", services.scenes().current().name);
+    }
+
+    @Test
+    void overlayViewportUsesGraphicsNotFitLogical() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        // FIT logical is deliberately smaller than the window/graphics size.
+        services.viewport().setScaleMode(ScaleMode.FIT);
+        services.viewport().setLogicalResolution(320, 180);
+        services.viewport().onWindowResize(800, 600);
+        assertEquals(320, services.viewport().logicalWidth());
+        assertEquals(800, services.graphics().getWidth());
+
+        ShellGame game = new ShellGame();
+        game.create(services);
+        game.renderOverlay();
+
+        assertEquals(800, game.lastOverlayViewportWidth());
+        assertEquals(600, game.lastOverlayViewportHeight());
+        assertNotEquals(
+                services.viewport().logicalWidth(),
+                game.lastOverlayViewportWidth(),
+                "UiKit overlay must use graphics width, not FIT logical");
+    }
+
+    @Test
+    void settingsModalShellDoesNotActivatePlay() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        game.renderOverlay();
+
+        // Focus Settings and accept to open modal.
+        services.actions().setKeyDown(Key.TAB, true);
+        services.actions().tick();
+        game.update(0.016f);
+        services.actions().setKeyDown(Key.TAB, false);
+        services.actions().tick();
+        assertEquals(ShellGame.ID_SETTINGS, services.uiKit().focusScope().focusedId());
+        pressAccept(services, game);
+        assertTrue(game.settingsOpen());
+
+        FakeUiKit kit = services.uiKit();
+        kit.layout();
+        // Hit modal shell center — must not load gameplay.
+        UiHit shellHit = kit.hit(400f, 300f);
+        assertEquals(ShellGame.ID_SETTINGS_MODAL, shellHit.id());
+        assertFalse(shellHit.activated());
+
+        services.input().setPointer(400, 300);
+        services.input().setJustTouched(true);
+        game.update(0.016f);
+        services.input().setJustTouched(false);
+
+        assertEquals("Menu", services.scenes().current().name);
+        assertTrue(game.menuMode());
+    }
+
+    private static void openSettingsAndToggleLocale(FakeEngineServices services, ShellGame game) {
+        services.actions().setKeyDown(Key.TAB, true);
+        services.actions().tick();
+        game.update(0.016f);
+        services.actions().setKeyDown(Key.TAB, false);
+        services.actions().tick();
+        pressAccept(services, game);
+        assertTrue(game.settingsOpen());
+
+        // Locale toggle is the modal dismiss control.
+        pressAccept(services, game);
+        assertFalse(game.settingsOpen());
+        assertEquals("es", services.localization().locale());
+    }
+
+    private static void pressAccept(FakeEngineServices services, ShellGame game) {
+        services.actions().setKeyDown(Key.ENTER, true);
+        services.actions().tick();
+        game.update(0.016f);
+        services.actions().setKeyDown(Key.ENTER, false);
+        services.actions().tick();
+        game.update(0.016f);
+    }
+
+    private static FakeUiKit.Command lastLayout(List<FakeUiKit.Command> commands, String id) {
+        FakeUiKit.Command last = null;
+        for (FakeUiKit.Command command : commands) {
+            if (command.kind == FakeUiKit.Command.Kind.LAYOUT && id.equals(command.id)) {
+                last = command;
+            }
+        }
+        return last;
+    }
+
+    private static FakeEngineServices seededServices(Map<String, Object> durable) {
+        FakeEngineServices services = new FakeEngineServices(durable);
+        services.graphics().setSize(800, 600);
+        services.files().putInternal(ShellGame.STRINGS_PATH, PACKAGED_CSV);
+        services.files().putInternal(ShellGame.MENU_PATH, MENU_JSON);
+        services.files().putInternal(ShellGame.GAMEPLAY_PATH, GAMEPLAY_JSON);
+        services.ui().putFont(ShellGame.HUD_FONT);
+
+        FakeLocalization loc = services.localization();
+        Map<String, String> en = new HashMap<String, String>();
+        en.put("shell.title", "Shell");
+        en.put("shell.play", "Play");
+        en.put("shell.settings", "Settings");
+        en.put("shell.locale_toggle", "Español");
+        Map<String, String> es = new HashMap<String, String>();
+        es.put("shell.title", "Caparazón");
+        es.put("shell.play", "Jugar");
+        es.put("shell.settings", "Ajustes");
+        es.put("shell.locale_toggle", "English");
+        loc.putTable("en", en);
+        loc.putTable("es", es);
+
+        FakeUiKit uiKit = services.uiKit();
+        seedMeasure(uiKit, "Shell", "Caparazón", "Play", "Jugar", "Settings", "Ajustes", "Español", "English");
+        return services;
+    }
+
+    private static void seedMeasure(FakeUiKit uiKit, String... texts) {
+        for (String text : texts) {
+            uiKit.seedMeasureAdvance(text, Math.max(48f, text.length() * 8f));
+        }
+    }
+
+    private static boolean containsLoad(List<FakeScenes.Command> commands, String path) {
+        return countLoad(commands, path) > 0;
+    }
+
+    private static int countLoad(List<FakeScenes.Command> commands, String path) {
+        int n = 0;
+        for (FakeScenes.Command cmd : commands) {
+            if (cmd.kind == FakeScenes.Command.Kind.LOAD && path.equals(cmd.path)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static int countKind(List<FakeScenes.Command> commands, FakeScenes.Command.Kind kind) {
+        int n = 0;
+        for (FakeScenes.Command cmd : commands) {
+            if (cmd.kind == kind) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static boolean containsEnterNamed(List<FakeScenes.Command> commands, String name) {
+        for (FakeScenes.Command cmd : commands) {
+            if (cmd.kind == FakeScenes.Command.Kind.ENTER
+                    && cmd.scene != null
+                    && name.equals(cmd.scene.name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsUiKitCreate(List<FakeUiKit.Command> commands, String id) {
+        for (FakeUiKit.Command command : commands) {
+            if (command.kind == FakeUiKit.Command.Kind.CREATE && id.equals(command.id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int countUiKitKind(List<FakeUiKit.Command> commands, FakeUiKit.Command.Kind kind) {
+        int n = 0;
+        for (FakeUiKit.Command command : commands) {
+            if (command.kind == kind) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static boolean containsDrawnText(List<FakeUi.Command> commands, String text) {
+        for (FakeUi.Command command : commands) {
+            if (command.kind == FakeUi.Command.Kind.DRAW_STRING && text.equals(command.text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

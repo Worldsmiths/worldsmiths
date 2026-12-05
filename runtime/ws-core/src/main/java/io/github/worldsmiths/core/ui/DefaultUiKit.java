@@ -2,6 +2,7 @@ package io.github.worldsmiths.core.ui;
 
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.Font;
+import io.github.worldsmiths.core.Localization;
 
 /** Pure-Java session kit for production bags. */
 public final class DefaultUiKit implements UiKit {
@@ -29,8 +30,18 @@ public final class DefaultUiKit implements UiKit {
   }
 
   @Override
+  public Button buttonKey(String id, String key) {
+    return session.buttonKey(id, key);
+  }
+
+  @Override
   public Label label(String id, String text) {
     return session.label(id, text);
+  }
+
+  @Override
+  public Label labelKey(String id, String key) {
+    return session.labelKey(id, key);
   }
 
   @Override
@@ -39,13 +50,13 @@ public final class DefaultUiKit implements UiKit {
   }
 
   @Override
-  public TraySlot traySlot(String id) {
-    return session.traySlot(id);
+  public VBox vbox(String id) {
+    return session.vbox(id);
   }
 
   @Override
-  public Swatch swatch(String id) {
-    return session.swatch(id);
+  public HBox hbox(String id) {
+    return session.hbox(id);
   }
 
   @Override
@@ -56,6 +67,11 @@ public final class DefaultUiKit implements UiKit {
   @Override
   public FocusScope focusScope() {
     return session.focusScope();
+  }
+
+  @Override
+  public void refreshLocalized(Localization localization) {
+    session.refreshLocalized(localization);
   }
 
   @Override

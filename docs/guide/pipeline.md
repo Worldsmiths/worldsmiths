@@ -25,7 +25,10 @@ Each displayed frame (`GdxEngineHost` → `pipeline().runFrame(game, delta, worl
 With stock tint enabled, **everything drawn in `render()` is captured and tinted** —
 including HUD, UiKit, and debug labels if you put them there. Sharp / untinted UI
 **must** use `renderOverlay()` (after the post slot). Drawing UI only in `render()` is
-the common footgun; migrate HUD there when enabling tint. See [`samples/postfx`](../../samples/postfx/).
+the common footgun; migrate HUD there when enabling tint. For UiKit, call
+`setViewport` with **graphics / window** width and height (not FIT logical) from
+`renderOverlay` — see [UiKit](uikit.md) and [`samples/shell`](../../samples/shell/).
+Also [`samples/postfx`](../../samples/postfx/).
 
 Stretch / letterbox / fixed render resolution / present rect live on
 [`viewport()`](viewport.md) (**05d**). Pipeline `onResize` takes **render-target** size under that
