@@ -10,14 +10,15 @@ import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.ui.Button;
 import io.github.worldsmiths.core.ui.Insets;
-import io.github.worldsmiths.core.ui.Panel;
+import io.github.worldsmiths.core.ui.Label;
 import io.github.worldsmiths.core.ui.Theme;
-import io.github.worldsmiths.core.ui.TraySlot;
 import io.github.worldsmiths.core.ui.UiKit;
+import io.github.worldsmiths.core.ui.VBox;
 
 /**
- * Save facade proof for ticket **10**: load i18n tables, restore {@code locale} + {@code progress}
- * from {@link EngineServices#save()}, mutate via L/P, flush on S and {@link #pause()}.
+ * Save facade proof for ticket **10** (ported for ticket **11**): load i18n tables, restore {@code
+ * locale} + {@code progress} from {@link EngineServices#save()}, mutate via L/P, flush on S and
+ * {@link #pause()}. Locale toggle uses key-bound {@link UiKit#refreshLocalized}.
  */
 public final class SaveGame implements WorldsmithsGame {
 
@@ -135,8 +136,9 @@ public final class SaveGame implements WorldsmithsGame {
         String next = "en".equals(loc.locale()) ? "es" : "en";
         loc.setLocale(next);
         services.save().putString(KEY_LOCALE, next);
-        services.uiKit().clear();
-        buildUiKit();
+        UiKit kit = services.uiKit();
+        kit.refreshLocalized(loc);
+        kit.layout();
     }
 
     /** Package-visible for headless tests (same path as {@code P}). */
@@ -169,11 +171,13 @@ public final class SaveGame implements WorldsmithsGame {
         }
         kit.setTheme(Theme.defaults());
         kit.setViewport((int) w, (int) h, Insets.ZERO, 1f);
-        Panel titlePanel = kit.panel("save-panel");
-        titlePanel.label(KIT_TITLE_ID, loc.tr(TR_HUD_TITLE));
-        TraySlot tray = kit.traySlot("save-tray").length(1);
-        Button saveButton = tray.slot(0, KIT_SAVE_ID, loc.tr(TR_UI_SAVE));
+        VBox menu = kit.vbox("save-menu");
+        Label title = kit.labelKey(KIT_TITLE_ID, TR_HUD_TITLE);
+        Button saveButton = kit.buttonKey(KIT_SAVE_ID, TR_UI_SAVE);
+        menu.add(title);
+        menu.add(saveButton);
         kit.focusScope().add(saveButton);
+        kit.refreshLocalized(loc);
         kit.layout();
         uiKitBuilt = true;
     }
