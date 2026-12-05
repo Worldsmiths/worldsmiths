@@ -17,6 +17,8 @@ public final class DefaultActions implements Actions {
     static final String UI_FOCUS_NEXT = "ui_focus_next";
     static final String UI_FOCUS_PREV = "ui_focus_prev";
     static final String UI_ACCEPT = "ui_accept";
+    static final String UI_UP = "ui_up";
+    static final String UI_DOWN = "ui_down";
 
     private final DeviceState devices;
     private final Map<String, List<Control>> bindings = new HashMap<String, List<Control>>();
@@ -43,6 +45,9 @@ public final class DefaultActions implements Actions {
                 Controls.keys(Key.SHIFT_LEFT, Key.TAB),
                 Controls.keys(Key.SHIFT_RIGHT, Key.TAB));
         bind(UI_ACCEPT, Controls.key(Key.ENTER), Controls.key(Key.SPACE));
+        // DPAD only — no stick thresholds (ticket 11).
+        bind(UI_UP, Controls.gamepadButton(PadButton.DPAD_UP));
+        bind(UI_DOWN, Controls.gamepadButton(PadButton.DPAD_DOWN));
     }
 
     @Override

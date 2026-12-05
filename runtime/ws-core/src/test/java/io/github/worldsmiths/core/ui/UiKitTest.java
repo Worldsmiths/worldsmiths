@@ -214,6 +214,23 @@ class UiKitTest {
   }
 
   @Test
+  void activateFocusedReturnsUiHitAndRecordsActivate() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play");
+    Button play = kit.button("play", "Play");
+    kit.focusScope().add(play);
+    kit.layout();
+    kit.clearCommands();
+
+    UiHit hit = kit.focusScope().activateFocused();
+
+    assertEquals("play", hit.id());
+    assertTrue(hit.activated());
+    assertTrue(containsActivate(kit.commands(), "play"));
+  }
+
+  @Test
   void disabledButtonDoesNotRecordActivate() {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);
@@ -222,11 +239,49 @@ class UiKitTest {
     kit.focusScope().add(off);
     kit.layout();
     kit.clearCommands();
-    kit.focusScope().activateFocused();
+
+    UiHit focused = kit.focusScope().activateFocused();
+    assertEquals("off", focused.id());
+    assertFalse(focused.activated());
     assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.ACTIVATE));
+
     UiHit hit = kit.hit(off.bounds().centerX(), off.bounds().centerY());
     assertEquals("off", hit.id());
     assertFalse(hit.activated());
+  }
+
+  @Test
+  void focusUpDownWalkAddOrder() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "A", "B", "C");
+    Button a = kit.button("a", "A");
+    Button b = kit.button("b", "B");
+    Button c = kit.button("c", "C");
+    FocusScope focus = kit.focusScope();
+    focus.add(a);
+    focus.add(b);
+    focus.add(c);
+    kit.layout();
+
+    assertEquals("a", focus.focusedId());
+    focus.focusDown();
+    assertEquals("b", focus.focusedId());
+    focus.focusDown();
+    assertEquals("c", focus.focusedId());
+    focus.focusUp();
+    assertEquals("b", focus.focusedId());
+    focus.focusUp();
+    assertEquals("a", focus.focusedId());
+  }
+
+  private static boolean containsActivate(List<FakeUiKit.Command> commands, String id) {
+    for (FakeUiKit.Command cmd : commands) {
+      if (cmd.kind == FakeUiKit.Command.Kind.ACTIVATE && id.equals(cmd.id)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @Test

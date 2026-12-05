@@ -678,14 +678,26 @@ final class UiSession {
     }
 
     @Override
-    public void activateFocused() {
+    public void focusUp() {
+      focusPrev();
+    }
+
+    @Override
+    public void focusDown() {
+      focusNext();
+    }
+
+    @Override
+    public UiHit activateFocused() {
       if (ring.isEmpty() || index < 0) {
-        return;
+        return UiHit.none();
       }
       SessionButton focused = ring.get(index);
       if (focused.enabled) {
         recorder.onActivate(focused.id);
+        return new UiHit(focused.id, true);
       }
+      return new UiHit(focused.id, false);
     }
 
     @Override
