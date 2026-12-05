@@ -114,7 +114,7 @@ public interface EngineServices {
      * Tween / keyed-play facade ({@link Animation#tweenTransform2D} / {@link
      * Animation#playTransform2D}). Fake bags wire a recording {@link
      * io.github.worldsmiths.core.animation.FakeAnimation} with field writeback; the GDX bag wires
-     * {@code DefaultAnimation} when assembled (Unwired stub until then).
+     * {@link io.github.worldsmiths.core.animation.DefaultAnimation} when assembled.
      */
     Animation animation();
 
