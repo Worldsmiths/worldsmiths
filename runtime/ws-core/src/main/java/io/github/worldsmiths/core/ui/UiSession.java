@@ -3,6 +3,7 @@ package io.github.worldsmiths.core.ui;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
+import io.github.worldsmiths.core.Localization;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -84,17 +85,64 @@ final class UiSession {
   }
 
   SessionButton button(String id, String label) {
-    SessionButton btn = new SessionButton(id, label == null ? "" : label);
+    SessionButton btn = new SessionButton(id, label == null ? "" : label, null);
+    roots.add(btn);
+    recorder.onCreate(id, UiLeafType.BUTTON);
+    return btn;
+  }
+
+  SessionButton buttonKey(String id, String key) {
+    SessionButton btn = new SessionButton(id, "", key == null ? "" : key);
     roots.add(btn);
     recorder.onCreate(id, UiLeafType.BUTTON);
     return btn;
   }
 
   SessionLabel label(String id, String text) {
-    SessionLabel leaf = new SessionLabel(id, text == null ? "" : text);
+    SessionLabel leaf = new SessionLabel(id, text == null ? "" : text, null);
     roots.add(leaf);
     recorder.onCreate(id, UiLeafType.LABEL);
     return leaf;
+  }
+
+  SessionLabel labelKey(String id, String key) {
+    SessionLabel leaf = new SessionLabel(id, "", key == null ? "" : key);
+    roots.add(leaf);
+    recorder.onCreate(id, UiLeafType.LABEL);
+    return leaf;
+  }
+
+  void refreshLocalized(Localization localization) {
+    Objects.requireNonNull(localization, "localization");
+    for (SessionRoot root : roots) {
+      refreshLocalizedNode(root, localization);
+    }
+    laidOut = false;
+  }
+
+  private void refreshLocalizedNode(SessionRoot root, Localization localization) {
+    if (root instanceof SessionButton) {
+      ((SessionButton) root).refreshLocalized(localization);
+    } else if (root instanceof SessionLabel) {
+      ((SessionLabel) root).refreshLocalized(localization);
+    } else if (root instanceof SessionVBox) {
+      for (SessionRoot child : ((SessionVBox) root).children) {
+        refreshLocalizedNode(child, localization);
+      }
+    } else if (root instanceof SessionHBox) {
+      for (SessionRoot child : ((SessionHBox) root).children) {
+        refreshLocalizedNode(child, localization);
+      }
+    } else if (root instanceof SessionPanel) {
+      for (SessionLabel child : ((SessionPanel) root).labels) {
+        child.refreshLocalized(localization);
+      }
+    } else if (root instanceof SessionModal) {
+      SessionModal modal = (SessionModal) root;
+      if (modal.dismiss != null) {
+        modal.dismiss.refreshLocalized(localization);
+      }
+    }
   }
 
   SessionPanel panel(String id) {
@@ -552,13 +600,22 @@ final class UiSession {
   }
 
   final class SessionButton extends SessionRoot implements Button {
-    private final String labelText;
+    private String labelText;
+    /** Opaque localization key when key-bound; {@code null} for literal factories. */
+    private final String localizationKey;
     private boolean enabled = true;
     SessionRoot parentContainer;
 
-    SessionButton(String id, String labelText) {
+    SessionButton(String id, String labelText, String localizationKey) {
       super(id);
       this.labelText = labelText;
+      this.localizationKey = localizationKey;
+    }
+
+    void refreshLocalized(Localization localization) {
+      if (localizationKey != null) {
+        labelText = localization.tr(localizationKey);
+      }
     }
 
     @Override
@@ -589,12 +646,21 @@ final class UiSession {
   }
 
   final class SessionLabel extends SessionRoot implements Label {
-    private final String text;
+    private String text;
+    /** Opaque localization key when key-bound; {@code null} for literal factories. */
+    private final String localizationKey;
     SessionRoot parentContainer;
 
-    SessionLabel(String id, String text) {
+    SessionLabel(String id, String text, String localizationKey) {
       super(id);
       this.text = text;
+      this.localizationKey = localizationKey;
+    }
+
+    void refreshLocalized(Localization localization) {
+      if (localizationKey != null) {
+        text = localization.tr(localizationKey);
+      }
     }
 
     @Override
@@ -627,7 +693,7 @@ final class UiSession {
 
     @Override
     public Label label(String labelId, String text) {
-      SessionLabel child = new SessionLabel(labelId, text == null ? "" : text);
+      SessionLabel child = new SessionLabel(labelId, text == null ? "" : text, null);
       labels.add(child);
       recorder.onCreate(labelId, UiLeafType.LABEL);
       return child;
@@ -751,7 +817,7 @@ final class UiSession {
 
     @Override
     public Button dismiss(String dismissId, String label) {
-      dismiss = new SessionButton(dismissId, label == null ? "" : label);
+      dismiss = new SessionButton(dismissId, label == null ? "" : label, null);
       recorder.onCreate(dismissId, UiLeafType.BUTTON);
       return dismiss;
     }
