@@ -27,6 +27,15 @@ class I18nGameTest {
                     + "hud.banner,Press L — English,Pulse L — español\n";
 
     @Test
+    void createBindsMeasureBeforeLayoutWhenHudFontExists() {
+        FakeEngineServices services = seededServices();
+        I18nGame game = new I18nGame();
+        game.create(services);
+
+        assertBindMeasureBeforeLayout(services.uiKit().commands());
+    }
+
+    @Test
     void createLoadsTableAndPaintsEnglishUiKitAndHud() {
         FakeEngineServices services = seededServices();
         I18nGame game = new I18nGame();
@@ -160,6 +169,24 @@ class I18nGameTest {
             }
         }
         return false;
+    }
+
+    /** Production DefaultUiKit requires bindMeasure before layout; Fake records the ritual. */
+    private static void assertBindMeasureBeforeLayout(List<FakeUiKit.Command> commands) {
+        int bind = -1;
+        int layout = -1;
+        for (int i = 0; i < commands.size(); i++) {
+            FakeUiKit.Command.Kind kind = commands.get(i).kind;
+            if (kind == FakeUiKit.Command.Kind.BIND_MEASURE && bind < 0) {
+                bind = i;
+            }
+            if (kind == FakeUiKit.Command.Kind.LAYOUT && layout < 0) {
+                layout = i;
+            }
+        }
+        assertTrue(bind >= 0, "create must call bindMeasure when HUD Font exists");
+        assertTrue(layout >= 0, "create must layout UiKit");
+        assertTrue(bind < layout, "bindMeasure must precede layout");
     }
 
     private static boolean containsUiKitKind(

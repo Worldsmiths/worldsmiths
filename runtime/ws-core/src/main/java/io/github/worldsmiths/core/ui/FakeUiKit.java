@@ -109,7 +109,8 @@ public final class FakeUiKit implements UiKit {
 
   @Override
   public void bindMeasure(Font font) {
-    // Fake layout stays seed-driven; bind is a no-op for production-path ritual parity.
+    // Fake layout stays seed-driven; record the production-path ritual for sample tests.
+    commands.add(Command.bindMeasure());
   }
 
   @Override
@@ -216,6 +217,7 @@ public final class FakeUiKit implements UiKit {
     public enum Kind {
       CREATE,
       LAYOUT,
+      BIND_MEASURE,
       HIT,
       FOCUS,
       ACTIVATE,
@@ -267,6 +269,19 @@ public final class FakeUiKit implements UiKit {
     static Command create(String id, UiLeafType type) {
       return new Command(
           Kind.CREATE, id, type, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false, Float.NaN);
+    }
+
+    static Command bindMeasure() {
+      return new Command(
+          Kind.BIND_MEASURE,
+          null,
+          null,
+          Float.NaN,
+          Float.NaN,
+          Float.NaN,
+          Float.NaN,
+          false,
+          Float.NaN);
     }
 
     static Command layout(String id, float x, float y, float w, float h) {

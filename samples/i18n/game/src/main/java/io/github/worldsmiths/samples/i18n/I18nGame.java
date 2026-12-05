@@ -121,6 +121,9 @@ public final class I18nGame implements WorldsmithsGame {
         }
         kit.setTheme(Theme.defaults());
         kit.setViewport((int) w, (int) h, Insets.ZERO, 1f);
+        if (hudFont != null) {
+            kit.bindMeasure(hudFont);
+        }
         VBox menu = kit.vbox("i18n-menu");
         Label title = kit.labelKey(KIT_TITLE_ID, KEY_HUD_TITLE);
         Label missing = kit.labelKey(KIT_MISSING_ID, KEY_DEMO_MISSING);

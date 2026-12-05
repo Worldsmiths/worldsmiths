@@ -2,11 +2,13 @@ package io.github.worldsmiths.samples.save;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeLocalization;
 import io.github.worldsmiths.core.ui.FakeUiKit;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -22,6 +24,16 @@ class SaveGameTest {
                     + "hud.banner,Press L locale · P progress · S save,Pulse L idioma · P progreso · S guardar\n"
                     + "hud.progress,Progress,Progreso\n"
                     + "ui.save,Save,Guardar\n";
+
+    @Test
+    void createBindsMeasureBeforeLayoutWhenHudFontExists() {
+        Map<String, Object> durable = new HashMap<String, Object>();
+        FakeEngineServices services = seededServices(durable);
+        SaveGame game = new SaveGame();
+        game.create(services);
+
+        assertBindMeasureBeforeLayout(services.uiKit().commands());
+    }
 
     @Test
     void emptyStoreCreateUsesDefaultLocaleAndProgressZero() {
@@ -125,5 +137,23 @@ class SaveGameTest {
         uiKit.seedMeasureAdvance("Save", 48f);
         uiKit.seedMeasureAdvance("Guardar", 72f);
         return services;
+    }
+
+    /** Production DefaultUiKit requires bindMeasure before layout; Fake records the ritual. */
+    private static void assertBindMeasureBeforeLayout(List<FakeUiKit.Command> commands) {
+        int bind = -1;
+        int layout = -1;
+        for (int i = 0; i < commands.size(); i++) {
+            FakeUiKit.Command.Kind kind = commands.get(i).kind;
+            if (kind == FakeUiKit.Command.Kind.BIND_MEASURE && bind < 0) {
+                bind = i;
+            }
+            if (kind == FakeUiKit.Command.Kind.LAYOUT && layout < 0) {
+                layout = i;
+            }
+        }
+        assertTrue(bind >= 0, "create must call bindMeasure when HUD Font exists");
+        assertTrue(layout >= 0, "create must layout UiKit");
+        assertTrue(bind < layout, "bindMeasure must precede layout");
     }
 }

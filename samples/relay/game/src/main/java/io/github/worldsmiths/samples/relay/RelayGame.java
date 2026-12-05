@@ -329,6 +329,9 @@ public final class RelayGame implements WorldsmithsGame {
         kit.setTheme(Theme.defaults());
         kit.setViewport(width, height, Insets.ZERO, 1f);
         kit.clear();
+        if (hudFont != null) {
+            kit.bindMeasure(hudFont);
+        }
         VBox hud = kit.vbox("relay-hud");
         Button go = kit.button(KIT_GO_ID, KIT_GO_LABEL);
         Label status = kit.label(KIT_LABEL_ID, KIT_STATUS_TEXT);

@@ -171,6 +171,9 @@ public final class SaveGame implements WorldsmithsGame {
         }
         kit.setTheme(Theme.defaults());
         kit.setViewport((int) w, (int) h, Insets.ZERO, 1f);
+        if (hudFont != null) {
+            kit.bindMeasure(hudFont);
+        }
         VBox menu = kit.vbox("save-menu");
         Label title = kit.labelKey(KIT_TITLE_ID, TR_HUD_TITLE);
         Button saveButton = kit.buttonKey(KIT_SAVE_ID, TR_UI_SAVE);
