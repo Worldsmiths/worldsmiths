@@ -6,10 +6,13 @@ import io.github.worldsmiths.core.Localization;
 import io.github.worldsmiths.core.Save;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.ui.Button;
+import io.github.worldsmiths.core.ui.HBox;
 import io.github.worldsmiths.core.ui.Insets;
 import io.github.worldsmiths.core.ui.Label;
 import io.github.worldsmiths.core.ui.ModalOverlay;
+import io.github.worldsmiths.core.ui.Slider;
 import io.github.worldsmiths.core.ui.Theme;
+import io.github.worldsmiths.core.ui.Toggle;
 import io.github.worldsmiths.core.ui.UiActions;
 import io.github.worldsmiths.core.ui.UiHit;
 import io.github.worldsmiths.core.ui.UiKit;
@@ -29,6 +32,8 @@ public final class ShellGame implements WorldsmithsGame {
     public static final String GAMEPLAY_PATH = "scenes/gameplay.json";
 
     public static final String KEY_LOCALE = "locale";
+    public static final String KEY_MUSIC = "music";
+    public static final String KEY_VOLUME = "volume";
 
     public static final String ID_MENU = "shell-menu";
     public static final String ID_TITLE = "shell-title";
@@ -36,11 +41,20 @@ public final class ShellGame implements WorldsmithsGame {
     public static final String ID_SETTINGS = "settings";
     public static final String ID_SETTINGS_MODAL = "settings-modal";
     public static final String ID_LOCALE_TOGGLE = "locale-toggle";
+    public static final String ID_SETTINGS_ROWS = "settings-rows";
+    public static final String ID_MUSIC_ROW = "music-row";
+    public static final String ID_MUSIC_LABEL = "music-label";
+    public static final String ID_MUSIC_TOGGLE = "music-toggle";
+    public static final String ID_VOLUME_ROW = "volume-row";
+    public static final String ID_VOLUME_LABEL = "volume-label";
+    public static final String ID_VOLUME_SLIDER = "volume-slider";
 
     public static final String TR_TITLE = "shell.title";
     public static final String TR_PLAY = "shell.play";
     public static final String TR_SETTINGS = "shell.settings";
     public static final String TR_LOCALE_TOGGLE = "shell.locale_toggle";
+    public static final String TR_MUSIC = "shell.music";
+    public static final String TR_VOLUME = "shell.volume";
 
     private enum Mode {
         MENU,
@@ -54,6 +68,8 @@ public final class ShellGame implements WorldsmithsGame {
     private int lastOverlayW;
     private int lastOverlayH;
     private Button playButton;
+    private Toggle musicToggle;
+    private Slider volumeSlider;
 
     @Override
     public void create(EngineServices services) {
@@ -89,6 +105,10 @@ public final class ShellGame implements WorldsmithsGame {
         // Edged pointer only — hover / held touch must not multi-fire activate (AC9).
         if (services.input().justTouched()) {
             handleHit(kit.hit(services.input().getX(), services.input().getY()));
+        }
+
+        if (mode == Mode.SETTINGS) {
+            persistSettingsStub();
         }
     }
 
@@ -176,12 +196,16 @@ public final class ShellGame implements WorldsmithsGame {
             openSettings();
         } else if (ID_LOCALE_TOGGLE.equals(id)) {
             toggleLocaleAndCloseSettings();
+        } else if (ID_MUSIC_TOGGLE.equals(id)) {
+            persistSettingsStub();
         }
     }
 
     private void startGameplay() {
         services.uiKit().clear();
         playButton = null;
+        musicToggle = null;
+        volumeSlider = null;
         mode = Mode.GAMEPLAY;
         services.scenes().load(GAMEPLAY_PATH);
         services.log().info("Shell: gameplay — menu UiActions no longer polled");
@@ -207,6 +231,8 @@ public final class ShellGame implements WorldsmithsGame {
     private void buildMenuUi() {
         UiKit kit = services.uiKit();
         kit.clear();
+        musicToggle = null;
+        volumeSlider = null;
         applyViewport(kit);
         kit.setTheme(Theme.defaults());
 
@@ -234,13 +260,53 @@ public final class ShellGame implements WorldsmithsGame {
         VBox menu = kit.vbox(ID_MENU);
         menu.add(kit.labelKey(ID_TITLE, TR_TITLE));
 
+        boolean musicOn = services.save().getFloat(KEY_MUSIC, 1f) >= 0.5f;
+        float volume = services.save().getFloat(KEY_VOLUME, 0.5f);
+
+        VBox rows = kit.vbox(ID_SETTINGS_ROWS);
+        HBox musicRow = kit.hbox(ID_MUSIC_ROW);
+        Label musicLabel = kit.labelKey(ID_MUSIC_LABEL, TR_MUSIC);
+        musicToggle = kit.toggle(ID_MUSIC_TOGGLE).checked(musicOn);
+        musicRow.add(musicLabel);
+        musicRow.add(musicToggle);
+
+        HBox volumeRow = kit.hbox(ID_VOLUME_ROW);
+        Label volumeLabel = kit.labelKey(ID_VOLUME_LABEL, TR_VOLUME);
+        volumeSlider =
+                kit.slider(ID_VOLUME_SLIDER).min(0f).max(1f).step(0.1f).value(volume);
+        volumeRow.add(volumeLabel);
+        volumeRow.add(volumeSlider);
+
+        rows.add(musicRow);
+        rows.add(volumeRow);
+        menu.add(rows);
+
         ModalOverlay modal = kit.modalOverlay(ID_SETTINGS_MODAL);
         // Modal dismiss API is literal-only; resolve the toggle label from the active locale.
         Button localeToggle =
                 modal.dismiss(ID_LOCALE_TOGGLE, services.localization().tr(TR_LOCALE_TOGGLE));
+
+        // Focus: settings controls first, locale dismiss last.
+        kit.focusScope().add(musicToggle);
+        kit.focusScope().add(volumeSlider);
         kit.focusScope().add(localeToggle);
         kit.refreshLocalized(services.localization());
         kit.layout();
+        persistSettingsStub();
+    }
+
+    /** Stub persist for music Toggle + volume Slider (float OK; no audio bus yet). */
+    private void persistSettingsStub() {
+        if (services == null) {
+            return;
+        }
+        Save save = services.save();
+        if (musicToggle != null) {
+            save.putFloat(KEY_MUSIC, musicToggle.checked() ? 1f : 0f);
+        }
+        if (volumeSlider != null) {
+            save.putFloat(KEY_VOLUME, volumeSlider.value());
+        }
     }
 
     private void applyViewport(UiKit kit) {

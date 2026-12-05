@@ -31,7 +31,9 @@ class ShellGameTest {
                     + "shell.title,Shell,Caparazón\n"
                     + "shell.play,Play,Jugar\n"
                     + "shell.settings,Settings,Ajustes\n"
-                    + "shell.locale_toggle,Español,English\n";
+                    + "shell.locale_toggle,Español,English\n"
+                    + "shell.music,Music,Música\n"
+                    + "shell.volume,Volume,Volumen\n";
 
     private static final String MENU_JSON =
             "{\"schemaVersion\":1,\"name\":\"Menu\",\"nodes\":["
@@ -261,6 +263,60 @@ class ShellGameTest {
     }
 
     @Test
+    void settingsShowsToggleAndSliderRowsAndObservesInteraction() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+
+        openSettings(services, game);
+        FakeUiKit kit = services.uiKit();
+        assertTrue(game.settingsOpen());
+
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_MUSIC_TOGGLE),
+                "Settings must CREATE music Toggle");
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_VOLUME_SLIDER),
+                "Settings must CREATE volume Slider");
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_LOCALE_TOGGLE),
+                "Settings keeps locale dismiss Button");
+        assertNotNull(lastLayout(kit.commands(), ShellGame.ID_MUSIC_TOGGLE));
+        assertNotNull(lastLayout(kit.commands(), ShellGame.ID_VOLUME_SLIDER));
+
+        kit.clearCommands();
+        // Focus music toggle (first focusable in Settings) and accept → flips checked + VALUE.
+        assertEquals(ShellGame.ID_MUSIC_TOGGLE, kit.focusScope().focusedId());
+        pressAccept(services, game);
+        // Default music is on (1f); accept flips to off → VALUE 0.
+        assertTrue(containsUiKitValue(kit.commands(), ShellGame.ID_MUSIC_TOGGLE, 0f));
+
+        // Move focus to volume Slider and step right via ui_right.
+        services.actions().setKeyDown(Key.TAB, true);
+        services.actions().tick();
+        game.update(0.016f);
+        services.actions().setKeyDown(Key.TAB, false);
+        services.actions().tick();
+        assertEquals(ShellGame.ID_VOLUME_SLIDER, kit.focusScope().focusedId());
+
+        kit.clearCommands();
+        float volumeBefore = services.save().getFloat(ShellGame.KEY_VOLUME, 0.5f);
+        services.actions().setKeyDown(Key.RIGHT, true);
+        services.actions().tick();
+        game.update(0.016f);
+        services.actions().setKeyDown(Key.RIGHT, false);
+        services.actions().tick();
+        game.update(0.016f);
+
+        assertTrue(
+                containsUiKitValueAbove(kit.commands(), ShellGame.ID_VOLUME_SLIDER, volumeBefore),
+                "Slider ui_right should record VALUE");
+        assertTrue(
+                services.save().getFloat(ShellGame.KEY_VOLUME, -1f) > volumeBefore - 0.0001f,
+                "volume stub save float must update");
+    }
+
+    @Test
     void settingsModalShellDoesNotActivatePlay() {
         FakeEngineServices services = seededServices(new HashMap<String, Object>());
         ShellGame game = new ShellGame();
@@ -293,7 +349,7 @@ class ShellGameTest {
         assertTrue(game.menuMode());
     }
 
-    private static void openSettingsAndToggleLocale(FakeEngineServices services, ShellGame game) {
+    private static void openSettings(FakeEngineServices services, ShellGame game) {
         services.actions().setKeyDown(Key.TAB, true);
         services.actions().tick();
         game.update(0.016f);
@@ -301,8 +357,19 @@ class ShellGameTest {
         services.actions().tick();
         pressAccept(services, game);
         assertTrue(game.settingsOpen());
+    }
 
-        // Locale toggle is the modal dismiss control.
+    private static void openSettingsAndToggleLocale(FakeEngineServices services, ShellGame game) {
+        openSettings(services, game);
+
+        // Locale toggle remains the modal dismiss control — focus it then accept.
+        while (!ShellGame.ID_LOCALE_TOGGLE.equals(services.uiKit().focusScope().focusedId())) {
+            services.actions().setKeyDown(Key.TAB, true);
+            services.actions().tick();
+            game.update(0.016f);
+            services.actions().setKeyDown(Key.TAB, false);
+            services.actions().tick();
+        }
         pressAccept(services, game);
         assertFalse(game.settingsOpen());
         assertEquals("es", services.localization().locale());
@@ -341,16 +408,33 @@ class ShellGameTest {
         en.put("shell.play", "Play");
         en.put("shell.settings", "Settings");
         en.put("shell.locale_toggle", "Español");
+        en.put("shell.music", "Music");
+        en.put("shell.volume", "Volume");
         Map<String, String> es = new HashMap<String, String>();
         es.put("shell.title", "Caparazón");
         es.put("shell.play", "Jugar");
         es.put("shell.settings", "Ajustes");
         es.put("shell.locale_toggle", "English");
+        es.put("shell.music", "Música");
+        es.put("shell.volume", "Volumen");
         loc.putTable("en", en);
         loc.putTable("es", es);
 
         FakeUiKit uiKit = services.uiKit();
-        seedMeasure(uiKit, "Shell", "Caparazón", "Play", "Jugar", "Settings", "Ajustes", "Español", "English");
+        seedMeasure(
+                uiKit,
+                "Shell",
+                "Caparazón",
+                "Play",
+                "Jugar",
+                "Settings",
+                "Ajustes",
+                "Español",
+                "English",
+                "Music",
+                "Música",
+                "Volume",
+                "Volumen");
         return services;
     }
 
@@ -398,6 +482,30 @@ class ShellGameTest {
     private static boolean containsUiKitCreate(List<FakeUiKit.Command> commands, String id) {
         for (FakeUiKit.Command command : commands) {
             if (command.kind == FakeUiKit.Command.Kind.CREATE && id.equals(command.id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsUiKitValue(
+            List<FakeUiKit.Command> commands, String id, float value) {
+        for (FakeUiKit.Command command : commands) {
+            if (command.kind == FakeUiKit.Command.Kind.VALUE
+                    && id.equals(command.id)
+                    && Math.abs(command.value - value) < 0.0001f) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsUiKitValueAbove(
+            List<FakeUiKit.Command> commands, String id, float minExclusive) {
+        for (FakeUiKit.Command command : commands) {
+            if (command.kind == FakeUiKit.Command.Kind.VALUE
+                    && id.equals(command.id)
+                    && command.value > minExclusive + 0.0001f) {
                 return true;
             }
         }

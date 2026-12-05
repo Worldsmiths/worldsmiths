@@ -2,9 +2,9 @@
 
 Session widget toolkit through `EngineServices.uiKit()`. Package: `io.github.worldsmiths.core.ui`. No LibGDX types in the contract.
 
-Retained containers (`VBox` / `HBox` / `Panel`) and leaves (`Button` / `Label` / `ModalOverlay`), logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Public `Font` has no measure API; public `Draw2D` is unchanged (glyphs stay toolkit-internal).
+Retained containers (`VBox` / `HBox` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Toggle` / `Slider` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Public `Font` has no measure API. `Draw2D` exposes scissor push/pop for Scroll paint honesty (see [Draw2D](draw2d.md)).
 
-Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings modal → Play → gameplay. Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/). See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
+Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings (Label+Toggle / Label+Slider rows + locale dismiss) → Play → gameplay. Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/). See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
 
 ## Ownership / session
 
@@ -19,14 +19,15 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 - Scene2D, Skin, or `GdxUiKit`
 - Safe-area values on `Insets` (API present; platforms still pass zero)
 - New public `Font.measure` or extra `Draw2D` author APIs — layout uses toolkit-internal measure only
-- Toggle / Slider / scroll, Theme UI sounds, custom shaders
+- CheckBox / ProgressBar / radio / dropdown / text field (backlog)
+- Theme UI sounds, custom shaders
 - Jam `traySlot` / `swatch` factories — **removed** from stock UiKit (do not author menus with tray)
 
 ## Theme, Insets, scale
 
 | Type | Role |
 | --- | --- |
-| `Theme` | Panel / button / focus ring RGBA roles via `setTheme`; `Theme.defaults()` ships sensible colors |
+| `Theme` | Panel / button / focus / toggle / slider / scroll-track RGBA roles via `setTheme`; `Theme.defaults()` ships sensible colors |
 | `TextStyle` | Named size role (`body()`) — typeshipped for future typography wiring; session draw uses fixed body sizing today |
 | `Insets` | `top` / `left` / `bottom` / `right` logical px subtracted from viewport; `Insets.ZERO` until a backend feeds safe area |
 | `uiScale` | Multiplier on content width/height inside insets (`setViewport`); values `<= 0` clamp to `1` |
@@ -44,28 +45,37 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 | `buttonKey(id, key)` | Key-bound button — widget `id` ≠ opaque localization `key` |
 | `label(id, text)` | Literal read-only text leaf |
 | `labelKey(id, key)` | Key-bound label — widget `id` ≠ opaque localization `key` |
+| `toggle(id)` | Focusable on/off leaf — `checked()` / `checked(boolean)` |
+| `slider(id)` | Focusable range leaf — `min` / `max` / `step` / `value` (invalid range → `EngineException`) |
 | `panel(id)` | HUD region; `panel.label(childId, text)` for nested labels |
-| `vbox(id)` | Vertical stack — `add(Button)` / `add(Label)` |
-| `hbox(id)` | Horizontal row — `add(Button)` / `add(Label)` |
+| `vbox(id)` | Vertical stack — `add(UiNode)` (nested boxes and any leaf) |
+| `hbox(id)` | Horizontal row — `add(UiNode)` |
+| `scroll(id)` | Single-child viewport — `add(UiNode)`, `offset`, `followFocus`, optional `viewportHeight` |
 | `modalOverlay(id)` | Modal shell — `dismiss(dismissId, label)` for dismiss / primary control |
 | `refreshLocalized(Localization)` | Re-resolve key-bound leaf text in place (no required clear) |
 | `focusScope()` | Focus ring — see [FocusScope](#focusscope--uiactions) |
 | `layout()` | Assign `UiBounds` in logical space (records `LAYOUT` on Fake) |
-| `hit(x, y)` | Top-most target; min touch ≥ 48 logical px — records `HIT` on Fake; focuses edged buttons |
-| `draw(draw2d, font)` | `setOrtho2D` + single Y-flip into Draw2D space; records draw leaf kinds on Fake |
+| `hit(x, y)` | Top-most target; min touch ≥ 48 logical px — records `HIT` on Fake; focuses edged focusables; Scroll clips hit to viewport |
+| `draw(draw2d, font)` | `setOrtho2D` + single Y-flip into Draw2D space; Scroll paints under scissor; records draw leaf kinds on Fake |
 
 ### Leaves / containers (selected)
 
 | Type | Key surface |
 | --- | --- |
+| `UiNode` | Nestable tree node — `id()`, `bounds()`; all containers/leaves implement this |
+| `Focusable` | Focus-ring leaf — `id()`, `enabled()`; `Button` / `Toggle` / `Slider` implement |
 | `Button` | `id()`, `label()`, `enabled(boolean)` / `enabled()`, `bounds()` |
 | `Label` | `id()`, `text()`, `bounds()` |
+| `Toggle` | `id()`, `checked()` / `checked(boolean)`, `enabled(boolean)` / `enabled()`, `bounds()` — flips on accept or edged pointer hit |
+| `Slider` | `id()`, `value` / `min` / `max` / `step` (finite; min≤max or `EngineException`), `enabled`, `bounds()` — steps via `ui_left` / `ui_right`; drag via `UiPointers.poll` |
 | `Panel` | `id()`, `label(labelId, text)`, `bounds()` |
-| `VBox` | `id()`, `add(Button\|Label)`, `bounds()` — children top→bottom in add order |
-| `HBox` | `id()`, `add(Button\|Label)`, `bounds()` — children left→right in add order |
+| `VBox` | `id()`, `add(UiNode)`, `bounds()` — children top→bottom in add order |
+| `HBox` | `id()`, `add(UiNode)`, `bounds()` — children left→right in add order |
+| `Scroll` | `id()`, `add(UiNode)` (one child), `offset` / `followFocus` / `viewportHeight`, `bounds()` — see [Scroll honesty](#scroll-honesty) |
 | `ModalOverlay` | `id()`, `dismiss(dismissId, label)`, `bounds()` |
-| `FocusScope` | `add(Button)`, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `activateFocused` → `UiHit`, `focusedId()` |
-| `UiActions` | Pure helper — `UiActions.poll(Actions, FocusScope)` maps focus edges; does **not** activate |
+| `FocusScope` | `add(Focusable)`, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` |
+| `UiActions` | Pure helper — `UiActions.poll(Actions, FocusScope)` maps focus edges (incl. left/right); does **not** activate |
+| `UiPointers` | Thin helper — `UiPointers.poll(Input, UiKit)` for Slider drag and Scroll pan (pan past threshold suppresses child activate) |
 | `UiHit` | `id()`, `activated()` — `UiHit.none()` when miss / empty focus |
 | `UiBounds` | `x`, `y`, `width`, `height`, `centerX` / `centerY`, `contains` — logical top-left space |
 
@@ -73,13 +83,23 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 `DefaultUiKit` uses fixed per-character advance (`8f` per glyph) and line height (`16f`). No font file required for layout in production.
 
-### Containers and multi-button menus
+### Containers and nested settings rows
 
-Place multiple actions inside a `VBox` (or `HBox`) — do **not** pile bare root buttons and expect a tray or last-wins band.
+Place multiple actions inside a `VBox` (or `HBox`) — do **not** pile bare root buttons and expect a tray or last-wins band. Nest freely: `VBox` → `HBox(Label, Toggle)` / `HBox(Label, Slider)` is the settings-row pattern.
 
 - Two or more **bare root** `button()` leaves without a container **fail closed** at `layout()` (`EngineException` mentioning container).
 - Interactive targets expand to at least **48×48** logical px.
-- `focusUp` / `focusDown` walk sibling buttons in parent `VBox` child order when applicable; otherwise FocusScope add-order.
+- `focusUp` / `focusDown` walk sibling focusables in parent `VBox` child order when applicable (walking through `Scroll`); otherwise FocusScope add-order.
+- `focusLeft` / `focusRight` step a focused enabled `Slider` by `step`; otherwise move among `HBox` focusable siblings.
+
+### Scroll honesty
+
+`Scroll` is a single-child viewport with a vertical `offset`:
+
+- **Hit** — child hit targets are clipped to the Scroll viewport (`hit ∩ clip`). A point outside the viewport does not activate a scrolled-away child even if that child's layout bounds still cover the point.
+- **Focus** — with `followFocus(true)`, moving focus to an off-viewport focusable child adjusts `offset` so the focused leaf enters the viewport (Fake can observe `offset()`).
+- **Paint** — draw pushes a Draw2D scissor around the viewport before painting content, then pops; Fake records scissor + `DRAW_SCROLL`.
+- **Pan** — `UiPointers.poll` pans when the finger moves past `UiPointers.PAN_THRESHOLD` on a Scroll; a consumed pan suppresses child activate for that gesture.
 
 ### Key-bound leaves + locale
 
@@ -94,7 +114,7 @@ Literal `button` / `label` are unchanged by `refreshLocalized`. Missing keys res
 
 ### FocusScope + UiActions
 
-Engine-seeded actions: `ui_focus_next` (TAB), `ui_focus_prev` (Shift+TAB), `ui_accept` (Enter / Space), `ui_up` / `ui_down` (**DPAD only**). See [Input](input.md).
+Engine-seeded actions: `ui_focus_next` (TAB), `ui_focus_prev` (Shift+TAB), `ui_accept` (Enter / Space), `ui_up` / `ui_down` (**DPAD only**), `ui_left` / `ui_right` (**DPAD + keyboard arrows**). See [Input](input.md).
 
 ```java
 // Menu / Settings mode only — do not poll after hopping to gameplay.
@@ -103,16 +123,18 @@ if (services.actions().justPressed("ui_accept")) {
   UiHit hit = kit.focusScope().activateFocused();
   handle(hit);
 }
+UiPointers.poll(services.input(), kit); // optional: Slider drag / Scroll pan
 ```
 
 - `UiActions.poll` never calls `activateFocused` and never ticks Actions — authors own accept.
-- Kit `layout` / `draw` do **not** auto-poll Actions.
-- Disabled focused button → `UiHit(id, false)` and no Fake `ACTIVATE`.
+- Kit `layout` / `draw` do **not** auto-poll Actions or pointers.
+- Disabled focused leaf → `UiHit(id, false)` and no Fake `ACTIVATE` / `VALUE`.
 - Empty focus → `UiHit.none()`.
+- Toggle accept / edged hit flips `checked` and records Fake `ACTIVATE` + `VALUE`. Slider left/right / drag records `VALUE` within min/max.
 
 ### Pointer hit (edged)
 
-`hit(x, y)` reports the top-most target and focuses buttons under the point. `activated()` is true for enabled buttons under the point — **edge with `input().justTouched()`** (or equivalent) so hover / held touch does not multi-fire every frame.
+`hit(x, y)` reports the top-most target and focuses focusables under the point. `activated()` is true for enabled activatable leaves under the point — **edge with `input().justTouched()`** (or equivalent) so hover / held touch does not multi-fire every frame. Inside a Scroll, hit is clipped to the viewport (see [Scroll honesty](#scroll-honesty)).
 
 ### Modal hit-stack
 
@@ -226,7 +248,7 @@ kit.layout();
 
 `FakeEngineServices.uiKit()` returns a recording `FakeUiKit`. Inspect `commands()` for leaf `Kind` values:
 
-`CREATE`, `LAYOUT`, `HIT`, `FOCUS`, `ACTIVATE`, `DISPOSE`, and draw markers `DRAW_BUTTON`, `DRAW_LABEL`, `DRAW_PANEL`, `DRAW_MODAL` (each carries `id` and, on `CREATE`, `leafType` including `VBOX` / `HBOX`).
+`CREATE`, `LAYOUT`, `HIT`, `FOCUS`, `ACTIVATE`, `VALUE`, `DISPOSE`, and draw markers `DRAW_BUTTON`, `DRAW_LABEL`, `DRAW_PANEL`, `DRAW_MODAL`, `DRAW_TOGGLE`, `DRAW_SLIDER`, `DRAW_SCROLL` (each carries `id` and, on `CREATE`, `leafType` including `VBOX` / `HBOX` / `TOGGLE` / `SLIDER` / `SCROLL`).
 
 **Measure seed (Fake-only):** before `layout()` on Fake, call `seedMeasureAdvance(text, advance)` for every distinct label string the tree measures. Unseeded text throws `EngineException` on layout (fail-closed). Re-seeding the same `text` throws `EngineException`. After `refreshLocalized`, seed the newly resolved strings if tests lay out both locales.
 
