@@ -121,7 +121,7 @@ public interface EngineServices {
     /**
      * Preferences-shaped writable KV ({@link Save#putString} / {@link Save#getString} / {@link
      * Save#flush}). Fake bags wire a recording {@link FakeSave} with a shareable durable map; the
-     * GDX bag wires {@code DefaultSave} when assembled (Unwired stub until then).
+     * GDX bag wires {@code DefaultSave} when assembled.
      */
     Save save();
 

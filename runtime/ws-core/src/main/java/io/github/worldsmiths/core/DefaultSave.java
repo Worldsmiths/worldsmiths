@@ -6,7 +6,8 @@ import java.util.Map;
 /**
  * Production {@link Save} over a {@link SaveBackend}. Puts stay in a session map until {@link
  * #flush}; missing keys return the provided default. Used on the GDX service bag; headless tests
- * inject an in-memory backend.
+ * inject an in-memory backend. Typed getters coerce Preferences-style {@link String} values when
+ * parseable.
  */
 public final class DefaultSave implements Save {
     private final SaveBackend backend;
@@ -27,11 +28,7 @@ public final class DefaultSave implements Save {
 
     @Override
     public boolean getBoolean(String key, boolean defaultValue) {
-        Object value = session.get(requireKey(key));
-        if (value instanceof Boolean) {
-            return ((Boolean) value).booleanValue();
-        }
-        return defaultValue;
+        return SaveValues.asBoolean(session.get(SaveValues.requireKey(key)), defaultValue);
     }
 
     @Override
@@ -41,11 +38,7 @@ public final class DefaultSave implements Save {
 
     @Override
     public int getInt(String key, int defaultValue) {
-        Object value = session.get(requireKey(key));
-        if (value instanceof Integer) {
-            return ((Integer) value).intValue();
-        }
-        return defaultValue;
+        return SaveValues.asInt(session.get(SaveValues.requireKey(key)), defaultValue);
     }
 
     @Override
@@ -55,11 +48,7 @@ public final class DefaultSave implements Save {
 
     @Override
     public long getLong(String key, long defaultValue) {
-        Object value = session.get(requireKey(key));
-        if (value instanceof Long) {
-            return ((Long) value).longValue();
-        }
-        return defaultValue;
+        return SaveValues.asLong(session.get(SaveValues.requireKey(key)), defaultValue);
     }
 
     @Override
@@ -69,11 +58,7 @@ public final class DefaultSave implements Save {
 
     @Override
     public float getFloat(String key, float defaultValue) {
-        Object value = session.get(requireKey(key));
-        if (value instanceof Float) {
-            return ((Float) value).floatValue();
-        }
-        return defaultValue;
+        return SaveValues.asFloat(session.get(SaveValues.requireKey(key)), defaultValue);
     }
 
     @Override
@@ -83,21 +68,17 @@ public final class DefaultSave implements Save {
 
     @Override
     public String getString(String key, String defaultValue) {
-        Object value = session.get(requireKey(key));
-        if (value instanceof String) {
-            return (String) value;
-        }
-        return defaultValue;
+        return SaveValues.asString(session.get(SaveValues.requireKey(key)), defaultValue);
     }
 
     @Override
     public boolean contains(String key) {
-        return session.containsKey(requireKey(key));
+        return session.containsKey(SaveValues.requireKey(key));
     }
 
     @Override
     public Save remove(String key) {
-        session.remove(requireKey(key));
+        session.remove(SaveValues.requireKey(key));
         return this;
     }
 
@@ -113,18 +94,9 @@ public final class DefaultSave implements Save {
     }
 
     private Save put(String key, Object value) {
-        requireKey(key);
-        if (value == null) {
-            throw new NullPointerException("value");
-        }
+        SaveValues.requireKey(key);
+        SaveValues.requireValue(value);
         session.put(key, value);
         return this;
-    }
-
-    private static String requireKey(String key) {
-        if (key == null) {
-            throw new NullPointerException("key");
-        }
-        return key;
     }
 }

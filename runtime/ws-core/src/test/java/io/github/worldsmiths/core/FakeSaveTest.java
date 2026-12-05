@@ -105,4 +105,35 @@ class FakeSaveTest {
         assertEquals("es", bagB.save().getString("locale", "en"));
         assertEquals(3, bagB.save().getInt("progress", 0));
     }
+
+    @Test
+    void removeThenGetReturnsDefault() {
+        FakeSave save = new FakeSave();
+        save.putInt("progress", 3);
+        save.putString("locale", "es");
+
+        save.remove("progress");
+
+        assertEquals(0, save.getInt("progress", 0));
+        assertFalse(save.contains("progress"));
+        assertEquals("es", save.getString("locale", "en"));
+    }
+
+    @Test
+    void clearThenFlushDropsPriorKeysForNewSession() {
+        Map<String, Object> durable = new HashMap<String, Object>();
+        FakeSave sessionA = new FakeSave(durable);
+        sessionA.putString("locale", "es");
+        sessionA.putInt("progress", 3);
+        sessionA.flush();
+
+        sessionA.clear();
+        sessionA.flush();
+
+        FakeSave sessionB = new FakeSave(durable);
+        assertEquals("en", sessionB.getString("locale", "en"));
+        assertEquals(0, sessionB.getInt("progress", 0));
+        assertFalse(sessionB.contains("locale"));
+        assertFalse(sessionB.contains("progress"));
+    }
 }

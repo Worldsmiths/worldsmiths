@@ -146,6 +146,9 @@ class SamplesBackendsImportGateTest {
         assertTrue(
                 sampleNames.contains("animation"),
                 "expected samples/animation/game among scanned trees, got " + sampleNames);
+        assertTrue(
+                sampleNames.contains("save"),
+                "expected samples/save/game among scanned trees, got " + sampleNames);
 
         List<String> backendHits = new ArrayList<String>();
         List<String> coreHits = new ArrayList<String>();
@@ -175,7 +178,7 @@ class SamplesBackendsImportGateTest {
                     + backendHits.stream().collect(Collectors.joining("\n")));
         }
         if (!coreHits.isEmpty()) {
-            fail("D9b: snake/rollball/minimal/relay/postfx/particles/physics/i18n/animation game sources must not import com.badlogic.gdx:\n"
+            fail("D9b: snake/rollball/minimal/relay/postfx/particles/physics/i18n/animation/save game sources must not import com.badlogic.gdx:\n"
                     + coreHits.stream().collect(Collectors.joining("\n")));
         }
     }
