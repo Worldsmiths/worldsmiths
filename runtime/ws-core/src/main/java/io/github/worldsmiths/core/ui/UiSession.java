@@ -826,34 +826,22 @@ final class UiSession {
   }
 
   UiHit hit(float x, float y) {
-    if (!laidOut) {
-      layout();
+    HitTarget target = resolveTargetAt(x, y);
+    if (target == null) {
+      recorder.onHit(null, false);
+      return UiHit.none();
     }
-    List<HitTarget> targets = collectHitTargets();
-    for (int i = targets.size() - 1; i >= 0; i--) {
-      HitTarget target = targets.get(i);
-      UiBounds hitBounds = target.bounds.expandToMinSize(MIN_HIT);
-      if (target.clip != null) {
-        if (!target.clip.contains(x, y) || !hitBounds.contains(x, y)) {
-          continue;
-        }
-      } else if (!hitBounds.contains(x, y)) {
-        continue;
-      }
-      boolean activated = target.activatable && target.enabled && !suppressActivate;
-      if (target.focusable != null) {
-        focusScope.focusLeaf(target.focusable);
-      }
-      if (activated && target.toggle != null) {
-        target.toggle.flip(recorder);
-      } else if (activated && target.slider != null) {
-        target.slider.seekFromX(x, recorder);
-      }
-      recorder.onHit(target.id, activated);
-      return new UiHit(target.id, activated);
+    boolean activated = target.activatable && target.enabled && !suppressActivate;
+    if (target.focusable != null) {
+      focusScope.focusLeaf(target.focusable);
     }
-    recorder.onHit(null, false);
-    return UiHit.none();
+    if (activated && target.toggle != null) {
+      target.toggle.flip(recorder);
+    } else if (activated && target.slider != null) {
+      target.slider.seekFromX(x, recorder);
+    }
+    recorder.onHit(target.id, activated);
+    return new UiHit(target.id, activated);
   }
 
   /**
@@ -862,6 +850,18 @@ final class UiSession {
    * {@link UiPointers} to latch / compare same-target release clicks (HLD Q1 probe).
    */
   String probeId(float x, float y) {
+    HitTarget target = resolveTargetAt(x, y);
+    if (target == null) {
+      return null;
+    }
+    if (target.focusable != null) {
+      focusScope.focusLeaf(target.focusable);
+    }
+    return target.id;
+  }
+
+  /** Topmost clip/bounds hit under {@code (x, y)}, or null. Shared by {@link #hit} / {@link #probeId}. */
+  private HitTarget resolveTargetAt(float x, float y) {
     if (!laidOut) {
       layout();
     }
@@ -876,10 +876,7 @@ final class UiSession {
       } else if (!hitBounds.contains(x, y)) {
         continue;
       }
-      if (target.focusable != null) {
-        focusScope.focusLeaf(target.focusable);
-      }
-      return target.id;
+      return target;
     }
     return null;
   }

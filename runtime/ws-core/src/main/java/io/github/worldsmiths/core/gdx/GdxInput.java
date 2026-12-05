@@ -43,17 +43,27 @@ final class GdxInput implements Input {
      * scroll; LEFT poll fall may still set {@link #justReleased()} for mouse.
      */
     void beginFrame() {
+        beginFrame(
+                Gdx.input.isButtonPressed(Buttons.LEFT),
+                Gdx.input.getDeltaX(),
+                Gdx.input.getDeltaY());
+    }
+
+    /**
+     * Headless {@link #beginFrame()} seam: inject LEFT held + deltas without {@code Gdx.input}.
+     * Production bag path samples those from GDX and delegates here.
+     */
+    void beginFrame(boolean primaryHeld, int frameDeltaX, int frameDeltaY) {
         scrollX = edges.consumeScrollX();
         scrollY = edges.consumeScrollY();
 
-        boolean primaryHeld = Gdx.input.isButtonPressed(Buttons.LEFT);
         boolean pollFall = prevPrimaryHeld && !primaryHeld;
         edges.orPrimaryUp(pollFall);
         justReleased = edges.consumePrimaryUp();
         prevPrimaryHeld = primaryHeld;
 
-        deltaX = Gdx.input.getDeltaX();
-        deltaY = Gdx.input.getDeltaY();
+        deltaX = frameDeltaX;
+        deltaY = frameDeltaY;
     }
 
     @Override

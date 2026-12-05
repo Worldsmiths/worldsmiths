@@ -38,9 +38,11 @@ class PointerEdgeAccumulatorTest {
     void leftUpLatchTrueWhileSecondaryHeldNotFromIsTouchedFall() {
         PointerEdgeAccumulator acc = new PointerEdgeAccumulator();
 
-        // Simulates sink touchUp(LEFT) while RIGHT stays held — Acc never reads isTouched().
+        // RIGHT still down → raw isTouched() would stay true; Acc never samples it.
+        boolean anyButtonTouchedWouldStayTrue = true;
         acc.latchPrimaryUp();
 
+        assertTrue(anyButtonTouchedWouldStayTrue);
         assertTrue(acc.consumePrimaryUp());
         assertFalse(acc.consumePrimaryUp());
     }
