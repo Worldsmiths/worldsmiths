@@ -96,6 +96,68 @@ class ShellGameTest {
     }
 
     @Test
+    void disabledFocusedPlayDoesNotLoadGameplay() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+
+        assertEquals(ShellGame.ID_PLAY, services.uiKit().focusScope().focusedId());
+        assertNotNull(game.playButton());
+        game.playButton().enabled(false);
+        assertFalse(game.playButton().enabled());
+
+        UiHit focused = services.uiKit().focusScope().activateFocused();
+        assertEquals(ShellGame.ID_PLAY, focused.id());
+        assertFalse(focused.activated());
+
+        pressAccept(services, game);
+
+        assertEquals("Menu", services.scenes().current().name);
+        assertTrue(game.menuMode());
+        assertFalse(
+                containsLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH),
+                "disabled focused Play must not scenes().load gameplay");
+        assertFalse(
+                containsEnterNamed(services.scenes().commands(), "Gameplay"),
+                "FakeScenes must not ENTER gameplay for disabled Play");
+    }
+
+    @Test
+    void hoverHeldOnPlayDoesNotLoadGameplay() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        game.renderOverlay();
+
+        FakeUiKit.Command playLayout = lastLayout(services.uiKit().commands(), ShellGame.ID_PLAY);
+        assertNotNull(playLayout);
+        float cx = playLayout.x + playLayout.width * 0.5f;
+        float cy = playLayout.y + playLayout.height * 0.5f;
+
+        assertEquals(0, countLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH));
+
+        // Pointer rests on Play across frames with no touch edge (AC9).
+        services.input().setPointer((int) cx, (int) cy);
+        services.input().setJustTouched(false);
+        for (int frame = 0; frame < 5; frame++) {
+            game.update(0.016f);
+            UiHit hover = services.uiKit().hit(cx, cy);
+            assertEquals(ShellGame.ID_PLAY, hover.id());
+            assertTrue(hover.activated(), "hover hit still reports Play as activatable");
+        }
+
+        assertEquals(
+                0,
+                countLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH),
+                "held/hover without justTouched must not thrash scenes().load");
+        assertEquals("Menu", services.scenes().current().name);
+        assertTrue(game.menuMode());
+        assertFalse(
+                containsEnterNamed(services.scenes().commands(), "Gameplay"),
+                "FakeScenes must not ENTER gameplay on hover");
+    }
+
+    @Test
     void localeTogglePersistsAndRestoresOnNewBag() {
         Map<String, Object> durable = new HashMap<String, Object>();
 
@@ -320,6 +382,17 @@ class ShellGameTest {
             }
         }
         return n;
+    }
+
+    private static boolean containsEnterNamed(List<FakeScenes.Command> commands, String name) {
+        for (FakeScenes.Command cmd : commands) {
+            if (cmd.kind == FakeScenes.Command.Kind.ENTER
+                    && cmd.scene != null
+                    && name.equals(cmd.scene.name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean containsUiKitCreate(List<FakeUiKit.Command> commands, String id) {

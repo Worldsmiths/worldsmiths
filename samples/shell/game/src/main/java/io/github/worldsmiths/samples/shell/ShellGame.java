@@ -53,6 +53,7 @@ public final class ShellGame implements WorldsmithsGame {
     private Mode mode = Mode.MENU;
     private int lastOverlayW;
     private int lastOverlayH;
+    private Button playButton;
 
     @Override
     public void create(EngineServices services) {
@@ -153,6 +154,11 @@ public final class ShellGame implements WorldsmithsGame {
         return lastOverlayH;
     }
 
+    /** Play button from the last menu build (test harness may disable it). */
+    Button playButton() {
+        return playButton;
+    }
+
     private void handleHit(UiHit hit) {
         if (hit == null || !hit.activated()) {
             return;
@@ -175,6 +181,7 @@ public final class ShellGame implements WorldsmithsGame {
 
     private void startGameplay() {
         services.uiKit().clear();
+        playButton = null;
         mode = Mode.GAMEPLAY;
         services.scenes().load(GAMEPLAY_PATH);
         services.log().info("Shell: gameplay — menu UiActions no longer polled");
@@ -205,12 +212,12 @@ public final class ShellGame implements WorldsmithsGame {
 
         VBox menu = kit.vbox(ID_MENU);
         Label title = kit.labelKey(ID_TITLE, TR_TITLE);
-        Button play = kit.buttonKey(ID_PLAY, TR_PLAY);
+        playButton = kit.buttonKey(ID_PLAY, TR_PLAY);
         Button settings = kit.buttonKey(ID_SETTINGS, TR_SETTINGS);
         menu.add(title);
-        menu.add(play);
+        menu.add(playButton);
         menu.add(settings);
-        kit.focusScope().add(play);
+        kit.focusScope().add(playButton);
         kit.focusScope().add(settings);
         kit.refreshLocalized(services.localization());
         kit.layout();
@@ -219,6 +226,7 @@ public final class ShellGame implements WorldsmithsGame {
     private void buildSettingsUi() {
         UiKit kit = services.uiKit();
         kit.clear();
+        playButton = null;
         applyViewport(kit);
         kit.setTheme(Theme.defaults());
 
