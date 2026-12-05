@@ -231,9 +231,8 @@ public void update(float delta) {
   if (services.actions().justPressed("ui_accept")) {
     handle(kit.focusScope().activateFocused());
   }
-  if (services.input().justTouched()) {
-    handle(kit.hit(services.input().getX(), services.input().getY()));
-  }
+  // Same-target release activate (Slider drag / Scroll pan included)
+  handle(UiPointers.poll(services.input(), kit));
 }
 
 public void renderOverlay() {
