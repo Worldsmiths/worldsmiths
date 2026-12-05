@@ -23,6 +23,7 @@ import io.github.worldsmiths.core.DefaultLocalization;
 import io.github.worldsmiths.core.FakeFiles;
 import io.github.worldsmiths.core.Localization;
 import io.github.worldsmiths.core.Log;
+import io.github.worldsmiths.core.Save;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Scenes;
 import io.github.worldsmiths.core.SceneTeardownHook;
@@ -116,6 +117,7 @@ public final class GdxEngineServices {
                 viewport,
                 new DefaultLocalization(files),
                 animation,
+                UnwiredGdxSave.INSTANCE,
                 new EngineServices.Extensions());
     }
 
@@ -300,6 +302,7 @@ public final class GdxEngineServices {
                 null,
                 new DefaultLocalization(new FakeFiles()),
                 new DefaultAnimation(),
+                UnwiredGdxSave.INSTANCE,
                 new EngineServices.Extensions());
     }
 
@@ -348,6 +351,7 @@ public final class GdxEngineServices {
         private final Viewport viewport;
         private final Localization localization;
         private final Animation animation;
+        private final Save save;
         private final Extensions extensions;
         private HostPauseState pauseState;
 
@@ -373,6 +377,7 @@ public final class GdxEngineServices {
                 Viewport viewport,
                 Localization localization,
                 Animation animation,
+                Save save,
                 Extensions extensions) {
             this.input = input;
             this.actions = actions;
@@ -395,6 +400,7 @@ public final class GdxEngineServices {
             this.viewport = viewport;
             this.localization = localization;
             this.animation = animation;
+            this.save = save;
             this.extensions = extensions;
         }
 
@@ -496,6 +502,11 @@ public final class GdxEngineServices {
         @Override
         public Animation animation() {
             return animation;
+        }
+
+        @Override
+        public Save save() {
+            return save;
         }
 
         @Override

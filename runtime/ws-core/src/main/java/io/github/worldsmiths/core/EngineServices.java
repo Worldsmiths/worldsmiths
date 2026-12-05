@@ -119,6 +119,13 @@ public interface EngineServices {
     Animation animation();
 
     /**
+     * Preferences-shaped writable KV ({@link Save#putString} / {@link Save#getString} / {@link
+     * Save#flush}). Fake bags wire a recording {@link FakeSave} with a shareable durable map; the
+     * GDX bag wires {@code DefaultSave} when assembled (Unwired stub until then).
+     */
+    Save save();
+
+    /**
      * Whether the host currently holds the OS-paused freeze. Reflects the same host-owned bit as
      * {@code GdxEngineHost#isPaused()} after the host binds its {@link HostPauseState} into the bag.
      */

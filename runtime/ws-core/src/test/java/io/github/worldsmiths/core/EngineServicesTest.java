@@ -35,6 +35,7 @@ class EngineServicesTest {
         assertNotNull(services.viewport());
         assertNotNull(services.localization());
         assertNotNull(services.animation());
+        assertNotNull(services.save());
         assertNotNull(services.extensions());
         assertSame(services.input(), services.input());
         assertSame(services.actions(), services.actions());
@@ -56,6 +57,7 @@ class EngineServicesTest {
         assertSame(services.viewport(), services.viewport());
         assertSame(services.localization(), services.localization());
         assertSame(services.animation(), services.animation());
+        assertSame(services.save(), services.save());
         assertTrue(services.actions() instanceof FakeActions);
         assertTrue(services.assets() instanceof FakeAssets);
         assertTrue(services.scenes() instanceof FakeScenes);
@@ -65,6 +67,7 @@ class EngineServicesTest {
         assertTrue(services.viewport() instanceof io.github.worldsmiths.core.viewport.FakeViewport);
         assertTrue(services.localization() instanceof FakeLocalization);
         assertTrue(services.animation() instanceof io.github.worldsmiths.core.animation.FakeAnimation);
+        assertTrue(services.save() instanceof FakeSave);
     }
 
     @Test
