@@ -1,6 +1,6 @@
 # Ui
 
-Bitmap font load and draw through `EngineServices.ui()`. Package: `io.github.worldsmiths.core`. No LibGDX types in the contract. Widgets are out of scope.
+Bitmap font load, draw, and measure through `EngineServices.ui()`. Package: `io.github.worldsmiths.core`. No LibGDX types in the contract. Widgets are out of scope.
 
 Loads use packaged **internal** asset paths only (same ceiling as [Files](files.md)).
 
@@ -14,9 +14,10 @@ Loads use packaged **internal** asset paths only (same ceiling as [Files](files.
 | --- | --- |
 | `createFont(internalPath)` | Load a bitmap font; returns an author-owned `Font` |
 | `Font.drawString(text, x, y)` | Draw text (best-effort; must not fail the game) |
+| `Font.measure(text, sizePx)` | Measure text at absolute logical size → `TextMetrics` (fail-closed) |
 | `Font.dispose()` | Release native resources when finished |
 
-Missing or unloadable paths throw unchecked `EngineException` with a message that includes the path. Do not call `drawString` on a failed create. SpriteBatch is not part of this API.
+Missing or unloadable paths throw unchecked `EngineException` with a message that includes the path. Do not call `drawString` or `measure` on a failed create. SpriteBatch is not part of this API.
 
 ## Usage
 
@@ -28,6 +29,7 @@ public void create(EngineServices services) {
 }
 
 public void render() {
+  TextMetrics m = hud.measure("1:23", 14f);
   hud.drawString("1:23", 8f, 24f);
 }
 
@@ -42,6 +44,7 @@ public void dispose() {
 ## Honesty limits
 
 - **Draw is best-effort.** Device or GPU glitches must not throw out of the facade to fail the game.
+- **Measure is fail-closed.** Disposed or unusable fonts throw `EngineException` from `measure` — never soft-return dishonest advances. Unlike draw, measure failures are not swallowed.
 - **Internal paths only.** Same packaging rules as Files — classpath / assetsDir; no external disk paths through this facade.
 - Coordinate system / ortho are backend-defined (typically screen pixels with origin at bottom-left).
 - No widgets / layout API in this slice.
@@ -51,8 +54,12 @@ public void dispose() {
 ```java
 // throws EngineException — message contains the path
 services.ui().createFont("does-not-exist.fnt");
+
+Font font = services.ui().createFont("fonts/hud.fnt");
+font.dispose();
+font.measure("Play", 14f); // throws EngineException — disposed
 ```
 
 ## Tests
 
-`FakeEngineServices.ui()` returns `FakeUi`. Seed with `putFont(path)`, then assert command kinds (`CREATE_FONT`, `DRAW_STRING`, `DISPOSE`) via `commands()` without a display.
+`FakeEngineServices.ui()` returns `FakeUi`. Seed with `putFont(path)`, then assert command kinds (`CREATE_FONT`, `DRAW_STRING`, `DISPOSE`) via `commands()` without a display. `FakeUi` `Font.measure` is available for HUD unit tests (fail-closed after dispose).

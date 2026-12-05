@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.badlogic.gdx.math.Matrix4;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
+import io.github.worldsmiths.core.TextMetrics;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -105,6 +106,90 @@ class GdxUiTest {
     }
 
     @Test
+    void measureDoesNotSwallowDelegateFailures() {
+        FailingFont gdxFont = new FailingFont();
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return gdxFont;
+                            }
+                        });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        EngineException thrown =
+                assertThrows(EngineException.class, () -> font.measure("boom", 14f));
+        assertTrue(thrown.getCause() instanceof IllegalStateException);
+    }
+
+    @Test
+    void measureAfterDisposeThrowsEngineException() {
+        RecordingFont gdxFont = new RecordingFont();
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return gdxFont;
+                            }
+                        });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        font.dispose();
+
+        assertThrows(EngineException.class, () -> font.measure("Play", 14f));
+    }
+
+    @Test
+    void injectedMeasureStubReturnsNonLengthTimesEightWidth() {
+        FixedMeasureFont gdxFont = new FixedMeasureFont(13f, 17f);
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return gdxFont;
+                            }
+                        });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        TextMetrics metrics = font.measure("ab", 15f);
+
+        assertEquals(13f, metrics.width, 1e-5f);
+        assertEquals(17f, metrics.lineHeight, 1e-5f);
+        assertTrue(metrics.width != "ab".length() * 8f);
+    }
+
+    @Test
+    void measureScaleRestoreLeavesBaselineMetricsUnchanged() {
+        RecordingFont gdxFont = new RecordingFont();
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return gdxFont;
+                            }
+                        });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        TextMetrics baseline = font.measure("Hi", 15f);
+        TextMetrics title = font.measure("Hi", 30f);
+        TextMetrics afterTitle = font.measure("Hi", 15f);
+
+        assertEquals(baseline.width * 2f, title.width, 1e-5f);
+        assertEquals(baseline.width, afterTitle.width, 1e-5f);
+        assertEquals(baseline.lineHeight, afterTitle.lineHeight, 1e-5f);
+        assertEquals(1f, gdxFont.scaleX, 1e-5f);
+        assertEquals(1f, gdxFont.scaleY, 1e-5f);
+    }
+
+    @Test
     void disposeIsIdempotentAndDisposesFontThenBatchOnce() {
         RecordingFont gdxFont = new RecordingFont();
         RecordingFontBatch batch = new RecordingFontBatch();
@@ -134,10 +219,39 @@ class GdxUiTest {
 
     private static final class RecordingFont implements GdxUi.LoadedBitmapFont {
         final List<String> calls = new ArrayList<String>();
+        float scaleX = 1f;
+        float scaleY = 1f;
 
         @Override
         public void draw(String text, float x, float y) {
             calls.add("draw:" + text + "@" + x + "," + y);
+        }
+
+        @Override
+        public float faceSizePx() {
+            return 15f;
+        }
+
+        @Override
+        public float getScaleX() {
+            return scaleX;
+        }
+
+        @Override
+        public float getScaleY() {
+            return scaleY;
+        }
+
+        @Override
+        public void setScale(float scaleX, float scaleY) {
+            this.scaleX = scaleX;
+            this.scaleY = scaleY;
+        }
+
+        @Override
+        public TextMetrics measureGlyphs(String text) {
+            String safe = text == null ? "" : text;
+            return new TextMetrics(safe.length() * 8f * scaleX, 18f * scaleY);
         }
 
         @Override
@@ -153,6 +267,68 @@ class GdxUiTest {
         public void draw(String text, float x, float y) {
             attempts++;
             throw new IllegalStateException("gpu busy");
+        }
+
+        @Override
+        public float faceSizePx() {
+            return 15f;
+        }
+
+        @Override
+        public float getScaleX() {
+            return 1f;
+        }
+
+        @Override
+        public float getScaleY() {
+            return 1f;
+        }
+
+        @Override
+        public void setScale(float scaleX, float scaleY) {}
+
+        @Override
+        public TextMetrics measureGlyphs(String text) {
+            throw new IllegalStateException("gpu busy");
+        }
+
+        @Override
+        public void dispose() {}
+    }
+
+    private static final class FixedMeasureFont implements GdxUi.LoadedBitmapFont {
+        private final float width;
+        private final float lineHeight;
+
+        FixedMeasureFont(float width, float lineHeight) {
+            this.width = width;
+            this.lineHeight = lineHeight;
+        }
+
+        @Override
+        public void draw(String text, float x, float y) {}
+
+        @Override
+        public float faceSizePx() {
+            return 15f;
+        }
+
+        @Override
+        public float getScaleX() {
+            return 1f;
+        }
+
+        @Override
+        public float getScaleY() {
+            return 1f;
+        }
+
+        @Override
+        public void setScale(float scaleX, float scaleY) {}
+
+        @Override
+        public TextMetrics measureGlyphs(String text) {
+            return new TextMetrics(width, lineHeight);
         }
 
         @Override

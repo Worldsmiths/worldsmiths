@@ -50,6 +50,20 @@ public final class FakeUi implements Ui {
         }
 
         @Override
+        public TextMetrics measure(String text, float sizePx) {
+            if (disposed) {
+                throw new EngineException("Font is disposed");
+            }
+            if (!(sizePx > 0f)) {
+                throw new EngineException("Unusable font measure size");
+            }
+            if (text == null || text.isEmpty()) {
+                return new TextMetrics(0f, sizePx);
+            }
+            return new TextMetrics(text.length() * 8f, sizePx);
+        }
+
+        @Override
         public void dispose() {
             if (disposed) {
                 return;

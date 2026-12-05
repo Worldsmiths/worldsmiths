@@ -214,6 +214,18 @@ class EngineServicesTest {
     }
 
     @Test
+    void fakeFontMeasureAfterDisposeThrowsEngineException() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeUi ui = services.ui();
+        ui.putFont("fonts/hud.fnt");
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        font.dispose();
+
+        assertThrows(EngineException.class, () -> font.measure("Play", 14f));
+    }
+
+    @Test
     void createMusicFromLoadedAfterPutMusicAndPumpRecordsCreateMusic() {
         FakeEngineServices services = new FakeEngineServices();
         services.assets().putMusic("audio/theme.mp3");

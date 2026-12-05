@@ -4,11 +4,15 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Matrix4;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
+import io.github.worldsmiths.core.TextMetrics;
 import io.github.worldsmiths.core.Ui;
+import java.io.BufferedReader;
+import java.io.IOException;
 
 /**
  * GDX-backed {@link Ui} loading bitmap fonts via internal files. Each {@link Font} owns its
@@ -29,12 +33,41 @@ final class GdxUi implements Ui {
                         if (handle == null || !handle.exists()) {
                             return null;
                         }
+                        final float faceSizePx = readFaceSizePx(handle);
                         final BitmapFont font = new BitmapFont(handle);
+                        final GlyphLayout layout = new GlyphLayout();
                         final Batch batch = fontBatch.gdxBatch();
                         return new LoadedBitmapFont() {
                             @Override
                             public void draw(String text, float x, float y) {
                                 font.draw(batch, text, x, y);
+                            }
+
+                            @Override
+                            public float faceSizePx() {
+                                return faceSizePx;
+                            }
+
+                            @Override
+                            public float getScaleX() {
+                                return font.getScaleX();
+                            }
+
+                            @Override
+                            public float getScaleY() {
+                                return font.getScaleY();
+                            }
+
+                            @Override
+                            public void setScale(float scaleX, float scaleY) {
+                                font.getData().setScale(scaleX, scaleY);
+                            }
+
+                            @Override
+                            public TextMetrics measureGlyphs(String text) {
+                                String safe = text == null ? "" : text;
+                                layout.setText(font, safe);
+                                return new TextMetrics(layout.width, font.getLineHeight());
                             }
 
                             @Override
@@ -94,12 +127,59 @@ final class GdxUi implements Ui {
     /**
      * Thin seam over {@link BitmapFont} so unit tests can inject recording stubs without
      * constructing a real font (which needs GL textures). Draw takes text/position only — the
-     * production wrap closes over BitmapFont and the font-owned batch.
+     * production wrap closes over BitmapFont and the font-owned batch. Measure uses face size +
+     * scale save/restore in {@link GdxFont} with {@link #measureGlyphs} at the temporary scale.
      */
     interface LoadedBitmapFont {
         void draw(String text, float x, float y);
 
+        /** Design face size in px from the packaged {@code .fnt} ({@code info size=}). */
+        float faceSizePx();
+
+        float getScaleX();
+
+        float getScaleY();
+
+        void setScale(float scaleX, float scaleY);
+
+        /**
+         * Glyph advance / line height at the font's <em>current</em> scale. Fail-closed — may throw
+         * {@link RuntimeException}; callers must not swallow like draw.
+         */
+        TextMetrics measureGlyphs(String text);
+
         void dispose();
+    }
+
+    /** Parses {@code info ... size=N} from the start of a BMFont file. */
+    static float readFaceSizePx(FileHandle handle) {
+        BufferedReader reader = null;
+        try {
+            reader = new BufferedReader(handle.reader(256));
+            String line = reader.readLine();
+            if (line == null || !line.startsWith("info ")) {
+                throw new EngineException("Missing BMFont info line");
+            }
+            String[] tokens = line.split(" ");
+            for (int i = 0; i < tokens.length; i++) {
+                if (tokens[i].startsWith("size=")) {
+                    return Float.parseFloat(tokens[i].substring(5));
+                }
+            }
+            throw new EngineException("Missing BMFont face size");
+        } catch (IOException e) {
+            throw new EngineException("Failed to read BMFont face size", e);
+        } catch (NumberFormatException e) {
+            throw new EngineException("Invalid BMFont face size", e);
+        } finally {
+            if (reader != null) {
+                try {
+                    reader.close();
+                } catch (IOException ignored) {
+                    // ignore close failures after parse
+                }
+            }
+        }
     }
 
     /**
@@ -215,6 +295,30 @@ final class GdxUi implements Ui {
                 }
             } catch (RuntimeException ignored) {
                 // best-effort — never fail the game
+            }
+        }
+
+        @Override
+        public TextMetrics measure(String text, float sizePx) {
+            if (disposed) {
+                throw new EngineException("Font is disposed");
+            }
+            float oldX = delegate.getScaleX();
+            float oldY = delegate.getScaleY();
+            try {
+                float face = delegate.faceSizePx();
+                if (!(face > 0f) || !(sizePx > 0f)) {
+                    throw new EngineException("Unusable font measure size");
+                }
+                float scale = sizePx / face;
+                delegate.setScale(scale, scale);
+                return delegate.measureGlyphs(text);
+            } catch (EngineException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                throw new EngineException("Failed to measure text", e);
+            } finally {
+                delegate.setScale(oldX, oldY);
             }
         }
 
