@@ -4,7 +4,10 @@ Replace-only scene load/switch/unload through `EngineServices.scenes()`. Package
 
 Use this instead of a sticky `createScene` retain (removed). The first scene becomes current inside `create(EngineServices)` via `load` or `switchTo`. The shared `GdxEngineHost` draws and updates `scenes().current()` each frame (null-safe when unloaded).
 
-Demo: [`samples/flow`](../../samples/flow/) — stub menu → gameplay → room_b via three packaged SceneCodec JSONs (`assets/scenes/menu.json`, `gameplay.json`, `room_b.json`). SPACE / ENTER / touch advances one hop per rising edge.
+Demos:
+
+- [`samples/flow`](../../samples/flow/) — stub menu → gameplay → room_b via three packaged SceneCodec JSONs (`assets/scenes/menu.json`, `gameplay.json`, `room_b.json`). SPACE / ENTER / touch advances one hop per rising edge.
+- [`samples/shell`](../../samples/shell/) — product-shell menu → gameplay via UiKit focus / activate (`ui_accept` or pointer) and `scenes().load`; clears UiKit on hop. See [UiKit](uikit.md) and [Input](input.md#uiactions).
 
 ## API
 
@@ -80,7 +83,7 @@ Do not keep stale `Node` / component references across a replace — rebind from
 
 ## Honesty limits
 
-- **Replace only.** One `current()` scene. No additive / stack scenes; pause overlays stay UiKit modal later.
+- **Replace only.** One `current()` scene. No additive / stack scenes; in-scene pause / Settings chrome uses [UiKit](uikit.md) `modalOverlay` (shell Settings), not a second Scenes current.
 - **No visual transitions.** Instant swap — no fades or cross-dissolves.
 - **No async-gated switch.** Path load is sync (JSON + texture preload may hitch). Compose [`assets()`](assets.md) yourself if you need non-blocking warm-up before calling `load` / `switchTo`.
 - **No per-scene texture eviction.** Cache grows with distinct keys across hops until the host/bag tears down.
@@ -91,4 +94,4 @@ Do not keep stale `Node` / component references across a replace — rebind from
 
 `FakeEngineServices.scenes()` returns `FakeScenes`. Assert ordered `commands()` kinds (`LOAD`, `SWITCH`, `UNLOAD`, `EXIT`, `ENTER`, `FAIL_KEEP_PREVIOUS`) without a display. Seed scene JSON with `files().putInternal(...)`, texture keys with `textures().putTexture(...)`, then `load` / `switchTo` / `unload` and check `current()`. Call `clear()` between cases when reusing one fake.
 
-See `samples/flow` (`FlowGameTest`) for menu → gameplay → room_b Fake hops (≥2 replaces after the initial load).
+See `samples/flow` (`FlowGameTest`) for menu → gameplay → room_b Fake hops (≥2 replaces after the initial load). See `samples/shell` (`ShellGameTest`) for UiKit-driven Play → gameplay EXIT/ENTER.

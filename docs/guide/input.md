@@ -27,7 +27,17 @@ Raw `input()` stays available forever for pointer coords and author-owned gestur
 
 Controls are built with `Controls.key(Key)`, `Controls.gamepadButton(PadButton)`, and `Controls.pointerButton(PointerButton)`. Multi-bind is OR; a later `bind` for the same name drops the previous list (remap).
 
-Engine-seeded UI names: `ui_focus_next` (TAB), `ui_focus_prev` (Shift+TAB), `ui_accept` (Enter / Space).
+Engine-seeded UI names:
+
+| Action | Default binds |
+| --- | --- |
+| `ui_focus_next` | TAB |
+| `ui_focus_prev` | Shift+TAB |
+| `ui_accept` | Enter / Space |
+| `ui_up` | DPAD_UP only (no keyboard / stick) |
+| `ui_down` | DPAD_DOWN only (no keyboard / stick) |
+
+Wire focus edges into UiKit with [`UiActions.poll`](#uiactions) — see [UiKit](uikit.md). Arrow keys for menus are author-owned if desired; stock seeds keep `ui_up` / `ui_down` on the pad DPAD so keyboard TAB / Shift+TAB stay the primary focus ring on desktop.
 
 ```java
 public void create(EngineServices services) {
@@ -51,6 +61,30 @@ public void update(float delta) {
 ```
 
 Remap is replace-bind again: `a.bind("move_up", Controls.key(Key.I))` — old UP/W/pad silent; I fires.
+
+### UiActions
+
+`io.github.worldsmiths.core.ui.UiActions` is a **pure helper** (no bag ownership). Call it from menu / modal update only:
+
+```java
+import io.github.worldsmiths.core.ui.UiActions;
+
+public void update(float delta) {
+  // Skip once gameplay is current — shell stops polling after Play.
+  UiActions.poll(services.actions(), services.uiKit().focusScope());
+  if (services.actions().justPressed("ui_accept")) {
+    UiHit hit = services.uiKit().focusScope().activateFocused();
+    // handle hit.id() when hit.activated()
+  }
+}
+```
+
+- Maps `ui_focus_next` / `ui_focus_prev` / `ui_up` / `ui_down` `justPressed` → `FocusScope` moves.
+- Does **not** call `activateFocused` and does **not** `tick()` Actions.
+- When Shift+TAB edges both `ui_focus_prev` and `ui_focus_next` in the same tick, poll prefers **prev**.
+- Kit `layout` / `draw` never auto-poll — forgetting `UiActions.poll` leaves focus unchanged when edges fire.
+
+Full menu → gameplay composition: [`samples/shell`](../../samples/shell/).
 
 ### `tick()` ownership
 

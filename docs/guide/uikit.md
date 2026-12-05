@@ -2,13 +2,15 @@
 
 Session widget toolkit through `EngineServices.uiKit()`. Package: `io.github.worldsmiths.core.ui`. No LibGDX types in the contract.
 
-Hybrid leaves (Button, Label, Panel, TraySlot, Swatch, ModalOverlay), logical top-left layout and hit, tab focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Public `Font` has no measure API; public `Draw2D` is unchanged (glyphs stay toolkit-internal).
+Retained containers (`VBox` / `HBox` / `Panel`) and leaves (`Button` / `Label` / `ModalOverlay`), logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Public `Font` has no measure API; public `Draw2D` is unchanged (glyphs stay toolkit-internal).
+
+Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings modal → Play → gameplay. Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/). See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
 
 ## Ownership / session
 
-`UiKit` from the bag is a **session factory**: one stable instance per bag lifetime (`assertSame` on repeated `uiKit()`). Authors build leaves per screen or mode, call `layout()`, then `hit` / `draw` each frame as needed.
+`UiKit` from the bag is a **session factory**: one stable instance per bag lifetime (`assertSame` on repeated `uiKit()`). Authors build a tree per screen or mode, call `layout()`, then `hit` / `draw` each frame as needed.
 
-Call `clear()` to drop all roots, reset focus, and record `DISPOSE` on Fake. Idempotent. Authors do **not** dispose individual leaves.
+Call `clear()` to drop all roots, reset focus, and record `DISPOSE` on Fake. Idempotent. Authors do **not** dispose individual leaves. Use `clear()` on scene hops (or mode teardown); do **not** clear just to switch locale on key-bound leaves — use [`refreshLocalized`](#key-bound-leaves--locale).
 
 Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose()`). Pass a loaded `Font` into `draw(draw2d, font)` alongside `services.draw2d()`.
 
@@ -17,6 +19,8 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 - Scene2D, Skin, or `GdxUiKit`
 - Safe-area values on `Insets` (API present; platforms still pass zero)
 - New public `Font.measure` or extra `Draw2D` author APIs — layout uses toolkit-internal measure only
+- Toggle / Slider / scroll, Theme UI sounds, custom shaders
+- Jam `traySlot` / `swatch` factories — **removed** from stock UiKit (do not author menus with tray)
 
 ## Theme, Insets, scale
 
@@ -34,44 +38,97 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 | Method | Meaning |
 | --- | --- |
 | `setTheme(Theme theme)` | Replace color roles (null ignored) |
-| `setViewport(width, height, insets, uiScale)` | Viewport + inset + scale; invalidates layout |
+| `setViewport(width, height, insets, uiScale)` | Viewport + inset + scale; invalidates layout — pass **graphics / window** size for overlay UI |
 | `clear()` | Remove all roots and focus; idempotent |
-| `button(id, label)` | Focusable action leaf |
-| `label(id, text)` | Read-only text leaf |
+| `button(id, label)` | Literal focusable action leaf |
+| `buttonKey(id, key)` | Key-bound button — widget `id` ≠ opaque localization `key` |
+| `label(id, text)` | Literal read-only text leaf |
+| `labelKey(id, key)` | Key-bound label — widget `id` ≠ opaque localization `key` |
 | `panel(id)` | HUD region; `panel.label(childId, text)` for nested labels |
-| `traySlot(id)` | Ordered dynamic row — `length(n)` then `slot(index, slotId, label)` |
-| `swatch(id)` | Color sample — `color(r,g,b,a)` |
-| `modalOverlay(id)` | Modal shell — `dismiss(dismissId, label)` for dismiss button |
-| `focusScope()` | Tab ring — `add(button)`, `focusNext` / `focusPrev`, `activateFocused`, `focusedId` |
+| `vbox(id)` | Vertical stack — `add(Button)` / `add(Label)` |
+| `hbox(id)` | Horizontal row — `add(Button)` / `add(Label)` |
+| `modalOverlay(id)` | Modal shell — `dismiss(dismissId, label)` for dismiss / primary control |
+| `refreshLocalized(Localization)` | Re-resolve key-bound leaf text in place (no required clear) |
+| `focusScope()` | Focus ring — see [FocusScope](#focusscope--uiactions) |
 | `layout()` | Assign `UiBounds` in logical space (records `LAYOUT` on Fake) |
-| `hit(x, y)` | Top-most target; min touch ≥ 48 logical px — records `HIT` on Fake |
+| `hit(x, y)` | Top-most target; min touch ≥ 48 logical px — records `HIT` on Fake; focuses edged buttons |
 | `draw(draw2d, font)` | `setOrtho2D` + single Y-flip into Draw2D space; records draw leaf kinds on Fake |
 
-### Leaves (selected)
+### Leaves / containers (selected)
 
 | Type | Key surface |
 | --- | --- |
 | `Button` | `id()`, `label()`, `enabled(boolean)` / `enabled()`, `bounds()` |
 | `Label` | `id()`, `text()`, `bounds()` |
 | `Panel` | `id()`, `label(labelId, text)`, `bounds()` |
-| `TraySlot` | `id()`, `length(int)` / `length()`, `slot(index, slotId, label)`, `bounds()` |
-| `Swatch` | `id()`, `color(r,g,b,a)`, `bounds()` |
+| `VBox` | `id()`, `add(Button\|Label)`, `bounds()` — children top→bottom in add order |
+| `HBox` | `id()`, `add(Button\|Label)`, `bounds()` — children left→right in add order |
 | `ModalOverlay` | `id()`, `dismiss(dismissId, label)`, `bounds()` |
-| `FocusScope` | `add(Button)`, `focusNext` / `focusPrev`, `activateFocused` (Enter/Space semantics on focused **enabled** button), `focusedId()` |
-| `UiHit` | `id()`, `activated()` — `UiHit.none()` when miss |
+| `FocusScope` | `add(Button)`, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `activateFocused` → `UiHit`, `focusedId()` |
+| `UiActions` | Pure helper — `UiActions.poll(Actions, FocusScope)` maps focus edges; does **not** activate |
+| `UiHit` | `id()`, `activated()` — `UiHit.none()` when miss / empty focus |
 | `UiBounds` | `x`, `y`, `width`, `height`, `centerX` / `centerY`, `contains` — logical top-left space |
 
 ### Layout measure (production)
 
 `DefaultUiKit` uses fixed per-character advance (`8f` per glyph) and line height (`16f`). No font file required for layout in production.
 
+### Containers and multi-button menus
+
+Place multiple actions inside a `VBox` (or `HBox`) — do **not** pile bare root buttons and expect a tray or last-wins band.
+
+- Two or more **bare root** `button()` leaves without a container **fail closed** at `layout()` (`EngineException` mentioning container).
+- Interactive targets expand to at least **48×48** logical px.
+- `focusUp` / `focusDown` walk sibling buttons in parent `VBox` child order when applicable; otherwise FocusScope add-order.
+
+### Key-bound leaves + locale
+
+`buttonKey` / `labelKey` store opaque localization keys. After `localization().setLocale(...)`:
+
+1. Call `kit.refreshLocalized(loc)` — re-resolves text in place; focus id stays stable; no required `DISPOSE` / `CREATE`.
+2. Call `layout()` if bounds may change with string length.
+
+Literal `button` / `label` are unchanged by `refreshLocalized`. Missing keys resolve to the existing `???key???` sentinel and still lay out. Key-bound text is empty until the first `refreshLocalized`. Widget **id** is what `UiHit` / Fake `ACTIVATE` report — never the localization key.
+
+`clear()` + rebuild remains valid for **scene hops** and full tree swaps, but it is **not** the only (or preferred) locale path for UiKit leaves. Author-owned `Font.drawString` HUD still re-`tr`s manually — see [Localization](localization.md).
+
+### FocusScope + UiActions
+
+Engine-seeded actions: `ui_focus_next` (TAB), `ui_focus_prev` (Shift+TAB), `ui_accept` (Enter / Space), `ui_up` / `ui_down` (**DPAD only**). See [Input](input.md).
+
+```java
+// Menu / Settings mode only — do not poll after hopping to gameplay.
+UiActions.poll(services.actions(), kit.focusScope());
+if (services.actions().justPressed("ui_accept")) {
+  UiHit hit = kit.focusScope().activateFocused();
+  handle(hit);
+}
+```
+
+- `UiActions.poll` never calls `activateFocused` and never ticks Actions — authors own accept.
+- Kit `layout` / `draw` do **not** auto-poll Actions.
+- Disabled focused button → `UiHit(id, false)` and no Fake `ACTIVATE`.
+- Empty focus → `UiHit.none()`.
+
+### Pointer hit (edged)
+
+`hit(x, y)` reports the top-most target and focuses buttons under the point. `activated()` is true for enabled buttons under the point — **edge with `input().justTouched()`** (or equivalent) so hover / held touch does not multi-fire every frame.
+
+### Modal hit-stack
+
+While a `modalOverlay` is in the tree, hit testing prefers the modal shell and its dismiss control over underlying menu buttons. Clicks on the modal panel (non-activatable shell) do not activate Play underneath. Shell Settings uses the modal `dismiss` control as the locale toggle (one activation toggles locale, saves, refreshes, and closes) — see [`samples/shell`](../../samples/shell/).
+
+### Overlay / viewport
+
+Sharp shell UI draws from `WorldsmithsGame.renderOverlay()` with `setViewport(graphicsWidth, graphicsHeight, …)` — **window / display size**, not FIT logical world size. With stock tint on, UiKit in `render()` is tinted; use overlay. See [Pipeline](pipeline.md) and [Viewport](viewport.md).
+
 ## Coordinates: hit vs draw
 
 - **Layout and `UiBounds`** — logical **top-left** origin, **Y down** (same as [`Input`](input.md) pointer: pass `input().getX()` / `getY()` directly to `hit`).
 - **Draw** — one **Y-flip** inside the kit so `Draw2D` rects and `Font.drawString` land in backend ortho (typically bottom-left). Authors do not flip coordinates themselves.
-- **Min hit** — interactive targets expand to at least **48×48** logical px before `contains`; `hit.activated()` is true only for enabled buttons under the point.
+- **Min hit** — interactive targets expand to at least **48×48** logical px before `contains`.
 
-`hit` auto-runs `layout()` if needed. Disabled buttons still report `id` from `hit` but `activated()` is false; `activateFocused` does not record `ACTIVATE` when disabled.
+`hit` auto-runs `layout()` if needed. Disabled buttons still report `id` from `hit` but `activated()` is false.
 
 ## Null draw arguments
 
@@ -85,26 +142,59 @@ private Font hudFont;
 
 public void create(EngineServices services) {
   this.services = services;
+  Localization loc = services.localization();
+  loc.load("i18n/strings.csv");
+  loc.setLocale(services.save().getString("locale", "en"));
   hudFont = services.ui().createFont("fonts/hud.fnt");
-}
 
-public void render() {
-  int w = services.graphics().getWidth();
-  int h = services.graphics().getHeight();
   UiKit kit = services.uiKit();
   kit.setTheme(Theme.defaults());
-  kit.setViewport(w, h, Insets.ZERO, 1f);
+  // Prefer graphics size when drawing from renderOverlay.
+  kit.setViewport(
+      services.graphics().getWidth(),
+      services.graphics().getHeight(),
+      Insets.ZERO,
+      1f);
 
-  Button play = kit.button("play", "Play");
+  VBox menu = kit.vbox("menu");
+  Button play = kit.buttonKey("play", "shell.play");
+  Button settings = kit.buttonKey("settings", "shell.settings");
+  menu.add(play);
+  menu.add(settings);
   kit.focusScope().add(play);
+  kit.focusScope().add(settings);
+  kit.refreshLocalized(loc);
   kit.layout();
+}
 
-  UiHit hit = kit.hit(services.input().getX(), services.input().getY());
-  if (hit.activated() && "play".equals(hit.id())) {
-  // handle click
+public void update(float delta) {
+  UiKit kit = services.uiKit();
+  UiActions.poll(services.actions(), kit.focusScope());
+  if (services.actions().justPressed("ui_accept")) {
+    handle(kit.focusScope().activateFocused());
   }
+  if (services.input().justTouched()) {
+    handle(kit.hit(services.input().getX(), services.input().getY()));
+  }
+}
 
+public void renderOverlay() {
+  UiKit kit = services.uiKit();
+  int w = services.graphics().getWidth();
+  int h = services.graphics().getHeight();
+  kit.setViewport(w, h, Insets.ZERO, 1f);
+  kit.layout();
   kit.draw(services.draw2d(), hudFont);
+}
+
+void handle(UiHit hit) {
+  if (!hit.activated()) {
+    return;
+  }
+  if ("play".equals(hit.id())) {
+    services.uiKit().clear();
+    services.scenes().load("scenes/gameplay.json");
+  }
 }
 
 public void dispose() {
@@ -115,21 +205,20 @@ public void dispose() {
 }
 ```
 
-Hold leaves for the session they belong to; call `kit.clear()` when tearing down a screen tree (Fake records `DISPOSE`). Re-create leaves after `clear()` if the screen returns.
+Hold leaves for the session they belong to; call `kit.clear()` when tearing down a screen tree or hopping scenes (Fake records `DISPOSE`). Re-create leaves after `clear()` if the screen returns. For locale-only updates on key-bound leaves, prefer `refreshLocalized` over clear+rebuild.
 
-### Modal + tray (shape)
+### Modal (shape)
 
 ```java
 UiKit kit = services.uiKit();
 kit.setViewport(w, h, Insets.ZERO, 1f);
-Button action = kit.button("go", "Go");
-TraySlot tray = kit.traySlot("tray").length(3);
-tray.slot(0, "s0", "A");
-tray.slot(1, "s1", "B");
-tray.slot(2, "s2", "C");
-ModalOverlay modal = kit.modalOverlay("modal");
-modal.dismiss("ok", "OK");
-kit.focusScope().add(action);
+VBox menu = kit.vbox("menu");
+Button play = kit.button("play", "Play");
+menu.add(play);
+kit.focusScope().add(play);
+ModalOverlay modal = kit.modalOverlay("settings");
+Button dismiss = modal.dismiss("ok", "OK");
+kit.focusScope().add(dismiss);
 kit.layout();
 ```
 
@@ -137,13 +226,13 @@ kit.layout();
 
 `FakeEngineServices.uiKit()` returns a recording `FakeUiKit`. Inspect `commands()` for leaf `Kind` values:
 
-`CREATE`, `LAYOUT`, `HIT`, `FOCUS`, `ACTIVATE`, `DISPOSE`, and draw markers `DRAW_BUTTON`, `DRAW_LABEL`, `DRAW_PANEL`, `DRAW_TRAY_SLOT`, `DRAW_SWATCH`, `DRAW_MODAL` (each carries `id` and, on `CREATE`, `leafType`).
+`CREATE`, `LAYOUT`, `HIT`, `FOCUS`, `ACTIVATE`, `DISPOSE`, and draw markers `DRAW_BUTTON`, `DRAW_LABEL`, `DRAW_PANEL`, `DRAW_MODAL` (each carries `id` and, on `CREATE`, `leafType` including `VBOX` / `HBOX`).
 
-**Measure seed (Fake-only):** before `layout()` on Fake, call `seedMeasureAdvance(text, advance)` for every distinct label string the tree measures. Unseeded text throws `EngineException` on layout (fail-closed). Re-seeding the same `text` throws `EngineException`.
+**Measure seed (Fake-only):** before `layout()` on Fake, call `seedMeasureAdvance(text, advance)` for every distinct label string the tree measures. Unseeded text throws `EngineException` on layout (fail-closed). Re-seeding the same `text` throws `EngineException`. After `refreshLocalized`, seed the newly resolved strings if tests lay out both locales.
 
 **`clear()` vs `clearCommands()`:** `clear()` resets the widget session and appends `DISPOSE` commands. `clearCommands()` wipes the interaction log only — use between test phases without destroying leaves.
 
-**Dual depth on draw:** after `draw(fakeDraw2d, fakeFont)`, assert both `FakeUiKit` draw kinds and sparse paint on `FakeDraw2D` / `FakeUi` (`DRAW_STRING` on the font path). Deeper matrices live in `UiKitTest`.
+**Dual depth on draw:** after `draw(fakeDraw2d, fakeFont)`, assert both `FakeUiKit` draw kinds and sparse paint on `FakeDraw2D` / `FakeUi` (`DRAW_STRING` on the font path). Deeper matrices live in `UiKitTest` / `UiActionsTest`.
 
 ```java
 FakeEngineServices services = new FakeEngineServices();
@@ -151,8 +240,17 @@ FakeUiKit kit = services.uiKit();
 services.graphics().setSize(800, 600);
 kit.setViewport(800, 600, Insets.ZERO, 1f);
 kit.seedMeasureAdvance("Play", 48f);
-kit.button("play", "Play");
+kit.seedMeasureAdvance("Settings", 64f);
+VBox menu = kit.vbox("menu");
+Button play = kit.button("play", "Play");
+Button settings = kit.button("settings", "Settings");
+menu.add(play);
+menu.add(settings);
+kit.focusScope().add(play);
+kit.focusScope().add(settings);
 kit.layout();
 kit.clearCommands();
-// ... hit / focus / draw assertions on kit.commands()
+// ... hit / focus / UiActions.poll / activateFocused assertions on kit.commands()
 ```
+
+Composition E2E: `./gradlew -p samples/shell :game:test`.
