@@ -49,15 +49,18 @@ Windows:
 
 1. Window opens titled `Animation — tween + keyed + 3D`.
 2. An orange 2D rect **eases horizontally** across the upper area (Transform2D tween — not a
-   sample timer).
-3. A cyan 2D square **pulses alpha** (keyed Sprite channel — fades then returns).
+   sample timer). ~8s one-shot.
+3. A cyan 2D square on a **dark plate** **pulses** (keyed Sprite alpha — dims toward the plate
+   then returns). Same ~8s window — watch it darken then brighten (engine writes `Sprite.a`;
+   sample maps that into Draw2D color).
 4. A purple **3D cube slides** left→right in the lower/center view (Transform3D + mesh bridge).
+   ~8s one-shot.
 5. Close the window cleanly.
 
 Compile-only: `./gradlew -p samples/animation :desktop:compileJava`
 
 **Remaining for QA:** human visual confirmation of items 2–4 (not claimed by Fake alone).
-Watch from launch — demos are ~1s one-shots.
+Demos run ~8s so you can focus the window and still catch mid-flight motion.
 
 ## Manual validation — M2 (pause freezes motion)
 
@@ -66,10 +69,11 @@ Host pause is **OS / application** freeze (`GdxEngineHost`), not an in-game paus
 
 **UAT checklist (desktop M2):**
 
-1. Run desktop as in M1 and start watching while 2D/3D motion is still in flight.
+1. Run desktop as in M1. You have ~8s of motion — focus the window, then minimize while orange /
+   cyan / purple are still mid-flight (around 2–4s in is plenty).
 2. **Pause:** minimize the window (or switch the app to background on Android / iOS). Desktop
    focus-loss alone does **not** pause.
-3. Wait ~1–2 seconds while minimized/backgrounded — driven poses must **hold still** (no
+3. Wait ~2 seconds while minimized/backgrounded — driven poses must **hold still** (no
    animation advance).
 4. **Resume:** restore the window / foreground the app — motion continues or completes from the
    frozen pose (no snap through skipped time beyond what the next deltas apply).

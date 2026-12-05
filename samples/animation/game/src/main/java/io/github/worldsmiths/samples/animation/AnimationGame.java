@@ -38,16 +38,19 @@ public final class AnimationGame implements WorldsmithsGame {
     static final float TWEEN_FROM_Y = 10f;
     static final float TWEEN_TO_X = 14f;
     static final float TWEEN_TO_Y = 10f;
-    static final float TWEEN_DURATION_SEC = 1f;
+    /** Long enough to focus the window and run M2 minimize mid-flight. */
+    static final float TWEEN_DURATION_SEC = 8f;
 
-    /** Keyed sprite alpha: opaque → near-transparent → opaque over 1s. */
-    static final float TINT_KEY_MID_A = 0.25f;
+    /** Keyed sprite alpha: opaque → near-transparent → opaque (same wall clock as tweens). */
+    static final float TINT_DURATION_SEC = 8f;
+
+    static final float TINT_KEY_MID_A = 0.15f;
 
     static final float CUBE_FROM_X = -1.2f;
     static final float CUBE_TO_X = 1.2f;
     static final float CUBE_Y = 0.4f;
     static final float CUBE_Z = 0f;
-    static final float CUBE_DURATION_SEC = 1f;
+    static final float CUBE_DURATION_SEC = 8f;
     static final float CUBE_SIZE = 0.5f;
 
     private EngineServices services;
@@ -95,7 +98,13 @@ public final class AnimationGame implements WorldsmithsGame {
                 .playSprite(
                         tintSprite,
                         SpriteChannel.A,
-                        KeyframeTrack.floats(0f, 1f, 0.5f, TINT_KEY_MID_A, 1f, 1f));
+                        KeyframeTrack.floats(
+                                0f,
+                                1f,
+                                TINT_DURATION_SEC * 0.5f,
+                                TINT_KEY_MID_A,
+                                TINT_DURATION_SEC,
+                                1f));
         services
                 .animation()
                 .tweenTransform3D(
@@ -124,9 +133,14 @@ public final class AnimationGame implements WorldsmithsGame {
         Draw2D g = services.draw2d();
         g.setOrtho2D(0f, 0f, w, h);
         g.begin(DrawMode.FILLED);
+        // Dark plate under the cyan tint target so alpha pulse is visible against the clear color.
+        g.setColor(0.08f, 0.08f, 0.1f, 1f);
+        fillCell(g, tintPose, 2.2f, 2.2f, cell);
         g.setColor(0.95f, 0.45f, 0.15f, 1f);
         fillCell(g, tweenPose, 1.2f, 1.2f, cell);
-        g.setColor(tintSprite.r, tintSprite.g, tintSprite.b, tintSprite.a);
+        // ShapeRenderer often draws opaque; scale RGB by Sprite.a so the keyed pulse is visible.
+        float tintA = tintSprite.a;
+        g.setColor(tintSprite.r * tintA, tintSprite.g * tintA, tintSprite.b * tintA, 1f);
         fillCell(g, tintPose, 1.5f, 1.5f, cell);
         g.end();
 

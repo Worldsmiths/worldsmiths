@@ -44,7 +44,11 @@ class AnimationGameTest {
         assertTrue(containsKind(animation.commands(), FakeAnimation.Command.Kind.PLAY));
         animation.clearCommands();
 
-        for (int i = 0; i < 30; i++) {
+        int halfFrames =
+                Math.round(AnimationGame.TWEEN_DURATION_SEC * 60f * 0.5f);
+        int remainingFrames =
+                Math.round(AnimationGame.TWEEN_DURATION_SEC * 60f) - halfFrames;
+        for (int i = 0; i < halfFrames; i++) {
             services.pipeline().runFrame(game, 1f / 60f);
         }
         assertEquals(
@@ -59,7 +63,7 @@ class AnimationGameTest {
                 game.cubePose().x > cubeX0 + 0.3f,
                 "Transform3D tween should have advanced by mid duration");
 
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < remainingFrames; i++) {
             services.pipeline().runFrame(game, 1f / 60f);
         }
 
@@ -70,7 +74,9 @@ class AnimationGameTest {
         assertTrue(
                 containsKind(animation.commands(), FakeAnimation.Command.Kind.TICK),
                 "pipeline runFrame must tick animation");
-        assertTrue(countKind(animation.commands(), FakeAnimation.Command.Kind.TICK) >= 60);
+        assertTrue(
+                countKind(animation.commands(), FakeAnimation.Command.Kind.TICK)
+                        >= halfFrames + remainingFrames);
 
         game.dispose();
     }
