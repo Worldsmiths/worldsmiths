@@ -4,8 +4,11 @@ import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.Font;
 
 /**
- * Session widget toolkit: hybrid leaves, layout, hit, focus, and draw via {@link Draw2D} / {@link
- * Font}. Obtain via {@link io.github.worldsmiths.core.EngineServices#uiKit()}.
+ * Session widget toolkit: retained containers and leaves, layout, hit, focus, and draw via {@link
+ * Draw2D} / {@link Font}. Obtain via {@link io.github.worldsmiths.core.EngineServices#uiKit()}.
+ *
+ * <p>Menus use {@link #vbox(String)} / {@link #hbox(String)} to place multiple buttons. Two or more
+ * bare root buttons without a container fail closed at {@link #layout()}.
  */
 public interface UiKit {
 
@@ -22,9 +25,9 @@ public interface UiKit {
 
   Panel panel(String id);
 
-  TraySlot traySlot(String id);
+  VBox vbox(String id);
 
-  Swatch swatch(String id);
+  HBox hbox(String id);
 
   ModalOverlay modalOverlay(String id);
 

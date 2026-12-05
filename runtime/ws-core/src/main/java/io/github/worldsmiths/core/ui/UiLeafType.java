@@ -5,7 +5,13 @@ enum UiLeafType {
   BUTTON,
   LABEL,
   PANEL,
+  VBOX,
+  HBOX,
+  MODAL,
+  /** @deprecated jam tray; demoted from stock UiKit factories (T2). */
+  @Deprecated
   TRAY_SLOT,
-  SWATCH,
-  MODAL
+  /** @deprecated jam swatch; demoted from stock UiKit factories (T2). */
+  @Deprecated
+  SWATCH
 }

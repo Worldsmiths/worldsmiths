@@ -39,13 +39,13 @@ public final class DefaultUiKit implements UiKit {
   }
 
   @Override
-  public TraySlot traySlot(String id) {
-    return session.traySlot(id);
+  public VBox vbox(String id) {
+    return session.vbox(id);
   }
 
   @Override
-  public Swatch swatch(String id) {
-    return session.swatch(id);
+  public HBox hbox(String id) {
+    return session.hbox(id);
   }
 
   @Override

@@ -71,7 +71,7 @@ public final class FakeUiKit implements UiKit {
     if (text == null) {
       throw new IllegalArgumentException("text must be non-null");
     }
-  if (measureSeeds.containsKey(text)) {
+    if (measureSeeds.containsKey(text)) {
       throw new EngineException("measure already seeded for: " + text);
     }
     measureSeeds.put(text, advance);
@@ -108,13 +108,13 @@ public final class FakeUiKit implements UiKit {
   }
 
   @Override
-  public TraySlot traySlot(String id) {
-    return session.traySlot(id);
+  public VBox vbox(String id) {
+    return session.vbox(id);
   }
 
   @Override
-  public Swatch swatch(String id) {
-    return session.swatch(id);
+  public HBox hbox(String id) {
+    return session.hbox(id);
   }
 
   @Override
@@ -242,6 +242,8 @@ public final class FakeUiKit implements UiKit {
         case MODAL:
           kind = Kind.DRAW_MODAL;
           break;
+        case VBOX:
+        case HBOX:
         default:
           kind = Kind.DRAW_BUTTON;
           break;

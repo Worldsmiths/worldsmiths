@@ -10,14 +10,14 @@ public interface FocusScope {
   void focusPrev();
 
   /**
-   * Move focus one step toward earlier add-order (interim container order until VBox/HBox wire
-   * sibling child order in a later task).
+   * Move focus toward the previous sibling in a parent {@link VBox} child order when applicable;
+   * otherwise walks the focus ring in reverse add-order.
    */
   void focusUp();
 
   /**
-   * Move focus one step toward later add-order (interim container order until VBox/HBox wire sibling
-   * child order in a later task).
+   * Move focus toward the next sibling in a parent {@link VBox} child order when applicable;
+   * otherwise walks the focus ring in add-order.
    */
   void focusDown();
 
