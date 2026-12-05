@@ -26,6 +26,14 @@ class UiKitTest {
     }
   }
 
+  private static Font bindHudFont(DefaultUiKit kit) {
+    FakeUi ui = new FakeUi();
+    ui.putFont("fonts/hud.fnt");
+    Font font = ui.createFont("fonts/hud.fnt");
+    kit.bindMeasure(font);
+    return font;
+  }
+
   private static void assertOnScreen(UiBounds b, int viewportW, int viewportH) {
     assertTrue(b.x >= 0f && b.y >= 0f, "top-left on screen");
     assertTrue(b.x + b.width <= viewportW + 1f, "width on screen");
@@ -368,7 +376,8 @@ class UiKitTest {
     seedAllText(kit, "spacer", "Play", "Settings", "OK");
     VBox menu = kit.vbox("menu");
     // Push Play into the centered modal band so the hit point is under the shell.
-    for (int i = 0; i < 4; i++) {
+    // Labels no longer floor to MIN_HIT, so more spacers are needed than the old 4×48 stack.
+    for (int i = 0; i < 14; i++) {
       menu.add(kit.label("sp-" + i, "spacer"));
     }
     Button play = kit.button("play", "Play");
@@ -517,14 +526,12 @@ class UiKitTest {
     DefaultUiKit kit = new DefaultUiKit();
     int h = 640;
     kit.setViewport(360, h, Insets.ZERO, 1f);
+    Font font = bindHudFont(kit);
     Button go = kit.button("go", "Go");
     kit.layout();
     UiBounds b = go.bounds();
 
     FakeDraw2D draw2d = new FakeDraw2D();
-    FakeUi ui = new FakeUi();
-    ui.putFont("fonts/hud.fnt");
-    Font font = ui.createFont("fonts/hud.fnt");
 
     kit.draw(draw2d, font);
 
@@ -627,6 +634,7 @@ class UiKitTest {
     for (int[] size : new int[][] {{360, 640}, {1280, 720}}) {
       DefaultUiKit kit = new DefaultUiKit();
       kit.setViewport(size[0], size[1], Insets.ZERO, 1f);
+      bindHudFont(kit);
       VBox menu = kit.vbox("menu");
       Button play = kit.button("play", "Play");
       Button settings = kit.button("settings", "Settings");
@@ -690,5 +698,68 @@ class UiKitTest {
       }
     }
     return false;
+  }
+
+  @Test
+  void defaultUiKitUnboundLayoutThrowsEngineException() {
+    DefaultUiKit kit = new DefaultUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    kit.label("lbl", "Hi");
+    assertThrows(EngineException.class, kit::layout);
+  }
+
+  @Test
+  void clearThenLayoutWithoutRebindThrowsWithRebindOk() {
+    DefaultUiKit kit = new DefaultUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    Font font = bindHudFont(kit);
+    kit.label("a", "Hi");
+    kit.layout();
+
+    kit.clear();
+    Label afterClear = kit.label("b", "Hi");
+    assertThrows(EngineException.class, kit::layout);
+    assertNull(afterClear.bounds());
+
+    kit.bindMeasure(font);
+    kit.layout();
+    assertNotNull(afterClear.bounds());
+  }
+
+  @Test
+  void labelHeightCanBeBelowMinHitWhileButtonKeepsFloor() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    kit.seedMeasureAdvance("Hi", 8f);
+    // lineHeight stays default 16 — Labels use metrics only; Buttons keep MIN_HIT
+    Label label = kit.label("lbl", "Hi");
+    Button button = kit.button("btn", "Hi");
+    kit.layout();
+
+    assertTrue(label.bounds().height < UiSession.MIN_HIT);
+    assertEquals(16f, label.bounds().height, 0.01f);
+    assertTrue(button.bounds().height >= UiSession.MIN_HIT - 0.01f);
+    assertTrue(button.bounds().width >= UiSession.MIN_HIT - 0.01f);
+  }
+
+  @Test
+  void fakeUnequalAdvancesYieldDifferentLabelWidthsNotLengthTimesEight() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    kit.seedMeasureAdvance("iiii", 20f);
+    kit.seedMeasureAdvance("WWWW", 80f);
+
+    Label thin = kit.label("thin", "iiii");
+    Label wide = kit.label("wide", "WWWW");
+    kit.layout();
+
+    float thinW = thin.bounds().width;
+    float wideW = wide.bounds().width;
+    assertTrue(thinW < wideW - 1f, "unequal seeds must produce unequal Label widths");
+    assertTrue(Math.abs(thinW - 4 * 8f) > 0.5f, "thin must not be length*8 theatre");
+    assertTrue(Math.abs(wideW - 4 * 8f) > 0.5f, "wide must not be length*8 theatre");
+    // Metrics + pad only — no MIN_HIT floor (20 advance + 16 pad = 36 < 48)
+    assertEquals(36f, thinW, 0.01f);
+    assertEquals(96f, wideW, 0.01f);
   }
 }

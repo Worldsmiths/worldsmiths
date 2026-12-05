@@ -2,7 +2,7 @@
 
 Session widget toolkit through `EngineServices.uiKit()`. Package: `io.github.worldsmiths.core.ui`. No LibGDX types in the contract.
 
-Retained containers (`VBox` / `HBox` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Toggle` / `Slider` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Public `Font` has no measure API. `Draw2D` exposes scissor push/pop for Scroll paint honesty (see [Draw2D](draw2d.md)).
+Retained containers (`VBox` / `HBox` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Toggle` / `Slider` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop for Scroll paint honesty (see [Draw2D](draw2d.md)).
 
 Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings (Label+Toggle / Label+Slider rows + locale dismiss) → Play → gameplay. Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/). See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
 
@@ -10,15 +10,18 @@ Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settin
 
 `UiKit` from the bag is a **session factory**: one stable instance per bag lifetime (`assertSame` on repeated `uiKit()`). Authors build a tree per screen or mode, call `layout()`, then `hit` / `draw` each frame as needed.
 
+**Bind before layout (production):** create a HUD `Font` via [`ui()`](ui.md), then `kit.bindMeasure(hudFont)` before the first `layout()`. Unbound production `layout()` throws `EngineException`. `clear()` drops the tree **and** the bound measure — rebind after rebuild. Rebind also invalidates prior layout. Fake kits may ignore `bindMeasure` and keep seed-based measure.
+
 Call `clear()` to drop all roots, reset focus, and record `DISPOSE` on Fake. Idempotent. Authors do **not** dispose individual leaves. Use `clear()` on scene hops (or mode teardown); do **not** clear just to switch locale on key-bound leaves — use [`refreshLocalized`](#key-bound-leaves--locale).
 
-Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose()`). Pass a loaded `Font` into `draw(draw2d, font)` alongside `services.draw2d()`.
+Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose()`). Pass a loaded `Font` into `draw(draw2d, font)` alongside `services.draw2d()` (draw Font may be the same instance bound for measure).
 
 ## Out of scope (this slice)
 
 - Scene2D, Skin, or `GdxUiKit`
 - Safe-area values on `Insets` (API present; platforms still pass zero)
-- New public `Font.measure` or extra `Draw2D` author APIs — layout uses toolkit-internal measure only
+- Extra `Draw2D` author APIs beyond existing scissor
+- Theme `title`/`body` role wiring on leaves, ellipsis, and shell bind ritual (later slices)
 - CheckBox / ProgressBar / radio / dropdown / text field (backlog)
 - Theme UI sounds, custom shaders
 - Jam `traySlot` / `swatch` factories — **removed** from stock UiKit (do not author menus with tray)
@@ -28,7 +31,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 | Type | Role |
 | --- | --- |
 | `Theme` | Panel / button / focus / toggle / slider / scroll-track RGBA roles via `setTheme`; `Theme.defaults()` ships sensible colors |
-| `TextStyle` | Named size role (`body()`) — typeshipped for future typography wiring; session draw uses fixed body sizing today |
+| `TextStyle` | Named size role (`body()`) — production measure currently uses body size; title role wiring comes later |
 | `Insets` | `top` / `left` / `bottom` / `right` logical px subtracted from viewport; `Insets.ZERO` until a backend feeds safe area |
 | `uiScale` | Multiplier on content width/height inside insets (`setViewport`); values `<= 0` clamp to `1` |
 
@@ -40,7 +43,8 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 | --- | --- |
 | `setTheme(Theme theme)` | Replace color roles (null ignored) |
 | `setViewport(width, height, insets, uiScale)` | Viewport + inset + scale; invalidates layout — pass **graphics / window** size for overlay UI |
-| `clear()` | Remove all roots and focus; idempotent |
+| `bindMeasure(Font)` | Bind Font for production layout measure; required before `layout()`; cleared by `clear()`; Fake may no-op |
+| `clear()` | Remove all roots and focus; production also unbinds measure; idempotent |
 | `button(id, label)` | Literal focusable action leaf |
 | `buttonKey(id, key)` | Key-bound button — widget `id` ≠ opaque localization `key` |
 | `label(id, text)` | Literal read-only text leaf |
@@ -54,8 +58,8 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 | `modalOverlay(id)` | Modal shell — `dismiss(dismissId, label)` for dismiss / primary control |
 | `refreshLocalized(Localization)` | Re-resolve key-bound leaf text in place (no required clear) |
 | `focusScope()` | Focus ring — see [FocusScope](#focusscope--uiactions) |
-| `layout()` | Assign `UiBounds` in logical space (records `LAYOUT` on Fake) |
-| `hit(x, y)` | Top-most target; min touch ≥ 48 logical px — records `HIT` on Fake; focuses edged focusables; Scroll clips hit to viewport |
+| `layout()` | Assign `UiBounds` in logical space (records `LAYOUT` on Fake); production fails closed if measure unbound |
+| `hit(x, y)` | Top-most target; interactive min touch ≥ 48 logical px — records `HIT` on Fake; focuses edged focusables; Scroll clips hit to viewport |
 | `draw(draw2d, font)` | `setOrtho2D` + single Y-flip into Draw2D space; Scroll paints under scissor; records draw leaf kinds on Fake |
 
 ### Leaves / containers (selected)
@@ -81,14 +85,24 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 ### Layout measure (production)
 
-`DefaultUiKit` uses fixed per-character advance (`8f` per glyph) and line height (`16f`). No font file required for layout in production.
+`DefaultUiKit` lays out from a Font bound with `bindMeasure(font)` — advances and line height come from `Font.measure` at the body `TextStyle` size. Unbound `layout()` throws `EngineException`. Labels size to metrics + pad only (no 48px floor); Buttons, dismiss controls, Toggle, and Slider keep the **≥48** min-hit floor. Fake kits ignore bind and require `seedMeasureAdvance` (fail-closed when unseeded).
+
+```java
+Font hud = services.ui().createFont("fonts/hud.fnt");
+UiKit kit = services.uiKit();
+kit.bindMeasure(hud);
+kit.setViewport(w, h, Insets.ZERO, 1f);
+// build tree…
+kit.layout();
+kit.draw(services.draw2d(), hud);
+```
 
 ### Containers and nested settings rows
 
 Place multiple actions inside a `VBox` (or `HBox`) — do **not** pile bare root buttons and expect a tray or last-wins band. Nest freely: `VBox` → `HBox(Label, Toggle)` / `HBox(Label, Slider)` is the settings-row pattern.
 
 - Two or more **bare root** `button()` leaves without a container **fail closed** at `layout()` (`EngineException` mentioning container).
-- Interactive targets expand to at least **48×48** logical px.
+- Interactive targets (Button / Toggle / Slider / dismiss) expand to at least **48×48** logical px; Labels do not.
 - `focusUp` / `focusDown` walk sibling focusables in parent `VBox` child order when applicable (walking through `Scroll`); otherwise FocusScope add-order.
 - `focusLeft` / `focusRight` step a focused enabled `Slider` by `step`; otherwise move among `HBox` focusable siblings.
 
@@ -148,7 +162,7 @@ Sharp shell UI draws from `WorldsmithsGame.renderOverlay()` with `setViewport(gr
 
 - **Layout and `UiBounds`** — logical **top-left** origin, **Y down** (same as [`Input`](input.md) pointer: pass `input().getX()` / `getY()` directly to `hit`).
 - **Draw** — one **Y-flip** inside the kit so `Draw2D` rects and `Font.drawString` land in backend ortho (typically bottom-left). Authors do not flip coordinates themselves.
-- **Min hit** — interactive targets expand to at least **48×48** logical px before `contains`.
+- **Min hit** — interactive targets expand to at least **48×48** logical px before `contains` (Labels are not expanded).
 
 `hit` auto-runs `layout()` if needed. Disabled buttons still report `id` from `hit` but `activated()` is false.
 
@@ -171,6 +185,7 @@ public void create(EngineServices services) {
 
   UiKit kit = services.uiKit();
   kit.setTheme(Theme.defaults());
+  kit.bindMeasure(hudFont);
   // Prefer graphics size when drawing from renderOverlay.
   kit.setViewport(
       services.graphics().getWidth(),

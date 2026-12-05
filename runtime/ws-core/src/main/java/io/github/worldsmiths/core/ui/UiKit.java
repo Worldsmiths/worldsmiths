@@ -20,7 +20,14 @@ public interface UiKit {
 
   void setViewport(int width, int height, Insets insets, float uiScale);
 
-  /** Drop all roots; idempotent. */
+  /**
+   * Bind {@code font} as the layout measure source. Required before {@link #layout()} on production
+   * kits. Rebind invalidates prior layout. After {@link #clear()}, call again before the next
+   * layout. Fake kits may ignore this and keep seed-based measure.
+   */
+  void bindMeasure(Font font);
+
+  /** Drop all roots; idempotent. Production kits also drop the bound measure. */
   void clear();
 
   Button button(String id, String label);

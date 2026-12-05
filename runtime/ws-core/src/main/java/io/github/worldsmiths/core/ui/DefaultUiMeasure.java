@@ -1,6 +1,9 @@
 package io.github.worldsmiths.core.ui;
 
-/** Production measure using fixed per-glyph advances. */
+/**
+ * Fixed per-glyph advances retained for Fake line-height fallback constants only — not the
+ * production {@link DefaultUiKit} layout path (use {@link FontUiMeasure} via {@code bindMeasure}).
+ */
 final class DefaultUiMeasure implements UiMeasure {
 
   static final float CHAR_ADVANCE = 8f;

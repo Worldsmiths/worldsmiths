@@ -3,11 +3,12 @@ package io.github.worldsmiths.core.ui;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Localization;
+import java.util.Objects;
 
 /** Pure-Java session kit for production bags. */
 public final class DefaultUiKit implements UiKit {
 
-  final UiSession session = new UiSession(new DefaultUiMeasure(), UiRecorder.NONE);
+  final UiSession session = new UiSession(null, UiRecorder.NONE);
 
   @Override
   public void setTheme(Theme theme) {
@@ -20,8 +21,15 @@ public final class DefaultUiKit implements UiKit {
   }
 
   @Override
+  public void bindMeasure(Font font) {
+    Objects.requireNonNull(font, "font");
+    session.bindMeasure(new FontUiMeasure(font, TextStyle.body().size));
+  }
+
+  @Override
   public void clear() {
     session.clear();
+    session.unbindMeasure();
   }
 
   @Override

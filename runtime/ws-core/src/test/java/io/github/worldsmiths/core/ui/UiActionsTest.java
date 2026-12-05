@@ -113,6 +113,10 @@ class UiActionsTest {
     FakeActions actions = services.actions();
     DefaultUiKit kit = new DefaultUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);
+    FakeUi ui = new FakeUi();
+    ui.putFont("fonts/hud.fnt");
+    Font font = ui.createFont("fonts/hud.fnt");
+    kit.bindMeasure(font);
     VBox menu = kit.vbox("menu");
     Button a = kit.button("a", "A");
     Button b = kit.button("b", "B");
@@ -129,9 +133,6 @@ class UiActionsTest {
     assertTrue(actions.justPressed("ui_focus_next"));
 
     FakeDraw2D draw2d = new FakeDraw2D();
-    FakeUi ui = new FakeUi();
-    ui.putFont("fonts/hud.fnt");
-    Font font = ui.createFont("fonts/hud.fnt");
     kit.layout();
     kit.draw(draw2d, font);
 

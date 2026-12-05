@@ -1,6 +1,7 @@
 package io.github.worldsmiths.core.gdx;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -8,6 +9,10 @@ import com.badlogic.gdx.math.Matrix4;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.TextMetrics;
+import io.github.worldsmiths.core.ui.DefaultUiKit;
+import io.github.worldsmiths.core.ui.Insets;
+import io.github.worldsmiths.core.ui.Label;
+import io.github.worldsmiths.core.ui.TextStyle;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -162,6 +167,35 @@ class GdxUiTest {
         assertEquals(13f, metrics.width, 1e-5f);
         assertEquals(17f, metrics.lineHeight, 1e-5f);
         assertTrue(metrics.width != "ab".length() * 8f);
+    }
+
+    @Test
+    void injectedMeasureStubBoundIntoDefaultUiKitLayoutsFromStub() {
+        FixedMeasureFont gdxFont = new FixedMeasureFont(13f, 17f);
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return gdxFont;
+                            }
+                        });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        TextMetrics stub = font.measure("ab", TextStyle.body().size);
+
+        DefaultUiKit kit = new DefaultUiKit();
+        kit.setViewport(400, 600, Insets.ZERO, 1f);
+        kit.bindMeasure(font);
+        Label label = kit.label("lbl", "ab");
+        kit.layout();
+
+        assertNotNull(label.bounds());
+        // Label width = stub advance + BUTTON_PAD (16); not length*8 theatre
+        assertEquals(stub.width + 16f, label.bounds().width, 0.01f);
+        assertEquals(stub.lineHeight, label.bounds().height, 0.01f);
+        assertTrue(Math.abs(label.bounds().width - "ab".length() * 8f) > 0.5f);
     }
 
     @Test

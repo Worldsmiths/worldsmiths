@@ -16,7 +16,7 @@ final class UiSession {
   private static final float BUTTON_PAD = 16f;
   private static final float CHILD_GAP = 8f;
 
-  private final UiMeasure measure;
+  private UiMeasure measure;
   private final UiRecorder recorder;
   private final SessionFocusScope focusScope;
 
@@ -33,6 +33,16 @@ final class UiSession {
     this.measure = measure;
     this.recorder = recorder == null ? UiRecorder.NONE : recorder;
     this.focusScope = new SessionFocusScope();
+  }
+
+  void bindMeasure(UiMeasure next) {
+    this.measure = Objects.requireNonNull(next, "measure");
+    laidOut = false;
+  }
+
+  void unbindMeasure() {
+    this.measure = null;
+    laidOut = false;
   }
 
   SessionFocusScope focusScope() {
@@ -237,6 +247,9 @@ final class UiSession {
   }
 
   void layout() {
+    if (measure == null) {
+      throw new EngineException("UiKit measure unbound; call bindMeasure(Font) before layout");
+    }
     float left = insets.left;
     float top = insets.top;
     float contentW = Math.max(0, viewportWidth - insets.left - insets.right) * uiScale;
@@ -274,13 +287,14 @@ final class UiSession {
       panel.bounds = new UiBounds(left, yCursor, contentW, h);
       recorder.onLayout(panel.id, panel.bounds.x, panel.bounds.y, panel.bounds.width, panel.bounds.height);
       for (SessionLabel child : panel.labels) {
-        float cw = Math.max(MIN_HIT, measure.advance(child.text) + BUTTON_PAD * uiScale);
+        float cw = measure.advance(child.text) + BUTTON_PAD * uiScale;
+        float ch = measure.lineHeight() * uiScale;
         child.bounds =
             new UiBounds(
                 panel.bounds.x + BUTTON_PAD,
-                panel.bounds.y + (h - measure.lineHeight() * uiScale) * 0.5f,
+                panel.bounds.y + (h - ch) * 0.5f,
                 cw,
-                Math.max(MIN_HIT, measure.lineHeight() * uiScale));
+                ch);
         recorder.onLayout(
             child.id, child.bounds.x, child.bounds.y, child.bounds.width, child.bounds.height);
       }
@@ -338,7 +352,7 @@ final class UiSession {
   }
 
   private float measureHBoxHeight(SessionHBox box) {
-    float h = MIN_HIT;
+    float h = 0f;
     for (SessionRoot child : box.children) {
       if (child instanceof SessionButton) {
         h = Math.max(h, buttonHeight((SessionButton) child));
@@ -399,11 +413,11 @@ final class UiSession {
   }
 
   private float labelHeight(SessionLabel label) {
-    return Math.max(MIN_HIT, measure.lineHeight() * uiScale);
+    return measure.lineHeight() * uiScale;
   }
 
   private float labelWidth(SessionLabel label) {
-    return Math.max(MIN_HIT, measure.advance(label.text) + BUTTON_PAD * uiScale);
+    return measure.advance(label.text) + BUTTON_PAD * uiScale;
   }
 
   private float toggleHeight() {
@@ -516,7 +530,7 @@ final class UiSession {
       } else if (child instanceof SessionLabel) {
         SessionLabel lbl = (SessionLabel) child;
         float lw = labelWidth(lbl);
-        float lh = Math.max(MIN_HIT, rowH);
+        float lh = rowH;
         lbl.bounds = new UiBounds(cursor, y, lw, lh);
         recorder.onLayout(lbl.id, lbl.bounds.x, lbl.bounds.y, lbl.bounds.width, lbl.bounds.height);
         cursor += lw + gap;

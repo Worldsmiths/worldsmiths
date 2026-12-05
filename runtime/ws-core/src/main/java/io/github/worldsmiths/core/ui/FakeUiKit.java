@@ -94,6 +94,11 @@ public final class FakeUiKit implements UiKit {
   }
 
   @Override
+  public void bindMeasure(Font font) {
+    // Fake layout stays seed-driven; bind is a no-op for production-path ritual parity.
+  }
+
+  @Override
   public void clear() {
     session.clear();
   }

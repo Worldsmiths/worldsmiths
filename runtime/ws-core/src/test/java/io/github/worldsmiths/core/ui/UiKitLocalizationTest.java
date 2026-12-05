@@ -109,8 +109,10 @@ class UiKitLocalizationTest {
 
     assertEquals(sentinel, missing.text());
     assertNotNull(missing.bounds());
+    // Width tracks seeded advance + pad (seed uses MIN_HIT floor); Labels have no MIN_HIT height.
     assertTrue(missing.bounds().width >= UiSession.MIN_HIT - 0.01f);
-    assertTrue(missing.bounds().height >= UiSession.MIN_HIT - 0.01f);
+    assertTrue(missing.bounds().height > 0f);
+    assertTrue(missing.bounds().height < UiSession.MIN_HIT);
   }
 
   @Test
