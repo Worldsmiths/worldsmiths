@@ -20,11 +20,17 @@ class NetGameTest {
     private static final String PACKAGED_CSV =
             "key,en,es\n"
                     + "hud.title,Net demo,Demostración red\n"
-                    + "hud.banner,Tap buttons or H/J/P/X,Toca botones o H/J/P/X\n"
+                    + "hud.banner,Host: read LAN line. Join: LAN then +/- octet.,Banner\n"
                     + "hud.score,Score,Puntuación\n"
                     + "hud.session,Session,Sesión\n"
                     + "ui.host,Host,Anfitrión\n"
                     + "ui.join,Join,Unir\n"
+                    + "ui.lan,LAN,LAN\n"
+                    + "ui.loopback,Loopback 127,Loopback 127\n"
+                    + "ui.octetMinus10,-10,-10\n"
+                    + "ui.octetMinus1,-1,-1\n"
+                    + "ui.octetPlus1,+1,+1\n"
+                    + "ui.octetPlus10,+10,+10\n"
                     + "ui.score,+1 Score,+1 Puntos\n"
                     + "ui.disconnect,Disconnect,Desconectar\n";
 
@@ -100,6 +106,43 @@ class NetGameTest {
         assertDoesNotThrow(() -> game.create(services));
         assertEquals("Score: 0", game.hudScoreLine());
         assertTrue(game.sessionStatusLine().contains("IDLE"));
+        assertEquals("Join → 127.0.0.1:7777", game.joinTargetLine());
+    }
+
+    @Test
+    void useLanSubnetThenLoopbackUpdatesJoinTarget() {
+        FakeEngineServices services = seededServices(FakeNet.sharedBus(), FakeNet.Role.JOINER);
+        NetGame game = new NetGame();
+        game.create(services);
+        assertEquals(NetGame.DEFAULT_JOIN_HOST, game.joinHost());
+
+        game.useLanSubnet();
+        String afterLan = game.joinHost();
+        assertTrue(afterLan.endsWith(".1") || afterLan.equals(NetGame.DEFAULT_JOIN_HOST), afterLan);
+
+        game.useLoopback();
+        assertEquals(NetGame.DEFAULT_JOIN_HOST, game.joinHost());
+    }
+
+    @Test
+    void nudgeJoinOctetClampsAndSteps() {
+        FakeEngineServices services = seededServices(FakeNet.sharedBus(), FakeNet.Role.JOINER);
+        NetGame game = new NetGame();
+        game.create(services);
+        game.nudgeJoinOctet(10);
+        assertEquals("127.0.0.11", game.joinHost());
+        game.nudgeJoinOctet(300);
+        assertEquals("127.0.0.255", game.joinHost());
+        game.nudgeJoinOctet(-400);
+        assertEquals("127.0.0.0", game.joinHost());
+    }
+
+    @Test
+    void phoneUiScaleTracksGraphicsWidth() {
+        assertEquals(1f, NetGame.phoneUiScale(360f), 0.01f);
+        assertEquals(1f, NetGame.phoneUiScale(200f), 0.01f);
+        assertEquals(3f, NetGame.phoneUiScale(1080f), 0.01f);
+        assertEquals(3.5f, NetGame.phoneUiScale(2000f), 0.01f);
     }
 
     private static void pumpBoth(NetGame hostGame, NetGame joinGame) {
@@ -116,11 +159,17 @@ class NetGameTest {
         FakeLocalization loc = services.localization();
         Map<String, String> en = new HashMap<String, String>();
         en.put("hud.title", "Net demo");
-        en.put("hud.banner", "Tap buttons or H/J/P/X");
+        en.put("hud.banner", "Host: read LAN line. Join: LAN then +/- octet.");
         en.put("hud.score", "Score");
         en.put("hud.session", "Session");
         en.put("ui.host", "Host");
         en.put("ui.join", "Join");
+        en.put("ui.lan", "LAN");
+        en.put("ui.loopback", "Loopback 127");
+        en.put("ui.octetMinus10", "-10");
+        en.put("ui.octetMinus1", "-1");
+        en.put("ui.octetPlus1", "+1");
+        en.put("ui.octetPlus10", "+10");
         en.put("ui.score", "+1 Score");
         en.put("ui.disconnect", "Disconnect");
         loc.putTable("en", en);
@@ -128,6 +177,12 @@ class NetGameTest {
         FakeUiKit uiKit = services.uiKit();
         uiKit.seedMeasureAdvance("Net demo", 120f);
         uiKit.seedMeasureAdvance("Host", 48f);
+        uiKit.seedMeasureAdvance("LAN", 48f);
+        uiKit.seedMeasureAdvance("Loopback 127", 96f);
+        uiKit.seedMeasureAdvance("-10", 40f);
+        uiKit.seedMeasureAdvance("-1", 32f);
+        uiKit.seedMeasureAdvance("+1", 32f);
+        uiKit.seedMeasureAdvance("+10", 40f);
         uiKit.seedMeasureAdvance("Join", 48f);
         uiKit.seedMeasureAdvance("+1 Score", 72f);
         uiKit.seedMeasureAdvance("Disconnect", 96f);

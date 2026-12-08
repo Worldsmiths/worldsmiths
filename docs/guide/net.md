@@ -17,7 +17,7 @@ Proof sample: [`samples/net`](../../samples/net/README.md). See [Services overvi
 | `setInt(key, value)` | Host-only replicated int channel; non-host → `EngineException` |
 | `getInt(key, defaultValue)` | Read channel; missing key → default (no throw) |
 
-Channels are **host-authoritative** int maps keyed by game-owned strings (ticket **12** scope). The host rejects peer-originated channel frames (session `FAILED`); joiners apply host replication only. Oversized wire frames are dropped before buffering and fail the session. Pump inbound replication on the game thread — production bags do this inside `GdxEngineServices.pumpAssets` before `WorldsmithsGame.update`. Headless `FakeNet` tests call `FakeNet.pump()` explicitly.
+Channels are **host-authoritative** int maps keyed by game-owned strings (ticket **12** scope). Pump inbound replication on the game thread — production bags do this inside `GdxEngineServices.pumpAssets` before `WorldsmithsGame.update`. Headless `FakeNet` tests call `FakeNet.pump()` explicitly.
 
 ## Usage
 

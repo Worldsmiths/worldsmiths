@@ -1,9 +1,15 @@
 key,en,es
 hud.title,Net demo,Demostración red
-hud.banner,Tap buttons or H/J/P/X,Toca botones o H/J/P/X
+hud.banner,Host: read LAN line. Join: LAN then +/- octet.,Anfitrión: mira LAN. Unir: LAN y +/- octeto.
 hud.score,Score,Puntuación
 hud.session,Session,Sesión
 ui.host,Host,Anfitrión
 ui.join,Join,Unir
+ui.lan,LAN,LAN
+ui.loopback,Loopback 127,Loopback 127
+ui.octetMinus10,-10,-10
+ui.octetMinus1,-1,-1
+ui.octetPlus1,+1,+1
+ui.octetPlus10,+10,+10
 ui.score,+1 Score,+1 Puntos
 ui.disconnect,Disconnect,Desconectar

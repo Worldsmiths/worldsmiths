@@ -39,6 +39,10 @@ public abstract class GenerateAndroidManifest extends DefaultTask {
         }
         xml.append("    <application\n");
         xml.append("        android:label=\"").append(escapedTitle).append("\"\n");
+        // Debug LAN samples use cleartext ws://; required on modern targetSdk when INTERNET is opted in.
+        if (internetPermission) {
+            xml.append("        android:usesCleartextTraffic=\"true\"\n");
+        }
         xml.append("        android:theme=\"@android:style/Theme.NoTitleBar.Fullscreen\">\n");
         xml.append("        <activity\n");
         xml.append("            android:name=\"").append(LAUNCHER_ACTIVITY).append("\"\n");

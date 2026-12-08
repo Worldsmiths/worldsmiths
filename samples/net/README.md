@@ -18,12 +18,15 @@ Phone-first layout: FIT logical `360×640`, larger UiKit type, safe-area insets,
 
 | Control | Action |
 | --- | --- |
-| **Host** button / **H** | Host on port `7777` |
-| **Join** button / **J** | Join `127.0.0.1:7777` (edit `DEFAULT_JOIN_HOST` in source for LAN IP) |
-| **+1 Score** button / **P** | Host bumps replicated score (+1) |
-| **Disconnect** button / **X** | `disconnect()` once — remaining peer should reach terminal session UI on next inbound pump |
+| **Host** / **H** | Host on port `7777` (HUD shows this device LAN IP) |
+| **LAN** | Join target → this device's Wi‑Fi subnet (last octet `.1`) |
+| **Loopback 127** | Join target → `127.0.0.1` (two windows on one PC) |
+| **−10 / −1 / +1 / +10** | Nudge join IP last octet (match host HUD LAN line) |
+| **Join** / **J** | Join `Join → host:7777` in HUD (`-Dws.net.joinHost=` overrides start) |
+| **+1 Score** / **P** | Host bumps replicated score (+1) |
+| **Disconnect** / **X** | `disconnect()` once — peer reaches terminal session on next pump |
 
-Score / session lines sit large at the bottom of the overlay (gesture-bar clearance).
+UiKit uses **graphics pixels** with `uiScale ≈ width/360` so phone density (~1080px) gets readable chrome; desktop 400×720 stays ~1×. Title is pinned above a scrollable control column; score/session/join lines sit in the bottom HUD band.
 
 ## Headless tests
 
@@ -57,29 +60,31 @@ From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat`.
 ./gradlew -p samples/net :desktop:run
 ```
 
-**Window B (joiner):** run a second `:desktop:run`. On the joiner, change join address if not loopback (same LAN IP as the host machine).
+**Window B (joiner):** run a second `:desktop:run`. Same machine → leave **Loopback** / `127.0.0.1`. Cross-machine → read host HUD `This device LAN`, tap **LAN subnet**, slide last octet to match, then **Join**.
 
 Checklist:
 
 1. Window A: press **H** — session `CONNECTED`, host shows `isHost` score control via **P**.
-2. Window B: press **J** (use host LAN IP when not on one machine) — both show the same score after host presses **P**.
+2. Window B: press **J** (join HUD must show the host LAN IP when not loopback) — both show the same score after host presses **P**.
 3. Window A: press **X** once — Window B should show `DISCONNECTED` / failure session line in HUD within a frame or two.
 4. Title bar mirrors `Score: N — STATE`.
 
-**Who runs it:** human (two windows + visual confirm). **Remaining for QA:** LAN IP join path when not loopback.
+**Who runs it:** human (two windows + visual confirm).
 
 ## Manual validation — M2 Android LAN
 
-Build/install debug Android with INTERNET enabled (this sample sets `internet.set(true)`).
+Build/install debug Android with INTERNET enabled (this sample sets `internet.set(true)`; generated manifest also sets `usesCleartextTraffic` for debug `ws://`).
 
-1. Host on Android **or** join from Android to a desktop host on the same Wi‑Fi/LAN.
-2. Confirm both peers show the same score after host **P**.
-3. Disconnect once (**X** on host) and confirm terminal UI on the peer.
+1. Desktop **Host** — note HUD `LAN a.b.c.d:7777` (often `192.168.1.220` on this PC).
+2. Phone: **LAN** → tap **+10/+1** until `Join →` matches that IP → **Join**.
+3. Confirm both peers show the same score after host **P** / **+1 Score**.
+4. Disconnect once (**X** on host) and confirm terminal UI on the peer.
+5. After a refused/failed join the session is **terminal** — restart the app to try again.
 
 **Honesty:**
 
 - **LAN-only, no auth, cleartext `ws://` in debug** — not safe on the public internet.
-- **Cleartext / network security:** Android debug `ws://` may require a cleartext/network security config on modern `targetSdk`; document your device policy if connect fails.
+- **Windows Firewall:** first desktop **Host** may prompt; allow private networks for Java/`port 7777`, or joiner keeps seeing connection refused.
 - **Web:** packaged target exists; playable browser listen/join is **12c** — do not claim web LAN smoke for ticket 12 Done.
 
 ## Build / compile (no window)
