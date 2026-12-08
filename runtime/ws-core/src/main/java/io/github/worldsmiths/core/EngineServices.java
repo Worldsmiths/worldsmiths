@@ -126,6 +126,13 @@ public interface EngineServices {
     Save save();
 
     /**
+     * Session networking ({@link Net#host} / {@link Net#join}, host-authoritative channels). Fake
+     * bags wire a recording {@link FakeNet}; the GDX bag wires a platform-backed impl when
+     * assembled.
+     */
+    Net net();
+
+    /**
      * Whether the host currently holds the OS-paused freeze. Reflects the same host-owned bit as
      * {@code GdxEngineHost#isPaused()} after the host binds its {@link HostPauseState} into the bag.
      */

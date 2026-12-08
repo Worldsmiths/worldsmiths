@@ -25,6 +25,7 @@ import io.github.worldsmiths.core.DefaultLocalization;
 import io.github.worldsmiths.core.FakeFiles;
 import io.github.worldsmiths.core.Localization;
 import io.github.worldsmiths.core.Log;
+import io.github.worldsmiths.core.Net;
 import io.github.worldsmiths.core.Save;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Scenes;
@@ -122,6 +123,7 @@ public final class GdxEngineServices {
                 new DefaultLocalization(files),
                 animation,
                 new DefaultSave(new GdxPreferencesSaveBackend()),
+                StubNet.INSTANCE,
                 new EngineServices.Extensions());
     }
 
@@ -324,6 +326,7 @@ public final class GdxEngineServices {
                 new DefaultLocalization(new FakeFiles()),
                 new DefaultAnimation(),
                 new DefaultSave(HeadlessSaveBackend.INSTANCE),
+                StubNet.INSTANCE,
                 new EngineServices.Extensions());
     }
 
@@ -373,6 +376,7 @@ public final class GdxEngineServices {
         private final Localization localization;
         private final Animation animation;
         private final Save save;
+        private final Net net;
         private final Extensions extensions;
         private HostPauseState pauseState;
 
@@ -399,6 +403,7 @@ public final class GdxEngineServices {
                 Localization localization,
                 Animation animation,
                 Save save,
+                Net net,
                 Extensions extensions) {
             this.input = input;
             this.actions = actions;
@@ -422,6 +427,7 @@ public final class GdxEngineServices {
             this.localization = localization;
             this.animation = animation;
             this.save = save;
+            this.net = net;
             this.extensions = extensions;
         }
 
@@ -528,6 +534,11 @@ public final class GdxEngineServices {
         @Override
         public Save save() {
             return save;
+        }
+
+        @Override
+        public Net net() {
+            return net;
         }
 
         @Override

@@ -50,12 +50,13 @@ public final class FakeEngineServices implements EngineServices {
     private final FakeAnimation animation = new FakeAnimation(scheduleSeq);
     private final FakePipeline pipeline = new FakePipeline(physics, animation, particles);
     private final FakeSave save;
+    private final FakeNet net;
     private final Extensions extensions = new Extensions();
     /** Host rebinds this to its owned holder in {@code GdxEngineHost#create}. */
     private HostPauseState pauseState = new HostPauseState();
 
     public FakeEngineServices() {
-        this(new HashMap<String, Object>());
+        this(new HashMap<String, Object>(), FakeNet.standalone());
     }
 
     /**
@@ -63,7 +64,20 @@ public final class FakeEngineServices implements EngineServices {
      * Needed by two-session sample tests that flush in bag A then construct bag B over the same map.
      */
     public FakeEngineServices(Map<String, Object> durableSave) {
+        this(durableSave, FakeNet.standalone());
+    }
+
+    /**
+     * Two-bag net tests: paired host/joiner {@link FakeNet} instances on one shared {@link
+     * FakeNet.Bus}.
+     */
+    public static FakeEngineServices withNetBus(FakeNet.Bus bus, FakeNet.Role role) {
+        return new FakeEngineServices(new HashMap<String, Object>(), FakeNet.onBus(bus, role));
+    }
+
+    private FakeEngineServices(Map<String, Object> durableSave, FakeNet net) {
         this.save = new FakeSave(durableSave);
+        this.net = net;
     }
 
     {
@@ -210,6 +224,11 @@ public final class FakeEngineServices implements EngineServices {
     @Override
     public FakeSave save() {
         return save;
+    }
+
+    @Override
+    public FakeNet net() {
+        return net;
     }
 
     @Override

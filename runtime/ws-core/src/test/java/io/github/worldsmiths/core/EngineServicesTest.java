@@ -36,6 +36,7 @@ class EngineServicesTest {
         assertNotNull(services.localization());
         assertNotNull(services.animation());
         assertNotNull(services.save());
+        assertNotNull(services.net());
         assertNotNull(services.extensions());
         assertSame(services.input(), services.input());
         assertSame(services.actions(), services.actions());
@@ -58,6 +59,7 @@ class EngineServicesTest {
         assertSame(services.localization(), services.localization());
         assertSame(services.animation(), services.animation());
         assertSame(services.save(), services.save());
+        assertSame(services.net(), services.net());
         assertTrue(services.actions() instanceof FakeActions);
         assertTrue(services.assets() instanceof FakeAssets);
         assertTrue(services.scenes() instanceof FakeScenes);
@@ -68,6 +70,17 @@ class EngineServicesTest {
         assertTrue(services.localization() instanceof FakeLocalization);
         assertTrue(services.animation() instanceof io.github.worldsmiths.core.animation.FakeAnimation);
         assertTrue(services.save() instanceof FakeSave);
+        assertTrue(services.net() instanceof FakeNet);
+    }
+
+    @Test
+    void fakeNetIsNonNullStableAndFakeInstance() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeNet net = services.net();
+
+        assertNotNull(net);
+        assertSame(net, services.net());
+        assertTrue(net instanceof FakeNet);
     }
 
     @Test
