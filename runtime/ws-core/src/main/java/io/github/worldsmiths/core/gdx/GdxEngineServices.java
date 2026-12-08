@@ -28,6 +28,7 @@ import io.github.worldsmiths.core.Log;
 import io.github.worldsmiths.core.DefaultNet;
 import io.github.worldsmiths.core.Net;
 import io.github.worldsmiths.core.net.NoopPeer;
+import io.github.worldsmiths.core.net.Peer;
 import io.github.worldsmiths.core.Save;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Scenes;
@@ -66,7 +67,7 @@ public final class GdxEngineServices {
     public static EngineServices createCooperative() {
         GdxTextures textures = new GdxTextures();
         GdxMeshes meshes = new GdxMeshes();
-        return bag(textures, new GdxAssets(textures, meshes));
+        return bag(textures, new GdxAssets(textures, meshes), NoopPeer.INSTANCE);
     }
 
     /**
@@ -74,6 +75,10 @@ public final class GdxEngineServices {
      * can assemble an identical bag with a different assets backend.
      */
     static EngineServices bag(GdxTextures textures, GdxPumpableAssets assets) {
+        return bag(textures, assets, NoopPeer.INSTANCE);
+    }
+
+    static EngineServices bag(GdxTextures textures, GdxPumpableAssets assets, Peer peer) {
         GdxMeshes meshes = meshesFrom(assets);
         GdxFiles files = new GdxFiles();
         DeviceState devices = new DeviceState();
@@ -125,7 +130,7 @@ public final class GdxEngineServices {
                 new DefaultLocalization(files),
                 animation,
                 new DefaultSave(new GdxPreferencesSaveBackend()),
-                new DefaultNet(NoopPeer.INSTANCE),
+                new DefaultNet(peer),
                 new EngineServices.Extensions());
     }
 

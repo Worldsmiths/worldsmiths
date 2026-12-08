@@ -5,6 +5,7 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.gdx.GdxEngineHost;
 import io.github.worldsmiths.core.gdx.GdxJvmEngineServices;
+import io.github.worldsmiths.net.WsPeers;
 
 /**
  * Entry point for the real LWJGL3 desktop window.
@@ -30,7 +31,8 @@ public final class DesktopBackend {
         }
 
         new Lwjgl3Application(
-                new GdxEngineHost(game, GdxJvmEngineServices::create), toLwjglConfig(config));
+                new GdxEngineHost(game, () -> GdxJvmEngineServices.create(WsPeers.create())),
+                toLwjglConfig(config));
     }
 
     /** Maps {@link DesktopConfig} onto an LWJGL3 configuration (package-visible for tests). */

@@ -12,6 +12,7 @@ tasks.withType<JavaCompile>().configureEach {
 
 dependencies {
     api(project(":runtime:ws-core"))
+    api(project(":runtime:ws-net"))
     api(libs.gdx)
     api(libs.gdx.backend.lwjgl3)
     api(libs.gdx.platform) {

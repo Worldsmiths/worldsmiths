@@ -12,6 +12,7 @@ public final class EngineModuleCoordinates {
 
     /** Module id {@code group:name} — no version. */
     public static final String WS_CORE = GROUP + ":ws-core";
+    public static final String WS_NET = GROUP + ":ws-net";
     public static final String BACKENDS_DESKTOP = GROUP + ":backends-desktop";
     public static final String BACKENDS_WEB = GROUP + ":backends-web";
     public static final String BACKENDS_ANDROID = GROUP + ":backends-android";
@@ -19,6 +20,7 @@ public final class EngineModuleCoordinates {
 
     /** Full Maven notation {@code group:name:version}. */
     public static final String WS_CORE_NOTATION = WS_CORE + ":" + VERSION;
+    public static final String WS_NET_NOTATION = WS_NET + ":" + VERSION;
     public static final String BACKENDS_DESKTOP_NOTATION = BACKENDS_DESKTOP + ":" + VERSION;
     public static final String BACKENDS_WEB_NOTATION = BACKENDS_WEB + ":" + VERSION;
     public static final String BACKENDS_ANDROID_NOTATION = BACKENDS_ANDROID + ":" + VERSION;

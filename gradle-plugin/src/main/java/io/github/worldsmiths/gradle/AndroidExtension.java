@@ -17,4 +17,6 @@ public abstract class AndroidExtension {
     public abstract Property<Integer> getWidth();
 
     public abstract Property<Integer> getHeight();
+
+    public abstract Property<Boolean> getInternet();
 }

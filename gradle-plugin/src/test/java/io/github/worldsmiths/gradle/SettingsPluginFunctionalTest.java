@@ -710,6 +710,26 @@ class SettingsPluginFunctionalTest {
     }
 
     @Test
+    void androidInternetOptInEmitsPermissionInManifest() throws IOException {
+        write("gradle.properties", "android.useAndroidX=true\nandroid.builtInKotlin=false\n");
+        write("settings.gradle.kts", settingsWithGoogle(""
+                + "    targets {\n"
+                + "        desktop {}\n"
+                + "        android {\n"
+                + "            internet.set(true)\n"
+                + "        }\n"
+                + "    }\n"));
+
+        BuildResult result = runner(":android:wsGenerateManifest").build();
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":android:wsGenerateManifest").getOutcome());
+        String script = read(".worldsmiths/gen/android/build.gradle.kts");
+        assertTrue(script.contains("internet = true"), script);
+        String manifest = read(".worldsmiths/gen/android/build/generated/ws-manifest/AndroidManifest.xml");
+        assertTrue(manifest.contains("android.permission.INTERNET"), manifest);
+    }
+
+    @Test
     void androidWithoutGoogleFailsWithClearMessage() throws IOException {
         write("gradle.properties", "android.useAndroidX=true\nandroid.builtInKotlin=false\n");
         write("settings.gradle.kts", defaultSettings(""

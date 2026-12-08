@@ -3,6 +3,7 @@ package io.github.worldsmiths.android;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.gdx.GdxEngineHost;
 import io.github.worldsmiths.core.gdx.GdxJvmEngineServices;
+import io.github.worldsmiths.net.WsPeers;
 
 /**
  * Entry helper for the Android backend.
@@ -32,6 +33,6 @@ public final class AndroidBackend {
         }
 
         application.initialize(
-                new GdxEngineHost(game, GdxJvmEngineServices::create), config);
+                new GdxEngineHost(game, () -> GdxJvmEngineServices.create(WsPeers.create())), config);
     }
 }

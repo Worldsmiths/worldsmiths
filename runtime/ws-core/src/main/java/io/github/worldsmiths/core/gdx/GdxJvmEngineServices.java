@@ -8,6 +8,8 @@ import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.graphics.Texture;
 import io.github.worldsmiths.core.Assets;
 import io.github.worldsmiths.core.EngineServices;
+import io.github.worldsmiths.core.net.NoopPeer;
+import io.github.worldsmiths.core.net.Peer;
 import net.mgsx.gltf.loaders.glb.GLBAssetLoader;
 import net.mgsx.gltf.loaders.gltf.GLTFAssetLoader;
 import net.mgsx.gltf.scene3d.scene.SceneAsset;
@@ -27,12 +29,16 @@ public final class GdxJvmEngineServices {
      * AssetManager-backed assets for off-GL texture, glTF, and music prepare on JVM backends.
      */
     public static EngineServices create() {
+        return create(NoopPeer.INSTANCE);
+    }
+
+    public static EngineServices create(Peer peer) {
         GdxTextures textures = new GdxTextures();
         GdxMeshes meshes = new GdxMeshes();
         LibGdxAssetQueues queues = libGdxAssetQueues();
         GdxAssetManagerAssets assets =
                 new GdxAssetManagerAssets(textures, meshes, queues, queues, queues);
-        return GdxEngineServices.bag(textures, assets);
+        return GdxEngineServices.bag(textures, assets, peer);
     }
 
     /**

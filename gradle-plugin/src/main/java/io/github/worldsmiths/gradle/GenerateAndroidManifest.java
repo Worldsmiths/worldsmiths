@@ -22,28 +22,43 @@ public abstract class GenerateAndroidManifest extends DefaultTask {
     @Input
     public abstract Property<String> getTitle();
 
+    /** When true, emit {@code android.permission.INTERNET} (LAN samples opt in via settings DSL). */
+    @Input
+    public abstract Property<Boolean> getInternetPermission();
+
     @OutputFile
     public abstract RegularFileProperty getOutputFile();
 
+    static String manifestXml(String title, boolean internetPermission) {
+        String escapedTitle = JavaStringEscapes.escapeXml(title);
+        StringBuilder xml = new StringBuilder();
+        xml.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n");
+        xml.append("<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n");
+        if (internetPermission) {
+            xml.append("    <uses-permission android:name=\"android.permission.INTERNET\" />\n");
+        }
+        xml.append("    <application\n");
+        xml.append("        android:label=\"").append(escapedTitle).append("\"\n");
+        xml.append("        android:theme=\"@android:style/Theme.NoTitleBar.Fullscreen\">\n");
+        xml.append("        <activity\n");
+        xml.append("            android:name=\"").append(LAUNCHER_ACTIVITY).append("\"\n");
+        xml.append("            android:exported=\"true\"\n");
+        xml.append(
+                "            android:configChanges=\"keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout\">\n");
+        xml.append("            <intent-filter>\n");
+        xml.append("                <action android:name=\"android.intent.action.MAIN\" />\n");
+        xml.append("                <category android:name=\"android.intent.category.LAUNCHER\" />\n");
+        xml.append("            </intent-filter>\n");
+        xml.append("        </activity>\n");
+        xml.append("    </application>\n");
+        xml.append("</manifest>\n");
+        return xml.toString();
+    }
+
     @TaskAction
     public void generate() {
-        String title = JavaStringEscapes.escapeXml(getTitle().get());
-        String xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-                + "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n"
-                + "    <application\n"
-                + "        android:label=\"" + title + "\"\n"
-                + "        android:theme=\"@android:style/Theme.NoTitleBar.Fullscreen\">\n"
-                + "        <activity\n"
-                + "            android:name=\"" + LAUNCHER_ACTIVITY + "\"\n"
-                + "            android:exported=\"true\"\n"
-                + "            android:configChanges=\"keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout\">\n"
-                + "            <intent-filter>\n"
-                + "                <action android:name=\"android.intent.action.MAIN\" />\n"
-                + "                <category android:name=\"android.intent.category.LAUNCHER\" />\n"
-                + "            </intent-filter>\n"
-                + "        </activity>\n"
-                + "    </application>\n"
-                + "</manifest>\n";
+        boolean internet = Boolean.TRUE.equals(getInternetPermission().getOrNull());
+        String xml = manifestXml(getTitle().get(), internet);
         Path out = getOutputFile().get().getAsFile().toPath();
         try {
             Files.createDirectories(out.getParent());

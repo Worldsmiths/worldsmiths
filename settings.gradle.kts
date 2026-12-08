@@ -12,6 +12,7 @@ dependencyResolutionManagement {
 rootProject.name = "worldsmiths"
 
 include("runtime:ws-core")
+include("runtime:ws-net")
 include("backends-desktop")
 project(":backends-desktop").projectDir = file("backends/desktop")
 include("backends-web")

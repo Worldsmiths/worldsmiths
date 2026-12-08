@@ -47,6 +47,7 @@ public final class AndroidPlugin implements Plugin<Project> {
         project.getPluginManager().apply("com.android.application");
         AndroidExtension extension =
                 project.getExtensions().create("worldsmithsAndroid", AndroidExtension.class);
+        extension.getInternet().convention(false);
 
         ApplicationExtension android =
                 project.getExtensions().getByType(ApplicationExtension.class);
@@ -68,6 +69,7 @@ public final class AndroidPlugin implements Plugin<Project> {
         TaskProvider<GenerateAndroidManifest> generateManifest = project.getTasks()
                 .register("wsGenerateManifest", GenerateAndroidManifest.class, task -> {
                     task.getTitle().set(extension.getTitle());
+                    task.getInternetPermission().set(extension.getInternet());
                     task.getOutputFile().set(manifestOut);
                 });
 

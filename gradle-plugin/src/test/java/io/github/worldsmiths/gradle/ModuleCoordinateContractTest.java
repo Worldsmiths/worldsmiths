@@ -35,6 +35,13 @@ class ModuleCoordinateContractTest {
         assertEquals(EngineModuleCoordinates.GROUP + ":backends-ios",
                 EngineModuleCoordinates.BACKENDS_IOS);
         assertEquals(EngineModuleCoordinates.GROUP + ":ws-core", EngineModuleCoordinates.WS_CORE);
+        assertEquals(EngineModuleCoordinates.GROUP + ":ws-net", EngineModuleCoordinates.WS_NET);
+    }
+
+    @Test
+    void rootSettingsIncludesWsNetModule() throws IOException {
+        String settings = readEngine("settings.gradle.kts");
+        assertTrue(settings.contains("include(\"runtime:ws-net\")"), settings);
     }
 
     @Test
@@ -111,6 +118,7 @@ class ModuleCoordinateContractTest {
                 "happy-path docs must not require substitute(module(...)):\n" + doc);
         assertTrue(doc.contains("backends-desktop"), doc);
         assertTrue(doc.contains("ws-core"), doc);
+        assertTrue(doc.contains("ws-net"), doc);
     }
 
     private static void assertFlatBackendInclude(String settings, String platform) {

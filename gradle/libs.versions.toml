@@ -16,6 +16,8 @@ android-target-sdk = "36"
 robovm = "2.3.27"
 junit = "5.11.4"
 junit-platform = "1.11.4"
+# Java 8 baseline; LAN WebSocket transport in runtime/ws-net only (ticket 12 T3).
+java-websocket = "1.5.7"
 
 [libraries]
 gdx = { module = "com.badlogicgames.gdx:gdx", version.ref = "gdx" }
@@ -37,6 +39,7 @@ robovm-gradle-plugin = { module = "com.mobidevelop.robovm:robovm-gradle-plugin",
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit-platform" }
 gdx-gltf = { module = "com.github.mgsx-dev.gdx-gltf:gltf", version.ref = "gdx-gltf" }
+java-websocket = { module = "org.java-websocket:Java-WebSocket", version.ref = "java-websocket" }
 
 [plugins]
 engine = { id = "io.github.worldsmiths.engine", version.ref = "engine" }

@@ -33,5 +33,6 @@ includeBuild(engineRoot)
 | `io.github.worldsmiths:backends-android` | `:backends-android` |
 | `io.github.worldsmiths:backends-ios` | `:backends-ios` |
 | `io.github.worldsmiths:ws-core` | `:runtime:ws-core` |
+| `io.github.worldsmiths:ws-net` | `:runtime:ws-net` |
 
 Plugin-declared notations live in `EngineModuleCoordinates` in `gradle-plugin`; a contract test locks those Maven id strings and asserts happy-path samples/docs use bare `includeBuild`.
