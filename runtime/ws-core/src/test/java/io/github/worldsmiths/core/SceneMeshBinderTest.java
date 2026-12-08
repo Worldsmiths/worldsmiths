@@ -1,0 +1,199 @@
+package io.github.worldsmiths.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.worldsmiths.core.d3.FakeD3;
+import io.github.worldsmiths.core.d3.ModelInstance;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class SceneMeshBinderTest {
+
+    private static final String MESH_PATH = "meshes/demo.gltf";
+
+    @Test
+    void syncSkipsInFlightMeshWithoutCreateCommands() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAssets assets = services.assets();
+        FakeD3 d3 = services.d3();
+        assets.putMesh(MESH_PATH);
+        assets.script(MESH_PATH, 0.5f);
+        assets.request(MESH_PATH, AssetKind.MESH);
+        assets.pump(); // LOADING, not COMPLETE
+
+        Scene scene = sceneWithMesh(MESH_PATH, 1f, 2f, 3f);
+        SceneMeshBinder binder = new SceneMeshBinder(assets);
+
+        binder.sync(scene, d3);
+
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED));
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_INSTANCE));
+        assertFalse(binder.ready().iterator().hasNext());
+    }
+
+    @Test
+    void syncBindsAfterMeshComplete() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAssets assets = services.assets();
+        FakeD3 d3 = services.d3();
+        assets.putMesh(MESH_PATH);
+        assets.request(MESH_PATH, AssetKind.MESH);
+        assets.pump(); // COMPLETE
+
+        Scene scene = sceneWithMesh(MESH_PATH, 1f, 2f, 3f);
+        SceneMeshBinder binder = new SceneMeshBinder(assets);
+
+        binder.sync(scene, d3);
+
+        assertTrue(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED));
+        assertTrue(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_INSTANCE));
+        assertEquals(1, toList(binder.ready()).size());
+    }
+
+    @Test
+    void subsequentSyncRefreshesPoseAndMaterialsWithoutRebind() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAssets assets = services.assets();
+        FakeD3 d3 = services.d3();
+        assets.putMesh(MESH_PATH);
+        assets.request(MESH_PATH, AssetKind.MESH);
+        assets.pump();
+
+        Transform3D transform = new Transform3D(1f, 2f, 3f);
+        MeshInstance3D mesh = new MeshInstance3D(MESH_PATH);
+        mesh.albedoR = 0.1f;
+        mesh.albedoG = 0.2f;
+        mesh.albedoB = 0.3f;
+        mesh.albedoA = 0.4f;
+        mesh.emissiveR = 0.5f;
+        mesh.emissiveG = 0.6f;
+        mesh.emissiveB = 0.7f;
+        mesh.emissiveA = 0.8f;
+        Scene scene = new Scene("mesh").add(new Node("demo").add(transform).add(mesh));
+        SceneMeshBinder binder = new SceneMeshBinder(assets);
+        binder.sync(scene, d3);
+        d3.clear();
+
+        transform.x = 9f;
+        transform.y = 8f;
+        transform.z = 7f;
+        transform.rotationX = 10f;
+        transform.rotationY = 20f;
+        transform.rotationZ = 30f;
+        transform.scale = 2f;
+        mesh.albedoR = 0.9f;
+        mesh.albedoG = 0.8f;
+        mesh.albedoB = 0.7f;
+        mesh.albedoA = 0.6f;
+        mesh.emissiveR = 0.05f;
+        mesh.emissiveG = 0.15f;
+        mesh.emissiveB = 0.25f;
+        mesh.emissiveA = 0.35f;
+
+        binder.sync(scene, d3);
+
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED));
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_INSTANCE));
+        FakeD3.Command trs = findKind(d3.commands(), FakeD3.Command.Kind.INSTANCE_TRS);
+        assertEquals(9f, trs.x, 1e-5f);
+        assertEquals(8f, trs.y, 1e-5f);
+        assertEquals(7f, trs.z, 1e-5f);
+        assertEquals(10f, trs.eulerX, 1e-5f);
+        assertEquals(20f, trs.eulerY, 1e-5f);
+        assertEquals(30f, trs.eulerZ, 1e-5f);
+        assertEquals(2f, trs.scaleX, 1e-5f);
+        FakeD3.Command albedo = findKind(d3.commands(), FakeD3.Command.Kind.SET_ALBEDO);
+        assertEquals(0.9f, albedo.r, 1e-5f);
+        assertEquals(0.8f, albedo.g, 1e-5f);
+        assertEquals(0.7f, albedo.b, 1e-5f);
+        assertEquals(0.6f, albedo.alpha, 1e-5f);
+        FakeD3.Command emissive = findKind(d3.commands(), FakeD3.Command.Kind.SET_EMISSIVE);
+        assertEquals(0.05f, emissive.r, 1e-5f);
+        assertEquals(0.15f, emissive.g, 1e-5f);
+        assertEquals(0.25f, emissive.b, 1e-5f);
+        assertEquals(0.35f, emissive.alpha, 1e-5f);
+        assertEquals(1, toList(binder.ready()).size());
+    }
+
+    @Test
+    void sceneIdentityChangeDisposesModelsAndClearsReady() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAssets assets = services.assets();
+        FakeD3 d3 = services.d3();
+        assets.putMesh(MESH_PATH);
+        assets.request(MESH_PATH, AssetKind.MESH);
+        assets.pump();
+
+        Scene first = sceneWithMesh(MESH_PATH, 0f, 0f, 0f);
+        SceneMeshBinder binder = new SceneMeshBinder(assets);
+        binder.sync(first, d3);
+        assertEquals(1, toList(binder.ready()).size());
+        d3.clear();
+
+        Scene second = sceneWithMesh(MESH_PATH, 4f, 5f, 6f);
+        binder.sync(second, d3);
+
+        assertTrue(containsKind(d3.commands(), FakeD3.Command.Kind.MODEL_DISPOSE));
+        assertTrue(d3.modelsDisposed());
+        // Prior ready gone; new scene rebinds after dispose.
+        assertEquals(1, toList(binder.ready()).size());
+        assertTrue(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED));
+    }
+
+    @Test
+    void syncNullSceneReleasesPriorModelsAndReadyIsEmpty() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAssets assets = services.assets();
+        FakeD3 d3 = services.d3();
+        assets.putMesh(MESH_PATH);
+        assets.request(MESH_PATH, AssetKind.MESH);
+        assets.pump();
+
+        Scene first = sceneWithMesh(MESH_PATH, 0f, 0f, 0f);
+        SceneMeshBinder binder = new SceneMeshBinder(assets);
+        binder.sync(first, d3);
+        d3.clear();
+
+        binder.sync(null, d3);
+
+        assertTrue(containsKind(d3.commands(), FakeD3.Command.Kind.MODEL_DISPOSE));
+        assertTrue(d3.modelsDisposed());
+        assertFalse(binder.ready().iterator().hasNext());
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED));
+    }
+
+    private static Scene sceneWithMesh(String meshPath, float x, float y, float z) {
+        Transform3D transform = new Transform3D(x, y, z);
+        MeshInstance3D mesh = new MeshInstance3D(meshPath);
+        return new Scene("mesh").add(new Node("demo").add(transform).add(mesh));
+    }
+
+    private static boolean containsKind(List<FakeD3.Command> commands, FakeD3.Command.Kind kind) {
+        for (FakeD3.Command command : commands) {
+            if (command.kind == kind) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static FakeD3.Command findKind(List<FakeD3.Command> commands, FakeD3.Command.Kind kind) {
+        for (FakeD3.Command command : commands) {
+            if (command.kind == kind) {
+                return command;
+            }
+        }
+        throw new AssertionError("missing command kind " + kind);
+    }
+
+    private static List<ModelInstance> toList(Iterable<ModelInstance> ready) {
+        List<ModelInstance> list = new ArrayList<ModelInstance>();
+        for (ModelInstance instance : ready) {
+            list.add(instance);
+        }
+        return list;
+    }
+}
