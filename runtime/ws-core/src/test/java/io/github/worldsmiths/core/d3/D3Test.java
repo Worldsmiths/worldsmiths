@@ -306,7 +306,7 @@ class D3Test {
         ModelBatch batch = services.d3().createModelBatch();
         Environment environment = services.d3().createEnvironment();
         OrthographicCamera camera = services.d3().createOrthographicCamera(10f, 10f);
-        instance.setDiffuse(1f, 0.2f, 0.2f, 1f);
+        instance.setAlbedo(1f, 0.2f, 0.2f, 1f);
         instance.setEmissive(0.1f, 0.2f, 0.3f, 1f);
         batch.begin(camera);
         batch.render(instance, environment);
@@ -315,7 +315,7 @@ class D3Test {
         List<FakeD3.Command> commands = services.d3().commands();
         boolean sawBind = false;
         int bindCount = 0;
-        boolean sawDiffuse = false;
+        boolean sawAlbedo = false;
         boolean sawEmissive = false;
         for (FakeD3.Command cmd : commands) {
             if (cmd.kind == FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED) {
@@ -323,8 +323,8 @@ class D3Test {
                 bindCount++;
                 assertEquals("meshes/hero.gltf", cmd.path);
             }
-            if (cmd.kind == FakeD3.Command.Kind.SET_DIFFUSE) {
-                sawDiffuse = true;
+            if (cmd.kind == FakeD3.Command.Kind.SET_ALBEDO) {
+                sawAlbedo = true;
                 assertEquals(1f, cmd.r, 1e-5f);
                 assertEquals(0.2f, cmd.g, 1e-5f);
             }
@@ -335,27 +335,34 @@ class D3Test {
         }
         assertTrue(sawBind);
         assertEquals(2, bindCount);
-        assertTrue(sawDiffuse);
+        assertTrue(sawAlbedo);
         assertTrue(sawEmissive);
     }
 
     @Test
-    void setDiffuseOnOneSiblingInstanceLeavesOtherUntintedForProceduralModel() {
+    void setAlbedoOnOneSiblingInstanceLeavesOtherUntintedForProceduralModel() {
         FakeD3 d3 = new FakeD3();
         Model model = d3.createModelBuilder().createBox(1f, 1f, 1f, 0.4f, 0.4f, 0.4f, 1f);
         ModelInstance tinted = d3.createInstance(model);
         ModelInstance sibling = d3.createInstance(model);
 
-        tinted.setDiffuse(1f, 0.1f, 0.1f, 1f);
+        tinted.setAlbedo(1f, 0.1f, 0.1f, 1f);
 
-        float[] tintedDiffuse = d3.diffuseForTest(tinted);
-        assertNotNull(tintedDiffuse);
-        assertEquals(1f, tintedDiffuse[0], 1e-5f);
-        assertNull(d3.diffuseForTest(sibling));
+        float[] tintedAlbedo = d3.albedoForTest(tinted);
+        assertNotNull(tintedAlbedo);
+        assertEquals(1f, tintedAlbedo[0], 1e-5f);
+        assertNull(d3.albedoForTest(sibling));
+        List<FakeD3.Command> commands = d3.commands();
+        FakeD3.Command last = commands.get(commands.size() - 1);
+        assertEquals(FakeD3.Command.Kind.SET_ALBEDO, last.kind);
+        assertEquals(1f, last.r, 1e-5f);
+        assertEquals(0.1f, last.g, 1e-5f);
+        assertEquals(0.1f, last.b, 1e-5f);
+        assertEquals(1f, last.alpha, 1e-5f);
     }
 
     @Test
-    void setDiffuseOnOneSiblingInstanceLeavesOtherUntintedForLoadedModel() {
+    void setAlbedoOnOneSiblingInstanceLeavesOtherUntintedForLoadedModel() {
         FakeEngineServices services = new FakeEngineServices();
         services.assets().putMesh("meshes/hero.gltf");
         services.assets().request("meshes/hero.gltf", AssetKind.MESH);
@@ -365,12 +372,91 @@ class D3Test {
         ModelInstance tinted = services.d3().createInstance(model);
         ModelInstance sibling = services.d3().createInstance(model);
 
-        tinted.setDiffuse(0.2f, 0.8f, 0.3f, 1f);
+        tinted.setAlbedo(0.2f, 0.8f, 0.3f, 1f);
 
-        float[] tintedDiffuse = services.d3().diffuseForTest(tinted);
-        assertNotNull(tintedDiffuse);
-        assertEquals(0.8f, tintedDiffuse[1], 1e-5f);
-        assertNull(services.d3().diffuseForTest(sibling));
+        float[] tintedAlbedo = services.d3().albedoForTest(tinted);
+        assertNotNull(tintedAlbedo);
+        assertEquals(0.8f, tintedAlbedo[1], 1e-5f);
+        assertNull(services.d3().albedoForTest(sibling));
+    }
+
+    @Test
+    void setAlbedoMapRecordsPathWhenTextureIsCacheReady() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.textures().putTexture("meshes/demo_alt.png");
+        Model model = services.d3().createModelBuilder().createBox(1f, 1f, 1f, 1f, 1f, 1f, 1f);
+        ModelInstance instance = services.d3().createInstance(model);
+        ModelInstance sibling = services.d3().createInstance(model);
+
+        instance.setAlbedoMap("meshes/demo_alt.png");
+
+        List<FakeD3.Command> commands = services.d3().commands();
+        FakeD3.Command mapCmd = null;
+        int mapCount = 0;
+        for (FakeD3.Command cmd : commands) {
+            if (cmd.kind == FakeD3.Command.Kind.SET_ALBEDO_MAP) {
+                mapCount++;
+                mapCmd = cmd;
+            }
+        }
+        assertEquals(1, mapCount);
+        assertNotNull(mapCmd);
+        assertEquals("meshes/demo_alt.png", mapCmd.path);
+        assertNull(services.d3().albedoForTest(sibling));
+    }
+
+    @Test
+    void setAlbedoMapBlankPathThrowsAndRecordsNoMapCommand() {
+        FakeEngineServices services = new FakeEngineServices();
+        Model model = services.d3().createModelBuilder().createBox(1f, 1f, 1f, 1f, 1f, 1f, 1f);
+        ModelInstance instance = services.d3().createInstance(model);
+        services.d3().clear();
+
+        assertThrows(EngineException.class, () -> instance.setAlbedoMap(""));
+        assertThrows(EngineException.class, () -> instance.setAlbedoMap("   "));
+
+        for (FakeD3.Command cmd : services.d3().commands()) {
+            assertTrue(cmd.kind != FakeD3.Command.Kind.SET_ALBEDO_MAP);
+        }
+    }
+
+    @Test
+    void setAlbedoMapMissingPathThrowsAndRecordsNoMapCommand() {
+        FakeEngineServices services = new FakeEngineServices();
+        Model model = services.d3().createModelBuilder().createBox(1f, 1f, 1f, 1f, 1f, 1f, 1f);
+        ModelInstance instance = services.d3().createInstance(model);
+        services.d3().clear();
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () -> instance.setAlbedoMap("meshes/missing_albedo.png"));
+        assertTrue(thrown.getMessage().contains("meshes/missing_albedo.png"));
+
+        for (FakeD3.Command cmd : services.d3().commands()) {
+            assertTrue(cmd.kind != FakeD3.Command.Kind.SET_ALBEDO_MAP);
+        }
+    }
+
+    @Test
+    void setAlbedoMapInFlightAsyncTextureThrowsAndRecordsNoMapCommand() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.assets().putTexture("meshes/demo_alt.png");
+        services.assets().request("meshes/demo_alt.png", AssetKind.TEXTURE);
+        Model model = services.d3().createModelBuilder().createBox(1f, 1f, 1f, 1f, 1f, 1f, 1f);
+        ModelInstance instance = services.d3().createInstance(model);
+        services.d3().clear();
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () -> instance.setAlbedoMap("meshes/demo_alt.png"));
+        assertTrue(thrown.getMessage().toLowerCase().contains("in flight"));
+        assertTrue(thrown.getMessage().contains("meshes/demo_alt.png"));
+
+        for (FakeD3.Command cmd : services.d3().commands()) {
+            assertTrue(cmd.kind != FakeD3.Command.Kind.SET_ALBEDO_MAP);
+        }
     }
 
     @Test

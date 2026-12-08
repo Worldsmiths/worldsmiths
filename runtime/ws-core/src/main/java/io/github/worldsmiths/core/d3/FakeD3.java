@@ -2,6 +2,7 @@ package io.github.worldsmiths.core.d3;
 
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeAssets;
+import io.github.worldsmiths.core.FakeTextures;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -20,22 +21,32 @@ import java.util.Queue;
  */
 public final class FakeD3 implements D3 {
     private final FakeAssets assets;
+    private final FakeTextures textures;
     private final List<Command> commands = new ArrayList<Command>();
     private final Queue<Ray> seededPickRays = new ArrayDeque<Ray>();
     private boolean batchDisposed;
     private boolean modelsDisposed;
     private int nextModelId;
     private int nextInstanceId;
-    private final Map<Integer, float[]> instanceDiffuse = new HashMap<Integer, float[]>();
+    private final Map<Integer, float[]> instanceAlbedo = new HashMap<Integer, float[]>();
     private final Map<Integer, float[]> instanceEmissive = new HashMap<Integer, float[]>();
 
     public FakeD3() {
-        this(null);
+        this(null, null);
     }
 
     /** When wired to {@link FakeAssets}, bind consults the mesh registry after MESH COMPLETE. */
     public FakeD3(FakeAssets assets) {
+        this(assets, null);
+    }
+
+    /**
+     * Bag wiring: {@code assets} for mesh bind; {@code textures} for {@link
+     * ModelInstance#setAlbedoMap} resolve (particles-style).
+     */
+    public FakeD3(FakeAssets assets, FakeTextures textures) {
         this.assets = assets;
+        this.textures = textures;
     }
 
     @Override
@@ -131,19 +142,19 @@ public final class FakeD3 implements D3 {
         modelsDisposed = false;
         nextModelId = 0;
         nextInstanceId = 0;
-        instanceDiffuse.clear();
+        instanceAlbedo.clear();
         instanceEmissive.clear();
     }
 
     /**
-     * Headless seam: last diffuse set on an instance ({@code null} when unset). Sibling instances do
+     * Headless seam: last albedo set on an instance ({@code null} when unset). Sibling instances do
      * not share entries.
      */
-    public float[] diffuseForTest(ModelInstance instance) {
+    public float[] albedoForTest(ModelInstance instance) {
         if (!(instance instanceof FakeModelInstance)) {
             throw new IllegalArgumentException("instance must come from this FakeD3");
         }
-        return instanceDiffuse.get(((FakeModelInstance) instance).id);
+        return instanceAlbedo.get(((FakeModelInstance) instance).id);
     }
 
     private Ray nextPickRay(float screenX, float screenY) {
@@ -395,9 +406,22 @@ public final class FakeD3 implements D3 {
         }
 
         @Override
-        public void setDiffuse(float r, float g, float b, float a) {
-            instanceDiffuse.put(id, new float[] {r, g, b, a});
-            commands.add(Command.setDiffuse(id, r, g, b, a));
+        public void setAlbedo(float r, float g, float b, float a) {
+            instanceAlbedo.put(id, new float[] {r, g, b, a});
+            commands.add(Command.setAlbedo(id, r, g, b, a));
+        }
+
+        @Override
+        public void setAlbedoMap(String path) {
+            if (path == null || path.trim().isEmpty()) {
+                throw new EngineException("Cannot set albedo map: path is null or blank");
+            }
+            if (textures == null) {
+                throw new EngineException("Cannot set albedo map: textures not wired");
+            }
+            // Fail-closed: blank already thrown; resolve throws on missing / unloadable / in-flight.
+            textures.resolve(path);
+            commands.add(Command.setAlbedoMap(id, path));
         }
 
         @Override
@@ -458,7 +482,8 @@ public final class FakeD3 implements D3 {
             INSTANCE_TRANSLATION,
             INSTANCE_TRANSFORM,
             INSTANCE_TRS,
-            SET_DIFFUSE,
+            SET_ALBEDO,
+            SET_ALBEDO_MAP,
             SET_EMISSIVE,
             CREATE_BATCH,
             BATCH_BEGIN,
@@ -838,8 +863,33 @@ public final class FakeD3 implements D3 {
                     path);
         }
 
-        static Command setDiffuse(int instanceId, float r, float g, float b, float a) {
-            return rgba(Kind.SET_DIFFUSE, r, g, b, a).withInstanceId(instanceId);
+        static Command setAlbedo(int instanceId, float r, float g, float b, float a) {
+            return rgba(Kind.SET_ALBEDO, r, g, b, a).withInstanceId(instanceId);
+        }
+
+        static Command setAlbedoMap(int instanceId, String path) {
+            return new Command(
+                    Kind.SET_ALBEDO_MAP,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    instanceId,
+                    0,
+                    path);
         }
 
         static Command setEmissive(int instanceId, float r, float g, float b, float a) {
