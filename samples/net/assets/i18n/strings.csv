@@ -1,0 +1,7 @@
+key,en,es
+hud.title,Net demo,Demostración red
+hud.banner,H host · J join · P score · X disconnect,H anfitrión · J unir · P puntuación · X desconectar
+hud.score,Score,Puntuación
+hud.session,Session,Sesión
+ui.host,Host,Anfitrión
+ui.join,Join,Unir

@@ -30,5 +30,6 @@ How-to pages for engine facades. ADRs under [`../adr/`](../adr/) record decision
 | [UiKit](uikit.md) | Retained VBox/HBox, key-bound refresh, UiActions, overlay draw (**11**); sample `samples/shell` |
 | [Localization](localization.md) | CSV string tables, `tr`, locale switch, `refreshLocalized` path, sentinel (**09** / **11**) |
 | [Save](save.md) | Preferences-shaped KV put/get + flush; pause seat; web/Android honesty (**10**) |
+| [Net](net.md) | LAN listen-server host/join, int channels, pump + disconnect honesty (**12**) |
 
 Each facade ships its guide page in the same change-set as the API. Cursor skills / agent knowledge later consume these pages (no second source of truth).

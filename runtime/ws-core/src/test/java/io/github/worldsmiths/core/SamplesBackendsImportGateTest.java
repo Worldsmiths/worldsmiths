@@ -54,7 +54,12 @@ class SamplesBackendsImportGateTest {
                             "i18n",
                             "animation",
                             "save",
-                            "shell"));
+                            "shell",
+                            "net"));
+
+    /** Net sample game must not import ws-net or raw sockets (transport stays in backends). */
+    private static final List<String> NET_SAMPLE_BANNED_PREFIXES =
+            Arrays.asList("io.github.worldsmiths.net", "java.net");
 
     private static final Pattern IMPORT_LINE =
             Pattern.compile("^\\s*import\\s+(?:static\\s+)?([\\w.]+)\\s*;", Pattern.MULTILINE);
@@ -153,9 +158,13 @@ class SamplesBackendsImportGateTest {
         assertTrue(
                 sampleNames.contains("shell"),
                 "expected samples/shell/game among scanned trees, got " + sampleNames);
+        assertTrue(
+                sampleNames.contains("net"),
+                "expected samples/net/game among scanned trees, got " + sampleNames);
 
         List<String> backendHits = new ArrayList<String>();
         List<String> coreHits = new ArrayList<String>();
+        List<String> netTransportHits = new ArrayList<String>();
         for (Path gameSources : gameTrees) {
             String sampleName = sampleNameForMainSources(samplesRoot, gameSources);
             List<Path> javaFiles = new ArrayList<Path>();
@@ -175,6 +184,9 @@ class SamplesBackendsImportGateTest {
                 if (LIBGDX_CORE_BANNED_SAMPLES.contains(sampleName) && hasBannedLibgdxCoreImport(text)) {
                     coreHits.add(relative);
                 }
+                if ("net".equals(sampleName) && hasBannedNetTransportImport(text)) {
+                    netTransportHits.add(relative);
+                }
             }
         }
         if (!backendHits.isEmpty()) {
@@ -182,8 +194,12 @@ class SamplesBackendsImportGateTest {
                     + backendHits.stream().collect(Collectors.joining("\n")));
         }
         if (!coreHits.isEmpty()) {
-            fail("D9b: snake/rollball/minimal/relay/postfx/particles/physics/i18n/animation/save/shell game sources must not import com.badlogic.gdx:\n"
+            fail("D9b: snake/rollball/minimal/relay/postfx/particles/physics/i18n/animation/save/shell/net game sources must not import com.badlogic.gdx:\n"
                     + coreHits.stream().collect(Collectors.joining("\n")));
+        }
+        if (!netTransportHits.isEmpty()) {
+            fail("net sample game sources must not import ws-net or java.net:\n"
+                    + netTransportHits.stream().collect(Collectors.joining("\n")));
         }
     }
 
@@ -215,6 +231,19 @@ class SamplesBackendsImportGateTest {
             String imported = matcher.group(1);
             if (imported.equals(LIBGDX_CORE_PREFIX) || imported.startsWith(LIBGDX_CORE_PREFIX + ".")) {
                 return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean hasBannedNetTransportImport(String source) {
+        Matcher matcher = IMPORT_LINE.matcher(source);
+        while (matcher.find()) {
+            String imported = matcher.group(1);
+            for (String prefix : NET_SAMPLE_BANNED_PREFIXES) {
+                if (imported.equals(prefix) || imported.startsWith(prefix + ".")) {
+                    return true;
+                }
             }
         }
         return false;

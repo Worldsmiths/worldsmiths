@@ -1,0 +1,4 @@
+.worldsmiths/
+build/
+.gradle/
+**/build/
