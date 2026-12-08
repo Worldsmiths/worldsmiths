@@ -31,6 +31,7 @@ import io.github.worldsmiths.core.net.NoopPeer;
 import io.github.worldsmiths.core.net.Peer;
 import io.github.worldsmiths.core.Save;
 import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.SceneMeshBinder;
 import io.github.worldsmiths.core.Scenes;
 import io.github.worldsmiths.core.SceneTeardownHook;
 import io.github.worldsmiths.core.Textures;
@@ -96,6 +97,7 @@ public final class GdxEngineServices {
                         OrthoSizeHelper.displayHeight(displayH));
         final GdxPhysics physics = new GdxPhysics();
         final Animation animation = new DefaultAnimation();
+        final SceneMeshBinder sceneMeshBinder = SceneMeshBinder.forBag(assets);
         DefaultScenes scenes = new DefaultScenes(files, textures, assets);
         scenes.addTeardownHook(
                 new SceneTeardownHook() {
@@ -103,6 +105,7 @@ public final class GdxEngineServices {
                     public void onTeardown(Scene leaving) {
                         physics.clear();
                         animation.clear();
+                        sceneMeshBinder.release();
                     }
                 });
         PointerEdgeAccumulator pointerEdges = new PointerEdgeAccumulator();
@@ -123,6 +126,7 @@ public final class GdxEngineServices {
                 createLog(gdxAppLogging()),
                 new DefaultUiKit(),
                 scenes,
+                sceneMeshBinder,
                 new GdxPipeline(physics, animation, particles, viewport),
                 particles,
                 physics,
@@ -291,6 +295,22 @@ public final class GdxEngineServices {
     }
 
     /**
+     * Package-visible unwrap of the engine-owned scene mesh binder from a GDX factory bag. Fake bags
+     * expose {@link FakeEngineServices#sceneMeshBinder()} directly.
+     */
+    static SceneMeshBinder requireSceneMeshBinder(EngineServices services) {
+        if (!(services instanceof Bag)) {
+            throw new IllegalArgumentException(
+                    "EngineServices must be created by a GdxEngineServices factory");
+        }
+        SceneMeshBinder binder = ((Bag) services).sceneMeshBinder();
+        if (binder == null) {
+            throw new IllegalStateException("GDX bag has no scene mesh binder");
+        }
+        return binder;
+    }
+
+    /**
      * Package-visible headless bag for {@link GdxAssets} / pump / dispose tests without a live
      * Application / GL context. Only {@link EngineServices#textures()}, {@link
      * EngineServices#assets()}, and dispose/pump helpers are valid.
@@ -326,6 +346,7 @@ public final class GdxEngineServices {
                 null,
                 textures,
                 assets,
+                null,
                 null,
                 null,
                 null,
@@ -379,6 +400,7 @@ public final class GdxEngineServices {
         private final Log log;
         private final UiKit uiKit;
         private final Scenes scenes;
+        private final SceneMeshBinder sceneMeshBinder;
         private final Pipeline pipeline;
         private final Particles particles;
         private final Physics physics;
@@ -406,6 +428,7 @@ public final class GdxEngineServices {
                 Log log,
                 UiKit uiKit,
                 Scenes scenes,
+                SceneMeshBinder sceneMeshBinder,
                 Pipeline pipeline,
                 Particles particles,
                 Physics physics,
@@ -430,6 +453,7 @@ public final class GdxEngineServices {
             this.log = log;
             this.uiKit = uiKit;
             this.scenes = scenes;
+            this.sceneMeshBinder = sceneMeshBinder;
             this.pipeline = pipeline;
             this.particles = particles;
             this.physics = physics;
@@ -439,6 +463,11 @@ public final class GdxEngineServices {
             this.save = save;
             this.net = net;
             this.extensions = extensions;
+        }
+
+        /** Engine-owned scene mesh binder (released on scene replace/unload). */
+        SceneMeshBinder sceneMeshBinder() {
+            return sceneMeshBinder;
         }
 
         @Override

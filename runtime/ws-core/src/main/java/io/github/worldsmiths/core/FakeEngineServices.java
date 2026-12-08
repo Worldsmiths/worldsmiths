@@ -42,6 +42,8 @@ public final class FakeEngineServices implements EngineServices {
     private final FakeLog log = new FakeLog();
     /** Shares {@link #files}, {@link #textures}, and {@link #assets} for path load preload/request. */
     private final FakeScenes scenes = new FakeScenes(files, textures, assets);
+    /** Engine-owned mesh bind; released on {@link Scenes} teardown. */
+    private final SceneMeshBinder sceneMeshBinder = SceneMeshBinder.forBag(assets);
     private final FakeViewport viewport = new FakeViewport();
     /** Shared so FakePhysics STEP and FakeParticles UPDATE can be ordered in one frame. */
     private final FakeScheduleSeq scheduleSeq = new FakeScheduleSeq();
@@ -88,8 +90,14 @@ public final class FakeEngineServices implements EngineServices {
                     public void onTeardown(Scene leaving) {
                         physics.clear();
                         animation.clear();
+                        sceneMeshBinder.release();
                     }
                 });
+    }
+
+    /** Engine-owned scene mesh binder (released on scene replace/unload). */
+    public SceneMeshBinder sceneMeshBinder() {
+        return sceneMeshBinder;
     }
 
     private static FakeParticles newParticles(

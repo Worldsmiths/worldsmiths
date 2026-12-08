@@ -11,9 +11,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * GDX-free binder: walks {@link Transform3D} + {@link MeshInstance3D} nodes, binds once when MESH
- * is {@link LoadState#COMPLETE}, and refreshes pose/materials each {@link #sync}. Binder owns the
- * Models it creates; release on scene identity change or {@link #release()}.
+ * Engine-owned binder: walks {@link Transform3D} + {@link MeshInstance3D} nodes, binds once when
+ * MESH is {@link LoadState#COMPLETE}, and refreshes pose/materials each {@link #sync}. The Fake/GDX
+ * bag owns a single instance and releases Models on {@link Scenes} teardown. Binder owns the Models
+ * it creates; release on scene identity change or {@link #release()}.
+ *
+ * <p>Not an author construction surface — package-private constructor. Temporary {@link
+ * #createForMigration(Assets)} remains for mesh3d until host retained 3D draw (T4).
  */
 public final class SceneMeshBinder {
 
@@ -23,11 +27,27 @@ public final class SceneMeshBinder {
     private final Map<Node, ModelInstance> instancesByNode = new IdentityHashMap<Node, ModelInstance>();
     private final List<ModelInstance> ready = new ArrayList<ModelInstance>();
 
-    public SceneMeshBinder(Assets assets) {
+    SceneMeshBinder(Assets assets) {
         if (assets == null) {
             throw new NullPointerException("assets");
         }
         this.assets = assets;
+    }
+
+    /** Engine bag wiring (Fake / GDX). Not an author construction API. */
+    public static SceneMeshBinder forBag(Assets assets) {
+        return new SceneMeshBinder(assets);
+    }
+
+    /**
+     * Temporary author/sample bridge until retained host draw owns bind (05o T4). Prefer the
+     * bag-owned binder; do not use in new games.
+     *
+     * @deprecated Engine bag owns the sync helper; remove with mesh3d empty-render rewrite.
+     */
+    @Deprecated
+    public static SceneMeshBinder createForMigration(Assets assets) {
+        return forBag(assets);
     }
 
     /**
