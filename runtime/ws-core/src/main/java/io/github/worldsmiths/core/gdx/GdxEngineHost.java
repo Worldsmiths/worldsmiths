@@ -52,6 +52,20 @@ public final class GdxEngineHost implements ApplicationListener {
     }
 
     /**
+     * Headless Fake host with recording 2D + 3D drawers injected (D11). Sample / cross-module tests
+     * use this so {@link #updateAndRender(float)} drives retained BATCH_* without a display and
+     * without relying on production {@link #ensureSceneMeshRenderer()} lazy create.
+     */
+    public static GdxEngineHost forFakeRecording(
+            WorldsmithsGame game, EngineServices engineServices) {
+        return new GdxEngineHost(
+                game,
+                SceneShapeRenderer.recordingOnly(),
+                SceneMeshRenderer.recordingOnly(),
+                engineServices);
+    }
+
+    /**
      * Package-visible test seam: inject a recording {@link SceneShapeRenderer} and/or Fake {@link
      * EngineServices} so headless tests can call {@link #create()} / {@link #updateAndRender(float)}
      * without a display.
@@ -127,13 +141,22 @@ public final class GdxEngineHost implements ApplicationListener {
     }
 
     /**
-     * Pumps assets then delegates one frame via {@link GdxPipelineFrames#runFrame}. Package-visible
-     * so unit tests can exercise the lifecycle without starting a platform Application. Null current
-     * scene yields an empty retained draw (no NPE). When paused or disposed, returns without pump or
-     * frame work. Retained world pass draws <strong>3D then 2D</strong> (R1: GL state reset before
-     * ortho 2D).
+     * How many mesh instances the retained 3D drawer submitted on the most recent pass (0 if no
+     * drawer or skipped). Sample black-screen / COMPLETE→draw harnesses poll this after {@link
+     * #render()} / {@link #updateAndRender(float)}.
      */
-    void updateAndRender(float delta) {
+    public int lastRetainedMeshDrawCount() {
+        return meshRenderer == null ? 0 : meshRenderer.lastDrawnCount();
+    }
+
+    /**
+     * Pumps assets then delegates one frame via {@link GdxPipelineFrames#runFrame}. Public so
+     * sample / Fake tests (and in-package host tests) can exercise the lifecycle without starting a
+     * platform Application. Null current scene yields an empty retained draw (no NPE). When paused
+     * or disposed, returns without pump or frame work. Retained world pass draws <strong>3D then
+     * 2D</strong> (R1: GL state reset before ortho 2D).
+     */
+    public void updateAndRender(float delta) {
         if (disposed || pauseState.isPaused()) {
             return;
         }
@@ -150,7 +173,11 @@ public final class GdxEngineHost implements ApplicationListener {
                             meshRenderer.render(current, services);
                             recordRetainedPass("3d");
                         }
-                        resetGlStateForOrtho2d();
+                        // Skip when Fake/override bag: no display, and Gdx.gl may be a stale
+                        // static from a prior Lwjgl3 test in the same JVM.
+                        if (engineServicesOverride == null) {
+                            resetGlStateForOrtho2d();
+                        }
                         if (sceneRenderer != null) {
                             sceneRenderer.render(current);
                             recordRetainedPass("2d");

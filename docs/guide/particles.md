@@ -39,12 +39,13 @@ Emitter2D sparks = particles.createEmitter2D(new Emitter2DConfig()
 sparks.setPosition(120f, 80f);
 sparks.emit();
 
-// Thin 3D billboard — bind a bag-level camera first (not the last ModelBatch.begin camera).
+// Thin 3D billboard — bag worldCamera is already the particles active camera (05o).
+// Override when needed (also drives retained 3D):
 PerspectiveCamera cam = services.d3().createPerspectiveCamera(55f, w, h);
 cam.setPosition(0f, 1.2f, 3.5f);
 cam.lookAt(0f, 0.5f, 0f);
 cam.update();
-particles.setActiveCamera(cam);
+services.setWorldCamera(cam); // forwards into particles.setActiveCamera
 
 Emitter3D smoke = particles.createEmitter3D(new Emitter3DConfig()
     .texture("textures/spark.png")
@@ -95,8 +96,10 @@ adapters never set LibGDX effect `ownsTexture`.
 ## Thin 3D camera
 
 `particles().setActiveCamera(Camera)` is the bag-level active camera for billboard draw. Null skips
-3D GPU submit. Prefer this over borrowing the last author `ModelBatch.begin` camera. Cameras come
-from [`d3()`](d3.md) (`createPerspectiveCamera` / `createOrthographicCamera`).
+3D GPU submit. Prefer `services.setWorldCamera(...)` (05o) so retained 3D and particles share one
+instance — avoid borrowing the last author `ModelBatch.begin` camera. Cameras come from
+[`d3()`](d3.md) (`createPerspectiveCamera` / `createOrthographicCamera`). Bag construct installs a
+default world camera; scene Camera3D components are **05q**.
 
 ## Dispose
 

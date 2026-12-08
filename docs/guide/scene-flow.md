@@ -8,7 +8,7 @@ Demos:
 
 - [`samples/flow`](../../samples/flow/) — stub menu → gameplay → room_b via three packaged SceneCodec JSONs (`assets/scenes/menu.json`, `gameplay.json`, `room_b.json`). SPACE / ENTER / touch advances one hop per rising edge.
 - [`samples/shell`](../../samples/shell/) — product-shell menu → gameplay via UiKit focus / activate (`ui_accept` or pointer) and `scenes().load`; clears UiKit on hop. See [UiKit](uikit.md) and [Input](input.md#uiactions).
-- [`samples/mesh3d`](../../samples/mesh3d/) — SceneCodec **MeshInstance3D** (05k): path `load` requests MESH, [`SceneMeshBinder`](d3.md#scenemeshbinder) syncs ready instances; sample owns camera / env / `ModelBatch`.
+- [`samples/mesh3d`](../../samples/mesh3d/) — SceneCodec **MeshInstance3D** (05k/05o): path `load` requests MESH; bag world camera/env + host retained 3D draw (empty author `render()`).
 
 ## API
 
@@ -69,19 +69,14 @@ Texture preload failures during path `load` also fail closed (same throw; previo
 
 MESH stays async: load does not wait for `COMPLETE`. Binders / draw paths skip nodes until the handle reaches `COMPLETE` (no sync hitch on mesh decode). `switchTo` does not preload or request — warm keys yourself or use path `load`.
 
-### SceneMeshBinder ownership (05k)
+### Retained 3D mesh draw (05o)
 
-[`SceneMeshBinder`](d3.md#scenemeshbinder) walks the current scene for `Transform3D` + `MeshInstance3D`, binds once when MESH is `COMPLETE`, and refreshes pose / flat material overrides each `sync`. **Models the binder creates are binder-owned** — call `binder.release()` (or `sync` with a replaced/null scene) to dispose them; do not `Model.dispose()` those wrappers yourself (double-dispose risk). The host still does not auto-draw 3D meshes (retained seat is **05o**); authors keep camera / env / `ModelBatch` and render `binder.ready()` / the iterable from `sync`. Author nested `Material` is **05p**.
+The host retained world pass binds `Transform3D` + `MeshInstance3D` when MESH is `COMPLETE`, refreshes pose / flat material overrides, and draws with the bag [`worldCamera` / `worldEnvironment`](d3.md#retained-scene-meshes-05o) (defaults prevent black-by-omission). **Engine-owned Models** release on scene replace/unload — authors do not construct a sync helper or dispose those Models. Empty author `render()` still shows scene meshes. Scene Camera3D / Environment components are **05q**; Transform3D ancestor visibility is **05r**; author nested `Material` is **05p**.
 
 ```java
-SceneMeshBinder binder = new SceneMeshBinder(services.assets());
 services.scenes().load("scenes/mesh3d.json");
-// each frame:
-for (ModelInstance inst : binder.sync(services.scenes().current(), services.d3())) {
-  batch.render(inst, environment);
-}
-// shutdown / scene teardown:
-binder.release();
+// update: mutate MeshInstance3D.albedoMap etc.
+// render: empty — host draws retained 3D then 2D
 ```
 
 Textures stay in the engine-owned cache across hops; this slice does **not** evict per scene (see honesty).

@@ -75,7 +75,7 @@ public final class SceneMeshRenderer {
     }
 
     /** How many instances were submitted on the most recent {@link #render}; 0 when skipped. */
-    int lastDrawnCount() {
+    public int lastDrawnCount() {
         return lastDrawnCount;
     }
 

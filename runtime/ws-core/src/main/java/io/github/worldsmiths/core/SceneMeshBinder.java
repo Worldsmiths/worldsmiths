@@ -16,8 +16,9 @@ import java.util.Map;
  * bag owns a single instance and releases Models on {@link Scenes} teardown. Binder owns the Models
  * it creates; release on scene identity change or {@link #release()}.
  *
- * <p>Not an author construction surface — package-private constructor. Temporary {@link
- * #createForMigration(Assets)} remains for mesh3d until host retained 3D draw (T4).
+ * <p>Not an author construction surface — package-private constructor; {@link #forBag(Assets)} is
+ * bag wiring only (GDX package). Authors must not construct or sync a binder; the host retained 3D
+ * pass owns bind+draw (05o).
  */
 public final class SceneMeshBinder {
 
@@ -37,17 +38,6 @@ public final class SceneMeshBinder {
     /** Engine bag wiring (Fake / GDX). Not an author construction API. */
     public static SceneMeshBinder forBag(Assets assets) {
         return new SceneMeshBinder(assets);
-    }
-
-    /**
-     * Temporary author/sample bridge until retained host draw owns bind (05o T4). Prefer the
-     * bag-owned binder; do not use in new games.
-     *
-     * @deprecated Engine bag owns the sync helper; remove with mesh3d empty-render rewrite.
-     */
-    @Deprecated
-    public static SceneMeshBinder createForMigration(Assets assets) {
-        return forBag(assets);
     }
 
     /**

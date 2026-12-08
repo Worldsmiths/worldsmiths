@@ -39,7 +39,7 @@ Re-requesting the same `(kind, path)` is idempotent: shares an in-flight handle 
 ### MESH packaging honesty
 
 - Prefer **`.gltf` with external image files`** packaged beside the glTF under `assets/` — portable desktop **and** web; **embedded GLB is not required** (and is not the portable AC path).
-- **SceneCodec mesh (05k):** packaged `MeshInstance3D` + [`Scenes.load`](scene-flow.md) MESH request + [`SceneMeshBinder`](d3.md#scenemeshbinder). Binder-owned Models — call `binder.release()`, do not dispose them as author Models. Retained 3D host draw is **05o**; author `Material` / per-surface is **05p**.
+- **SceneCodec mesh (05k/05o):** packaged `MeshInstance3D` + [`Scenes.load`](scene-flow.md) MESH request; host retained 3D binds and draws with bag world camera/env. Engine-owned Models release on scene teardown — do not dispose them as author Models. Author `Material` / per-surface is **05p**; scene Camera/Env **05q**; ancestor visibility **05r**.
 - **Out of this slice:** `.obj` / `.mtl` (05i), embedded-only GLB workflows, PBR beyond albedo color×map (05h leftovers), procedural mesh generation (05d), custom shaders (05e).
 
 ### MUSIC load honesty
@@ -95,7 +95,7 @@ music.onTerminal(() -> {
 });
 ```
 
-Paths use forward slashes and match how assets are packaged (typically under the game `assets/` tree). The `asyncload` sample requests `textures/heavy.png` and emits load signals through [`log()`](log.md). The **`mesh3d`** sample (`samples/mesh3d`) loads scene JSON (`Scenes.load` requests MESH / preloads `albedoMap`), syncs [`SceneMeshBinder`](d3.md#scenemeshbinder), and swaps albedo maps by mutating `MeshInstance3D.albedoMap` — polls `state()` in `update` are equally valid next to `onTerminal` for raw D3 binds. The **`music`** sample (`samples/music`) requests `audio/theme.mp3`, waits for `COMPLETE`, then loops, plays, and stops.
+Paths use forward slashes and match how assets are packaged (typically under the game `assets/` tree). The `asyncload` sample requests `textures/heavy.png` and emits load signals through [`log()`](log.md). The **`mesh3d`** sample (`samples/mesh3d`) loads scene JSON (`Scenes.load` requests MESH / preloads `albedoMap`); the host draws retained 3D while the sample swaps albedo maps by mutating `MeshInstance3D.albedoMap` — polls `state()` in `update` are equally valid next to `onTerminal` for raw D3 binds. The **`music`** sample (`samples/music`) requests `audio/theme.mp3`, waits for `COMPLETE`, then loops, plays, and stops.
 
 ## Single cache with textures
 

@@ -16,14 +16,15 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 /**
- * Desktop/JVM seam: scene load → async MESH COMPLETE → {@code SceneMeshBinder} bind → draw. Without
- * that path the shared host clears to black and the sample shows no visible mesh. Waits on binder
- * ready ({@link Mesh3dGame#isMeshBound()}) plus a frame budget — game main owns no MESH handle.
+ * Desktop/JVM seam: scene load → async MESH COMPLETE → host retained 3D draw. Without that path
+ * the shared host clears to black and the sample shows no visible mesh. Waits on {@link
+ * GdxEngineHost#lastRetainedMeshDrawCount()} after COMPLETE→draw (author {@code render()} is
+ * empty).
  */
 class Mesh3dDesktopBlackScreenRegressionTest {
 
     @Test
-    void jvmDesktopSceneLoadPathBindsMeshForVisibleDraw() throws Exception {
+    void jvmDesktopSceneLoadPathDrawsMeshViaHost() throws Exception {
         Mesh3dGame game = new Mesh3dGame();
         GdxEngineHost host = new GdxEngineHost(game, GdxJvmEngineServices::create);
         CountDownLatch finished = new CountDownLatch(1);
@@ -42,7 +43,7 @@ class Mesh3dDesktopBlackScreenRegressionTest {
                     public void render() {
                         host.render();
                         int n = frames.incrementAndGet();
-                        if (game.isMeshBound()) {
+                        if (host.lastRetainedMeshDrawCount() >= 1) {
                             signalFinished(blackScreenDetail, finishSignals, finished, null);
                             return;
                         }
@@ -51,10 +52,11 @@ class Mesh3dDesktopBlackScreenRegressionTest {
                                     blackScreenDetail,
                                     finishSignals,
                                     finished,
-                                    "black screen / mesh not drawn: no binder-ready mesh after "
+                                    "black screen / mesh not drawn: no retained mesh submit after "
                                             + n
-                                            + " frames; meshBound=false (scene load→COMPLETE→binder"
-                                            + " sync never ready)");
+                                            + " frames; lastRetainedMeshDrawCount="
+                                            + host.lastRetainedMeshDrawCount()
+                                            + " (scene load→COMPLETE→host draw never submitted)");
                         }
                     }
 
@@ -97,8 +99,8 @@ class Mesh3dDesktopBlackScreenRegressionTest {
             fail(detail);
         }
         assertTrue(
-                game.isMeshBound(),
-                "black screen / mesh not drawn: expected binder-ready after scene load→COMPLETE");
+                host.lastRetainedMeshDrawCount() >= 1,
+                "black screen / mesh not drawn: expected host retained submit after COMPLETE");
 
         gl.join(15_000L);
     }

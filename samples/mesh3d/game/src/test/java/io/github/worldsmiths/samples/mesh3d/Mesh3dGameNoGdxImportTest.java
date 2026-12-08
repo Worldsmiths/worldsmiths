@@ -14,8 +14,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Source-level gate: sample game main sources must not import LibGDX or gdx-gltf, must not call
- * raw {@code createModelFromLoaded}/{@code createInstance} (binder owns that path), and must not
- * request MESH locally (Scenes.load / SceneMeshBinder own that path — AC2).
+ * raw {@code createModelFromLoaded}/{@code createInstance}, must not reference {@code ModelBatch} /
+ * {@code createModelBatch} / {@code SceneMeshBinder}, and must not request MESH locally
+ * ({@code Scenes.load} owns that path).
  */
 class Mesh3dGameNoGdxImportTest {
 
@@ -24,7 +25,10 @@ class Mesh3dGameNoGdxImportTest {
         "net.mgsx.gltf",
         "createModelFromLoaded",
         "createInstance",
-        "AssetKind.MESH"
+        "AssetKind.MESH",
+        "ModelBatch",
+        "createModelBatch",
+        "SceneMeshBinder"
     };
 
     /** Game module main sources; tests may run with cwd {@code game} or sibling {@code assets}. */

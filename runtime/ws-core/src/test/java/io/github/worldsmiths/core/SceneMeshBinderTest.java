@@ -216,6 +216,11 @@ class SceneMeshBinderTest {
         assertFalse(
                 java.lang.reflect.Modifier.isPublic(ctors[0].getModifiers()),
                 "SceneMeshBinder ctor must not be public author surface");
+        for (java.lang.reflect.Method method : SceneMeshBinder.class.getDeclaredMethods()) {
+            assertFalse(
+                    "createForMigration".equals(method.getName()),
+                    "createForMigration author bridge must be removed (05o AC10)");
+        }
     }
 
     @Test
