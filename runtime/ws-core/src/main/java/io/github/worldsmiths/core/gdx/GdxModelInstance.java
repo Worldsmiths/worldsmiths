@@ -1,17 +1,26 @@
 package io.github.worldsmiths.core.gdx;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g3d.Material;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute;
 import com.badlogic.gdx.math.Vector3;
+import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.d3.ModelInstance;
 
 /** GDX-backed {@link ModelInstance}. Not part of the author-facing API. */
 final class GdxModelInstance implements ModelInstance {
     final com.badlogic.gdx.graphics.g3d.ModelInstance delegate;
+    private final GdxTextures textures;
 
     GdxModelInstance(com.badlogic.gdx.graphics.g3d.ModelInstance delegate) {
+        this(delegate, null);
+    }
+
+    GdxModelInstance(com.badlogic.gdx.graphics.g3d.ModelInstance delegate, GdxTextures textures) {
         this.delegate = delegate;
+        this.textures = textures;
     }
 
     @Override
@@ -45,8 +54,26 @@ final class GdxModelInstance implements ModelInstance {
     }
 
     @Override
-    public void setDiffuse(float r, float g, float b, float a) {
+    public void setAlbedo(float r, float g, float b, float a) {
         applyColorAttribute(ColorAttribute.Diffuse, r, g, b, a);
+    }
+
+    @Override
+    public void setAlbedoMap(String path) {
+        if (path == null || path.trim().isEmpty()) {
+            throw new EngineException("Cannot set albedo map: path is null or blank");
+        }
+        if (textures == null) {
+            throw new EngineException("Cannot set albedo map: textures not wired");
+        }
+        // Fail-closed: require throws on missing / unloadable / in-flight. Never dispose Texture.
+        Texture texture = textures.require(path);
+        for (Material material : delegate.materials) {
+            if (material == null) {
+                continue;
+            }
+            material.set(TextureAttribute.createDiffuse(texture));
+        }
     }
 
     @Override

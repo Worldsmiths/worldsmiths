@@ -12,15 +12,18 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Headless mesh path: FakeAssets MESH seed + pump → bind → draw + material tint via {@link FakeD3}.
+ * Headless mesh path: FakeAssets MESH seed + pump → bind → draw + albedo map swap via {@link
+ * FakeD3}.
  */
 class Mesh3dGameTest {
 
     @Test
-    void createPumpUpdateBindRenderRecordsMeshDrawAndMaterialToggle() {
+    void createPumpUpdateBindRenderRecordsMeshDrawAndAlbedoMapSwap() {
         FakeEngineServices services = new FakeEngineServices();
         services.graphics().setSize(800, 600);
         services.assets().putMesh(Mesh3dGame.DEMO_GLTF_PATH);
+        services.textures().putTexture(Mesh3dGame.ALBEDO_MAP_A);
+        services.textures().putTexture(Mesh3dGame.ALBEDO_MAP_B);
 
         Mesh3dGame game = new Mesh3dGame();
         game.create(services);
@@ -43,6 +46,9 @@ class Mesh3dGameTest {
         assertTrue(
                 containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED),
                 "bind should record CREATE_MODEL_FROM_LOADED");
+        assertTrue(
+                containsAlbedoMapPath(d3.commands(), Mesh3dGame.ALBEDO_MAP_A),
+                "bind should record SET_ALBEDO_MAP for map A");
 
         d3.clear();
         game.render();
@@ -54,9 +60,8 @@ class Mesh3dGameTest {
         assertTrue(containsKind(frame, FakeD3.Command.Kind.BATCH_RENDER));
         assertTrue(containsKind(frame, FakeD3.Command.Kind.BATCH_END));
         assertTrue(
-                containsKind(frame, FakeD3.Command.Kind.SET_DIFFUSE)
-                        || containsKind(frame, FakeD3.Command.Kind.SET_EMISSIVE),
-                "material toggle should record SET_DIFFUSE or SET_EMISSIVE");
+                containsAlbedoMapPath(frame, Mesh3dGame.ALBEDO_MAP_B),
+                "map swap should record SET_ALBEDO_MAP for map B (not tint-only)");
 
         game.dispose();
         assertTrue(d3.batchDisposed());
@@ -66,6 +71,15 @@ class Mesh3dGameTest {
     private static boolean containsKind(List<FakeD3.Command> commands, FakeD3.Command.Kind kind) {
         for (FakeD3.Command command : commands) {
             if (command.kind == kind) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsAlbedoMapPath(List<FakeD3.Command> commands, String path) {
+        for (FakeD3.Command command : commands) {
+            if (command.kind == FakeD3.Command.Kind.SET_ALBEDO_MAP && path.equals(command.path)) {
                 return true;
             }
         }
