@@ -7,9 +7,62 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.worldsmiths.core.d3.Environment;
+import io.github.worldsmiths.core.d3.FakeD3;
+import io.github.worldsmiths.core.d3.PerspectiveCamera;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class EngineServicesTest {
+
+    @Test
+    void fakeBagConstructRecordsDefaultWorldCameraAndEnvironment() {
+        FakeEngineServices services = new FakeEngineServices();
+
+        List<FakeD3.Command> commands = services.d3().commands();
+        FakeD3.Command createCamera = findKind(commands, FakeD3.Command.Kind.CREATE_CAMERA);
+        assertEquals(55f, createCamera.x, 1e-5f);
+        assertEquals(800f, createCamera.y, 1e-5f);
+        assertEquals(600f, createCamera.z, 1e-5f);
+        assertNotNull(findKind(commands, FakeD3.Command.Kind.CREATE_ENVIRONMENT));
+        FakeD3.Command ambient = findKind(commands, FakeD3.Command.Kind.AMBIENT_LIGHT);
+        assertEquals(0.55f, ambient.r, 1e-5f);
+        assertEquals(0.55f, ambient.g, 1e-5f);
+        assertEquals(0.6f, ambient.b, 1e-5f);
+        assertEquals(1f, ambient.alpha, 1e-5f);
+        FakeD3.Command directional = findKind(commands, FakeD3.Command.Kind.DIRECTIONAL_LIGHT);
+        assertEquals(0.9f, directional.r, 1e-5f);
+        assertEquals(0.9f, directional.g, 1e-5f);
+        assertEquals(0.85f, directional.b, 1e-5f);
+        assertEquals(-0.4f, directional.x, 1e-5f);
+        assertEquals(-1f, directional.y, 1e-5f);
+        assertEquals(-0.2f, directional.z, 1e-5f);
+        assertNotNull(findKind(commands, FakeD3.Command.Kind.CAMERA_POSITION));
+        assertNotNull(services.worldCamera());
+        assertNotNull(services.worldEnvironment());
+        assertSame(services.worldCamera(), services.particles().activeCamera());
+    }
+
+    @Test
+    void setWorldCameraForwardsSameInstanceToParticles() {
+        FakeEngineServices services = new FakeEngineServices();
+        PerspectiveCamera custom = services.d3().createPerspectiveCamera(40f, 640f, 480f);
+
+        services.setWorldCamera(custom);
+
+        assertSame(custom, services.worldCamera());
+        assertSame(custom, services.particles().activeCamera());
+    }
+
+    @Test
+    void setWorldEnvironmentReplacesBagEnvironment() {
+        FakeEngineServices services = new FakeEngineServices();
+        Environment custom = services.d3().createEnvironment();
+
+        services.setWorldEnvironment(custom);
+
+        assertSame(custom, services.worldEnvironment());
+    }
 
     @Test
     void fakeBagExposesNonNullFloorServicesAndExtensions() {
@@ -358,5 +411,14 @@ class EngineServicesTest {
         assertTrue(thrown.getMessage().contains("audio/theme.mp3"));
         assertTrue(services.audio().commands().isEmpty());
         assertFalse(services.assets().isMusicLoaded("audio/theme.mp3"));
+    }
+
+    private static FakeD3.Command findKind(List<FakeD3.Command> commands, FakeD3.Command.Kind kind) {
+        for (FakeD3.Command command : commands) {
+            if (command.kind == kind) {
+                return command;
+            }
+        }
+        throw new AssertionError("missing command kind " + kind);
     }
 }
