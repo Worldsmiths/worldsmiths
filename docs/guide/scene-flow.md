@@ -13,8 +13,8 @@ Demos:
 
 | Method | Meaning |
 | --- | --- |
-| `load(path)` | Sync path helper: read → SceneCodec decode → preload distinct Sprite texture keys → exit previous → enter new → set current |
-| `switchTo(scene)` | Replace with an already-built `Scene` (no Files/Codec; **no** sync texture preload — path `load` owns preload) |
+| `load(path)` | Sync path helper: read → SceneCodec decode → preload distinct Sprite / `MeshInstance3D.albedoMap` texture keys → request distinct `MeshInstance3D.mesh` keys as `AssetKind.MESH` → exit previous → enter new → set current |
+| `switchTo(scene)` | Replace with an already-built `Scene` (no Files/Codec; **no** sync texture preload / MESH request — path `load` owns that warm-up) |
 | `unload()` | Exit current (if any) and clear `current()` to null |
 | `current()` | Active scene, or null before the first successful load/switch and after `unload` |
 | `setRegistry(registry)` | Component registry for path `load` / SceneCodec; defaults to `ComponentRegistries.builtins()` |
@@ -59,9 +59,14 @@ try {
 
 Texture preload failures during path `load` also fail closed (same throw; previous current kept) — see [Textures](textures.md).
 
-## Sync preload on path load
+## Sync preload and MESH request on path load
 
-`load(path)` walks the decoded tree for distinct non-blank `Sprite.texture` keys and calls `textures().preload` for each **before** the scene becomes current. `switchTo` does not preload — warm keys yourself or use path `load`.
+`load(path)` walks the decoded tree **before** the scene becomes current for:
+
+- distinct non-blank `Sprite.texture` and `MeshInstance3D.albedoMap` keys → `textures().preload`
+- distinct non-blank `MeshInstance3D.mesh` keys → `assets().request(key, AssetKind.MESH)`
+
+MESH stays async: load does not wait for `COMPLETE`. Binders / draw paths skip nodes until the handle reaches `COMPLETE` (no sync hitch on mesh decode). `switchTo` does not preload or request — warm keys yourself or use path `load`.
 
 Textures stay in the engine-owned cache across hops; this slice does **not** evict per scene (see honesty).
 
@@ -85,7 +90,7 @@ Do not keep stale `Node` / component references across a replace — rebind from
 
 - **Replace only.** One `current()` scene. No additive / stack scenes; in-scene pause / Settings chrome uses [UiKit](uikit.md) `modalOverlay` (shell Settings), not a second Scenes current.
 - **No visual transitions.** Instant swap — no fades or cross-dissolves.
-- **No async-gated switch.** Path load is sync (JSON + texture preload may hitch). Compose [`assets()`](assets.md) yourself if you need non-blocking warm-up before calling `load` / `switchTo`.
+- **No async-gated switch.** Path load is sync for JSON + texture preload (may hitch). MESH keys are only *requested* on load — completion is still async via [`assets()`](assets.md); skip draw/bind until `COMPLETE`.
 - **No per-scene texture eviction.** Cache grows with distinct keys across hops until the host/bag tears down.
 - **No ECS bake in this slice.** Teardown hooks are the empty seam; ticket 14 owns bake.
 - **`createScene` is gone.** First scene loads in `create` via `scenes()`; the host never retains a create-time scene identity.

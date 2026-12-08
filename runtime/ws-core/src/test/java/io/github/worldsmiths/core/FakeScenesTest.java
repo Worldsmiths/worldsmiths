@@ -46,6 +46,7 @@ class FakeScenesTest {
     void pathLoadPreloadsDistinctSpriteKeysBeforeCurrentIsSet() {
         FakeFiles files = new FakeFiles();
         FakeTextures textures = new FakeTextures();
+        FakeAssets assets = new FakeAssets(textures);
         files.putInternal(
                 "scenes/textured.json",
                 "{\"schemaVersion\":1,\"name\":\"Textured\",\"nodes\":["
@@ -77,7 +78,7 @@ class FakeScenesTest {
                         textures.resolve(internalPath);
                     }
                 };
-        FakeScenes scenes = new FakeScenes(files, probing);
+        FakeScenes scenes = new FakeScenes(files, probing, assets);
         scenesRef.set(scenes);
         scenes.setRegistry(ComponentRegistries.builtins());
 
@@ -101,6 +102,111 @@ class FakeScenesTest {
         assertEquals(setOf("hero.png", "coin.png"), preloaded);
         assertEquals(setOf("hero.png", "coin.png"), created);
         assertFalse(preloaded.contains(null));
+    }
+
+    @Test
+    void pathLoadRequestsDistinctMeshKeysBeforeCurrentIsSet() {
+        FakeFiles files = new FakeFiles();
+        FakeTextures textures = new FakeTextures();
+        FakeAssets assets = new FakeAssets(textures);
+        files.putInternal(
+                "scenes/mesh.json",
+                "{\"schemaVersion\":1,\"name\":\"MeshScene\",\"nodes\":["
+                        + "{\"name\":\"a\",\"components\":["
+                        + "{\"type\":\"Transform3D\",\"x\":0.0,\"y\":0.0,\"z\":0.0,\"rotationX\":0.0,\"rotationY\":0.0,\"rotationZ\":0.0,\"scale\":1.0,\"visible\":true},"
+                        + "{\"type\":\"MeshInstance3D\",\"mesh\":\"meshes/demo.gltf\",\"albedoR\":1.0,\"albedoG\":1.0,\"albedoB\":1.0,\"albedoA\":1.0,\"albedoMap\":\"\",\"emissiveR\":0.0,\"emissiveG\":0.0,\"emissiveB\":0.0,\"emissiveA\":1.0,\"visible\":true}"
+                        + "],\"children\":[]},"
+                        + "{\"name\":\"b\",\"components\":["
+                        + "{\"type\":\"Transform3D\",\"x\":1.0,\"y\":0.0,\"z\":0.0,\"rotationX\":0.0,\"rotationY\":0.0,\"rotationZ\":0.0,\"scale\":1.0,\"visible\":true},"
+                        + "{\"type\":\"MeshInstance3D\",\"mesh\":\"meshes/demo.gltf\",\"albedoR\":1.0,\"albedoG\":1.0,\"albedoB\":1.0,\"albedoA\":1.0,\"emissiveR\":0.0,\"emissiveG\":0.0,\"emissiveB\":0.0,\"emissiveA\":1.0,\"visible\":true}"
+                        + "],\"children\":[]},"
+                        + "{\"name\":\"c\",\"components\":["
+                        + "{\"type\":\"Transform3D\",\"x\":2.0,\"y\":0.0,\"z\":0.0,\"rotationX\":0.0,\"rotationY\":0.0,\"rotationZ\":0.0,\"scale\":1.0,\"visible\":true},"
+                        + "{\"type\":\"MeshInstance3D\",\"mesh\":\"meshes/other.gltf\",\"albedoR\":1.0,\"albedoG\":1.0,\"albedoB\":1.0,\"albedoA\":1.0,\"emissiveR\":0.0,\"emissiveG\":0.0,\"emissiveB\":0.0,\"emissiveA\":1.0,\"visible\":true}"
+                        + "],\"children\":[]},"
+                        + "{\"name\":\"blank\",\"components\":["
+                        + "{\"type\":\"Transform3D\",\"x\":3.0,\"y\":0.0,\"z\":0.0,\"rotationX\":0.0,\"rotationY\":0.0,\"rotationZ\":0.0,\"scale\":1.0,\"visible\":true},"
+                        + "{\"type\":\"MeshInstance3D\",\"mesh\":\"   \",\"albedoR\":1.0,\"albedoG\":1.0,\"albedoB\":1.0,\"albedoA\":1.0,\"emissiveR\":0.0,\"emissiveG\":0.0,\"emissiveB\":0.0,\"emissiveA\":1.0,\"visible\":true}"
+                        + "],\"children\":[]}"
+                        + "]}");
+        assets.putMesh("meshes/demo.gltf");
+        assets.putMesh("meshes/other.gltf");
+
+        final AtomicReference<FakeScenes> scenesRef = new AtomicReference<FakeScenes>();
+        final AtomicReference<Scene> currentDuringRequest = new AtomicReference<Scene>();
+        Assets probing =
+                new Assets() {
+                    @Override
+                    public LoadHandle request(String path, AssetKind kind) {
+                        FakeScenes scenes = scenesRef.get();
+                        currentDuringRequest.set(scenes == null ? null : scenes.current());
+                        return assets.request(path, kind);
+                    }
+                };
+        FakeScenes scenes = new FakeScenes(files, textures, probing);
+        scenesRef.set(scenes);
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/mesh.json");
+
+        assertNull(
+                currentDuringRequest.get(),
+                "current must still be unset while MESH keys request");
+        assertEquals("MeshScene", scenes.current().name);
+
+        Set<String> requestedMeshes = new HashSet<String>();
+        for (FakeAssets.Command cmd : assets.commands()) {
+            if (cmd.kind == FakeAssets.Command.Kind.REQUEST && cmd.assetKind == AssetKind.MESH) {
+                requestedMeshes.add(cmd.path);
+            }
+        }
+        assertEquals(setOf("meshes/demo.gltf", "meshes/other.gltf"), requestedMeshes);
+    }
+
+    @Test
+    void pathLoadPreloadsDistinctAlbedoMapKeysWithSprites() {
+        FakeFiles files = new FakeFiles();
+        FakeTextures textures = new FakeTextures();
+        FakeAssets assets = new FakeAssets(textures);
+        files.putInternal(
+                "scenes/maps.json",
+                "{\"schemaVersion\":1,\"name\":\"Maps\",\"nodes\":["
+                        + "{\"name\":\"hero\",\"components\":["
+                        + "{\"type\":\"Transform2D\",\"x\":0.0,\"y\":0.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
+                        + "{\"type\":\"Sprite\",\"texture\":\"hero.png\",\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":1.0,\"layer\":0,\"visible\":true}"
+                        + "],\"children\":[]},"
+                        + "{\"name\":\"mesh\",\"components\":["
+                        + "{\"type\":\"Transform3D\",\"x\":0.0,\"y\":0.0,\"z\":0.0,\"rotationX\":0.0,\"rotationY\":0.0,\"rotationZ\":0.0,\"scale\":1.0,\"visible\":true},"
+                        + "{\"type\":\"MeshInstance3D\",\"mesh\":\"meshes/demo.gltf\",\"albedoR\":1.0,\"albedoG\":1.0,\"albedoB\":1.0,\"albedoA\":1.0,\"albedoMap\":\"meshes/demo_checker.png\",\"emissiveR\":0.0,\"emissiveG\":0.0,\"emissiveB\":0.0,\"emissiveA\":1.0,\"visible\":true}"
+                        + "],\"children\":[]},"
+                        + "{\"name\":\"dup\",\"components\":["
+                        + "{\"type\":\"Transform3D\",\"x\":1.0,\"y\":0.0,\"z\":0.0,\"rotationX\":0.0,\"rotationY\":0.0,\"rotationZ\":0.0,\"scale\":1.0,\"visible\":true},"
+                        + "{\"type\":\"MeshInstance3D\",\"mesh\":\"meshes/other.gltf\",\"albedoR\":1.0,\"albedoG\":1.0,\"albedoB\":1.0,\"albedoA\":1.0,\"albedoMap\":\"meshes/demo_checker.png\",\"emissiveR\":0.0,\"emissiveG\":0.0,\"emissiveB\":0.0,\"emissiveA\":1.0,\"visible\":true}"
+                        + "],\"children\":[]},"
+                        + "{\"name\":\"blankMap\",\"components\":["
+                        + "{\"type\":\"Transform3D\",\"x\":2.0,\"y\":0.0,\"z\":0.0,\"rotationX\":0.0,\"rotationY\":0.0,\"rotationZ\":0.0,\"scale\":1.0,\"visible\":true},"
+                        + "{\"type\":\"MeshInstance3D\",\"mesh\":\"meshes/blankmap.gltf\",\"albedoR\":1.0,\"albedoG\":1.0,\"albedoB\":1.0,\"albedoA\":1.0,\"albedoMap\":\"  \",\"emissiveR\":0.0,\"emissiveG\":0.0,\"emissiveB\":0.0,\"emissiveA\":1.0,\"visible\":true}"
+                        + "],\"children\":[]}"
+                        + "]}");
+        textures.putTexture("hero.png");
+        textures.putTexture("meshes/demo_checker.png");
+        assets.putMesh("meshes/demo.gltf");
+        assets.putMesh("meshes/other.gltf");
+        assets.putMesh("meshes/blankmap.gltf");
+
+        FakeScenes scenes = new FakeScenes(files, textures, assets);
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/maps.json");
+
+        assertEquals("Maps", scenes.current().name);
+        Set<String> preloaded = new HashSet<String>();
+        for (FakeTextures.Command cmd : textures.commands()) {
+            if (cmd.kind == FakeTextures.Command.Kind.PRELOAD) {
+                preloaded.add(cmd.path);
+            }
+        }
+        assertEquals(setOf("hero.png", "meshes/demo_checker.png"), preloaded);
     }
 
     @Test

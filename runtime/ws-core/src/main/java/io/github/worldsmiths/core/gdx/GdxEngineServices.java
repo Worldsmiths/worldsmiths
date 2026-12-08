@@ -96,7 +96,7 @@ public final class GdxEngineServices {
                         OrthoSizeHelper.displayHeight(displayH));
         final GdxPhysics physics = new GdxPhysics();
         final Animation animation = new DefaultAnimation();
-        DefaultScenes scenes = new DefaultScenes(files, textures);
+        DefaultScenes scenes = new DefaultScenes(files, textures, assets);
         scenes.addTeardownHook(
                 new SceneTeardownHook() {
                     @Override

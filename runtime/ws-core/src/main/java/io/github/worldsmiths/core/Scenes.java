@@ -14,18 +14,21 @@ public interface Scenes {
     void setRegistry(ComponentRegistry registry);
 
     /**
-     * Loads a packaged SceneCodec JSON path: read → decode → preload distinct Sprite texture keys →
-     * exit previous → set current → enter new.
+     * Loads a packaged SceneCodec JSON path: read → decode → preload distinct Sprite / {@link
+     * MeshInstance3D#albedoMap} texture keys → request distinct {@link MeshInstance3D#mesh} keys as
+     * {@link AssetKind#MESH} → exit previous → set current → enter new. MESH stays async —
+     * callers/binders skip until {@link LoadState#COMPLETE}; load does not hitch on mesh decode.
      *
      * @param path internal packaged path (forward slashes)
-     * @throws EngineException if the file is missing, undecodable, or Sprite preload fails (message
+     * @throws EngineException if the file is missing, undecodable, or texture preload fails (message
      *     includes {@code path}); previous current is unchanged
      */
     void load(String path);
 
     /**
      * Replaces current with an already-built {@link Scene}: exit previous → set current → enter new.
-     * Skips Files/Codec; does not sync-preload texture keys (path {@link #load} owns preload).
+     * Skips Files/Codec; does not sync-preload texture keys or request MESH (path {@link #load} owns
+     * that warm-up).
      */
     void switchTo(Scene scene);
 

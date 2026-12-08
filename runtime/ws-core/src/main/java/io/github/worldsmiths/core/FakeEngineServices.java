@@ -40,8 +40,8 @@ public final class FakeEngineServices implements EngineServices {
     private final FakeUi ui = new FakeUi();
     private final FakeUiKit uiKit = new FakeUiKit();
     private final FakeLog log = new FakeLog();
-    /** Shares {@link #files} and {@link #textures} for path load + Sprite key preload. */
-    private final FakeScenes scenes = new FakeScenes(files, textures);
+    /** Shares {@link #files}, {@link #textures}, and {@link #assets} for path load preload/request. */
+    private final FakeScenes scenes = new FakeScenes(files, textures, assets);
     private final FakeViewport viewport = new FakeViewport();
     /** Shared so FakePhysics STEP and FakeParticles UPDATE can be ordered in one frame. */
     private final FakeScheduleSeq scheduleSeq = new FakeScheduleSeq();

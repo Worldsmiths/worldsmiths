@@ -8,18 +8,19 @@ import java.util.List;
  * Recording {@link Scenes} for headless tests. Assert command kinds ({@code LOAD}, {@code SWITCH},
  * {@code UNLOAD}, {@code EXIT}, {@code ENTER}, {@code FAIL_KEEP_PREVIOUS}) without a display.
  *
- * <p>Delegates path decode, Sprite key preload, and replace/unload to {@link DefaultScenes} while
- * recording lifecycle for Fake oracles.
+ * <p>Delegates path decode, Sprite/albedoMap preload, MESH request, and replace/unload to {@link
+ * DefaultScenes} while recording lifecycle for Fake oracles.
  */
 public final class FakeScenes implements Scenes {
     private final DefaultScenes delegate;
     private final List<Command> commands = new ArrayList<Command>();
 
-    public FakeScenes(Files files, Textures textures) {
+    public FakeScenes(Files files, Textures textures, Assets assets) {
         this.delegate =
                 new DefaultScenes(
                         files,
                         textures,
+                        assets,
                         new DefaultScenes.LifecycleListener() {
                             @Override
                             public void onExit(Scene scene) {

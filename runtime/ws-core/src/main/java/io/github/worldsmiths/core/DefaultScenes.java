@@ -7,33 +7,38 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Production {@link Scenes} implementation: Files → SceneCodec → texture preload → exit/enter. Used
- * by GDX service bags; headless tests use {@link FakeScenes}.
+ * Production {@link Scenes} implementation: Files → SceneCodec → texture preload + MESH request →
+ * exit/enter. Used by GDX service bags; headless tests use {@link FakeScenes}.
  */
 public final class DefaultScenes implements Scenes {
     private final Files files;
     private final Textures textures;
+    private final Assets assets;
     private final LifecycleListener lifecycle;
     private final List<SceneTeardownHook> teardownHooks = new ArrayList<SceneTeardownHook>();
     private ComponentRegistry registry = ComponentRegistries.builtins();
     private Scene current;
 
-    public DefaultScenes(Files files, Textures textures) {
-        this(files, textures, LifecycleListener.NOOP);
+    public DefaultScenes(Files files, Textures textures, Assets assets) {
+        this(files, textures, assets, LifecycleListener.NOOP);
     }
 
-    DefaultScenes(Files files, Textures textures, LifecycleListener lifecycle) {
+    DefaultScenes(Files files, Textures textures, Assets assets, LifecycleListener lifecycle) {
         if (files == null) {
             throw new NullPointerException("files");
         }
         if (textures == null) {
             throw new NullPointerException("textures");
         }
+        if (assets == null) {
+            throw new NullPointerException("assets");
+        }
         if (lifecycle == null) {
             throw new NullPointerException("lifecycle");
         }
         this.files = files;
         this.textures = textures;
+        this.assets = assets;
         this.lifecycle = lifecycle;
     }
 
@@ -49,7 +54,8 @@ public final class DefaultScenes implements Scenes {
     public void load(String path) {
         Scene decoded = decodePath(path);
         try {
-            preloadDistinctSpriteKeys(decoded);
+            preloadDistinctTextureKeys(decoded);
+            requestDistinctMeshKeys(decoded);
         } catch (EngineException e) {
             throw wrapLoadFailure(path, e);
         } catch (RuntimeException e) {
@@ -124,11 +130,19 @@ public final class DefaultScenes implements Scenes {
         }
     }
 
-    private void preloadDistinctSpriteKeys(Scene scene) {
+    private void preloadDistinctTextureKeys(Scene scene) {
         Set<String> keys = new HashSet<String>();
         collectTextureKeys(scene.nodes, keys);
         for (String key : keys) {
             textures.preload(key);
+        }
+    }
+
+    private void requestDistinctMeshKeys(Scene scene) {
+        Set<String> keys = new HashSet<String>();
+        collectMeshKeys(scene.nodes, keys);
+        for (String key : keys) {
+            assets.request(key, AssetKind.MESH);
         }
     }
 
@@ -138,7 +152,21 @@ public final class DefaultScenes implements Scenes {
             if (sprite != null && sprite.texture != null && !sprite.texture.trim().isEmpty()) {
                 keys.add(sprite.texture);
             }
+            MeshInstance3D mesh = node.get(MeshInstance3D.class);
+            if (mesh != null && mesh.albedoMap != null && !mesh.albedoMap.trim().isEmpty()) {
+                keys.add(mesh.albedoMap);
+            }
             collectTextureKeys(node.children, keys);
+        }
+    }
+
+    private static void collectMeshKeys(Iterable<Node> nodes, Set<String> keys) {
+        for (Node node : nodes) {
+            MeshInstance3D mesh = node.get(MeshInstance3D.class);
+            if (mesh != null && mesh.mesh != null && !mesh.mesh.trim().isEmpty()) {
+                keys.add(mesh.mesh);
+            }
+            collectMeshKeys(node.children, keys);
         }
     }
 
