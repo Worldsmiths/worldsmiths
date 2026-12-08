@@ -144,6 +144,50 @@ class SceneMeshBinderTest {
     }
 
     @Test
+    void syncSkipsInvisibleTransformWithoutCreateCommands() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAssets assets = services.assets();
+        FakeD3 d3 = services.d3();
+        assets.putMesh(MESH_PATH);
+        assets.request(MESH_PATH, AssetKind.MESH);
+        assets.pump();
+
+        Transform3D transform = new Transform3D(1f, 2f, 3f);
+        transform.visible = false;
+        MeshInstance3D mesh = new MeshInstance3D(MESH_PATH);
+        Scene scene = new Scene("mesh").add(new Node("demo").add(transform).add(mesh));
+        SceneMeshBinder binder = new SceneMeshBinder(assets);
+
+        binder.sync(scene, d3);
+
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED));
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_INSTANCE));
+        assertFalse(binder.ready().iterator().hasNext());
+    }
+
+    @Test
+    void syncSkipsInvisibleMeshInstanceWithoutCreateCommands() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAssets assets = services.assets();
+        FakeD3 d3 = services.d3();
+        assets.putMesh(MESH_PATH);
+        assets.request(MESH_PATH, AssetKind.MESH);
+        assets.pump();
+
+        Transform3D transform = new Transform3D(1f, 2f, 3f);
+        MeshInstance3D mesh = new MeshInstance3D(MESH_PATH);
+        mesh.visible = false;
+        Scene scene = new Scene("mesh").add(new Node("demo").add(transform).add(mesh));
+        SceneMeshBinder binder = new SceneMeshBinder(assets);
+
+        binder.sync(scene, d3);
+
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED));
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_INSTANCE));
+        assertFalse(binder.ready().iterator().hasNext());
+    }
+
+    @Test
     void syncNullSceneReleasesPriorModelsAndReadyIsEmpty() {
         FakeEngineServices services = new FakeEngineServices();
         FakeAssets assets = services.assets();

@@ -1,6 +1,5 @@
 package io.github.worldsmiths.samples.mesh3d;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -8,7 +7,6 @@ import com.badlogic.gdx.ApplicationListener;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
-import io.github.worldsmiths.core.LoadState;
 import io.github.worldsmiths.core.gdx.GdxEngineHost;
 import io.github.worldsmiths.core.gdx.GdxJvmEngineServices;
 import java.util.concurrent.CountDownLatch;
@@ -19,7 +17,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Desktop/JVM seam: scene load → async MESH COMPLETE → {@code SceneMeshBinder} bind → draw. Without
- * that path the shared host clears to black and the sample shows no visible mesh.
+ * that path the shared host clears to black and the sample shows no visible mesh. Waits on binder
+ * ready ({@link Mesh3dGame#isMeshBound()}) plus a frame budget — game main owns no MESH handle.
  */
 class Mesh3dDesktopBlackScreenRegressionTest {
 
@@ -43,18 +42,8 @@ class Mesh3dDesktopBlackScreenRegressionTest {
                     public void render() {
                         host.render();
                         int n = frames.incrementAndGet();
-                        LoadState state = game.meshLoadHandle().state();
                         if (game.isMeshBound()) {
                             signalFinished(blackScreenDetail, finishSignals, finished, null);
-                            return;
-                        }
-                        if (state == LoadState.FAILED) {
-                            signalFinished(
-                                    blackScreenDetail,
-                                    finishSignals,
-                                    finished,
-                                    "black screen / mesh not drawn: scene-load MESH FAILED — "
-                                            + game.meshLoadHandle().failureMessage());
                             return;
                         }
                         if (n >= 180) {
@@ -64,9 +53,8 @@ class Mesh3dDesktopBlackScreenRegressionTest {
                                     finished,
                                     "black screen / mesh not drawn: no binder-ready mesh after "
                                             + n
-                                            + " frames; load state="
-                                            + state
-                                            + ", meshBound=false (scene load→COMPLETE→binder sync never ready)");
+                                            + " frames; meshBound=false (scene load→COMPLETE→binder"
+                                            + " sync never ready)");
                         }
                     }
 
@@ -111,7 +99,6 @@ class Mesh3dDesktopBlackScreenRegressionTest {
         assertTrue(
                 game.isMeshBound(),
                 "black screen / mesh not drawn: expected binder-ready after scene load→COMPLETE");
-        assertEquals(LoadState.COMPLETE, game.meshLoadHandle().state());
 
         gl.join(15_000L);
     }

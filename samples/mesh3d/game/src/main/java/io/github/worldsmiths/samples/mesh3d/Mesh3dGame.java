@@ -1,9 +1,6 @@
 package io.github.worldsmiths.samples.mesh3d;
 
-import io.github.worldsmiths.core.AssetKind;
 import io.github.worldsmiths.core.EngineServices;
-import io.github.worldsmiths.core.LoadHandle;
-import io.github.worldsmiths.core.LoadState;
 import io.github.worldsmiths.core.MeshInstance3D;
 import io.github.worldsmiths.core.Node;
 import io.github.worldsmiths.core.Scene;
@@ -19,7 +16,8 @@ import io.github.worldsmiths.core.d3.PerspectiveCamera;
  * Scene-authored mesh3d sample: loads {@value #SCENE_PATH} (Transform3D + MeshInstance3D), binds via
  * {@link SceneMeshBinder}, draws with sample-owned camera/env/{@link ModelBatch}, and swaps two
  * packaged albedo maps by mutating MeshInstance3D fields. Game sources stay free of LibGDX /
- * gdx-gltf types and do not call raw D3 mesh factory APIs (binder owns bind).
+ * gdx-gltf types and do not call raw D3 mesh factory APIs (binder owns bind). MESH load is owned by
+ * {@code Scenes.load} / the binder — game main does not request MESH locally (AC2).
  */
 public final class Mesh3dGame implements WorldsmithsGame {
 
@@ -34,8 +32,6 @@ public final class Mesh3dGame implements WorldsmithsGame {
 
     private EngineServices services;
     private SceneMeshBinder binder;
-    private LoadHandle meshHandle;
-    private boolean meshFailureLogged;
     private boolean showingMapA = true;
     private float mapSwapTimer;
     private MeshInstance3D meshComponent;
@@ -55,8 +51,6 @@ public final class Mesh3dGame implements WorldsmithsGame {
         services.textures().preload(ALBEDO_MAP_B);
         services.scenes().load(SCENE_PATH);
         meshComponent = findMeshComponent(services.scenes().current());
-        // Observe the MESH handle load already requested (diagnostics / black-screen).
-        meshHandle = services.assets().request(DEMO_GLTF_PATH, AssetKind.MESH);
         binder = new SceneMeshBinder(services.assets());
         services.log().info(LOG_TAG, "loaded " + SCENE_PATH);
 
@@ -87,17 +81,6 @@ public final class Mesh3dGame implements WorldsmithsGame {
     @Override
     public void update(float delta) {
         if (services == null || binder == null) {
-            return;
-        }
-        if (meshHandle != null && meshHandle.state() == LoadState.FAILED) {
-            if (!meshFailureLogged) {
-                meshFailureLogged = true;
-                String detail = meshHandle.failureMessage();
-                if (detail == null || detail.isEmpty()) {
-                    detail = "FAILED: " + meshHandle.path();
-                }
-                services.log().warn(LOG_TAG, detail);
-            }
             return;
         }
         if (meshComponent != null && isMeshBound()) {
@@ -156,11 +139,6 @@ public final class Mesh3dGame implements WorldsmithsGame {
             }
         }
         return null;
-    }
-
-    /** Package-visible for headless / desktop harness tests. */
-    LoadHandle meshLoadHandle() {
-        return meshHandle;
     }
 
     /** Package-visible: true after binder sync has at least one ready instance. */
