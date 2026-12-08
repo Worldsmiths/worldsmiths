@@ -8,6 +8,7 @@ Demos:
 
 - [`samples/flow`](../../samples/flow/) — stub menu → gameplay → room_b via three packaged SceneCodec JSONs (`assets/scenes/menu.json`, `gameplay.json`, `room_b.json`). SPACE / ENTER / touch advances one hop per rising edge.
 - [`samples/shell`](../../samples/shell/) — product-shell menu → gameplay via UiKit focus / activate (`ui_accept` or pointer) and `scenes().load`; clears UiKit on hop. See [UiKit](uikit.md) and [Input](input.md#uiactions).
+- [`samples/mesh3d`](../../samples/mesh3d/) — SceneCodec **MeshInstance3D** (05k): path `load` requests MESH, [`SceneMeshBinder`](d3.md#scenemeshbinder) syncs ready instances; sample owns camera / env / `ModelBatch`.
 
 ## API
 
@@ -67,6 +68,21 @@ Texture preload failures during path `load` also fail closed (same throw; previo
 - distinct non-blank `MeshInstance3D.mesh` keys → `assets().request(key, AssetKind.MESH)`
 
 MESH stays async: load does not wait for `COMPLETE`. Binders / draw paths skip nodes until the handle reaches `COMPLETE` (no sync hitch on mesh decode). `switchTo` does not preload or request — warm keys yourself or use path `load`.
+
+### SceneMeshBinder ownership (05k)
+
+[`SceneMeshBinder`](d3.md#scenemeshbinder) walks the current scene for `Transform3D` + `MeshInstance3D`, binds once when MESH is `COMPLETE`, and refreshes pose / flat material overrides each `sync`. **Models the binder creates are binder-owned** — call `binder.release()` (or `sync` with a replaced/null scene) to dispose them; do not `Model.dispose()` those wrappers yourself (double-dispose risk). The host still does not auto-draw 3D meshes (retained seat is **05o**); authors keep camera / env / `ModelBatch` and render `binder.ready()` / the iterable from `sync`. Author nested `Material` is **05p**.
+
+```java
+SceneMeshBinder binder = new SceneMeshBinder(services.assets());
+services.scenes().load("scenes/mesh3d.json");
+// each frame:
+for (ModelInstance inst : binder.sync(services.scenes().current(), services.d3())) {
+  batch.render(inst, environment);
+}
+// shutdown / scene teardown:
+binder.release();
+```
 
 Textures stay in the engine-owned cache across hops; this slice does **not** evict per scene (see honesty).
 

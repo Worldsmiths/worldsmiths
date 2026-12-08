@@ -39,11 +39,11 @@ This sample is a nested Gradle project with bare `includeBuild` of the monorepo 
 Covers Fake scene load → MESH pump → binder CREATE_* → batch draw / map swap, no-GDX/gltf/factory
 source gate, black-screen scene-load→bound harness, and glTF + scene packaging contract.
 
-## Manual validation (desktop + web) — AC7
+## Manual validation (desktop + web) — AC7 scene-authored mesh
 
 From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat` instead of `./gradlew`.
 
-Map A is warmed by `Scenes.load`; map B is preloaded at create so the ~2 s swap does not cold-open.
+The visible mesh must come from packaged `assets/scenes/mesh3d.json` (`Transform3D` + `MeshInstance3D`) via `Scenes.load` + `SceneMeshBinder` — not from hand `createModelFromLoaded` / `createInstance` in the game main. Map A is warmed by `Scenes.load`; map B is preloaded at create so the ~2 s swap does not cold-open.
 
 ### Desktop
 
@@ -54,9 +54,9 @@ Map A is warmed by `Scenes.load`; map B is preloaded at create so the ~2 s swap 
 **UAT checklist (desktop):**
 
 1. Window opens titled `Mesh3d`.
-2. After a short async load, a shaded cube (or mesh) is visible in the center of the view (from scene JSON).
+2. After a short async MESH load, a shaded cube (or mesh) is visible in the center — authored by scene JSON, bound by `SceneMeshBinder`.
 3. Every ~2 seconds the surface pattern changes visibly between map A (base color) and map B (checker) at fixed/neutral albedo — not a warm↔cool tint-only shift.
-4. Close the window cleanly.
+4. Close the window cleanly (`binder.release()` + batch dispose; no author dispose of binder Models).
 
 Compile-only: `./gradlew -p samples/mesh3d :desktop:compileJava`
 
@@ -71,8 +71,8 @@ Open the URL Gradle prints (usually `http://localhost:8080`).
 
 **UAT checklist (web):**
 
-1. Canvas loads without requiring an embedded GLB (assets are `.gltf` + external files).
-2. Mesh becomes visible after async MESH completes (may hitch one frame on cooperative load).
+1. Canvas loads without requiring an embedded GLB (assets are `.gltf` + external files + scene JSON).
+2. Mesh becomes visible after async MESH completes (scene-authored path; may hitch one frame on cooperative load).
 3. Same ~2 s A↔B albedo-map pattern change as desktop (checker vs base color).
 4. Stop the server with Ctrl+C.
 
