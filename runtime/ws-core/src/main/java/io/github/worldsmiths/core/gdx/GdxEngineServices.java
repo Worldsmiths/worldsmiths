@@ -25,7 +25,9 @@ import io.github.worldsmiths.core.DefaultLocalization;
 import io.github.worldsmiths.core.FakeFiles;
 import io.github.worldsmiths.core.Localization;
 import io.github.worldsmiths.core.Log;
+import io.github.worldsmiths.core.DefaultNet;
 import io.github.worldsmiths.core.Net;
+import io.github.worldsmiths.core.net.NoopPeer;
 import io.github.worldsmiths.core.Save;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Scenes;
@@ -123,7 +125,7 @@ public final class GdxEngineServices {
                 new DefaultLocalization(files),
                 animation,
                 new DefaultSave(new GdxPreferencesSaveBackend()),
-                StubNet.INSTANCE,
+                new DefaultNet(NoopPeer.INSTANCE),
                 new EngineServices.Extensions());
     }
 
@@ -170,6 +172,9 @@ public final class GdxEngineServices {
             Bag bag = (Bag) services;
             if (bag.input instanceof GdxInput) {
                 ((GdxInput) bag.input).beginFrame();
+            }
+            if (bag.net instanceof DefaultNet) {
+                ((DefaultNet) bag.net).pump();
             }
             bag.gdxAssets.pump();
             if (bag.actionDevices != null && bag.actions != null) {
@@ -326,7 +331,7 @@ public final class GdxEngineServices {
                 new DefaultLocalization(new FakeFiles()),
                 new DefaultAnimation(),
                 new DefaultSave(HeadlessSaveBackend.INSTANCE),
-                StubNet.INSTANCE,
+                new DefaultNet(NoopPeer.INSTANCE),
                 new EngineServices.Extensions());
     }
 
