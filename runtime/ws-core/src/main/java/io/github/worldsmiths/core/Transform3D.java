@@ -1,8 +1,9 @@
 package io.github.worldsmiths.core;
 
 /**
- * Built-in 3D transform component: position, euler rotation, uniform scale, and optional tint /
- * visibility in scene units.
+ * Built-in 3D transform component: position, euler rotation, uniform scale, and visibility in scene
+ * units. Mesh materials live on {@link MeshInstance3D}; the rgba tint fields are unused for 3D mesh
+ * materials.
  */
 @WsComponent
 public final class Transform3D {

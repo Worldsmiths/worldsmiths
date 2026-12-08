@@ -96,10 +96,11 @@ class ComponentRegistryTest {
         ComponentRegistry builtins = ComponentRegistries.builtins();
         assertSame(GeneratedComponentRegistry.INSTANCE, builtins);
         List<ComponentType<?>> types = builtins.types();
-        assertEquals(3, types.size());
-        assertEquals("Sprite", types.get(0).tag());
-        assertEquals("Transform2D", types.get(1).tag());
-        assertEquals("Transform3D", types.get(2).tag());
+        assertEquals(4, types.size());
+        assertEquals("MeshInstance3D", types.get(0).tag());
+        assertEquals("Sprite", types.get(1).tag());
+        assertEquals("Transform2D", types.get(2).tag());
+        assertEquals("Transform3D", types.get(3).tag());
     }
 
     @Test
