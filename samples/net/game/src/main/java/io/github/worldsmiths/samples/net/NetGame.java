@@ -104,9 +104,10 @@ public final class NetGame implements WorldsmithsGame {
         if (uiKitBuilt) {
             UiActions.poll(services.actions(), kit.focusScope());
             handleHit(UiPointers.poll(services.input(), kit));
-            UiHit focused = kit.focusScope().activateFocused();
-            if (focused != null) {
-                handleHit(focused);
+            // activateFocused always marks the focused leaf activated — only call on accept edge
+            // (Shell pattern). Ungated calls re-host every frame and throw once CONNECTED.
+            if (services.actions().justPressed("ui_accept")) {
+                handleHit(kit.focusScope().activateFocused());
             }
         }
 
@@ -185,11 +186,27 @@ public final class NetGame implements WorldsmithsGame {
     }
 
     void hostSession() {
-        services.net().host(DEFAULT_PORT);
+        Net net = services.net();
+        NetSessionState state = net.state();
+        if (state == NetSessionState.CONNECTED
+                || state == NetSessionState.CONNECTING
+                || state == NetSessionState.FAILED
+                || state == NetSessionState.DISCONNECTED) {
+            return;
+        }
+        net.host(DEFAULT_PORT);
     }
 
     void joinSession() {
-        services.net().join(DEFAULT_JOIN_HOST, DEFAULT_PORT);
+        Net net = services.net();
+        NetSessionState state = net.state();
+        if (state == NetSessionState.CONNECTED
+                || state == NetSessionState.CONNECTING
+                || state == NetSessionState.FAILED
+                || state == NetSessionState.DISCONNECTED) {
+            return;
+        }
+        net.join(DEFAULT_JOIN_HOST, DEFAULT_PORT);
     }
 
     void bumpScore() {
