@@ -15,12 +15,16 @@ import io.github.worldsmiths.core.d3.PerspectiveCamera;
 
 /**
  * glTF MESH sample: requests packaged {@value #DEMO_GLTF_PATH}, binds after {@link
- * LoadState#COMPLETE}, draws via {@link D3}, and toggles diffuse/emissive for a visible tint change.
- * Game sources stay free of LibGDX and gdx-gltf types.
+ * LoadState#COMPLETE}, draws via {@link D3}, and swaps two packaged albedo maps at a fixed neutral
+ * albedo for a visible pattern change. Game sources stay free of LibGDX and gdx-gltf types.
  */
 public final class Mesh3dGame implements WorldsmithsGame {
 
     static final String DEMO_GLTF_PATH = "meshes/demo.gltf";
+    /** Packaged albedo map A (glTF external base color). */
+    static final String ALBEDO_MAP_A = "meshes/demo_basecolor.png";
+    /** Packaged albedo map B (distinct checker pattern for UAT swap). */
+    static final String ALBEDO_MAP_B = "meshes/demo_checker.png";
     private static final String LOG_TAG = "mesh3d";
     private static final float TOGGLE_INTERVAL_SEC = 2f;
 
@@ -28,8 +32,8 @@ public final class Mesh3dGame implements WorldsmithsGame {
     private LoadHandle meshHandle;
     private boolean meshBound;
     private boolean meshFailureLogged;
-    private boolean warmTint = true;
-    private float tintTimer;
+    private boolean showingMapA = true;
+    private float mapSwapTimer;
 
     private PerspectiveCamera camera;
     private Environment environment;
@@ -46,6 +50,9 @@ public final class Mesh3dGame implements WorldsmithsGame {
         services.scenes().switchTo(new Scene("mesh3d"));
         services.graphics().setTitle("Mesh3d");
         meshHandle = services.assets().request(DEMO_GLTF_PATH, AssetKind.MESH);
+        // Sync-warm both maps before bind so setAlbedoMap never hits a cold open on the swap path.
+        services.textures().preload(ALBEDO_MAP_A);
+        services.textures().preload(ALBEDO_MAP_B);
         services.log().info(LOG_TAG, "loading " + DEMO_GLTF_PATH);
 
         D3 d3 = services.d3();
@@ -93,11 +100,11 @@ public final class Mesh3dGame implements WorldsmithsGame {
             bindMesh();
         }
         if (meshBound && meshInstance != null) {
-            tintTimer += delta;
-            if (tintTimer >= TOGGLE_INTERVAL_SEC) {
-                tintTimer = 0f;
-                warmTint = !warmTint;
-                applyTint();
+            mapSwapTimer += delta;
+            if (mapSwapTimer >= TOGGLE_INTERVAL_SEC) {
+                mapSwapTimer = 0f;
+                showingMapA = !showingMapA;
+                applyAlbedoMap();
             }
         }
     }
@@ -130,23 +137,20 @@ public final class Mesh3dGame implements WorldsmithsGame {
         meshModel = d3.createModelFromLoaded(DEMO_GLTF_PATH);
         meshInstance = d3.createInstance(meshModel);
         meshInstance.setTranslationAndScaling(0f, 0f, 0f, 1f, 1f, 1f);
+        // Fixed/neutral albedo so the UAT proves map swap, not tint toggle.
+        meshInstance.setAlbedo(1f, 1f, 1f, 1f);
+        meshInstance.setEmissive(0f, 0f, 0f, 1f);
         meshBound = true;
-        warmTint = true;
-        applyTint();
+        showingMapA = true;
+        applyAlbedoMap();
         services.log().info(LOG_TAG, "bound " + DEMO_GLTF_PATH);
     }
 
-    private void applyTint() {
+    private void applyAlbedoMap() {
         if (meshInstance == null) {
             return;
         }
-        if (warmTint) {
-            meshInstance.setAlbedo(1f, 0.35f, 0.2f, 1f);
-            meshInstance.setEmissive(0.15f, 0.05f, 0f, 1f);
-        } else {
-            meshInstance.setAlbedo(0.25f, 0.45f, 1f, 1f);
-            meshInstance.setEmissive(0f, 0.1f, 0.25f, 1f);
-        }
+        meshInstance.setAlbedoMap(showingMapA ? ALBEDO_MAP_A : ALBEDO_MAP_B);
     }
 
     /** Package-visible for headless tests. */
