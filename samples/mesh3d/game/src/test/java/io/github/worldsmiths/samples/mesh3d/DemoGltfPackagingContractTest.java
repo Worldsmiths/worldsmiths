@@ -11,22 +11,25 @@ import java.nio.file.Paths;
 import org.junit.jupiter.api.Test;
 
 /**
- * Packaging contract: ships {@code meshes/demo.gltf} with an external image (not GLB-required) and
- * declares desktop / web / android targets for assetsDir wiring.
+ * Packaging contract: ships {@code meshes/demo.gltf} with external albedo images (not GLB-required)
+ * and declares desktop / web / android targets for assetsDir wiring.
  */
 class DemoGltfPackagingContractTest {
 
     private static final String GLTF_RELATIVE = "meshes/demo.gltf";
-    private static final String IMAGE_RELATIVE = "meshes/demo_basecolor.png";
+    private static final String BASECOLOR_RELATIVE = "meshes/demo_basecolor.png";
+    private static final String CHECKER_RELATIVE = "meshes/demo_checker.png";
 
     @Test
     void demoGltfAndExternalImageArePackagedForTargets() throws IOException {
         Path sampleRoot = Paths.get("..").toAbsolutePath().normalize();
         Path gltf = sampleRoot.resolve("assets").resolve(GLTF_RELATIVE);
-        Path image = sampleRoot.resolve("assets").resolve(IMAGE_RELATIVE);
+        Path basecolor = sampleRoot.resolve("assets").resolve(BASECOLOR_RELATIVE);
+        Path checker = sampleRoot.resolve("assets").resolve(CHECKER_RELATIVE);
 
         assertTrue(Files.isRegularFile(gltf), "missing packaged asset " + gltf);
-        assertTrue(Files.isRegularFile(image), "missing external image " + image);
+        assertTrue(Files.isRegularFile(basecolor), "missing external albedo map " + basecolor);
+        assertTrue(Files.isRegularFile(checker), "missing second albedo map " + checker);
 
         String gltfText = new String(Files.readAllBytes(gltf), StandardCharsets.UTF_8);
         assertTrue(gltfText.contains("demo_basecolor.png"), "gltf must reference external image");

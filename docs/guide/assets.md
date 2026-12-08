@@ -72,7 +72,7 @@ LoadHandle mesh = services.assets().request("meshes/demo.gltf", AssetKind.MESH);
 mesh.onTerminal(() -> {
   if (mesh.state() == LoadState.COMPLETE) {
     Model m = services.d3().createModelFromLoaded("meshes/demo.gltf");
-    // createInstance, setDiffuse/setEmissive, ModelBatch — see D3 guide
+    // createInstance, setAlbedo/setAlbedoMap/setEmissive, ModelBatch — see D3 guide
   } else {
     services.log().warn("Assets", mesh.failureMessage());
   }
@@ -159,7 +159,7 @@ The engine does **not** emit `log()` lines on handle `FAILED` by default. Author
 - **MUSIC is a real load.** Missing or unloadable audio → `FAILED` after pump; `request` does not throw. Bind only after `COMPLETE`. Web music open is a full-file decode (Howler `Howl`). Soft loop, Android concurrent-stream weight, author-owned dispose, mute (**07b**), and positional audio (**07c**) are in [Audio](audio.md).
 - **Web cooperative hitch.** One heavy step per frame may stall that frame (texture decode, mesh step, or music full-file decode); not free parallel load.
 - **In-flight draw skip.** No sync hitch fallback for an async in-flight texture key.
-- **glTF scope.** Minimal materials via instance `setDiffuse` / `setEmissive` on bound meshes — not full PBR (05h) or custom GLSL (05e).
+- **glTF scope.** Minimal materials via instance `setAlbedo` / `setAlbedoMap` / `setEmissive` on bound meshes (author albedo = DefaultShader Diffuse slot) — not full PBR or custom GLSL (05e).
 - **Sample-only FAILED logging.** Engine stays quiet on fail unless the game calls `log()`.
 
 ## Tests
