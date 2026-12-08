@@ -34,15 +34,21 @@ public final class GdxEngineHost implements ApplicationListener {
     private final HostPauseState pauseState = new HostPauseState();
     private EngineServices services;
     private SceneShapeRenderer sceneRenderer;
+    private SceneMeshRenderer meshRenderer;
     private boolean disposed;
     /**
      * Package-visible dispose-order probe for Fake tests; null/unused in production. Stages:
      * {@code game}, {@code drawer}, {@code draw2d}, {@code disposeTextures}.
      */
     List<String> disposeOrderProbe;
+    /**
+     * Package-visible retained-pass order probe for Fake tests; null/unused in production. Records
+     * {@code "3d"} then {@code "2d"} when each half of the retained world pass runs.
+     */
+    List<String> retainedPassOrderProbe;
 
     public GdxEngineHost(WorldsmithsGame game, Supplier<EngineServices> servicesFactory) {
-        this(game, servicesFactory, null, null);
+        this(game, servicesFactory, null, null, null);
     }
 
     /**
@@ -52,13 +58,26 @@ public final class GdxEngineHost implements ApplicationListener {
      */
     GdxEngineHost(
             WorldsmithsGame game, SceneShapeRenderer sceneRenderer, EngineServices engineServices) {
-        this(game, null, sceneRenderer, engineServices);
+        this(game, null, sceneRenderer, null, engineServices);
+    }
+
+    /**
+     * Package-visible test seam: inject recording 2D + 3D drawers and/or Fake {@link
+     * EngineServices} for retained mesh host frames without a display.
+     */
+    GdxEngineHost(
+            WorldsmithsGame game,
+            SceneShapeRenderer sceneRenderer,
+            SceneMeshRenderer meshRenderer,
+            EngineServices engineServices) {
+        this(game, null, sceneRenderer, meshRenderer, engineServices);
     }
 
     private GdxEngineHost(
             WorldsmithsGame game,
             Supplier<EngineServices> servicesFactory,
             SceneShapeRenderer sceneRenderer,
+            SceneMeshRenderer meshRenderer,
             EngineServices engineServices) {
         if (game == null) {
             throw new NullPointerException("game");
@@ -66,6 +85,7 @@ public final class GdxEngineHost implements ApplicationListener {
         this.game = game;
         this.servicesFactory = servicesFactory;
         this.sceneRenderer = sceneRenderer;
+        this.meshRenderer = meshRenderer;
         this.engineServicesOverride = engineServices;
     }
 
@@ -102,6 +122,7 @@ public final class GdxEngineHost implements ApplicationListener {
         }
         clearScreen();
         ensureSceneRenderer();
+        ensureSceneMeshRenderer();
         updateAndRender(Gdx.graphics.getDeltaTime());
     }
 
@@ -109,7 +130,8 @@ public final class GdxEngineHost implements ApplicationListener {
      * Pumps assets then delegates one frame via {@link GdxPipelineFrames#runFrame}. Package-visible
      * so unit tests can exercise the lifecycle without starting a platform Application. Null current
      * scene yields an empty retained draw (no NPE). When paused or disposed, returns without pump or
-     * frame work.
+     * frame work. Retained world pass draws <strong>3D then 2D</strong> (R1: GL state reset before
+     * ortho 2D).
      */
     void updateAndRender(float delta) {
         if (disposed || pauseState.isPaused()) {
@@ -124,8 +146,14 @@ public final class GdxEngineHost implements ApplicationListener {
                 new GdxPipelineFrames.RetainedScenePass() {
                     @Override
                     public void draw(Scene current) {
+                        if (meshRenderer != null) {
+                            meshRenderer.render(current, services);
+                            recordRetainedPass("3d");
+                        }
+                        resetGlStateForOrtho2d();
                         if (sceneRenderer != null) {
                             sceneRenderer.render(current);
+                            recordRetainedPass("2d");
                         }
                     }
                 });
@@ -143,6 +171,33 @@ public final class GdxEngineHost implements ApplicationListener {
                             GdxRetainedSceneDraw.fromEngineServices(services),
                             retainedOrthoWidth(services),
                             retainedOrthoHeight(services));
+        }
+    }
+
+    private void ensureSceneMeshRenderer() {
+        if (meshRenderer == null) {
+            meshRenderer = new SceneMeshRenderer(null);
+        }
+    }
+
+    /**
+     * After retained 3D ModelBatch, restore GL defaults so ortho 2D ShapeRenderer / SpriteBatch work
+     * (R1). No-op when headless ({@link Gdx#gl} unset).
+     */
+    static void resetGlStateForOrtho2d() {
+        if (Gdx.gl == null) {
+            return;
+        }
+        Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
+        Gdx.gl.glDepthMask(true);
+        Gdx.gl.glDisable(GL20.GL_CULL_FACE);
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+    }
+
+    private void recordRetainedPass(String stage) {
+        if (retainedPassOrderProbe != null) {
+            retainedPassOrderProbe.add(stage);
         }
     }
 
@@ -235,6 +290,9 @@ public final class GdxEngineHost implements ApplicationListener {
             game.dispose();
             recordDisposeStage("game");
         } finally {
+            if (meshRenderer != null) {
+                meshRenderer.dispose();
+            }
             if (sceneRenderer != null) {
                 sceneRenderer.dispose();
                 recordDisposeStage("drawer");

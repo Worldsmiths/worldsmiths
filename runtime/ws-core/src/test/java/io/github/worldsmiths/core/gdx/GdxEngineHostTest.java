@@ -15,14 +15,17 @@ import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.LoadHandle;
 import io.github.worldsmiths.core.LoadState;
+import io.github.worldsmiths.core.MeshInstance3D;
 import io.github.worldsmiths.core.Node;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.SceneWalk;
 import io.github.worldsmiths.core.Sprite;
 import io.github.worldsmiths.core.Transform2D;
+import io.github.worldsmiths.core.Transform3D;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.animation.Ease;
 import io.github.worldsmiths.core.animation.FakeAnimation;
+import io.github.worldsmiths.core.d3.FakeD3;
 import io.github.worldsmiths.core.pipeline.FakePipeline;
 import io.github.worldsmiths.core.pipeline.PipelineStage;
 import io.github.worldsmiths.core.viewport.PresentRect;
@@ -666,6 +669,106 @@ class GdxEngineHostTest {
 
         assertEquals(1280f, recorder.lastProjectionWidth(), 0.001f);
         assertEquals(720f, recorder.lastProjectionHeight(), 0.001f);
+    }
+
+    @Test
+    void emptyAuthorRenderStillDrawsSceneMeshesViaRetained3d() {
+        final String meshPath = "meshes/demo.gltf";
+        WorldsmithsGame game =
+                new WorldsmithsGame() {
+                    @Override
+                    public void create(EngineServices services) {
+                        FakeAssets assets = (FakeAssets) services.assets();
+                        assets.putMesh(meshPath);
+                        assets.request(meshPath, AssetKind.MESH);
+                        Scene scene =
+                                new Scene("mesh3d")
+                                        .add(
+                                                new Node("demo")
+                                                        .add(new Transform3D(0f, 0f, 0f))
+                                                        .add(new MeshInstance3D(meshPath)));
+                        services.scenes().switchTo(scene);
+                    }
+
+                    @Override
+                    public void update(float delta) {}
+
+                    @Override
+                    public void render() {
+                        // Intentionally empty — retained host path must draw meshes.
+                    }
+                };
+        FakeEngineServices fake = new FakeEngineServices();
+        SceneMeshRenderer meshRecorder = SceneMeshRenderer.recordingOnly();
+        GdxEngineHost host =
+                new GdxEngineHost(game, SceneShapeRenderer.recordingOnly(), meshRecorder, fake);
+        host.create();
+        fake.d3().clear();
+
+        host.updateAndRender(0.016f);
+
+        List<FakeD3.Command> commands = fake.d3().commands();
+        assertTrue(containsKind(commands, FakeD3.Command.Kind.BATCH_BEGIN));
+        assertTrue(containsKind(commands, FakeD3.Command.Kind.BATCH_RENDER));
+        assertTrue(containsKind(commands, FakeD3.Command.Kind.BATCH_END));
+        assertTrue(
+                indexOfKind(commands, FakeD3.Command.Kind.BATCH_BEGIN)
+                        < indexOfKind(commands, FakeD3.Command.Kind.BATCH_RENDER));
+        assertTrue(
+                indexOfKind(commands, FakeD3.Command.Kind.BATCH_RENDER)
+                        < indexOfKind(commands, FakeD3.Command.Kind.BATCH_END));
+    }
+
+    @Test
+    void mixedSpriteAndMeshDraws3dBatchBefore2dCommands() {
+        final String meshPath = "meshes/demo.gltf";
+        RecordingGame game = new RecordingGame();
+        game.sceneA.add(
+                new Node("sprite")
+                        .add(new Transform2D(1f, 2f))
+                        .add(new Sprite("head.png")));
+        game.sceneA.add(
+                new Node("mesh")
+                        .add(new Transform3D(0f, 0f, 0f))
+                        .add(new MeshInstance3D(meshPath)));
+
+        FakeEngineServices fake = new FakeEngineServices();
+        fake.assets().putMesh(meshPath);
+        fake.assets().request(meshPath, AssetKind.MESH);
+        SceneShapeRenderer shapeRecorder = SceneShapeRenderer.recordingOnly();
+        SceneMeshRenderer meshRecorder = SceneMeshRenderer.recordingOnly();
+        List<String> passOrder = new ArrayList<String>();
+        GdxEngineHost host = new GdxEngineHost(game, shapeRecorder, meshRecorder, fake);
+        host.retainedPassOrderProbe = passOrder;
+        host.create();
+        fake.assets().pump();
+        fake.d3().clear();
+
+        host.updateAndRender(0.016f);
+
+        List<FakeD3.Command> commands = fake.d3().commands();
+        assertTrue(containsKind(commands, FakeD3.Command.Kind.BATCH_BEGIN));
+        assertTrue(containsKind(commands, FakeD3.Command.Kind.BATCH_RENDER));
+        assertTrue(containsKind(commands, FakeD3.Command.Kind.BATCH_END));
+        List<ShapeDrawCommand> draws = shapeRecorder.lastDrawCommands();
+        assertEquals(1, draws.size());
+        assertEquals("head.png", draws.get(0).textureKey);
+        assertEquals(1f * SceneWalk.CELL_SIZE, draws.get(0).x, 0.001f);
+        assertEquals(2f * SceneWalk.CELL_SIZE, draws.get(0).y, 0.001f);
+        assertEquals(Arrays.asList("3d", "2d"), passOrder);
+    }
+
+    private static boolean containsKind(List<FakeD3.Command> commands, FakeD3.Command.Kind kind) {
+        return indexOfKind(commands, kind) >= 0;
+    }
+
+    private static int indexOfKind(List<FakeD3.Command> commands, FakeD3.Command.Kind kind) {
+        for (int i = 0; i < commands.size(); i++) {
+            if (commands.get(i).kind == kind) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static final class RecordingGame implements WorldsmithsGame {
