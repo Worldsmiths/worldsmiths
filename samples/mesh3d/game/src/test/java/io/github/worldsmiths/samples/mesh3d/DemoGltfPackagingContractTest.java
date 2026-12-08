@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
  */
 class DemoGltfPackagingContractTest {
 
+    private static final String SCENE_RELATIVE = "scenes/mesh3d.json";
     private static final String GLTF_RELATIVE = "meshes/demo.gltf";
     private static final String BASECOLOR_RELATIVE = "meshes/demo_basecolor.png";
     private static final String CHECKER_RELATIVE = "meshes/demo_checker.png";
@@ -23,9 +24,15 @@ class DemoGltfPackagingContractTest {
     @Test
     void demoGltfAndExternalImageArePackagedForTargets() throws IOException {
         Path sampleRoot = Paths.get("..").toAbsolutePath().normalize();
+        Path scene = sampleRoot.resolve("assets").resolve(SCENE_RELATIVE);
         Path gltf = sampleRoot.resolve("assets").resolve(GLTF_RELATIVE);
         Path basecolor = sampleRoot.resolve("assets").resolve(BASECOLOR_RELATIVE);
         Path checker = sampleRoot.resolve("assets").resolve(CHECKER_RELATIVE);
+
+        assertTrue(Files.isRegularFile(scene), "missing packaged scene " + scene);
+        String sceneText = new String(Files.readAllBytes(scene), StandardCharsets.UTF_8);
+        assertTrue(sceneText.contains("\"MeshInstance3D\""), "scene must declare MeshInstance3D");
+        assertTrue(sceneText.contains(GLTF_RELATIVE), "scene must reference demo glTF");
 
         assertTrue(Files.isRegularFile(gltf), "missing packaged asset " + gltf);
         assertTrue(Files.isRegularFile(basecolor), "missing external albedo map " + basecolor);

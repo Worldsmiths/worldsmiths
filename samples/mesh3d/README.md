@@ -1,13 +1,14 @@
 # Mesh3d sample
 
-glTF **MESH** proof for ticket 05h: packaged `assets/meshes/demo.gltf` with **external**
-`demo_basecolor.png`, `demo_checker.png`, and `demo.bin` (no required embedded GLB). The game
-requests `AssetKind.MESH`, binds via `d3().createModelFromLoaded` after `LoadHandle` reaches
-COMPLETE, draws with `ModelBatch`, and swaps two packaged albedo maps every two seconds at a fixed
-neutral albedo so the visible change is the map pattern (A ↔ B), not a tint toggle.
+SceneCodec **MeshInstance3D** proof for ticket 05k: packaged `assets/scenes/mesh3d.json` places
+`meshes/demo.gltf` with flat albedo overrides. `Scenes.load` requests MESH and preloads the scene
+`albedoMap`; `SceneMeshBinder` binds after COMPLETE; the sample owns camera / env / `ModelBatch` and
+swaps two packaged albedo maps every two seconds by mutating `MeshInstance3D.albedoMap` (A ↔ B) at a
+fixed neutral albedo.
 
 Desktop, browser (TeaVM / gdx-teavm), Android, and iOS share the same `:game` sources. Game sources must not import
-`com.badlogic.gdx` or `net.mgsx.gltf` — enforced by `Mesh3dGameNoGdxImportTest`.
+`com.badlogic.gdx` or `net.mgsx.gltf`, and must not call `createModelFromLoaded` / `createInstance` —
+enforced by `Mesh3dGameNoGdxImportTest`.
 
 ## Requirements
 
@@ -22,8 +23,9 @@ This sample is a nested Gradle project with bare `includeBuild` of the monorepo 
 
 | Path | Role |
 | --- | --- |
+| `assets/scenes/mesh3d.json` | Scene with Transform3D + MeshInstance3D |
 | `assets/meshes/demo.gltf` | Async MESH key `meshes/demo.gltf`; references external image + bin |
-| `assets/meshes/demo_basecolor.png` | Albedo map A (glTF external base color) |
+| `assets/meshes/demo_basecolor.png` | Albedo map A (scene default / glTF external base color) |
 | `assets/meshes/demo_checker.png` | Albedo map B (distinct checker for A↔B swap UAT) |
 | `assets/meshes/demo.bin` | External geometry buffer |
 | `assets/ws-ship-marker.txt` | Ship/package marker (same convention as other samples) |
@@ -34,14 +36,14 @@ This sample is a nested Gradle project with bare `includeBuild` of the monorepo 
 ./gradlew -p samples/mesh3d :game:test
 ```
 
-Covers FakeAssets MESH → pump → COMPLETE, FakeD3 bind/draw/`SET_ALBEDO_MAP` swap, no-GDX/gltf import gate, and glTF packaging contract (both albedo PNGs).
+Covers Fake scene load → MESH pump → binder CREATE_* → batch draw / map swap, no-GDX/gltf/factory
+source gate, black-screen scene-load→bound harness, and glTF + scene packaging contract.
 
-## Manual validation (desktop + web) — AC5
+## Manual validation (desktop + web) — AC7
 
 From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat` instead of `./gradlew`.
 
-Both maps are sync-preloaded at create so the ~2 s swap does not cold-open. Cold `textures().preload` /
-`setAlbedoMap` on a large map can hitch that frame — keep maps small or warm ahead of bind.
+Map A is warmed by `Scenes.load`; map B is preloaded at create so the ~2 s swap does not cold-open.
 
 ### Desktop
 
@@ -52,7 +54,7 @@ Both maps are sync-preloaded at create so the ~2 s swap does not cold-open. Cold
 **UAT checklist (desktop):**
 
 1. Window opens titled `Mesh3d`.
-2. After a short async load, a shaded cube (or mesh) is visible in the center of the view.
+2. After a short async load, a shaded cube (or mesh) is visible in the center of the view (from scene JSON).
 3. Every ~2 seconds the surface pattern changes visibly between map A (base color) and map B (checker) at fixed/neutral albedo — not a warm↔cool tint-only shift.
 4. Close the window cleanly.
 
@@ -74,7 +76,7 @@ Open the URL Gradle prints (usually `http://localhost:8080`).
 3. Same ~2 s A↔B albedo-map pattern change as desktop (checker vs base color).
 4. Stop the server with Ctrl+C.
 
-### Android assemble / install smoke — AC6 / M3
+### Android assemble / install smoke
 
 ```bash
 ./gradlew -p samples/mesh3d :android:assembleDebug
@@ -83,7 +85,7 @@ Open the URL Gradle prints (usually `http://localhost:8080`).
 
 Requires Android SDK (`ANDROID_HOME` or `ANDROID_SDK_ROOT`). There is no `:android:run` task — launch from
 the device/emulator launcher (or `adb`) after install. Same bind/draw/map-swap behaviour when MESH
-completes; game main sources stay free of GDX / gdx-gltf types.
+completes; game main sources stay free of GDX / gdx-gltf / raw mesh factory calls.
 
 ## Build / compile (no window)
 

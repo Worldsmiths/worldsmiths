@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "name": "mesh3d",
+  "nodes": [
+    {
+      "name": "demo",
+      "components": [
+        {
+          "type": "Transform3D",
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scale": 1.0,
+          "visible": true
+        },
+        {
+          "type": "MeshInstance3D",
+          "mesh": "meshes/demo.gltf",
+          "albedoR": 1.0,
+          "albedoG": 1.0,
+          "albedoB": 1.0,
+          "albedoA": 1.0,
+          "albedoMap": "meshes/demo_basecolor.png",
+          "emissiveR": 0.0,
+          "emissiveG": 0.0,
+          "emissiveB": 0.0,
+          "emissiveA": 1.0,
+          "visible": true
+        }
+      ],
+      "children": []
+    }
+  ]
+}

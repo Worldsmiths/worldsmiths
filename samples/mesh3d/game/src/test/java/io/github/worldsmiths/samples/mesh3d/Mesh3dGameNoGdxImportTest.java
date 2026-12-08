@@ -12,10 +12,18 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/** Source-level gate: sample game main sources must not import LibGDX or gdx-gltf. */
+/**
+ * Source-level gate: sample game main sources must not import LibGDX or gdx-gltf, and must not call
+ * raw {@code createModelFromLoaded}/{@code createInstance} (binder owns that path).
+ */
 class Mesh3dGameNoGdxImportTest {
 
-    private static final String[] BANNED = {"com.badlogic.gdx", "net.mgsx.gltf"};
+    private static final String[] BANNED = {
+        "com.badlogic.gdx",
+        "net.mgsx.gltf",
+        "createModelFromLoaded",
+        "createInstance"
+    };
 
     /** Game module main sources; tests may run with cwd {@code game} or sibling {@code assets}. */
     private static Path resolveGameMainJava() {
@@ -31,7 +39,7 @@ class Mesh3dGameNoGdxImportTest {
     }
 
     @Test
-    void gameMainSourcesDoNotImportLibGdxOrGltf() throws IOException {
+    void gameMainSourcesStayGdxFreeAndBanRawMeshFactory() throws IOException {
         Path mainJava = resolveGameMainJava();
         assertTrue(Files.isDirectory(mainJava), "missing " + mainJava.toAbsolutePath());
 
@@ -49,6 +57,6 @@ class Mesh3dGameNoGdxImportTest {
             }
         }
         assertTrue(scanned >= 1, "scanned only " + scanned + " game sources");
-        assertTrue(hits.isEmpty(), "banned imports found in:\n" + String.join("\n", hits));
+        assertTrue(hits.isEmpty(), "banned imports/factory calls found in:\n" + String.join("\n", hits));
     }
 }
