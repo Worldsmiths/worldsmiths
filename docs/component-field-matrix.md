@@ -10,7 +10,7 @@ Authors only need `@WsComponent` and `SceneCodec`. Do not call `ComponentType.se
 
 ### Engine builtins (`ws-core`)
 
-- Built-ins (`Transform2D`, `Sprite`, …) are annotated in `ws-core` and processed with:
+- Built-ins (`Transform2D`, `Transform3D`, `Sprite`, `MeshInstance3D`, …) are annotated in `ws-core` and processed with:
   - `annotationProcessor(project(":processor"))` (or the published processor coordinate once released)
   - `-Aws.registry.package=io.github.worldsmiths.core`
 - Generated FQCN: `io.github.worldsmiths.core.GeneratedComponentRegistry`

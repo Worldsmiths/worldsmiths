@@ -68,6 +68,62 @@ class SceneCodecTest {
     }
 
     @Test
+    void meshInstance3DRoundTripsWithTransform3DThroughGeneratedRegistry() {
+        Transform3D pose = new Transform3D(1.5f, 2.25f, -3f);
+        pose.rotationY = 45f;
+        pose.scale = 2f;
+
+        MeshInstance3D mesh = new MeshInstance3D("meshes/demo.gltf");
+        mesh.albedoR = 0.1f;
+        mesh.albedoG = 0.2f;
+        mesh.albedoB = 0.3f;
+        mesh.albedoA = 0.9f;
+        mesh.albedoMap = "meshes/demo_checker.png";
+        mesh.emissiveR = 0.4f;
+        mesh.emissiveG = 0.5f;
+        mesh.emissiveB = 0.6f;
+        mesh.emissiveA = 0.7f;
+        mesh.visible = true;
+
+        Scene original = new Scene("MeshDemo").add(new Node("demo").add(pose).add(mesh));
+        SceneCodec codec = SceneCodec.create(ComponentRegistries.builtins());
+
+        String text = codec.toJson(original);
+        assertTrue(text.contains("\"schemaVersion\":1"), text);
+        assertTrue(text.contains("\"type\":\"MeshInstance3D\""), text);
+        assertTrue(text.contains("\"type\":\"Transform3D\""), text);
+        assertFalse(text.contains("io.github"), text);
+
+        Scene copy = codec.fromJson(text);
+        assertNotSame(original, copy);
+        assertEquals("MeshDemo", copy.name);
+        assertEquals(1, copy.nodes.size());
+
+        Node demo = copy.nodes.get(0);
+        assertEquals("demo", demo.name);
+
+        Transform3D decodedPose = demo.get(Transform3D.class);
+        assertEquals(1.5f, decodedPose.x);
+        assertEquals(2.25f, decodedPose.y);
+        assertEquals(-3f, decodedPose.z);
+        assertEquals(45f, decodedPose.rotationY);
+        assertEquals(2f, decodedPose.scale);
+
+        MeshInstance3D decoded = demo.get(MeshInstance3D.class);
+        assertEquals("meshes/demo.gltf", decoded.mesh);
+        assertEquals(0.1f, decoded.albedoR);
+        assertEquals(0.2f, decoded.albedoG);
+        assertEquals(0.3f, decoded.albedoB);
+        assertEquals(0.9f, decoded.albedoA);
+        assertEquals("meshes/demo_checker.png", decoded.albedoMap);
+        assertEquals(0.4f, decoded.emissiveR);
+        assertEquals(0.5f, decoded.emissiveG);
+        assertEquals(0.6f, decoded.emissiveB);
+        assertEquals(0.7f, decoded.emissiveA);
+        assertTrue(decoded.visible);
+    }
+
+    @Test
     void writesSchemaVersionOne() {
         String text = SceneCodec.create(ComponentRegistries.builtins()).toJson(buildDemoScene());
         assertTrue(text.contains("\"schemaVersion\":1"), text);
