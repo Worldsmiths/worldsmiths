@@ -5,12 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g3d.Material;
 import com.badlogic.gdx.graphics.g3d.Model;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
@@ -83,6 +86,46 @@ class GdxD3MeshMaterialsTest {
         assertEquals(0.9f, siblingDiffuse.b, 1e-5f);
     }
 
+    @Test
+    void setAlbedoMapOnOneSiblingInstanceDoesNotTextureOther() {
+        final Texture stubTexture = null; // headless: attribute holds reference only, no GL upload
+        final GdxTextures.LoadedTexture loaded =
+                new GdxTextures.LoadedTexture() {
+                    @Override
+                    public Texture gdxTexture() {
+                        return stubTexture;
+                    }
+
+                    @Override
+                    public void dispose() {}
+                };
+        GdxTextures textures =
+                new GdxTextures(
+                        new GdxTextures.TextureOpener() {
+                            @Override
+                            public GdxTextures.LoadedTexture open(String path) {
+                                return "meshes/demo_alt.png".equals(path) ? loaded : null;
+                            }
+                        });
+
+        Model sharedGdx = proceduralGdxModel();
+        com.badlogic.gdx.graphics.g3d.ModelInstance mappedDelegate =
+                new com.badlogic.gdx.graphics.g3d.ModelInstance(sharedGdx);
+        com.badlogic.gdx.graphics.g3d.ModelInstance siblingDelegate =
+                new com.badlogic.gdx.graphics.g3d.ModelInstance(sharedGdx);
+        mappedDelegate.materials.add(new Material(ColorAttribute.createDiffuse(Color.WHITE)));
+        siblingDelegate.materials.add(new Material(ColorAttribute.createDiffuse(Color.WHITE)));
+        GdxModelInstance mapped = new GdxModelInstance(mappedDelegate, textures);
+        GdxModelInstance sibling = new GdxModelInstance(siblingDelegate, textures);
+
+        mapped.setAlbedoMap("meshes/demo_alt.png");
+
+        TextureAttribute mappedDiffuse = diffuseTexture(mapped);
+        assertNotNull(mappedDiffuse);
+        assertSame(stubTexture, mappedDiffuse.textureDescription.texture);
+        assertNull(diffuseTexture(sibling));
+    }
+
     /** CPU-only stub — no {@code ModelBuilder} / GL context. */
     private static Model proceduralGdxModel() {
         return new Model();
@@ -93,6 +136,17 @@ class GdxD3MeshMaterialsTest {
             ColorAttribute attribute = (ColorAttribute) material.get(ColorAttribute.Diffuse);
             if (attribute != null) {
                 return attribute.color;
+            }
+        }
+        return null;
+    }
+
+    private static TextureAttribute diffuseTexture(GdxModelInstance instance) {
+        for (Material material : instance.delegate.materials) {
+            TextureAttribute attribute =
+                    (TextureAttribute) material.get(TextureAttribute.Diffuse);
+            if (attribute != null) {
+                return attribute;
             }
         }
         return null;

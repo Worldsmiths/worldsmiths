@@ -20,18 +20,24 @@ import io.github.worldsmiths.core.viewport.Viewport;
 final class GdxD3 implements D3 {
     private final GdxMeshes meshes;
     private final Viewport viewport;
+    private final GdxTextures textures;
 
     GdxD3() {
-        this(new GdxMeshes(), null);
+        this(new GdxMeshes(), null, null);
     }
 
     GdxD3(GdxMeshes meshes) {
-        this(meshes, null);
+        this(meshes, null, null);
     }
 
     GdxD3(GdxMeshes meshes, Viewport viewport) {
+        this(meshes, viewport, null);
+    }
+
+    GdxD3(GdxMeshes meshes, Viewport viewport, GdxTextures textures) {
         this.meshes = meshes;
         this.viewport = viewport;
+        this.textures = textures;
     }
 
     @Override
@@ -71,7 +77,8 @@ final class GdxD3 implements D3 {
             throw new IllegalArgumentException("model must come from this D3 factory");
         }
         return new GdxModelInstance(
-                new com.badlogic.gdx.graphics.g3d.ModelInstance(((GdxModel) model).delegate));
+                new com.badlogic.gdx.graphics.g3d.ModelInstance(((GdxModel) model).delegate),
+                textures);
     }
 
     @Override

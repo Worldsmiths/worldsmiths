@@ -115,7 +115,7 @@ public final class GdxEngineServices {
                 graphics,
                 new GdxDraw2D(),
                 files,
-                new GdxD3(meshes, viewport),
+                new GdxD3(meshes, viewport, textures),
                 audioBoundTo(assets),
                 new GdxUi(),
                 textures,
