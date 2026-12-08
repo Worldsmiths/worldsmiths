@@ -94,7 +94,7 @@ music.onTerminal(() -> {
 });
 ```
 
-Paths use forward slashes and match how assets are packaged (typically under the game `assets/` tree). The `asyncload` sample requests `textures/heavy.png` and emits load signals through [`log()`](log.md). The **`mesh3d`** sample (`samples/mesh3d`) requests a packaged glTF + images, pumps to `COMPLETE`, binds, and toggles diffuse/emissive for UAT — polls `state()` in `update` are equally valid next to `onTerminal`. The **`music`** sample (`samples/music`) requests `audio/theme.mp3`, waits for `COMPLETE`, then loops, plays, and stops.
+Paths use forward slashes and match how assets are packaged (typically under the game `assets/` tree). The `asyncload` sample requests `textures/heavy.png` and emits load signals through [`log()`](log.md). The **`mesh3d`** sample (`samples/mesh3d`) requests a packaged glTF + images, pumps to `COMPLETE`, binds, and swaps albedo maps via `setAlbedo` / `setAlbedoMap` — polls `state()` in `update` are equally valid next to `onTerminal`. The **`music`** sample (`samples/music`) requests `audio/theme.mp3`, waits for `COMPLETE`, then loops, plays, and stops.
 
 ## Single cache with textures
 

@@ -62,6 +62,10 @@ class Mesh3dGameTest {
         assertTrue(
                 containsAlbedoMapPath(frame, Mesh3dGame.ALBEDO_MAP_B),
                 "map swap should record SET_ALBEDO_MAP for map B (not tint-only)");
+
+        game.dispose();
+        assertTrue(d3.batchDisposed());
+        assertTrue(d3.modelsDisposed());
     }
 
     private static boolean containsKind(List<FakeD3.Command> commands, FakeD3.Command.Kind kind) {
