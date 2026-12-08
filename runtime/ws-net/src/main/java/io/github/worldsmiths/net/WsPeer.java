@@ -1,11 +1,11 @@
 package io.github.worldsmiths.net;
 
+import io.github.worldsmiths.core.net.ChannelCodec;
 import io.github.worldsmiths.core.net.Peer;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
-import java.util.Arrays;
 import java.util.Deque;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -21,6 +21,7 @@ import org.java_websocket.server.WebSocketServer;
 final class WsPeer implements Peer {
 
     static final String WS_PATH = "/worldsmiths";
+    private static final int MAX_INBOUND_QUEUE_DEPTH = 64;
 
     private enum PumpEventKind {
         CONNECTED,
@@ -171,15 +172,35 @@ final class WsPeer implements Peer {
                         null));
     }
 
-    void onInboundFrame(byte[] frame) {
-        if (frame == null) {
+    void acceptInbound(ByteBuffer bytes) {
+        if (bytes == null) {
             return;
+        }
+        int remaining = bytes.remaining();
+        if (remaining > ChannelCodec.MAX_FRAME_BYTES) {
+            failIngress("frame too large");
+            return;
+        }
+        if (events.size() >= MAX_INBOUND_QUEUE_DEPTH) {
+            failIngress("inbound queue overflow");
+            return;
+        }
+        byte[] copy = new byte[remaining];
+        bytes.get(copy);
+        events.add(new PumpEvent(PumpEventKind.INBOUND, null, copy));
+    }
+
+    private void failIngress(String message) {
+        WebSocket socket = remote;
+        remote = null;
+        if (socket != null && socket.isOpen()) {
+            socket.close();
         }
         events.add(
                 new PumpEvent(
-                        PumpEventKind.INBOUND,
-                        null,
-                        Arrays.copyOf(frame, frame.length)));
+                        PumpEventKind.CONNECT_FAILED,
+                        message == null || message.isEmpty() ? "ingress rejected" : message,
+                        null));
     }
 
     private static final class HostServer extends WebSocketServer {
@@ -210,12 +231,7 @@ final class WsPeer implements Peer {
 
         @Override
         public void onMessage(WebSocket conn, ByteBuffer bytes) {
-            if (bytes == null) {
-                return;
-            }
-            byte[] copy = new byte[bytes.remaining()];
-            bytes.get(copy);
-            owner.onInboundFrame(copy);
+            owner.acceptInbound(bytes);
         }
 
         @Override
@@ -258,12 +274,7 @@ final class WsPeer implements Peer {
 
         @Override
         public void onMessage(ByteBuffer bytes) {
-            if (bytes == null) {
-                return;
-            }
-            byte[] copy = new byte[bytes.remaining()];
-            bytes.get(copy);
-            owner.onInboundFrame(copy);
+            owner.acceptInbound(bytes);
         }
 
         @Override
