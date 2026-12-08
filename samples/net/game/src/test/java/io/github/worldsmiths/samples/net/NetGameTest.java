@@ -20,11 +20,13 @@ class NetGameTest {
     private static final String PACKAGED_CSV =
             "key,en,es\n"
                     + "hud.title,Net demo,Demostración red\n"
-                    + "hud.banner,H host · J join · P score · X disconnect,H anfitrión · J unir · P puntuación · X desconectar\n"
+                    + "hud.banner,Tap buttons or H/J/P/X,Toca botones o H/J/P/X\n"
                     + "hud.score,Score,Puntuación\n"
                     + "hud.session,Session,Sesión\n"
                     + "ui.host,Host,Anfitrión\n"
-                    + "ui.join,Join,Unir\n";
+                    + "ui.join,Join,Unir\n"
+                    + "ui.score,+1 Score,+1 Puntos\n"
+                    + "ui.disconnect,Disconnect,Desconectar\n";
 
     @Test
     void createBindsMeasureBeforeLayoutWhenHudFontExists() {
@@ -107,24 +109,28 @@ class NetGameTest {
 
     private static FakeEngineServices seededServices(FakeNet.Bus bus, FakeNet.Role role) {
         FakeEngineServices services = FakeEngineServices.withNetBus(bus, role);
-        services.graphics().setSize(800, 600);
+        services.graphics().setSize(360, 640);
         services.files().putInternal(NetGame.STRINGS_PATH, PACKAGED_CSV);
         services.ui().putFont(NetGame.HUD_FONT);
 
         FakeLocalization loc = services.localization();
         Map<String, String> en = new HashMap<String, String>();
         en.put("hud.title", "Net demo");
-        en.put("hud.banner", "H host · J join · P score · X disconnect");
+        en.put("hud.banner", "Tap buttons or H/J/P/X");
         en.put("hud.score", "Score");
         en.put("hud.session", "Session");
         en.put("ui.host", "Host");
         en.put("ui.join", "Join");
+        en.put("ui.score", "+1 Score");
+        en.put("ui.disconnect", "Disconnect");
         loc.putTable("en", en);
 
         FakeUiKit uiKit = services.uiKit();
         uiKit.seedMeasureAdvance("Net demo", 120f);
         uiKit.seedMeasureAdvance("Host", 48f);
         uiKit.seedMeasureAdvance("Join", 48f);
+        uiKit.seedMeasureAdvance("+1 Score", 72f);
+        uiKit.seedMeasureAdvance("Disconnect", 96f);
         return services;
     }
 

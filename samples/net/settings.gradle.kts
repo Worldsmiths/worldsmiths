@@ -33,25 +33,26 @@ worldsmiths {
     gameClass = "io.github.worldsmiths.samples.net.NetGame"
     targets {
         desktop {
+            // Portrait-ish window so desktop smoke matches phone layout proportions.
             title.set("Net")
-            width.set(800)
-            height.set(600)
+            width.set(400)
+            height.set(720)
         }
         web {
             title.set("Net")
-            width.set(800)
-            height.set(600)
+            width.set(400)
+            height.set(720)
         }
         android {
             title.set("Net")
-            width.set(800)
-            height.set(600)
+            width.set(360)
+            height.set(640)
             internet.set(true)
         }
         ios {
             title.set("Net")
-            width.set(800)
-            height.set(600)
+            width.set(360)
+            height.set(640)
         }
     }
 }

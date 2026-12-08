@@ -14,14 +14,16 @@ Nested Gradle project with bare `includeBuild` of the monorepo (ADR-0003). Andro
 
 ## Controls
 
-| Key | Action |
-| --- | --- |
-| **H** | Host on port `7777` |
-| **J** | Join `127.0.0.1:7777` (edit `DEFAULT_JOIN_HOST` in source for LAN IP) |
-| **P** | Host bumps replicated score (+1) |
-| **X** | `disconnect()` once — remaining peer should reach terminal session UI on next inbound pump |
+Phone-first layout: FIT logical `360×640`, larger UiKit type, safe-area insets, touch buttons. Desktop window is portrait `400×720` so smoke matches phone proportions.
 
-UiKit buttons label Host / Join; keyboard paths match headless tests.
+| Control | Action |
+| --- | --- |
+| **Host** button / **H** | Host on port `7777` |
+| **Join** button / **J** | Join `127.0.0.1:7777` (edit `DEFAULT_JOIN_HOST` in source for LAN IP) |
+| **+1 Score** button / **P** | Host bumps replicated score (+1) |
+| **Disconnect** button / **X** | `disconnect()` once — remaining peer should reach terminal session UI on next inbound pump |
+
+Score / session lines sit large at the bottom of the overlay (gesture-bar clearance).
 
 ## Headless tests
 

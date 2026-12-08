@@ -1,7 +1,9 @@
 key,en,es
 hud.title,Net demo,Demostración red
-hud.banner,H host · J join · P score · X disconnect,H anfitrión · J unir · P puntuación · X desconectar
+hud.banner,Tap buttons or H/J/P/X,Toca botones o H/J/P/X
 hud.score,Score,Puntuación
 hud.session,Session,Sesión
 ui.host,Host,Anfitrión
 ui.join,Join,Unir
+ui.score,+1 Score,+1 Puntos
+ui.disconnect,Disconnect,Desconectar
