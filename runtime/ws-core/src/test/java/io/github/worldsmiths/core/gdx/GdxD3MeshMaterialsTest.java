@@ -62,7 +62,7 @@ class GdxD3MeshMaterialsTest {
     }
 
     @Test
-    void setDiffuseOnOneSiblingInstanceDoesNotRetintOther() {
+    void setAlbedoOnOneSiblingInstanceDoesNotRetintOther() {
         Model sharedGdx = proceduralGdxModel();
         com.badlogic.gdx.graphics.g3d.ModelInstance tintedDelegate =
                 new com.badlogic.gdx.graphics.g3d.ModelInstance(sharedGdx);
@@ -73,8 +73,8 @@ class GdxD3MeshMaterialsTest {
         GdxModelInstance tinted = new GdxModelInstance(tintedDelegate);
         GdxModelInstance sibling = new GdxModelInstance(siblingDelegate);
 
-        sibling.setDiffuse(0.1f, 0.2f, 0.9f, 1f);
-        tinted.setDiffuse(0.9f, 0.1f, 0.1f, 1f);
+        sibling.setAlbedo(0.1f, 0.2f, 0.9f, 1f);
+        tinted.setAlbedo(0.9f, 0.1f, 0.1f, 1f);
 
         Color siblingDiffuse = diffuseColor(sibling);
         assertNotNull(siblingDiffuse);

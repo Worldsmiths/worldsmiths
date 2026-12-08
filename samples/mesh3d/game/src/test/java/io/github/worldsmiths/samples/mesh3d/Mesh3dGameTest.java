@@ -54,9 +54,9 @@ class Mesh3dGameTest {
         assertTrue(containsKind(frame, FakeD3.Command.Kind.BATCH_RENDER));
         assertTrue(containsKind(frame, FakeD3.Command.Kind.BATCH_END));
         assertTrue(
-                containsKind(frame, FakeD3.Command.Kind.SET_DIFFUSE)
+                containsKind(frame, FakeD3.Command.Kind.SET_ALBEDO)
                         || containsKind(frame, FakeD3.Command.Kind.SET_EMISSIVE),
-                "material toggle should record SET_DIFFUSE or SET_EMISSIVE");
+                "material toggle should record SET_ALBEDO or SET_EMISSIVE");
 
         game.dispose();
         assertTrue(d3.batchDisposed());

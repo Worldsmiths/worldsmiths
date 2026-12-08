@@ -141,10 +141,10 @@ public final class Mesh3dGame implements WorldsmithsGame {
             return;
         }
         if (warmTint) {
-            meshInstance.setDiffuse(1f, 0.35f, 0.2f, 1f);
+            meshInstance.setAlbedo(1f, 0.35f, 0.2f, 1f);
             meshInstance.setEmissive(0.15f, 0.05f, 0f, 1f);
         } else {
-            meshInstance.setDiffuse(0.25f, 0.45f, 1f, 1f);
+            meshInstance.setAlbedo(0.25f, 0.45f, 1f, 1f);
             meshInstance.setEmissive(0f, 0.1f, 0.25f, 1f);
         }
     }

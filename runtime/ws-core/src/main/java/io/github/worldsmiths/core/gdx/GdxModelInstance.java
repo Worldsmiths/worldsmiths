@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g3d.Material;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
 import com.badlogic.gdx.math.Vector3;
+import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.d3.ModelInstance;
 
 /** GDX-backed {@link ModelInstance}. Not part of the author-facing API. */
@@ -45,8 +46,13 @@ final class GdxModelInstance implements ModelInstance {
     }
 
     @Override
-    public void setDiffuse(float r, float g, float b, float a) {
+    public void setAlbedo(float r, float g, float b, float a) {
         applyColorAttribute(ColorAttribute.Diffuse, r, g, b, a);
+    }
+
+    @Override
+    public void setAlbedoMap(String path) {
+        throw new EngineException("textures not wired");
     }
 
     @Override
