@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.worldsmiths.core.net.ChannelCodec;
 import io.github.worldsmiths.core.net.FakePeer;
 import io.github.worldsmiths.core.net.NetSessionState;
+import java.util.Collections;
 import org.junit.jupiter.api.Test;
 
 class DefaultNetTest {
@@ -54,6 +56,43 @@ class DefaultNetTest {
         host.pump();
         joiner.pump();
         assertEquals(3, joiner.getInt("score", 0));
+    }
+
+    @Test
+    void hostInboundChannelIntFromPeerFailsWithoutMutatingChannels() {
+        FakePeer.Pair peers = FakePeer.paired();
+        DefaultNet host = new DefaultNet(peers.host());
+        DefaultNet joiner = new DefaultNet(peers.joiner());
+        connectPair(host, joiner);
+        host.setInt("score", 3);
+        host.pump();
+        joiner.pump();
+
+        peers.host().deliverInbound(ChannelCodec.encodeChannelInt("score", 9));
+        host.pump();
+
+        assertEquals(NetSessionState.FAILED, host.state());
+        assertFalse(host.failureMessage().isEmpty());
+        assertEquals(3, host.getInt("score", 0));
+    }
+
+    @Test
+    void hostInboundSnapshotFromPeerFailsWithoutMutatingChannels() {
+        FakePeer.Pair peers = FakePeer.paired();
+        DefaultNet host = new DefaultNet(peers.host());
+        DefaultNet joiner = new DefaultNet(peers.joiner());
+        connectPair(host, joiner);
+        host.setInt("score", 3);
+        host.pump();
+        joiner.pump();
+
+        peers.host()
+                .deliverInbound(
+                        ChannelCodec.encodeSnapshot(Collections.singletonMap("score", Integer.valueOf(9))));
+        host.pump();
+
+        assertEquals(NetSessionState.FAILED, host.state());
+        assertEquals(3, host.getInt("score", 0));
     }
 
     @Test

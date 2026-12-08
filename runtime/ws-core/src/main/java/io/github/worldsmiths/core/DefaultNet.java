@@ -146,6 +146,12 @@ public final class DefaultNet implements Net {
         }
         try {
             ChannelCodec.DecodedFrame decoded = ChannelCodec.decode(frame);
+            if (role == Role.HOST
+                    && (decoded.kind == ChannelCodec.FrameKind.CHANNEL_INT
+                            || decoded.kind == ChannelCodec.FrameKind.SNAPSHOT)) {
+                enterTerminal(NetSessionState.FAILED, "peer channel write");
+                return;
+            }
             if (decoded.kind == ChannelCodec.FrameKind.CHANNEL_INT) {
                 channels.put(decoded.key, Integer.valueOf(decoded.value));
             } else if (decoded.kind == ChannelCodec.FrameKind.SNAPSHOT) {
