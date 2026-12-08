@@ -51,7 +51,8 @@ public final class Mesh3dGame implements WorldsmithsGame {
         services.textures().preload(ALBEDO_MAP_B);
         services.scenes().load(SCENE_PATH);
         meshComponent = findMeshComponent(services.scenes().current());
-        binder = new SceneMeshBinder(services.assets());
+        // Temporary until T4 host retained draw owns bind; ctor is package-private (05o T2).
+        binder = SceneMeshBinder.createForMigration(services.assets());
         services.log().info(LOG_TAG, "loaded " + SCENE_PATH);
 
         D3 d3 = services.d3();
