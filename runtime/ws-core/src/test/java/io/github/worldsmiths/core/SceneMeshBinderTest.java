@@ -210,17 +210,31 @@ class SceneMeshBinderTest {
     }
 
     @Test
-    void publicConstructorIsNotAuthorAccessible() throws Exception {
+    void authorReachableBinderSurfaceIsSealed() throws Exception {
         java.lang.reflect.Constructor<?>[] ctors = SceneMeshBinder.class.getDeclaredConstructors();
         assertEquals(1, ctors.length);
         assertFalse(
                 java.lang.reflect.Modifier.isPublic(ctors[0].getModifiers()),
                 "SceneMeshBinder ctor must not be public author surface");
         for (java.lang.reflect.Method method : SceneMeshBinder.class.getDeclaredMethods()) {
+            String name = method.getName();
             assertFalse(
-                    "createForMigration".equals(method.getName()),
+                    "createForMigration".equals(name),
                     "createForMigration author bridge must be removed (05o AC10)");
+            if ("forBag".equals(name)
+                    || "sync".equals(name)
+                    || "release".equals(name)
+                    || "ready".equals(name)) {
+                assertFalse(
+                        java.lang.reflect.Modifier.isPublic(method.getModifiers()),
+                        name + " must not be public author surface");
+            }
         }
+        java.lang.reflect.Method fakeBinder =
+                FakeEngineServices.class.getDeclaredMethod("sceneMeshBinder");
+        assertFalse(
+                java.lang.reflect.Modifier.isPublic(fakeBinder.getModifiers()),
+                "FakeEngineServices.sceneMeshBinder must not be public author surface");
     }
 
     @Test

@@ -1,17 +1,17 @@
 package io.github.worldsmiths.core.gdx;
 
 import io.github.worldsmiths.core.EngineServices;
-import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.Scene;
-import io.github.worldsmiths.core.SceneMeshBinder;
+import io.github.worldsmiths.core.SceneMeshBagSupport;
 import io.github.worldsmiths.core.d3.D3;
 import io.github.worldsmiths.core.d3.ModelBatch;
 import io.github.worldsmiths.core.d3.ModelInstance;
 
 /**
- * Host retained-3D drawer: syncs the bag {@link SceneMeshBinder}, then begins/renders/ends an
- * engine-owned {@link ModelBatch} with bag {@link EngineServices#worldCamera()} / {@link
- * EngineServices#worldEnvironment()}. Recording-only instances drive FakeD3 without GL.
+ * Host retained-3D drawer: syncs the bag binder via {@link SceneMeshBagSupport}, then
+ * begins/renders/ends an engine-owned {@link ModelBatch} with bag {@link
+ * EngineServices#worldCamera()} / {@link EngineServices#worldEnvironment()}. Recording-only
+ * instances drive FakeD3 without GL.
  */
 public final class SceneMeshRenderer {
 
@@ -52,14 +52,13 @@ public final class SceneMeshRenderer {
         if (services == null) {
             throw new NullPointerException("services");
         }
-        SceneMeshBinder binder = binderFor(services);
         D3 d3 = services.d3();
         if (scene == null) {
-            binder.sync(null, d3);
+            SceneMeshBagSupport.sync(services, null, d3);
             lastDrawnCount = 0;
             return;
         }
-        Iterable<ModelInstance> ready = binder.sync(scene, d3);
+        Iterable<ModelInstance> ready = SceneMeshBagSupport.sync(services, scene, d3);
         ModelBatch mb = ensureBatch(d3);
         int drawn = 0;
         mb.begin(services.worldCamera());
@@ -99,12 +98,5 @@ public final class SceneMeshRenderer {
             batch = d3.createModelBatch();
         }
         return batch;
-    }
-
-    static SceneMeshBinder binderFor(EngineServices services) {
-        if (services instanceof FakeEngineServices) {
-            return ((FakeEngineServices) services).sceneMeshBinder();
-        }
-        return GdxEngineServices.requireSceneMeshBinder(services);
     }
 }

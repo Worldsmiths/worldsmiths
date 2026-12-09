@@ -431,10 +431,10 @@ public final class FakeD3 implements D3 {
         }
     }
 
-    private final class FakeModelBatch implements ModelBatch {
+        private final class FakeModelBatch implements ModelBatch {
         @Override
         public void begin(Camera camera) {
-            commands.add(Command.of(Command.Kind.BATCH_BEGIN));
+            commands.add(Command.batchBegin(camera));
         }
 
         @Override
@@ -529,6 +529,11 @@ public final class FakeD3 implements D3 {
         public final int i1;
         /** Mesh path for {@link Kind#CREATE_MODEL_FROM_LOADED}; else {@code null}. */
         public final String path;
+        /**
+         * Camera passed to {@link ModelBatch#begin} when kind is {@link Kind#BATCH_BEGIN}; else
+         * {@code null}.
+         */
+        public final Camera camera;
 
         private Command(
                 Kind kind,
@@ -552,6 +557,33 @@ public final class FakeD3 implements D3 {
                 int i0,
                 int i1,
                 String path) {
+            this(kind, x, y, z, scaleX, scaleY, scaleZ, r, g, b, alpha, emissiveR, emissiveG, emissiveB,
+                    emissiveA, eulerX, eulerY, eulerZ, i0, i1, path, null);
+        }
+
+        private Command(
+                Kind kind,
+                float x,
+                float y,
+                float z,
+                float scaleX,
+                float scaleY,
+                float scaleZ,
+                float r,
+                float g,
+                float b,
+                float alpha,
+                float emissiveR,
+                float emissiveG,
+                float emissiveB,
+                float emissiveA,
+                float eulerX,
+                float eulerY,
+                float eulerZ,
+                int i0,
+                int i1,
+                String path,
+                Camera camera) {
             this.kind = kind;
             this.x = x;
             this.y = y;
@@ -573,11 +605,38 @@ public final class FakeD3 implements D3 {
             this.i0 = i0;
             this.i1 = i1;
             this.path = path;
+            this.camera = camera;
         }
 
         static Command of(Kind kind) {
             return new Command(
                     kind, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0, 0, null);
+        }
+
+        static Command batchBegin(Camera camera) {
+            return new Command(
+                    Kind.BATCH_BEGIN,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0,
+                    0,
+                    null,
+                    camera);
         }
 
         static Command createCamera(float fov, float width, float height) {

@@ -3,6 +3,7 @@ package io.github.worldsmiths.samples.mesh3d;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.worldsmiths.core.AssetKind;
@@ -98,17 +99,28 @@ class Mesh3dGameTest {
         assertTrue(containsKind(frame, FakeD3.Command.Kind.BATCH_BEGIN));
         assertTrue(containsKind(frame, FakeD3.Command.Kind.BATCH_RENDER));
         assertTrue(containsKind(frame, FakeD3.Command.Kind.BATCH_END));
+        assertSame(
+                services.worldCamera(),
+                findKind(frame, FakeD3.Command.Kind.BATCH_BEGIN).camera,
+                "BATCH_BEGIN must use bag worldCamera");
         assertTrue(
                 containsAlbedoMapPath(frame, Mesh3dGame.ALBEDO_MAP_A),
                 "host sync should record SET_ALBEDO_MAP for map A");
         assertTrue(host.lastRetainedMeshDrawCount() >= 1, "host should submit at least one mesh");
 
         d3.clear();
+        io.github.worldsmiths.core.d3.PerspectiveCamera override =
+                d3.createPerspectiveCamera(40f, 640f, 480f);
+        services.setWorldCamera(override);
         host.updateAndRender(2.1f);
         List<FakeD3.Command> swapFrame = d3.commands();
         assertTrue(containsKind(swapFrame, FakeD3.Command.Kind.BATCH_BEGIN));
         assertTrue(containsKind(swapFrame, FakeD3.Command.Kind.BATCH_RENDER));
         assertTrue(containsKind(swapFrame, FakeD3.Command.Kind.BATCH_END));
+        assertSame(
+                override,
+                findKind(swapFrame, FakeD3.Command.Kind.BATCH_BEGIN).camera,
+                "BATCH_BEGIN must use setWorldCamera override");
         assertTrue(
                 containsAlbedoMapPath(swapFrame, Mesh3dGame.ALBEDO_MAP_B),
                 "map swap via MeshInstance3D fields should record SET_ALBEDO_MAP for map B");
@@ -144,6 +156,15 @@ class Mesh3dGameTest {
             }
         }
         return false;
+    }
+
+    private static FakeD3.Command findKind(List<FakeD3.Command> commands, FakeD3.Command.Kind kind) {
+        for (FakeD3.Command command : commands) {
+            if (command.kind == kind) {
+                return command;
+            }
+        }
+        throw new AssertionError("missing command kind " + kind);
     }
 
     private static boolean containsAlbedoMapPath(List<FakeD3.Command> commands, String path) {

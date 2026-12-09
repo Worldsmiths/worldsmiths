@@ -711,12 +711,59 @@ class GdxEngineHostTest {
         assertTrue(containsKind(commands, FakeD3.Command.Kind.BATCH_BEGIN));
         assertTrue(containsKind(commands, FakeD3.Command.Kind.BATCH_RENDER));
         assertTrue(containsKind(commands, FakeD3.Command.Kind.BATCH_END));
+        assertSame(
+                fake.worldCamera(),
+                findKind(commands, FakeD3.Command.Kind.BATCH_BEGIN).camera,
+                "BATCH_BEGIN must use bag worldCamera by default");
         assertTrue(
                 indexOfKind(commands, FakeD3.Command.Kind.BATCH_BEGIN)
                         < indexOfKind(commands, FakeD3.Command.Kind.BATCH_RENDER));
         assertTrue(
                 indexOfKind(commands, FakeD3.Command.Kind.BATCH_RENDER)
                         < indexOfKind(commands, FakeD3.Command.Kind.BATCH_END));
+    }
+
+    @Test
+    void retainedBatchBeginUsesSetWorldCameraOverride() {
+        final String meshPath = "meshes/demo.gltf";
+        WorldsmithsGame game =
+                new WorldsmithsGame() {
+                    @Override
+                    public void create(EngineServices services) {
+                        FakeAssets assets = (FakeAssets) services.assets();
+                        assets.putMesh(meshPath);
+                        assets.request(meshPath, AssetKind.MESH);
+                        Scene scene =
+                                new Scene("mesh3d")
+                                        .add(
+                                                new Node("demo")
+                                                        .add(new Transform3D(0f, 0f, 0f))
+                                                        .add(new MeshInstance3D(meshPath)));
+                        services.scenes().switchTo(scene);
+                    }
+
+                    @Override
+                    public void update(float delta) {}
+
+                    @Override
+                    public void render() {}
+                };
+        FakeEngineServices fake = new FakeEngineServices();
+        io.github.worldsmiths.core.d3.PerspectiveCamera custom =
+                fake.d3().createPerspectiveCamera(40f, 640f, 480f);
+        fake.setWorldCamera(custom);
+        SceneMeshRenderer meshRecorder = SceneMeshRenderer.recordingOnly();
+        GdxEngineHost host =
+                new GdxEngineHost(game, SceneShapeRenderer.recordingOnly(), meshRecorder, fake);
+        host.create();
+        fake.d3().clear();
+
+        host.updateAndRender(0.016f);
+
+        assertSame(
+                custom,
+                findKind(fake.d3().commands(), FakeD3.Command.Kind.BATCH_BEGIN).camera,
+                "BATCH_BEGIN must use setWorldCamera override");
     }
 
     @Test
@@ -769,6 +816,15 @@ class GdxEngineHostTest {
             }
         }
         return -1;
+    }
+
+    private static FakeD3.Command findKind(List<FakeD3.Command> commands, FakeD3.Command.Kind kind) {
+        for (FakeD3.Command command : commands) {
+            if (command.kind == kind) {
+                return command;
+            }
+        }
+        throw new AssertionError("missing command kind " + kind);
     }
 
     private static final class RecordingGame implements WorldsmithsGame {

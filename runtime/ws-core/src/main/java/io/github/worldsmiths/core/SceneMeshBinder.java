@@ -12,12 +12,12 @@ import java.util.Map;
 
 /**
  * Engine-owned binder: walks {@link Transform3D} + {@link MeshInstance3D} nodes, binds once when
- * MESH is {@link LoadState#COMPLETE}, and refreshes pose/materials each {@link #sync}. The Fake/GDX
- * bag owns a single instance and releases Models on {@link Scenes} teardown. Binder owns the Models
- * it creates; release on scene identity change or {@link #release()}.
+ * MESH is {@link LoadState#COMPLETE}, and refreshes pose/materials each {@link #sync}. Installed via
+ * {@link SceneMeshBagSupport}; Models release on {@link Scenes} teardown. Binder owns the Models it
+ * creates; release on scene identity change or {@link #release()}.
  *
- * <p>Not an author construction surface — package-private constructor; {@link #forBag(Assets)} is
- * bag wiring only (GDX package). Authors must not construct or sync a binder; the host retained 3D
+ * <p>Not an author construction surface — package-private ctor / {@code forBag} / {@code sync} /
+ * {@code release} / {@code ready}. Authors must not construct or sync a binder; the host retained 3D
  * pass owns bind+draw (05o).
  */
 public final class SceneMeshBinder {
@@ -35,8 +35,8 @@ public final class SceneMeshBinder {
         this.assets = assets;
     }
 
-    /** Engine bag wiring (Fake / GDX). Not an author construction API. */
-    public static SceneMeshBinder forBag(Assets assets) {
+    /** Same-package bag wiring via {@link SceneMeshBagSupport}. Not an author API. */
+    static SceneMeshBinder forBag(Assets assets) {
         return new SceneMeshBinder(assets);
     }
 
@@ -44,7 +44,7 @@ public final class SceneMeshBinder {
      * Walks {@code scene}, binds completed meshes, refreshes pose/materials, and returns ready
      * instances. Null or replaced scene identity clears prior binder-owned Models.
      */
-    public Iterable<ModelInstance> sync(Scene scene, D3 d3) {
+    Iterable<ModelInstance> sync(Scene scene, D3 d3) {
         if (d3 == null) {
             throw new NullPointerException("d3");
         }
@@ -65,12 +65,12 @@ public final class SceneMeshBinder {
     }
 
     /** Instances ready after the last {@link #sync}. */
-    public Iterable<ModelInstance> ready() {
+    Iterable<ModelInstance> ready() {
         return Collections.unmodifiableList(ready);
     }
 
     /** Disposes binder-owned Models and clears ready instances. */
-    public void release() {
+    void release() {
         disposeOwnedModels();
         instancesByNode.clear();
         ready.clear();

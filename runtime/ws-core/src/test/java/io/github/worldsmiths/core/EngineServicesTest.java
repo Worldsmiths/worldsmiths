@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.worldsmiths.core.d3.Environment;
 import io.github.worldsmiths.core.d3.FakeD3;
 import io.github.worldsmiths.core.d3.PerspectiveCamera;
+import io.github.worldsmiths.core.gdx.GdxEngineHost;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -52,6 +53,55 @@ class EngineServicesTest {
 
         assertSame(custom, services.worldCamera());
         assertSame(custom, services.particles().activeCamera());
+    }
+
+    @Test
+    void hostRetainedBatchBeginUsesBagWorldCameraByDefault() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.assets().putMesh("meshes/demo.gltf");
+        services.assets().request("meshes/demo.gltf", AssetKind.MESH);
+        services.assets().pump();
+        EmptyRenderGame game = new EmptyRenderGame();
+        game.scene =
+                new Scene("mesh")
+                        .add(
+                                new Node("demo")
+                                        .add(new Transform3D(0f, 0f, 0f))
+                                        .add(new MeshInstance3D("meshes/demo.gltf")));
+        GdxEngineHost host = GdxEngineHost.forFakeRecording(game, services);
+        host.create();
+        services.d3().clear();
+
+        host.updateAndRender(0.016f);
+
+        FakeD3.Command begin = findKind(services.d3().commands(), FakeD3.Command.Kind.BATCH_BEGIN);
+        assertSame(services.worldCamera(), begin.camera);
+    }
+
+    @Test
+    void hostRetainedBatchBeginUsesSetWorldCameraOverride() {
+        FakeEngineServices services = new FakeEngineServices();
+        PerspectiveCamera custom = services.d3().createPerspectiveCamera(40f, 640f, 480f);
+        services.setWorldCamera(custom);
+        services.assets().putMesh("meshes/demo.gltf");
+        services.assets().request("meshes/demo.gltf", AssetKind.MESH);
+        services.assets().pump();
+        EmptyRenderGame game = new EmptyRenderGame();
+        game.scene =
+                new Scene("mesh")
+                        .add(
+                                new Node("demo")
+                                        .add(new Transform3D(0f, 0f, 0f))
+                                        .add(new MeshInstance3D("meshes/demo.gltf")));
+        GdxEngineHost host = GdxEngineHost.forFakeRecording(game, services);
+        host.create();
+        services.d3().clear();
+
+        host.updateAndRender(0.016f);
+
+        FakeD3.Command begin = findKind(services.d3().commands(), FakeD3.Command.Kind.BATCH_BEGIN);
+        assertSame(custom, begin.camera);
+        assertSame(services.worldCamera(), begin.camera);
     }
 
     @Test
@@ -420,5 +470,20 @@ class EngineServicesTest {
             }
         }
         throw new AssertionError("missing command kind " + kind);
+    }
+
+    private static final class EmptyRenderGame implements WorldsmithsGame {
+        Scene scene;
+
+        @Override
+        public void create(EngineServices services) {
+            services.scenes().switchTo(scene);
+        }
+
+        @Override
+        public void update(float delta) {}
+
+        @Override
+        public void render() {}
     }
 }
