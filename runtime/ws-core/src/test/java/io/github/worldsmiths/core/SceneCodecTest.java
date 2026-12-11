@@ -68,6 +68,68 @@ class SceneCodecTest {
     }
 
     @Test
+    void emitter2DAndEmitter3DRoundTripWithSettledFieldsThroughGeneratedRegistry() {
+        Transform2D pose2d = new Transform2D(1f, 2f);
+        Emitter2D emitter2d = new Emitter2D("textures/spark.png");
+        emitter2d.pass = "OVERLAY";
+        emitter2d.maxParticles = 64;
+        emitter2d.emitting = false;
+        emitter2d.visible = true;
+
+        Transform3D pose3d = new Transform3D(3f, 4f, 5f);
+        Emitter3D emitter3d = new Emitter3D("textures/spark3d.png");
+        emitter3d.maxParticles = 128;
+        emitter3d.emitting = true;
+        emitter3d.billboard = false;
+        emitter3d.visible = false;
+
+        Scene original =
+                new Scene("ParticlesDemo")
+                        .add(new Node("sparks2d").add(pose2d).add(emitter2d))
+                        .add(new Node("sparks3d").add(pose3d).add(emitter3d));
+        SceneCodec codec = SceneCodec.create(ComponentRegistries.builtins());
+
+        String text = codec.toJson(original);
+        assertTrue(text.contains("\"schemaVersion\":1"), text);
+        assertTrue(text.contains("\"type\":\"Emitter2D\""), text);
+        assertTrue(text.contains("\"type\":\"Emitter3D\""), text);
+        assertTrue(text.contains("\"type\":\"Transform2D\""), text);
+        assertTrue(text.contains("\"type\":\"Transform3D\""), text);
+        assertFalse(text.contains("io.github"), text);
+
+        Scene copy = codec.fromJson(text);
+        assertNotSame(original, copy);
+        assertEquals("ParticlesDemo", copy.name);
+        assertEquals(2, copy.nodes.size());
+        assertEquals(1, SceneCodec.SCHEMA_VERSION);
+
+        Node sparks2d = copy.nodes.get(0);
+        assertEquals("sparks2d", sparks2d.name);
+        Transform2D decodedPose2d = sparks2d.get(Transform2D.class);
+        assertEquals(1f, decodedPose2d.x);
+        assertEquals(2f, decodedPose2d.y);
+        Emitter2D decoded2d = sparks2d.get(Emitter2D.class);
+        assertEquals("textures/spark.png", decoded2d.texture);
+        assertEquals("OVERLAY", decoded2d.pass);
+        assertEquals(64, decoded2d.maxParticles);
+        assertFalse(decoded2d.emitting);
+        assertTrue(decoded2d.visible);
+
+        Node sparks3d = copy.nodes.get(1);
+        assertEquals("sparks3d", sparks3d.name);
+        Transform3D decodedPose3d = sparks3d.get(Transform3D.class);
+        assertEquals(3f, decodedPose3d.x);
+        assertEquals(4f, decodedPose3d.y);
+        assertEquals(5f, decodedPose3d.z);
+        Emitter3D decoded3d = sparks3d.get(Emitter3D.class);
+        assertEquals("textures/spark3d.png", decoded3d.texture);
+        assertEquals(128, decoded3d.maxParticles);
+        assertTrue(decoded3d.emitting);
+        assertFalse(decoded3d.billboard);
+        assertFalse(decoded3d.visible);
+    }
+
+    @Test
     void meshInstance3DRoundTripsWithTransform3DThroughGeneratedRegistry() {
         Transform3D pose = new Transform3D(1.5f, 2.25f, -3f);
         pose.rotationY = 45f;

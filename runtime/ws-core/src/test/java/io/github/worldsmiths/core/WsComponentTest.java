@@ -28,13 +28,15 @@ class WsComponentTest {
     }
 
     @Test
-    void transform2DTransform3DSpriteAndMeshInstance3DAreAnnotatedWsComponent() throws IOException {
+    void transform2DTransform3DSpriteMeshInstance3DAndEmittersAreAnnotatedWsComponent() throws IOException {
         Path core = repoRoot().resolve("runtime").resolve("ws-core").resolve("src").resolve("main").resolve("java")
                 .resolve("io").resolve("github").resolve("worldsmiths").resolve("core");
         assertTrue(annotatedWithWsComponent(core.resolve("Transform2D.java")));
         assertTrue(annotatedWithWsComponent(core.resolve("Transform3D.java")));
         assertTrue(annotatedWithWsComponent(core.resolve("Sprite.java")));
         assertTrue(annotatedWithWsComponent(core.resolve("MeshInstance3D.java")));
+        assertTrue(annotatedWithWsComponent(core.resolve("Emitter2D.java")));
+        assertTrue(annotatedWithWsComponent(core.resolve("Emitter3D.java")));
     }
 
     private static boolean annotatedWithWsComponent(Path source) throws IOException {
