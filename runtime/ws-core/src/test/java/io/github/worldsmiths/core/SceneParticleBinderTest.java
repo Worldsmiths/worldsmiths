@@ -68,6 +68,37 @@ class SceneParticleBinderTest {
     }
 
     @Test
+    void syncDisposesEmitter2DWhenVisibleBecomesFalse() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture(TEXTURE);
+
+        Transform2D transform = new Transform2D(1f, 2f);
+        Emitter2D emitter = new Emitter2D(TEXTURE);
+        emitter.emitting = true;
+        emitter.visible = true;
+        Scene scene = new Scene("particles").add(new Node("sparks").add(transform).add(emitter));
+        SceneParticleBinder binder = services.sceneParticleBinder();
+
+        binder.sync(scene);
+        assertEquals(1, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_2D));
+        particles.clear();
+
+        emitter.visible = false;
+        binder.sync(scene);
+
+        assertTrue(containsKind(particles.commands(), FakeParticles.Command.Kind.DIE));
+        assertTrue(containsKind(particles.commands(), FakeParticles.Command.Kind.DISPOSE));
+        particles.clear();
+        particles.drawWorld();
+        assertEquals(0, countKind(particles.commands(), FakeParticles.Command.Kind.DRAW_WORLD));
+
+        particles.clear();
+        binder.sync(scene);
+        assertEquals(0, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_2D));
+    }
+
+    @Test
     void syncSkipsInvisibleEmitter3DWithoutCreate() {
         FakeEngineServices services = new FakeEngineServices();
         FakeParticles particles = services.particles();
@@ -78,6 +109,37 @@ class SceneParticleBinderTest {
 
         binder.sync(scene);
 
+        assertEquals(0, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_3D));
+    }
+
+    @Test
+    void syncDisposesEmitter3DWhenVisibleBecomesFalse() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture(TEXTURE);
+
+        Transform3D transform = new Transform3D(0.5f, 0.25f, 1f);
+        Emitter3D emitter = new Emitter3D(TEXTURE);
+        emitter.emitting = true;
+        emitter.visible = true;
+        Scene scene = new Scene("particles").add(new Node("smoke").add(transform).add(emitter));
+        SceneParticleBinder binder = services.sceneParticleBinder();
+
+        binder.sync(scene);
+        assertEquals(1, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_3D));
+        particles.clear();
+
+        emitter.visible = false;
+        binder.sync(scene);
+
+        assertTrue(containsKind(particles.commands(), FakeParticles.Command.Kind.DIE));
+        assertTrue(containsKind(particles.commands(), FakeParticles.Command.Kind.DISPOSE));
+        particles.clear();
+        particles.drawWorld();
+        assertEquals(0, countKind(particles.commands(), FakeParticles.Command.Kind.DRAW_3D));
+
+        particles.clear();
+        binder.sync(scene);
         assertEquals(0, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_3D));
     }
 
@@ -95,6 +157,38 @@ class SceneParticleBinderTest {
 
         binder.sync(scene);
 
+        assertEquals(0, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_3D));
+    }
+
+    @Test
+    void syncDisposesEmitter3DWhenTransformVisibleBecomesFalse() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture(TEXTURE);
+
+        Transform3D transform = new Transform3D(0.5f, 0.25f, 1f);
+        transform.visible = true;
+        Emitter3D emitter = new Emitter3D(TEXTURE);
+        emitter.emitting = true;
+        emitter.visible = true;
+        Scene scene = new Scene("particles").add(new Node("smoke").add(transform).add(emitter));
+        SceneParticleBinder binder = services.sceneParticleBinder();
+
+        binder.sync(scene);
+        assertEquals(1, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_3D));
+        particles.clear();
+
+        transform.visible = false;
+        binder.sync(scene);
+
+        assertTrue(containsKind(particles.commands(), FakeParticles.Command.Kind.DIE));
+        assertTrue(containsKind(particles.commands(), FakeParticles.Command.Kind.DISPOSE));
+        particles.clear();
+        particles.drawWorld();
+        assertEquals(0, countKind(particles.commands(), FakeParticles.Command.Kind.DRAW_3D));
+
+        particles.clear();
+        binder.sync(scene);
         assertEquals(0, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_3D));
     }
 

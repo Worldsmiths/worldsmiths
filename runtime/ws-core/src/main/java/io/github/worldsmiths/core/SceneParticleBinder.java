@@ -73,18 +73,19 @@ public final class SceneParticleBinder {
     private void bindOrRefresh2D(Node node) {
         Transform2D transform = node.get(Transform2D.class);
         Emitter2D component = node.get(Emitter2D.class);
-        if (transform == null || component == null) {
-            return;
-        }
-        if (!component.visible) {
-            return;
-        }
-        String texture = component.texture;
-        if (texture == null || texture.trim().isEmpty()) {
+        io.github.worldsmiths.core.particles.Emitter2D handle = emitters2D.get(node);
+        String texture = component == null ? null : component.texture;
+        boolean eligible =
+                transform != null
+                        && component != null
+                        && component.visible
+                        && texture != null
+                        && !texture.trim().isEmpty();
+        if (!eligible) {
+            disposeEmitter2D(node, handle);
             return;
         }
         ParticlePass pass = parsePass(component.pass);
-        io.github.worldsmiths.core.particles.Emitter2D handle = emitters2D.get(node);
         if (handle == null) {
             handle =
                     particles.createEmitter2D(
@@ -108,17 +109,19 @@ public final class SceneParticleBinder {
     private void bindOrRefresh3D(Node node) {
         Transform3D transform = node.get(Transform3D.class);
         Emitter3D component = node.get(Emitter3D.class);
-        if (transform == null || component == null) {
-            return;
-        }
-        if (!transform.visible || !component.visible) {
-            return;
-        }
-        String texture = component.texture;
-        if (texture == null || texture.trim().isEmpty()) {
-            return;
-        }
         io.github.worldsmiths.core.particles.Emitter3D handle = emitters3D.get(node);
+        String texture = component == null ? null : component.texture;
+        boolean eligible =
+                transform != null
+                        && component != null
+                        && transform.visible
+                        && component.visible
+                        && texture != null
+                        && !texture.trim().isEmpty();
+        if (!eligible) {
+            disposeEmitter3D(node, handle);
+            return;
+        }
         if (handle == null) {
             Emitter3DConfig config =
                     new Emitter3DConfig()
@@ -139,6 +142,24 @@ public final class SceneParticleBinder {
             handle.stop();
         }
         handle.setPosition(transform.x, transform.y, transform.z);
+    }
+
+    private void disposeEmitter2D(
+            Node node, io.github.worldsmiths.core.particles.Emitter2D handle) {
+        if (handle == null) {
+            return;
+        }
+        handle.dispose();
+        emitters2D.remove(node);
+    }
+
+    private void disposeEmitter3D(
+            Node node, io.github.worldsmiths.core.particles.Emitter3D handle) {
+        if (handle == null) {
+            return;
+        }
+        handle.dispose();
+        emitters3D.remove(node);
     }
 
     private static ParticlePass parsePass(String pass) {
