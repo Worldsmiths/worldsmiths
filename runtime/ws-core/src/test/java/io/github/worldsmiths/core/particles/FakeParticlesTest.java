@@ -173,14 +173,17 @@ class FakeParticlesTest {
         assertEquals(FakeParticles.Command.Kind.CREATE_EMITTER_2D, commands.get(0).kind);
         assertEquals("textures/spark.png", commands.get(0).path);
         assertEquals(ParticlePass.WORLD, commands.get(0).pass);
-        assertEquals(FakeParticles.Command.Kind.EMIT, commands.get(1).kind);
-        assertEquals(FakeParticles.Command.Kind.UPDATE, commands.get(2).kind);
-        assertEquals(1f / 60f, commands.get(2).delta, 1e-5f);
-        assertEquals(FakeParticles.Command.Kind.DRAW_WORLD, commands.get(3).kind);
-        assertEquals(ParticlePass.WORLD, commands.get(3).pass);
-        assertEquals(FakeParticles.Command.Kind.DIE, commands.get(4).kind);
-        assertEquals(FakeParticles.Command.Kind.DISPOSE, commands.get(5).kind);
-        assertEquals(6, commands.size());
+        assertEquals(FakeParticles.Command.Kind.SET_POSITION, commands.get(1).kind);
+        assertEquals(10f, commands.get(1).x, 1e-5f);
+        assertEquals(20f, commands.get(1).y, 1e-5f);
+        assertEquals(FakeParticles.Command.Kind.EMIT, commands.get(2).kind);
+        assertEquals(FakeParticles.Command.Kind.UPDATE, commands.get(3).kind);
+        assertEquals(1f / 60f, commands.get(3).delta, 1e-5f);
+        assertEquals(FakeParticles.Command.Kind.DRAW_WORLD, commands.get(4).kind);
+        assertEquals(ParticlePass.WORLD, commands.get(4).pass);
+        assertEquals(FakeParticles.Command.Kind.DIE, commands.get(5).kind);
+        assertEquals(FakeParticles.Command.Kind.DISPOSE, commands.get(6).kind);
+        assertEquals(7, commands.size());
     }
 
     @Test
@@ -401,6 +404,52 @@ class FakeParticlesTest {
         assertEquals(ParticlePass.OVERLAY, commands.get(0).pass);
         assertEquals(FakeParticles.Command.Kind.EMIT, commands.get(1).kind);
         assertFalse(commands.isEmpty());
+    }
+
+    @Test
+    void setPosition2DRecordsSetPositionWithXy() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/spark.png");
+
+        Emitter2D sparks =
+                particles.createEmitter2D(
+                        new Emitter2DConfig().texture("textures/spark.png"));
+        particles.clear();
+
+        sparks.setPosition(32f, 64f);
+
+        List<FakeParticles.Command> commands = particles.commands();
+        assertEquals(1, commands.size());
+        assertEquals(FakeParticles.Command.Kind.SET_POSITION, commands.get(0).kind);
+        assertEquals("textures/spark.png", commands.get(0).path);
+        assertEquals(32f, commands.get(0).x, 1e-5f);
+        assertEquals(64f, commands.get(0).y, 1e-5f);
+        assertEquals(0f, commands.get(0).z, 1e-5f);
+    }
+
+    @Test
+    void setPosition3DRecordsSetPositionWithXyz() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture("textures/smoke.png");
+
+        Emitter3D smoke =
+                particles.createEmitter3D(
+                        new Emitter3DConfig()
+                                .texture("textures/smoke.png")
+                                .billboard());
+        particles.clear();
+
+        smoke.setPosition(1f, 2f, 3f);
+
+        List<FakeParticles.Command> commands = particles.commands();
+        assertEquals(1, commands.size());
+        assertEquals(FakeParticles.Command.Kind.SET_POSITION, commands.get(0).kind);
+        assertEquals("textures/smoke.png", commands.get(0).path);
+        assertEquals(1f, commands.get(0).x, 1e-5f);
+        assertEquals(2f, commands.get(0).y, 1e-5f);
+        assertEquals(3f, commands.get(0).z, 1e-5f);
     }
 
     @Test

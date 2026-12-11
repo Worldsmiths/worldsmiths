@@ -11,7 +11,8 @@ import java.util.function.IntSupplier;
 
 /**
  * Recording {@link Particles} for headless tests. Seed textures via the shared {@link FakeTextures}
- * (or {@link #putTexture}), then assert ordered CREATE/EMIT/UPDATE/DIE/DISPOSE kinds without GPU.
+ * (or {@link #putTexture}), then assert ordered CREATE/SET_POSITION/EMIT/UPDATE/DIE/DISPOSE kinds
+ * without GPU.
  * Draw commands record pass-aware ortho W/H from bag-time IntSuppliers (WORLD=logical+fallback,
  * OVERLAY=display).
  */
@@ -271,7 +272,10 @@ public final class FakeParticles implements Particles {
 
         @Override
         public void setPosition(float x, float y) {
-            // Fake records lifecycle only; position is author state for later GDX adapters.
+            if (disposed) {
+                return;
+            }
+            commands.add(Command.setPosition(texturePath, x, y));
         }
 
         @Override
@@ -351,7 +355,12 @@ public final class FakeParticles implements Particles {
         }
 
         @Override
-        public void setPosition(float x, float y, float z) {}
+        public void setPosition(float x, float y, float z) {
+            if (disposed) {
+                return;
+            }
+            commands.add(Command.setPosition(texturePath, x, y, z));
+        }
 
         @Override
         public void emit() {
@@ -429,7 +438,9 @@ public final class FakeParticles implements Particles {
             /** Overlay-pass draw for overlay-tagged 2D emitters. */
             DRAW_OVERLAY,
             /** Thin 3D billboard draw (pass field is WORLD or OVERLAY). */
-            DRAW_3D
+            DRAW_3D,
+            /** Emitter pose from {@code setPosition}; 2D uses z=0. */
+            SET_POSITION
         }
 
         public final Kind kind;
@@ -442,6 +453,12 @@ public final class FakeParticles implements Particles {
         public final int orthoHeight;
         /** Cross-facade schedule order; meaningful for {@link Kind#UPDATE}. */
         public final int scheduleIndex;
+        /** X for {@link Kind#SET_POSITION}; {@code 0} otherwise. */
+        public final float x;
+        /** Y for {@link Kind#SET_POSITION}; {@code 0} otherwise. */
+        public final float y;
+        /** Z for {@link Kind#SET_POSITION} (3D); {@code 0} for 2D / other kinds. */
+        public final float z;
 
         private Command(
                 Kind kind,
@@ -451,6 +468,20 @@ public final class FakeParticles implements Particles {
                 int orthoWidth,
                 int orthoHeight,
                 int scheduleIndex) {
+            this(kind, path, pass, delta, orthoWidth, orthoHeight, scheduleIndex, 0f, 0f, 0f);
+        }
+
+        private Command(
+                Kind kind,
+                String path,
+                ParticlePass pass,
+                float delta,
+                int orthoWidth,
+                int orthoHeight,
+                int scheduleIndex,
+                float x,
+                float y,
+                float z) {
             this.kind = kind;
             this.path = path;
             this.pass = pass;
@@ -458,6 +489,9 @@ public final class FakeParticles implements Particles {
             this.orthoWidth = orthoWidth;
             this.orthoHeight = orthoHeight;
             this.scheduleIndex = scheduleIndex;
+            this.x = x;
+            this.y = y;
+            this.z = z;
         }
 
         static Command createEmitter2D(String path, ParticlePass pass) {
@@ -491,6 +525,14 @@ public final class FakeParticles implements Particles {
         static Command draw(
                 Kind kind, String path, ParticlePass pass, int orthoWidth, int orthoHeight) {
             return new Command(kind, path, pass, 0f, orthoWidth, orthoHeight, -1);
+        }
+
+        static Command setPosition(String path, float x, float y) {
+            return new Command(Kind.SET_POSITION, path, null, 0f, 0, 0, -1, x, y, 0f);
+        }
+
+        static Command setPosition(String path, float x, float y, float z) {
+            return new Command(Kind.SET_POSITION, path, null, 0f, 0, 0, -1, x, y, z);
         }
     }
 }
