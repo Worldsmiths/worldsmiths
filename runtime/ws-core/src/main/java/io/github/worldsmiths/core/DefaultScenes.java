@@ -156,6 +156,18 @@ public final class DefaultScenes implements Scenes {
             if (mesh != null && mesh.albedoMap != null && !mesh.albedoMap.trim().isEmpty()) {
                 keys.add(mesh.albedoMap);
             }
+            Emitter2D emitter2d = node.get(Emitter2D.class);
+            if (emitter2d != null
+                    && emitter2d.texture != null
+                    && !emitter2d.texture.trim().isEmpty()) {
+                keys.add(emitter2d.texture);
+            }
+            Emitter3D emitter3d = node.get(Emitter3D.class);
+            if (emitter3d != null
+                    && emitter3d.texture != null
+                    && !emitter3d.texture.trim().isEmpty()) {
+                keys.add(emitter3d.texture);
+            }
             collectTextureKeys(node.children, keys);
         }
     }

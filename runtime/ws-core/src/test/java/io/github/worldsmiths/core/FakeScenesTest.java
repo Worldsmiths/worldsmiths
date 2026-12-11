@@ -164,6 +164,57 @@ class FakeScenesTest {
     }
 
     @Test
+    void pathLoadPreloadsDistinctEmitterTextureKeys() {
+        FakeFiles files = new FakeFiles();
+        FakeTextures textures = new FakeTextures();
+        FakeAssets assets = new FakeAssets(textures);
+        files.putInternal(
+                "scenes/emitters.json",
+                "{\"schemaVersion\":1,\"name\":\"Emitters\",\"nodes\":["
+                        + "{\"name\":\"sparks2d\",\"components\":["
+                        + "{\"type\":\"Transform2D\",\"x\":0.0,\"y\":0.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
+                        + "{\"type\":\"Emitter2D\",\"texture\":\"textures/spark.png\",\"pass\":\"WORLD\",\"maxParticles\":256,\"emitting\":true,\"visible\":true}"
+                        + "],\"children\":[]},"
+                        + "{\"name\":\"sparks3d\",\"components\":["
+                        + "{\"type\":\"Transform3D\",\"x\":0.0,\"y\":0.0,\"z\":0.0,\"rotationX\":0.0,\"rotationY\":0.0,\"rotationZ\":0.0,\"scale\":1.0,\"visible\":true},"
+                        + "{\"type\":\"Emitter3D\",\"texture\":\"textures/spark3d.png\",\"maxParticles\":256,\"emitting\":true,\"billboard\":true,\"visible\":true}"
+                        + "],\"children\":[]},"
+                        + "{\"name\":\"dup\",\"components\":["
+                        + "{\"type\":\"Transform2D\",\"x\":1.0,\"y\":0.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
+                        + "{\"type\":\"Emitter2D\",\"texture\":\"textures/spark.png\",\"pass\":\"WORLD\",\"maxParticles\":256,\"emitting\":true,\"visible\":true}"
+                        + "],\"children\":[]},"
+                        + "{\"name\":\"blank\",\"components\":["
+                        + "{\"type\":\"Transform2D\",\"x\":2.0,\"y\":0.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
+                        + "{\"type\":\"Emitter2D\",\"texture\":\"   \",\"pass\":\"WORLD\",\"maxParticles\":256,\"emitting\":true,\"visible\":true}"
+                        + "],\"children\":[]},"
+                        + "{\"name\":\"hero\",\"components\":["
+                        + "{\"type\":\"Transform2D\",\"x\":3.0,\"y\":0.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
+                        + "{\"type\":\"Sprite\",\"texture\":\"hero.png\",\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":1.0,\"layer\":0,\"visible\":true}"
+                        + "],\"children\":[]}"
+                        + "]}");
+        textures.putTexture("textures/spark.png");
+        textures.putTexture("textures/spark3d.png");
+        textures.putTexture("hero.png");
+
+        FakeScenes scenes = new FakeScenes(files, textures, assets);
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/emitters.json");
+
+        assertEquals("Emitters", scenes.current().name);
+        Set<String> preloaded = new HashSet<String>();
+        for (FakeTextures.Command cmd : textures.commands()) {
+            if (cmd.kind == FakeTextures.Command.Kind.PRELOAD) {
+                preloaded.add(cmd.path);
+            }
+        }
+        assertEquals(
+                setOf("textures/spark.png", "textures/spark3d.png", "hero.png"), preloaded);
+        assertFalse(preloaded.contains("   "));
+        assertFalse(preloaded.contains(""));
+    }
+
+    @Test
     void pathLoadPreloadsDistinctAlbedoMapKeysWithSprites() {
         FakeFiles files = new FakeFiles();
         FakeTextures textures = new FakeTextures();

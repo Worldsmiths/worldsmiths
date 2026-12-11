@@ -56,7 +56,23 @@ public final class FakeEngineServices implements EngineServices {
     private final FakeParticles particles = newParticles(textures, viewport, graphics, scheduleSeq);
     private final FakePhysics physics = new FakePhysics(scheduleSeq);
     private final FakeAnimation animation = new FakeAnimation(scheduleSeq);
-    private final FakePipeline pipeline = new FakePipeline(physics, animation, particles);
+    /**
+     * After-animation hook captures {@code this} so binder sync sees the bag; install runs in the
+     * instance init block after field construction, but the runnable only fires on {@code
+     * runFrame}.
+     */
+    private final FakePipeline pipeline =
+            new FakePipeline(
+                    physics,
+                    animation,
+                    particles,
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            SceneParticleBagSupport.sync(
+                                    FakeEngineServices.this, scenes.current());
+                        }
+                    });
     private final FakeSave save;
     private final FakeNet net;
     private final Extensions extensions = new Extensions();

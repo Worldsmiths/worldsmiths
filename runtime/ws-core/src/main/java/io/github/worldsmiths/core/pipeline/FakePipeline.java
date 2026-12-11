@@ -14,8 +14,8 @@ import java.util.List;
  * touching GL. <strong>Breaking (05d / migrate from 05b):</strong> {@link #onResize} / {@link
  * Command.Kind#RESIZE_RECREATE} dimensions are the policy <em>render</em> target size (not always
  * the window). When constructed with {@link Physics} / {@link Animation} / {@link Particles}, steps
- * physics then ticks animation then particles after {@code update} via {@link
- * PipelineAfterUpdate} and {@link PipelineFrameSchedule}.
+ * physics then ticks animation then optional after-animation hook then particles after {@code
+ * update} via {@link PipelineAfterUpdate} and {@link PipelineFrameSchedule}.
  */
 public final class FakePipeline implements Pipeline {
     private final List<Command> commands = new ArrayList<Command>();
@@ -23,25 +23,32 @@ public final class FakePipeline implements Pipeline {
     private final Physics physics;
     private final Animation animation;
     private final Particles particles;
+    private final Runnable afterAnimation;
     private boolean stockTintEnabled;
     private boolean forceStockTintConfigureFailure;
 
     public FakePipeline() {
-        this(null, null, null);
+        this(null, null, null, null);
     }
 
     public FakePipeline(Particles particles) {
-        this(null, null, particles);
+        this(null, null, particles, null);
     }
 
     public FakePipeline(Physics physics, Particles particles) {
-        this(physics, null, particles);
+        this(physics, null, particles, null);
     }
 
     public FakePipeline(Physics physics, Animation animation, Particles particles) {
+        this(physics, animation, particles, null);
+    }
+
+    public FakePipeline(
+            Physics physics, Animation animation, Particles particles, Runnable afterAnimation) {
         this.physics = physics;
         this.animation = animation;
         this.particles = particles;
+        this.afterAnimation = afterAnimation;
     }
 
     @Override
@@ -79,7 +86,7 @@ public final class FakePipeline implements Pipeline {
                 delta,
                 worldPassExtra,
                 stockTintEnabled,
-                PipelineAfterUpdate.runnable(physics, animation, particles, delta),
+                PipelineAfterUpdate.runnable(physics, animation, particles, delta, afterAnimation),
                 new Runnable() {
                     @Override
                     public void run() {

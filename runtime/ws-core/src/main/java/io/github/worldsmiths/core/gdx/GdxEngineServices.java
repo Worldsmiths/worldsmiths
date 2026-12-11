@@ -51,6 +51,7 @@ import io.github.worldsmiths.core.ui.UiKit;
 import io.github.worldsmiths.core.viewport.DefaultViewport;
 import io.github.worldsmiths.core.viewport.OrthoSizeHelper;
 import io.github.worldsmiths.core.viewport.Viewport;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntSupplier;
 
 /**
@@ -113,6 +114,25 @@ public final class GdxEngineServices {
         PointerEdgeAccumulator pointerEdges = new PointerEdgeAccumulator();
         installPointerEdgeMultiplexer(pointerEdges);
         D3 d3 = new GdxD3(meshes, viewport, textures);
+        // Pipeline is built before Bag exists; sync hook reads the bag via this holder.
+        final AtomicReference<EngineServices> servicesRef = new AtomicReference<EngineServices>();
+        final DefaultScenes scenesForSync = scenes;
+        GdxPipeline pipeline =
+                new GdxPipeline(
+                        physics,
+                        animation,
+                        particles,
+                        viewport,
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                EngineServices services = servicesRef.get();
+                                if (services != null) {
+                                    SceneParticleBagSupport.sync(
+                                            services, scenesForSync.current());
+                                }
+                            }
+                        });
         Bag bag =
                 new Bag(
                         new GdxInput(devices, pointerEdges),
@@ -130,7 +150,7 @@ public final class GdxEngineServices {
                         createLog(gdxAppLogging()),
                         new DefaultUiKit(),
                         scenes,
-                        new GdxPipeline(physics, animation, particles, viewport),
+                        pipeline,
                         particles,
                         physics,
                         viewport,
@@ -139,6 +159,7 @@ public final class GdxEngineServices {
                         new DefaultSave(new GdxPreferencesSaveBackend()),
                         new DefaultNet(peer),
                         new EngineServices.Extensions());
+        servicesRef.set(bag);
         SceneMeshBagSupport.install(bag, assets, scenes);
         SceneParticleBagSupport.install(bag, particles, scenes);
         bag.setWorldCamera(WorldSeats.defaultPerspectiveCamera(d3, graphics));

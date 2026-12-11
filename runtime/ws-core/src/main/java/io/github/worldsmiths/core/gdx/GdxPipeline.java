@@ -28,13 +28,15 @@ import java.util.List;
  * {@link ShaderProgram}, ping-pong-capable internals. Authors configure tint via the facade only —
  * no RT handles escape this package. When a {@link Viewport} policy requires non-1:1 present or a
  * fixed render resolution, world capture + dest-rect present run even with stock tint off. After
- * {@code update}, steps {@link Physics} then ticks {@link Animation} then {@link Particles}.
+ * {@code update}, steps {@link Physics} then ticks {@link Animation}, optional after-animation
+ * hook, then {@link Particles}.
  */
 final class GdxPipeline implements Pipeline {
     private final Gpu gpu;
     private final Physics physics;
     private final Animation animation;
     private final Particles particles;
+    private final Runnable afterAnimation;
     private final Viewport viewport;
     private final HdpiScale hdpiScale;
     private final List<PipelineHook> afterPostHooks = new ArrayList<PipelineHook>();
@@ -47,41 +49,57 @@ final class GdxPipeline implements Pipeline {
     private int targetHeight;
 
     GdxPipeline() {
-        this(new LibGdxGpu(), null, null, null, null, LibGdxHdpiScale.INSTANCE);
+        this(new LibGdxGpu(), null, null, null, null, null, LibGdxHdpiScale.INSTANCE);
     }
 
     GdxPipeline(Particles particles) {
-        this(new LibGdxGpu(), null, null, particles, null, LibGdxHdpiScale.INSTANCE);
+        this(new LibGdxGpu(), null, null, particles, null, null, LibGdxHdpiScale.INSTANCE);
     }
 
     GdxPipeline(Particles particles, Viewport viewport) {
-        this(new LibGdxGpu(), null, null, particles, viewport, LibGdxHdpiScale.INSTANCE);
+        this(new LibGdxGpu(), null, null, particles, null, viewport, LibGdxHdpiScale.INSTANCE);
     }
 
     GdxPipeline(Physics physics, Particles particles, Viewport viewport) {
-        this(new LibGdxGpu(), physics, null, particles, viewport, LibGdxHdpiScale.INSTANCE);
+        this(new LibGdxGpu(), physics, null, particles, null, viewport, LibGdxHdpiScale.INSTANCE);
     }
 
     GdxPipeline(Physics physics, Animation animation, Particles particles, Viewport viewport) {
-        this(new LibGdxGpu(), physics, animation, particles, viewport, LibGdxHdpiScale.INSTANCE);
+        this(new LibGdxGpu(), physics, animation, particles, null, viewport, LibGdxHdpiScale.INSTANCE);
+    }
+
+    GdxPipeline(
+            Physics physics,
+            Animation animation,
+            Particles particles,
+            Viewport viewport,
+            Runnable afterAnimation) {
+        this(
+                new LibGdxGpu(),
+                physics,
+                animation,
+                particles,
+                afterAnimation,
+                viewport,
+                LibGdxHdpiScale.INSTANCE);
     }
 
     /** Package-visible for headless tests that inject a recording / force-fail {@link Gpu}. */
     GdxPipeline(Gpu gpu) {
-        this(gpu, null, null, null, null, IdentityHdpiScale.INSTANCE);
+        this(gpu, null, null, null, null, null, IdentityHdpiScale.INSTANCE);
     }
 
     GdxPipeline(Gpu gpu, Particles particles) {
-        this(gpu, null, null, particles, null, IdentityHdpiScale.INSTANCE);
+        this(gpu, null, null, particles, null, null, IdentityHdpiScale.INSTANCE);
     }
 
     GdxPipeline(Gpu gpu, Particles particles, Viewport viewport) {
-        this(gpu, null, null, particles, viewport, IdentityHdpiScale.INSTANCE);
+        this(gpu, null, null, particles, null, viewport, IdentityHdpiScale.INSTANCE);
     }
 
     /** Package-visible for HDPI conversion unit tests. */
     GdxPipeline(Gpu gpu, Particles particles, Viewport viewport, HdpiScale hdpiScale) {
-        this(gpu, null, null, particles, viewport, hdpiScale);
+        this(gpu, null, null, particles, null, viewport, hdpiScale);
     }
 
     /** Package-visible for headless schedule tests with Fake physics/animation/particles. */
@@ -90,6 +108,17 @@ final class GdxPipeline implements Pipeline {
             Physics physics,
             Animation animation,
             Particles particles,
+            Viewport viewport,
+            HdpiScale hdpiScale) {
+        this(gpu, physics, animation, particles, null, viewport, hdpiScale);
+    }
+
+    GdxPipeline(
+            Gpu gpu,
+            Physics physics,
+            Animation animation,
+            Particles particles,
+            Runnable afterAnimation,
             Viewport viewport,
             HdpiScale hdpiScale) {
         if (gpu == null) {
@@ -102,6 +131,7 @@ final class GdxPipeline implements Pipeline {
         this.physics = physics;
         this.animation = animation;
         this.particles = particles;
+        this.afterAnimation = afterAnimation;
         this.viewport = viewport;
         this.hdpiScale = hdpiScale;
     }
@@ -151,7 +181,8 @@ final class GdxPipeline implements Pipeline {
                 delta,
                 worldPassExtra,
                 rt,
-                PipelineAfterUpdate.runnable(physics, animation, particles, delta),
+                PipelineAfterUpdate.runnable(
+                        physics, animation, particles, delta, afterAnimation),
                 rt
                         ? new Runnable() {
                             @Override
