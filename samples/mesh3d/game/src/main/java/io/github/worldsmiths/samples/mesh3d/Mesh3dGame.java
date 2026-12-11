@@ -4,20 +4,14 @@ import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.MeshInstance3D;
 import io.github.worldsmiths.core.Node;
 import io.github.worldsmiths.core.Scene;
-import io.github.worldsmiths.core.SceneMeshBinder;
 import io.github.worldsmiths.core.WorldsmithsGame;
-import io.github.worldsmiths.core.d3.D3;
-import io.github.worldsmiths.core.d3.Environment;
-import io.github.worldsmiths.core.d3.ModelBatch;
-import io.github.worldsmiths.core.d3.ModelInstance;
-import io.github.worldsmiths.core.d3.PerspectiveCamera;
 
 /**
- * Scene-authored mesh3d sample: loads {@value #SCENE_PATH} (Transform3D + MeshInstance3D), binds via
- * {@link SceneMeshBinder}, draws with sample-owned camera/env/{@link ModelBatch}, and swaps two
- * packaged albedo maps by mutating MeshInstance3D fields. Game sources stay free of LibGDX /
- * gdx-gltf types and do not call raw D3 mesh factory APIs (binder owns bind). MESH load is owned by
- * {@code Scenes.load} / the binder — game main does not request MESH locally (AC2).
+ * Scene-authored mesh3d sample (05o): loads {@value #SCENE_PATH} (Transform3D + MeshInstance3D).
+ * Bag default world camera/env + host retained 3D draw the mesh; author {@link #render()} stays
+ * empty. Swaps two packaged albedo maps by mutating MeshInstance3D fields. Game sources stay free
+ * of LibGDX / gdx-gltf and raw D3 mesh factory / author batch APIs. Async mesh load is owned by
+ * {@code Scenes.load} — game main does not request it locally.
  */
 public final class Mesh3dGame implements WorldsmithsGame {
 
@@ -31,14 +25,9 @@ public final class Mesh3dGame implements WorldsmithsGame {
     private static final float TOGGLE_INTERVAL_SEC = 2f;
 
     private EngineServices services;
-    private SceneMeshBinder binder;
     private boolean showingMapA = true;
     private float mapSwapTimer;
     private MeshInstance3D meshComponent;
-
-    private PerspectiveCamera camera;
-    private Environment environment;
-    private ModelBatch modelBatch;
 
     @Override
     public void create(EngineServices services) {
@@ -51,73 +40,30 @@ public final class Mesh3dGame implements WorldsmithsGame {
         services.textures().preload(ALBEDO_MAP_B);
         services.scenes().load(SCENE_PATH);
         meshComponent = findMeshComponent(services.scenes().current());
-        binder = new SceneMeshBinder(services.assets());
         services.log().info(LOG_TAG, "loaded " + SCENE_PATH);
-
-        D3 d3 = services.d3();
-        float w = services.graphics().getWidth();
-        float h = services.graphics().getHeight();
-        if (w <= 0f) {
-            w = 800f;
-        }
-        if (h <= 0f) {
-            h = 600f;
-        }
-        camera = d3.createPerspectiveCamera(55f, w, h);
-        camera.setNear(0.1f);
-        camera.setFar(100f);
-        camera.setPosition(0f, 0.8f, 2.2f);
-        camera.setUp(0f, 1f, 0f);
-        camera.lookAt(0f, 0f, 0f);
-        camera.update();
-
-        environment = d3.createEnvironment();
-        environment.setAmbientLight(0.55f, 0.55f, 0.6f, 1f);
-        environment.addDirectionalLight(0.9f, 0.9f, 0.85f, -0.4f, -1f, -0.2f);
-
-        modelBatch = d3.createModelBatch();
     }
 
     @Override
     public void update(float delta) {
-        if (services == null || binder == null) {
+        if (services == null || meshComponent == null) {
             return;
         }
-        if (meshComponent != null && isMeshBound()) {
-            mapSwapTimer += delta;
-            if (mapSwapTimer >= TOGGLE_INTERVAL_SEC) {
-                mapSwapTimer = 0f;
-                showingMapA = !showingMapA;
-                meshComponent.albedoMap = showingMapA ? ALBEDO_MAP_A : ALBEDO_MAP_B;
-            }
+        mapSwapTimer += delta;
+        if (mapSwapTimer >= TOGGLE_INTERVAL_SEC) {
+            mapSwapTimer = 0f;
+            showingMapA = !showingMapA;
+            meshComponent.albedoMap = showingMapA ? ALBEDO_MAP_A : ALBEDO_MAP_B;
         }
-        binder.sync(services.scenes().current(), services.d3());
     }
 
     @Override
     public void render() {
-        if (modelBatch == null || camera == null || binder == null) {
-            return;
-        }
-        // Ensure sync even if update was skipped (host may still call render).
-        binder.sync(services.scenes().current(), services.d3());
-        modelBatch.begin(camera);
-        for (ModelInstance instance : binder.ready()) {
-            modelBatch.render(instance, environment);
-        }
-        modelBatch.end();
+        // Scene meshes are drawn by the host retained 3D pass (bag world camera/env).
     }
 
     @Override
     public void dispose() {
-        if (modelBatch != null) {
-            modelBatch.dispose();
-            modelBatch = null;
-        }
-        if (binder != null) {
-            binder.release();
-            binder = null;
-        }
+        // Engine owns retained 3D GPU resources; sample has none to free.
     }
 
     private static MeshInstance3D findMeshComponent(Scene scene) {
@@ -139,13 +85,5 @@ public final class Mesh3dGame implements WorldsmithsGame {
             }
         }
         return null;
-    }
-
-    /** Package-visible: true after binder sync has at least one ready instance. */
-    boolean isMeshBound() {
-        if (binder == null) {
-            return false;
-        }
-        return binder.ready().iterator().hasNext();
     }
 }

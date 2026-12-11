@@ -1,6 +1,8 @@
 package io.github.worldsmiths.core;
 
 import io.github.worldsmiths.core.animation.FakeAnimation;
+import io.github.worldsmiths.core.d3.Camera;
+import io.github.worldsmiths.core.d3.Environment;
 import io.github.worldsmiths.core.d3.FakeD3;
 import io.github.worldsmiths.core.particles.FakeParticles;
 import io.github.worldsmiths.core.physics.FakePhysics;
@@ -17,7 +19,8 @@ import java.util.function.IntSupplier;
  * tests can set key/pointer/actions/clock/graphics/files/audio/ui/textures/log/assets/scenes
  * /pipeline/particles/physics/viewport/animation/save state and assert Draw2D / D3 / Audio / Ui /
  * Textures / Log / Assets / Scenes / Pipeline / Particles / Physics / Viewport / Animation / Save
- * recordings without a display.
+ * recordings without a display. Constructs default {@link #worldCamera()} / {@link
+ * #worldEnvironment()} (mesh3d-equivalent pose/lights; runtime defaults ≠ Godot editor preview).
  */
 public final class FakeEngineServices implements EngineServices {
     /** Shared held/edge port for {@link #input()} keys and {@link #actions()} Control polls. */
@@ -42,6 +45,8 @@ public final class FakeEngineServices implements EngineServices {
     private final FakeLog log = new FakeLog();
     /** Shares {@link #files}, {@link #textures}, and {@link #assets} for path load preload/request. */
     private final FakeScenes scenes = new FakeScenes(files, textures, assets);
+    /** Engine-owned mesh bind; installed via {@link SceneMeshBagSupport}. */
+    private final SceneMeshBinder sceneMeshBinder;
     private final FakeViewport viewport = new FakeViewport();
     /** Shared so FakePhysics STEP and FakeParticles UPDATE can be ordered in one frame. */
     private final FakeScheduleSeq scheduleSeq = new FakeScheduleSeq();
@@ -55,6 +60,8 @@ public final class FakeEngineServices implements EngineServices {
     private final Extensions extensions = new Extensions();
     /** Host rebinds this to its owned holder in {@code GdxEngineHost#create}. */
     private HostPauseState pauseState = new HostPauseState();
+    private Camera worldCamera;
+    private Environment worldEnvironment;
 
     public FakeEngineServices() {
         this(new HashMap<String, Object>(), FakeNet.standalone());
@@ -79,9 +86,12 @@ public final class FakeEngineServices implements EngineServices {
     private FakeEngineServices(Map<String, Object> durableSave, FakeNet net) {
         this.save = new FakeSave(durableSave);
         this.net = net;
+        setWorldCamera(WorldSeats.defaultPerspectiveCamera(d3, graphics));
+        setWorldEnvironment(WorldSeats.defaultEnvironment(d3));
     }
 
     {
+        sceneMeshBinder = SceneMeshBagSupport.install(this, assets, scenes);
         scenes.addTeardownHook(
                 new SceneTeardownHook() {
                     @Override
@@ -90,6 +100,11 @@ public final class FakeEngineServices implements EngineServices {
                         animation.clear();
                     }
                 });
+    }
+
+    /** Same-package resolve of the engine-owned scene mesh binder (tests / host wiring). */
+    SceneMeshBinder sceneMeshBinder() {
+        return sceneMeshBinder;
     }
 
     private static FakeParticles newParticles(
@@ -240,6 +255,33 @@ public final class FakeEngineServices implements EngineServices {
     @Override
     public boolean isPaused() {
         return pauseState.isPaused();
+    }
+
+    @Override
+    public Camera worldCamera() {
+        return worldCamera;
+    }
+
+    @Override
+    public void setWorldCamera(Camera camera) {
+        if (camera == null) {
+            throw new NullPointerException("camera");
+        }
+        this.worldCamera = camera;
+        particles.setActiveCamera(camera);
+    }
+
+    @Override
+    public Environment worldEnvironment() {
+        return worldEnvironment;
+    }
+
+    @Override
+    public void setWorldEnvironment(Environment environment) {
+        if (environment == null) {
+            throw new NullPointerException("environment");
+        }
+        this.worldEnvironment = environment;
     }
 
     /**

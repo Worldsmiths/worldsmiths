@@ -33,7 +33,16 @@ Package: `io.github.worldsmiths.core`.
 | `save()` | [`Save`](save.md) | Preferences-shaped KV put/get + `flush`; missing keys → defaults; flush fail → `EngineException`; pause flush seat — **10** |
 | `net()` | [`Net`](net.md) | Listen-server host/join + host-authoritative int channels; pump before `update` — **12**; sample [`samples/net`](../../samples/net/) |
 | `isPaused()` | `boolean` | Host freeze active — OS/app pause (**05f**); see [Lifecycle](lifecycle.md) |
+| `worldCamera()` | [`Camera`](d3.md) | Bag world perspective camera for retained 3D + particles active camera (**05o**); defaults on construct (mesh3d-equivalent pose; ≠ Godot preview) |
+| `worldEnvironment()` | [`Environment`](d3.md) | Bag world lights/env for retained 3D (**05o**); defaults on construct |
 | `extensions()` | `EngineServices.Extensions` | Empty stub; unused in D9 |
+
+## Setters (shipped)
+
+| Setter | Role |
+| --- | --- |
+| `setWorldCamera(Camera)` | Replace bag world camera; same instance is forwarded to `particles().setActiveCamera` (**05o**) |
+| `setWorldEnvironment(Environment)` | Replace bag world environment for retained 3D (**05o**) |
 
 Frame contract: before each frame the host calls `GdxEngineServices.pumpAssets` (assets + **net** inbound on JVM bags), then `pipeline().runFrame(game, delta, …)` — **update → physics → animation → particles → world (`render` + retained scene) → optional stock post → overlay (`renderOverlay`)**. Under scale modes, retained scene draw and WORLD-tagged 2D particles ortho to `viewport()` logical sizes; OVERLAY-tagged particles ortho to display/window. Author Draw2D stays author-owned (`setOrtho2D`: world → logical; overlay → graphics) so FIT world Draw2D shares that content space by habit — the bag does not inject Draw2D ortho. Raw 1:1 stays window-sized. **Footgun:** with stock tint on, UI in `render()` is tinted — sharp HUD / UiKit **must** use `renderOverlay()`. See [Pipeline](pipeline.md), [Viewport](viewport.md), [Physics](physics.md), [Animation](animation.md), [Particles](particles.md), [Draw2D](draw2d.md), and [`samples/postfx`](../../samples/postfx/). While paused, the host skips that path entirely (physics frozen with the frame) — see [Lifecycle](lifecycle.md).
 

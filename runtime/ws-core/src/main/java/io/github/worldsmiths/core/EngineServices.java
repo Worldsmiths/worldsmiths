@@ -1,7 +1,9 @@
 package io.github.worldsmiths.core;
 
 import io.github.worldsmiths.core.animation.Animation;
+import io.github.worldsmiths.core.d3.Camera;
 import io.github.worldsmiths.core.d3.D3;
+import io.github.worldsmiths.core.d3.Environment;
 import io.github.worldsmiths.core.particles.Particles;
 import io.github.worldsmiths.core.physics.Physics;
 import io.github.worldsmiths.core.pipeline.Pipeline;
@@ -137,6 +139,29 @@ public interface EngineServices {
      * {@code GdxEngineHost#isPaused()} after the host binds its {@link HostPauseState} into the bag.
      */
     boolean isPaused();
+
+    /**
+     * Active world camera for retained 3D draw and particles. Bags construct a default perspective
+     * camera (mesh3d-equivalent pose; runtime defaults ≠ Godot editor preview — scene Camera3D is
+     * 05q). {@link #setWorldCamera} also forwards into {@link Particles#setActiveCamera}.
+     */
+    Camera worldCamera();
+
+    /**
+     * Replaces the bag world camera and forwards the same instance to {@link
+     * Particles#setActiveCamera}.
+     */
+    void setWorldCamera(Camera camera);
+
+    /**
+     * Active world lighting environment for retained 3D draw. Bags construct default ambient +
+     * directional lights matching the prior mesh3d sample (runtime defaults ≠ Godot editor preview
+     * — scene Environment is 05q).
+     */
+    Environment worldEnvironment();
+
+    /** Replaces the bag world lighting environment used by retained 3D draw. */
+    void setWorldEnvironment(Environment environment);
 
     /** Unused in D9 — empty stub for a future plugin/ECS escape hatch. */
     Extensions extensions();

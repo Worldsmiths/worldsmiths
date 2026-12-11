@@ -16,7 +16,7 @@ Each displayed frame (`GdxEngineHost` → `pipeline().runFrame(game, delta, worl
 2. **physics** — engine steps [`physics()`](physics.md) (after update)
 3. **animation** — engine advances live [`animation()`](animation.md) plays (after physics, before particles)
 4. **particle tick** — engine advances live [`particles()`](particles.md) emitters
-5. **world** — `game.render()` then retained scene (shared `core.gdx` `SceneShapeRenderer` as `worldPassExtra`), then world-tagged particle draw
+5. **world** — `game.render()` then retained scene as `worldPassExtra`: **3D then 2D** (`core.gdx` `SceneMeshRenderer` then `SceneShapeRenderer`; GL state reset before ortho 2D), then world-tagged particle draw
 6. **post** — optional stock fullscreen tint when enabled
 7. **overlay** — `game.renderOverlay()` then overlay-tagged particle draw / `AFTER_POST` hooks
 

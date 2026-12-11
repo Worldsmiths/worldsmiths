@@ -1,14 +1,14 @@
 # Mesh3d sample
 
-SceneCodec **MeshInstance3D** proof for ticket 05k: packaged `assets/scenes/mesh3d.json` places
-`meshes/demo.gltf` with flat albedo overrides. `Scenes.load` requests MESH and preloads the scene
-`albedoMap`; `SceneMeshBinder` binds after COMPLETE; the sample owns camera / env / `ModelBatch` and
-swaps two packaged albedo maps every two seconds by mutating `MeshInstance3D.albedoMap` (A ↔ B) at a
-fixed neutral albedo.
+SceneCodec **MeshInstance3D** proof for tickets **05k** / **05o**: packaged `assets/scenes/mesh3d.json`
+places `meshes/demo.gltf` with flat albedo overrides. `Scenes.load` requests MESH and preloads the
+scene `albedoMap`; the bag default world camera/environment and host retained 3D pass draw the mesh
+(author `render()` is empty). The sample swaps two packaged albedo maps every two seconds by
+mutating `MeshInstance3D.albedoMap` (A ↔ B) at a fixed neutral albedo.
 
 Desktop, browser (TeaVM / gdx-teavm), Android, and iOS share the same `:game` sources. Game sources must not import
-`com.badlogic.gdx` or `net.mgsx.gltf`, and must not call `createModelFromLoaded` / `createInstance` —
-enforced by `Mesh3dGameNoGdxImportTest`.
+`com.badlogic.gdx` or `net.mgsx.gltf`, must not call `createModelFromLoaded` / `createInstance`, and
+must not reference author `ModelBatch` / binder APIs — enforced by `Mesh3dGameNoGdxImportTest`.
 
 ## Requirements
 
@@ -36,14 +36,15 @@ This sample is a nested Gradle project with bare `includeBuild` of the monorepo 
 ./gradlew -p samples/mesh3d :game:test
 ```
 
-Covers Fake scene load → MESH pump → binder CREATE_* → batch draw / map swap, no-GDX/gltf/factory
-source gate, black-screen scene-load→bound harness, and glTF + scene packaging contract.
+Covers Fake scene load → MESH pump → empty author `render` → host `updateAndRender` BATCH_* / map
+swap, no-GDX / factory / binder source gate, black-screen COMPLETE→host-draw harness, and glTF +
+scene packaging contract.
 
-## Manual validation (desktop + web) — AC7 scene-authored mesh
+## Manual validation (desktop + web) — empty-render mesh
 
 From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat` instead of `./gradlew`.
 
-The visible mesh must come from packaged `assets/scenes/mesh3d.json` (`Transform3D` + `MeshInstance3D`) via `Scenes.load` + `SceneMeshBinder` — not from hand `createModelFromLoaded` / `createInstance` in the game main. Map A is warmed by `Scenes.load`; map B is preloaded at create so the ~2 s swap does not cold-open.
+The visible mesh must come from packaged `assets/scenes/mesh3d.json` (`Transform3D` + `MeshInstance3D`) via `Scenes.load` + host retained 3D — not from hand `createModelFromLoaded` / `createInstance` or author batch in the game main. Map A is warmed by `Scenes.load`; map B is preloaded at create so the ~2 s swap does not cold-open. Scene Camera/Env components are **05q**; ancestor visibility **05r**.
 
 ### Desktop
 
@@ -54,9 +55,9 @@ The visible mesh must come from packaged `assets/scenes/mesh3d.json` (`Transform
 **UAT checklist (desktop):**
 
 1. Window opens titled `Mesh3d`.
-2. After a short async MESH load, a shaded cube (or mesh) is visible in the center — authored by scene JSON, bound by `SceneMeshBinder`.
+2. After a short async MESH load, a shaded cube (or mesh) is visible in the center — authored by scene JSON, drawn by the host (empty `render()`).
 3. Every ~2 seconds the surface pattern changes visibly between map A (base color) and map B (checker) at fixed/neutral albedo — not a warm↔cool tint-only shift.
-4. Close the window cleanly (`binder.release()` + batch dispose; no author dispose of binder Models).
+4. Close the window cleanly (engine releases retained Models / batch; sample has no author GPU dispose).
 
 Compile-only: `./gradlew -p samples/mesh3d :desktop:compileJava`
 
@@ -85,7 +86,7 @@ Open the URL Gradle prints (usually `http://localhost:8080`).
 
 Requires Android SDK (`ANDROID_HOME` or `ANDROID_SDK_ROOT`). There is no `:android:run` task — launch from
 the device/emulator launcher (or `adb`) after install. Same bind/draw/map-swap behaviour when MESH
-completes; game main sources stay free of GDX / gdx-gltf / raw mesh factory calls.
+completes; game main sources stay free of GDX / gdx-gltf / raw mesh factory / author batch APIs.
 
 ## Build / compile (no window)
 

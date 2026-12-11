@@ -3,15 +3,18 @@ package io.github.worldsmiths.samples.mesh3d;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.worldsmiths.core.AssetKind;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeTextures;
+import io.github.worldsmiths.core.LoadState;
 import io.github.worldsmiths.core.MeshInstance3D;
 import io.github.worldsmiths.core.Node;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.d3.FakeD3;
+import io.github.worldsmiths.core.gdx.GdxEngineHost;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -23,13 +26,14 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Headless scene-load → binder path: packaged scene JSON + FakeAssets MESH pump → binder CREATE_* →
- * ModelBatch draw + albedo map swap via {@link MeshInstance3D} fields.
+ * Headless scene-load → host retained 3D: packaged scene JSON + FakeAssets MESH pump → empty author
+ * {@code render()} → host {@code updateAndRender} BATCH_* + albedo map swap via {@link
+ * MeshInstance3D} fields (D11 inject recording drawers).
  */
 class Mesh3dGameTest {
 
     @Test
-    void createLoadPumpSyncRenderRecordsBinderBindDrawAndAlbedoMapSwap() throws IOException {
+    void emptyRenderHostFrameRecordsBatchAndAlbedoMapSwap() throws IOException {
         FakeEngineServices services = new FakeEngineServices();
         services.graphics().setSize(800, 600);
         services.files().putInternal(Mesh3dGame.SCENE_PATH, packagedSceneJson());
@@ -38,7 +42,8 @@ class Mesh3dGameTest {
         services.textures().putTexture(Mesh3dGame.ALBEDO_MAP_B);
 
         Mesh3dGame game = new Mesh3dGame();
-        game.create(services);
+        GdxEngineHost host = GdxEngineHost.forFakeRecording(game, services);
+        host.create();
 
         Scene current = services.scenes().current();
         assertNotNull(current);
@@ -61,40 +66,71 @@ class Mesh3dGameTest {
                 preloaded.contains(Mesh3dGame.ALBEDO_MAP_A),
                 "Scenes.load should preload scene albedoMap A");
 
-        assertFalse(game.isMeshBound(), "binder must not bind before MESH COMPLETE");
+        assertEquals(
+                LoadState.QUEUED,
+                services.assets().request(Mesh3dGame.DEMO_GLTF_PATH, AssetKind.MESH).state(),
+                "MESH must not be COMPLETE before pump");
 
         services.assets().pump();
-        game.update(0f);
-
-        assertTrue(game.isMeshBound(), "expected binder bind after COMPLETE pump + sync");
+        assertEquals(
+                LoadState.COMPLETE,
+                services.assets().request(Mesh3dGame.DEMO_GLTF_PATH, AssetKind.MESH).state(),
+                "expected MESH COMPLETE after pump");
 
         FakeD3 d3 = services.d3();
-        assertTrue(
-                containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED),
-                "binder sync should record CREATE_MODEL_FROM_LOADED");
-        assertTrue(
-                containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_INSTANCE),
-                "binder sync should record CREATE_INSTANCE");
-        assertTrue(
-                containsAlbedoMapPath(d3.commands(), Mesh3dGame.ALBEDO_MAP_A),
-                "binder should record SET_ALBEDO_MAP for map A");
-
         d3.clear();
         game.render();
-        game.update(2.1f);
-        game.render();
+        assertFalse(
+                containsKind(d3.commands(), FakeD3.Command.Kind.BATCH_BEGIN),
+                "author render() must stay empty of ModelBatch");
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.BATCH_RENDER));
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.BATCH_END));
+
+        d3.clear();
+        host.updateAndRender(0.016f);
 
         List<FakeD3.Command> frame = d3.commands();
+        assertTrue(
+                containsKind(frame, FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED),
+                "host retained sync should record CREATE_MODEL_FROM_LOADED");
+        assertTrue(
+                containsKind(frame, FakeD3.Command.Kind.CREATE_INSTANCE),
+                "host retained sync should record CREATE_INSTANCE");
         assertTrue(containsKind(frame, FakeD3.Command.Kind.BATCH_BEGIN));
         assertTrue(containsKind(frame, FakeD3.Command.Kind.BATCH_RENDER));
         assertTrue(containsKind(frame, FakeD3.Command.Kind.BATCH_END));
+        assertSame(
+                services.worldCamera(),
+                findKind(frame, FakeD3.Command.Kind.BATCH_BEGIN).camera,
+                "BATCH_BEGIN must use bag worldCamera");
         assertTrue(
-                containsAlbedoMapPath(frame, Mesh3dGame.ALBEDO_MAP_B),
+                containsAlbedoMapPath(frame, Mesh3dGame.ALBEDO_MAP_A),
+                "host sync should record SET_ALBEDO_MAP for map A");
+        assertTrue(host.lastRetainedMeshDrawCount() >= 1, "host should submit at least one mesh");
+
+        d3.clear();
+        io.github.worldsmiths.core.d3.PerspectiveCamera override =
+                d3.createPerspectiveCamera(40f, 640f, 480f);
+        services.setWorldCamera(override);
+        host.updateAndRender(2.1f);
+        List<FakeD3.Command> swapFrame = d3.commands();
+        assertTrue(containsKind(swapFrame, FakeD3.Command.Kind.BATCH_BEGIN));
+        assertTrue(containsKind(swapFrame, FakeD3.Command.Kind.BATCH_RENDER));
+        assertTrue(containsKind(swapFrame, FakeD3.Command.Kind.BATCH_END));
+        assertSame(
+                override,
+                findKind(swapFrame, FakeD3.Command.Kind.BATCH_BEGIN).camera,
+                "BATCH_BEGIN must use setWorldCamera override");
+        assertTrue(
+                containsAlbedoMapPath(swapFrame, Mesh3dGame.ALBEDO_MAP_B),
                 "map swap via MeshInstance3D fields should record SET_ALBEDO_MAP for map B");
 
-        game.dispose();
-        assertTrue(d3.batchDisposed());
-        assertTrue(d3.modelsDisposed(), "binder.release should dispose binder-owned Models");
+        services.scenes().unload();
+        assertTrue(
+                d3.modelsDisposed(),
+                "scene unload should release bag binder Models (sample must not call release)");
+        host.dispose();
+        assertTrue(d3.batchDisposed(), "host SceneMeshRenderer should dispose engine ModelBatch");
     }
 
     private static String packagedSceneJson() throws IOException {
@@ -120,6 +156,15 @@ class Mesh3dGameTest {
             }
         }
         return false;
+    }
+
+    private static FakeD3.Command findKind(List<FakeD3.Command> commands, FakeD3.Command.Kind kind) {
+        for (FakeD3.Command command : commands) {
+            if (command.kind == kind) {
+                return command;
+            }
+        }
+        throw new AssertionError("missing command kind " + kind);
     }
 
     private static boolean containsAlbedoMapPath(List<FakeD3.Command> commands, String path) {

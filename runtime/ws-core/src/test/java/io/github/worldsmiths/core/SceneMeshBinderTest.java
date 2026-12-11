@@ -25,7 +25,7 @@ class SceneMeshBinderTest {
         assets.pump(); // LOADING, not COMPLETE
 
         Scene scene = sceneWithMesh(MESH_PATH, 1f, 2f, 3f);
-        SceneMeshBinder binder = new SceneMeshBinder(assets);
+        SceneMeshBinder binder = services.sceneMeshBinder();
 
         binder.sync(scene, d3);
 
@@ -44,7 +44,7 @@ class SceneMeshBinderTest {
         assets.pump(); // COMPLETE
 
         Scene scene = sceneWithMesh(MESH_PATH, 1f, 2f, 3f);
-        SceneMeshBinder binder = new SceneMeshBinder(assets);
+        SceneMeshBinder binder = services.sceneMeshBinder();
 
         binder.sync(scene, d3);
 
@@ -73,7 +73,7 @@ class SceneMeshBinderTest {
         mesh.emissiveB = 0.7f;
         mesh.emissiveA = 0.8f;
         Scene scene = new Scene("mesh").add(new Node("demo").add(transform).add(mesh));
-        SceneMeshBinder binder = new SceneMeshBinder(assets);
+        SceneMeshBinder binder = services.sceneMeshBinder();
         binder.sync(scene, d3);
         d3.clear();
 
@@ -128,7 +128,7 @@ class SceneMeshBinderTest {
         assets.pump();
 
         Scene first = sceneWithMesh(MESH_PATH, 0f, 0f, 0f);
-        SceneMeshBinder binder = new SceneMeshBinder(assets);
+        SceneMeshBinder binder = services.sceneMeshBinder();
         binder.sync(first, d3);
         assertEquals(1, toList(binder.ready()).size());
         d3.clear();
@@ -156,7 +156,7 @@ class SceneMeshBinderTest {
         transform.visible = false;
         MeshInstance3D mesh = new MeshInstance3D(MESH_PATH);
         Scene scene = new Scene("mesh").add(new Node("demo").add(transform).add(mesh));
-        SceneMeshBinder binder = new SceneMeshBinder(assets);
+        SceneMeshBinder binder = services.sceneMeshBinder();
 
         binder.sync(scene, d3);
 
@@ -178,7 +178,7 @@ class SceneMeshBinderTest {
         MeshInstance3D mesh = new MeshInstance3D(MESH_PATH);
         mesh.visible = false;
         Scene scene = new Scene("mesh").add(new Node("demo").add(transform).add(mesh));
-        SceneMeshBinder binder = new SceneMeshBinder(assets);
+        SceneMeshBinder binder = services.sceneMeshBinder();
 
         binder.sync(scene, d3);
 
@@ -197,7 +197,7 @@ class SceneMeshBinderTest {
         assets.pump();
 
         Scene first = sceneWithMesh(MESH_PATH, 0f, 0f, 0f);
-        SceneMeshBinder binder = new SceneMeshBinder(assets);
+        SceneMeshBinder binder = services.sceneMeshBinder();
         binder.sync(first, d3);
         d3.clear();
 
@@ -207,6 +207,82 @@ class SceneMeshBinderTest {
         assertTrue(d3.modelsDisposed());
         assertFalse(binder.ready().iterator().hasNext());
         assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED));
+    }
+
+    @Test
+    void authorReachableBinderSurfaceIsSealed() throws Exception {
+        java.lang.reflect.Constructor<?>[] ctors = SceneMeshBinder.class.getDeclaredConstructors();
+        assertEquals(1, ctors.length);
+        assertFalse(
+                java.lang.reflect.Modifier.isPublic(ctors[0].getModifiers()),
+                "SceneMeshBinder ctor must not be public author surface");
+        for (java.lang.reflect.Method method : SceneMeshBinder.class.getDeclaredMethods()) {
+            String name = method.getName();
+            assertFalse(
+                    "createForMigration".equals(name),
+                    "createForMigration author bridge must be removed (05o AC10)");
+            if ("forBag".equals(name)
+                    || "sync".equals(name)
+                    || "release".equals(name)
+                    || "ready".equals(name)) {
+                assertFalse(
+                        java.lang.reflect.Modifier.isPublic(method.getModifiers()),
+                        name + " must not be public author surface");
+            }
+        }
+        java.lang.reflect.Method fakeBinder =
+                FakeEngineServices.class.getDeclaredMethod("sceneMeshBinder");
+        assertFalse(
+                java.lang.reflect.Modifier.isPublic(fakeBinder.getModifiers()),
+                "FakeEngineServices.sceneMeshBinder must not be public author surface");
+    }
+
+    @Test
+    void sceneReplaceReleasesBagBinderModelsById() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAssets assets = services.assets();
+        FakeD3 d3 = services.d3();
+        assets.putMesh(MESH_PATH);
+        assets.request(MESH_PATH, AssetKind.MESH);
+        assets.pump();
+
+        Scene sceneA = sceneWithMesh(MESH_PATH, 0f, 0f, 0f);
+        services.scenes().switchTo(sceneA);
+        SceneMeshBinder binder = services.sceneMeshBinder();
+        binder.sync(services.scenes().current(), d3);
+
+        FakeD3.Command create = findKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED);
+        int priorModelId = create.i0;
+        assertEquals(1, toList(binder.ready()).size());
+
+        services.scenes().switchTo(sceneWithMesh(MESH_PATH, 4f, 5f, 6f));
+
+        FakeD3.Command dispose = findKind(d3.commands(), FakeD3.Command.Kind.MODEL_DISPOSE);
+        assertEquals(priorModelId, dispose.i0);
+        assertTrue(d3.modelsDisposed());
+        assertFalse(binder.ready().iterator().hasNext());
+    }
+
+    @Test
+    void sceneUnloadReleasesBagBinderModelsById() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAssets assets = services.assets();
+        FakeD3 d3 = services.d3();
+        assets.putMesh(MESH_PATH);
+        assets.request(MESH_PATH, AssetKind.MESH);
+        assets.pump();
+
+        services.scenes().switchTo(sceneWithMesh(MESH_PATH, 0f, 0f, 0f));
+        SceneMeshBinder binder = services.sceneMeshBinder();
+        binder.sync(services.scenes().current(), d3);
+        int priorModelId = findKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED).i0;
+
+        services.scenes().unload();
+
+        FakeD3.Command dispose = findKind(d3.commands(), FakeD3.Command.Kind.MODEL_DISPOSE);
+        assertEquals(priorModelId, dispose.i0);
+        assertTrue(d3.modelsDisposed());
+        assertFalse(binder.ready().iterator().hasNext());
     }
 
     private static Scene sceneWithMesh(String meshPath, float x, float y, float z) {

@@ -199,6 +199,8 @@ class D3Test {
     void fakeD3RecordsCameraLightsPrimitivesBatchAndDispose() {
         FakeEngineServices services = new FakeEngineServices();
         FakeD3 d3 = services.d3();
+        // Bag construct already records default world camera/env; isolate this recording assert.
+        d3.clear();
 
         PerspectiveCamera camera = d3.createPerspectiveCamera(67f, 800f, 600f);
         camera.setNear(0.1f);

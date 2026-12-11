@@ -31,13 +31,17 @@ import io.github.worldsmiths.core.net.NoopPeer;
 import io.github.worldsmiths.core.net.Peer;
 import io.github.worldsmiths.core.Save;
 import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.SceneMeshBagSupport;
 import io.github.worldsmiths.core.Scenes;
 import io.github.worldsmiths.core.SceneTeardownHook;
 import io.github.worldsmiths.core.Textures;
 import io.github.worldsmiths.core.Ui;
+import io.github.worldsmiths.core.WorldSeats;
 import io.github.worldsmiths.core.animation.Animation;
 import io.github.worldsmiths.core.animation.DefaultAnimation;
+import io.github.worldsmiths.core.d3.Camera;
 import io.github.worldsmiths.core.d3.D3;
+import io.github.worldsmiths.core.d3.Environment;
 import io.github.worldsmiths.core.particles.Particles;
 import io.github.worldsmiths.core.physics.Physics;
 import io.github.worldsmiths.core.pipeline.Pipeline;
@@ -107,31 +111,37 @@ public final class GdxEngineServices {
                 });
         PointerEdgeAccumulator pointerEdges = new PointerEdgeAccumulator();
         installPointerEdgeMultiplexer(pointerEdges);
-        return new Bag(
-                new GdxInput(devices, pointerEdges),
-                new DefaultActions(devices),
-                actionDevices,
-                new GdxClock(),
-                graphics,
-                new GdxDraw2D(),
-                files,
-                new GdxD3(meshes, viewport, textures),
-                audioBoundTo(assets),
-                new GdxUi(),
-                textures,
-                assets,
-                createLog(gdxAppLogging()),
-                new DefaultUiKit(),
-                scenes,
-                new GdxPipeline(physics, animation, particles, viewport),
-                particles,
-                physics,
-                viewport,
-                new DefaultLocalization(files),
-                animation,
-                new DefaultSave(new GdxPreferencesSaveBackend()),
-                new DefaultNet(peer),
-                new EngineServices.Extensions());
+        D3 d3 = new GdxD3(meshes, viewport, textures);
+        Bag bag =
+                new Bag(
+                        new GdxInput(devices, pointerEdges),
+                        new DefaultActions(devices),
+                        actionDevices,
+                        new GdxClock(),
+                        graphics,
+                        new GdxDraw2D(),
+                        files,
+                        d3,
+                        audioBoundTo(assets),
+                        new GdxUi(),
+                        textures,
+                        assets,
+                        createLog(gdxAppLogging()),
+                        new DefaultUiKit(),
+                        scenes,
+                        new GdxPipeline(physics, animation, particles, viewport),
+                        particles,
+                        physics,
+                        viewport,
+                        new DefaultLocalization(files),
+                        animation,
+                        new DefaultSave(new GdxPreferencesSaveBackend()),
+                        new DefaultNet(peer),
+                        new EngineServices.Extensions());
+        SceneMeshBagSupport.install(bag, assets, scenes);
+        bag.setWorldCamera(WorldSeats.defaultPerspectiveCamera(d3, graphics));
+        bag.setWorldEnvironment(WorldSeats.defaultEnvironment(d3));
+        return bag;
     }
 
     /**
@@ -389,6 +399,8 @@ public final class GdxEngineServices {
         private final Net net;
         private final Extensions extensions;
         private HostPauseState pauseState;
+        private Camera worldCamera;
+        private Environment worldEnvironment;
 
         Bag(
                 Input input,
@@ -559,6 +571,33 @@ public final class GdxEngineServices {
         @Override
         public boolean isPaused() {
             return pauseState != null && pauseState.isPaused();
+        }
+
+        @Override
+        public Camera worldCamera() {
+            return worldCamera;
+        }
+
+        @Override
+        public void setWorldCamera(Camera camera) {
+            if (camera == null) {
+                throw new NullPointerException("camera");
+            }
+            this.worldCamera = camera;
+            particles.setActiveCamera(camera);
+        }
+
+        @Override
+        public Environment worldEnvironment() {
+            return worldEnvironment;
+        }
+
+        @Override
+        public void setWorldEnvironment(Environment environment) {
+            if (environment == null) {
+                throw new NullPointerException("environment");
+            }
+            this.worldEnvironment = environment;
         }
 
         void bindPauseState(HostPauseState pauseState) {
