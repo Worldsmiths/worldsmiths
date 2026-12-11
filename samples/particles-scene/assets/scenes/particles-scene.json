@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "name": "particles-scene",
+  "nodes": [
+    {
+      "name": "sparks",
+      "components": [
+        {
+          "type": "Transform2D",
+          "x": 4.0,
+          "y": 3.0,
+          "rotation": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0
+        },
+        {
+          "type": "Emitter2D",
+          "texture": "textures/spark.png",
+          "pass": "WORLD",
+          "maxParticles": 64,
+          "emitting": true,
+          "visible": true
+        }
+      ],
+      "children": []
+    },
+    {
+      "name": "smoke",
+      "components": [
+        {
+          "type": "Transform3D",
+          "x": 0.6,
+          "y": 0.4,
+          "z": 0.0,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scale": 1.0,
+          "visible": true
+        },
+        {
+          "type": "Emitter3D",
+          "texture": "textures/spark.png",
+          "maxParticles": 64,
+          "emitting": true,
+          "billboard": true,
+          "visible": true
+        }
+      ],
+      "children": []
+    }
+  ]
+}

@@ -25,8 +25,9 @@ import org.junit.jupiter.api.Test;
  * Sample game import gate: every nested sample game main-sources tree
  * (samples/&lt;name&gt;/game/src/main/java) must not import platform backends,
  * ApplicationConfiguration types, or any com.badlogic.gdx (full D9b ban: snake + rollball +
- * minimal + relay + postfx + particles + physics + i18n + animation + save + shell). Test sources
- * under game/src/test are out of scope so desktop regression harnesses may use Lwjgl3.
+ * minimal + relay + postfx + particles + physics + i18n + animation + save + shell + net +
+ * particles-scene). Test sources under game/src/test are out of scope so desktop regression
+ * harnesses may use Lwjgl3.
  *
  * <p>Runs under root {@code ./gradlew build} via {@code :runtime:ws-core:test} (no display).
  */
@@ -55,7 +56,8 @@ class SamplesBackendsImportGateTest {
                             "animation",
                             "save",
                             "shell",
-                            "net"));
+                            "net",
+                            "particles-scene"));
 
     /** Net sample game must not import ws-net or raw sockets (transport stays in backends). */
     private static final List<String> NET_SAMPLE_BANNED_PREFIXES =
@@ -161,6 +163,9 @@ class SamplesBackendsImportGateTest {
         assertTrue(
                 sampleNames.contains("net"),
                 "expected samples/net/game among scanned trees, got " + sampleNames);
+        assertTrue(
+                sampleNames.contains("particles-scene"),
+                "expected samples/particles-scene/game among scanned trees, got " + sampleNames);
 
         List<String> backendHits = new ArrayList<String>();
         List<String> coreHits = new ArrayList<String>();
@@ -194,7 +199,7 @@ class SamplesBackendsImportGateTest {
                     + backendHits.stream().collect(Collectors.joining("\n")));
         }
         if (!coreHits.isEmpty()) {
-            fail("D9b: snake/rollball/minimal/relay/postfx/particles/physics/i18n/animation/save/shell/net game sources must not import com.badlogic.gdx:\n"
+            fail("D9b: snake/rollball/minimal/relay/postfx/particles/physics/i18n/animation/save/shell/net/particles-scene game sources must not import com.badlogic.gdx:\n"
                     + coreHits.stream().collect(Collectors.joining("\n")));
         }
         if (!netTransportHits.isEmpty()) {

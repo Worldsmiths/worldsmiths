@@ -12,9 +12,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Headless particles sample: create emits world + overlay 2D emitters and a world 3D billboard;
- * Fake {@code runFrame} records UPDATE then DRAW by pass tag / DRAW_3D; stop/dispose records
- * DIE/DISPOSE.
+ * Headless particles sample: create emits world + overlay 2D emitters and a world 3D billboard
+ * (CREATE/SET_POSITION/EMIT each); Fake {@code runFrame} records UPDATE then DRAW by pass tag /
+ * DRAW_3D; stop/dispose records DIE/DISPOSE.
  */
 class ParticlesGameTest {
 
@@ -35,15 +35,19 @@ class ParticlesGameTest {
 
         FakeParticles particles = services.particles();
         List<FakeParticles.Command> afterCreate = particles.commands();
+        // CREATE → SET_POSITION → EMIT per emitter (Fake records setPosition since T2).
         assertEquals(FakeParticles.Command.Kind.CREATE_EMITTER_2D, afterCreate.get(0).kind);
         assertEquals(ParticlePass.WORLD, afterCreate.get(0).pass);
-        assertEquals(FakeParticles.Command.Kind.EMIT, afterCreate.get(1).kind);
-        assertEquals(FakeParticles.Command.Kind.CREATE_EMITTER_2D, afterCreate.get(2).kind);
-        assertEquals(ParticlePass.OVERLAY, afterCreate.get(2).pass);
-        assertEquals(FakeParticles.Command.Kind.EMIT, afterCreate.get(3).kind);
-        assertEquals(FakeParticles.Command.Kind.CREATE_EMITTER_3D, afterCreate.get(4).kind);
-        assertEquals(ParticlePass.WORLD, afterCreate.get(4).pass);
+        assertEquals(FakeParticles.Command.Kind.SET_POSITION, afterCreate.get(1).kind);
+        assertEquals(FakeParticles.Command.Kind.EMIT, afterCreate.get(2).kind);
+        assertEquals(FakeParticles.Command.Kind.CREATE_EMITTER_2D, afterCreate.get(3).kind);
+        assertEquals(ParticlePass.OVERLAY, afterCreate.get(3).pass);
+        assertEquals(FakeParticles.Command.Kind.SET_POSITION, afterCreate.get(4).kind);
         assertEquals(FakeParticles.Command.Kind.EMIT, afterCreate.get(5).kind);
+        assertEquals(FakeParticles.Command.Kind.CREATE_EMITTER_3D, afterCreate.get(6).kind);
+        assertEquals(ParticlePass.WORLD, afterCreate.get(6).pass);
+        assertEquals(FakeParticles.Command.Kind.SET_POSITION, afterCreate.get(7).kind);
+        assertEquals(FakeParticles.Command.Kind.EMIT, afterCreate.get(8).kind);
 
         particles.clear();
         FakePipeline pipeline = services.pipeline();
