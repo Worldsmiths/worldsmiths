@@ -32,6 +32,7 @@ import io.github.worldsmiths.core.net.Peer;
 import io.github.worldsmiths.core.Save;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.SceneMeshBagSupport;
+import io.github.worldsmiths.core.SceneParticleBagSupport;
 import io.github.worldsmiths.core.Scenes;
 import io.github.worldsmiths.core.SceneTeardownHook;
 import io.github.worldsmiths.core.Textures;
@@ -139,6 +140,7 @@ public final class GdxEngineServices {
                         new DefaultNet(peer),
                         new EngineServices.Extensions());
         SceneMeshBagSupport.install(bag, assets, scenes);
+        SceneParticleBagSupport.install(bag, particles, scenes);
         bag.setWorldCamera(WorldSeats.defaultPerspectiveCamera(d3, graphics));
         bag.setWorldEnvironment(WorldSeats.defaultEnvironment(d3));
         return bag;

@@ -47,6 +47,8 @@ public final class FakeEngineServices implements EngineServices {
     private final FakeScenes scenes = new FakeScenes(files, textures, assets);
     /** Engine-owned mesh bind; installed via {@link SceneMeshBagSupport}. */
     private final SceneMeshBinder sceneMeshBinder;
+    /** Engine-owned particle bind; installed via {@link SceneParticleBagSupport}. */
+    private final SceneParticleBinder sceneParticleBinder;
     private final FakeViewport viewport = new FakeViewport();
     /** Shared so FakePhysics STEP and FakeParticles UPDATE can be ordered in one frame. */
     private final FakeScheduleSeq scheduleSeq = new FakeScheduleSeq();
@@ -92,6 +94,7 @@ public final class FakeEngineServices implements EngineServices {
 
     {
         sceneMeshBinder = SceneMeshBagSupport.install(this, assets, scenes);
+        sceneParticleBinder = SceneParticleBagSupport.install(this, particles, scenes);
         scenes.addTeardownHook(
                 new SceneTeardownHook() {
                     @Override
@@ -105,6 +108,11 @@ public final class FakeEngineServices implements EngineServices {
     /** Same-package resolve of the engine-owned scene mesh binder (tests / host wiring). */
     SceneMeshBinder sceneMeshBinder() {
         return sceneMeshBinder;
+    }
+
+    /** Same-package resolve of the engine-owned scene particle binder (tests / host wiring). */
+    SceneParticleBinder sceneParticleBinder() {
+        return sceneParticleBinder;
     }
 
     private static FakeParticles newParticles(
