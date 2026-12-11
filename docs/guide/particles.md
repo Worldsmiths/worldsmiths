@@ -8,8 +8,17 @@ tag in the world and overlay slots. Game sources never import LibGDX particle ty
 **05c is CPU-only.** This facade does **not** claim GPU/compute particle simulation. GPU sim is
 ticket **12b** (or equivalent follow-on).
 
-Proof sample: [`samples/particles`](../../samples/particles/) — world vs overlay 2D sparks under
-stock tint, plus a thin 3D billboard emitter.
+**05l** adds a scene seat: `@WsComponent` `Emitter2D` / `Emitter3D` in `io.github.worldsmiths.core`
+(distinct from the `core.particles` handle types with the same simple names). The engine-owned
+particle binder syncs after animation and before particle tick — authors `scenes().load` placed FX;
+no per-node `createEmitter*` glue.
+
+Samples:
+
+- [`samples/particles-scene`](../../samples/particles-scene/) — SceneCodec WORLD Emitter2D +
+  Emitter3D; empty author `render()` (05l).
+- [`samples/particles`](../../samples/particles/) — imperative bridge: world vs overlay 2D sparks
+  under stock tint, plus a thin 3D billboard emitter.
 
 ## Frame contract
 
@@ -18,10 +27,11 @@ Each displayed frame (`GdxEngineHost` → `pipeline().runFrame`):
 1. **update** — `game.update(delta)`
 2. **physics** — `physics().step(delta)` (engine-owned; authors do not call)
 3. **animation** — `animation().tickAll(delta)` (engine-owned; see [Animation](animation.md))
-4. **particle tick** — `particles().tickAll(delta)` (engine-owned; authors do not call)
-5. **world** — `game.render()` / retained scene, then world-tagged particle draw
-6. **post** — optional stock fullscreen tint
-7. **overlay** — `game.renderOverlay()`, then overlay-tagged particle draw
+4. **particle binder sync** — engine-owned SceneParticleBinder (after animation, before tick; authors do not call)
+5. **particle tick** — `particles().tickAll(delta)` (engine-owned; authors do not call)
+6. **world** — `game.render()` / retained scene, then world-tagged particle draw
+7. **post** — optional stock fullscreen tint
+8. **overlay** — `game.renderOverlay()`, then overlay-tagged particle draw
 
 With stock tint on, **world-tagged** particles are captured and graded with the world.
 **Overlay-tagged** particles draw after post and stay sharp. See [Pipeline](pipeline.md) and
@@ -57,6 +67,31 @@ smoke.emit();
 ```
 
 No per-frame sprite or `ModelInstance` spam — the engine advances and draws inside `runFrame`.
+Imperative create stays **inert until `emit()`**. Scene components default `emitting` to **true**
+(binder emits on sync); set `emitting` false on the component to stop.
+
+## Scene seat (05l)
+
+Place `@WsComponent` `Emitter2D` / `Emitter3D` (`io.github.worldsmiths.core`) beside
+`Transform2D` / `Transform3D` in SceneCodec JSON. Path `load` preloads emitter `texture` keys;
+the bag binder create-once / pose / emit into `particles()` — no author handles and no per-node
+`createEmitter*`. Prefer FQCN at seams that also import `core.particles` handles.
+
+**Pose:** 2D uses `Transform2D` cell coords × `SceneWalk.CELL_SIZE` (**32**) → particle pixels.
+3D uses `Transform3D` xyz. Transform **rotation / scale are ignored** until ticket **05v**.
+`pass` `"OVERLAY"` round-trips and binds; a scene OVERLAY visual sample is ticket **05w**.
+
+**Ownership:** scene replace / unload disposes **binder-owned** emitters only. Imperative emitters
+created via `particles().createEmitter*` survive until the author `dispose()`s them (or bag GPU
+pool teardown). Mutate component fields (`emitting`, `visible`, …) and let the next binder sync
+apply — do not keep scene emitter handles.
+
+```java
+services.scenes().load("scenes/particles-scene.json");
+// render: empty — host binder syncs, ticks, and draws scene emitters
+```
+
+See [`samples/particles-scene`](../../samples/particles-scene/) and [Scene flow](scene-flow.md).
 
 ## Emitter2D positions under scale modes
 
@@ -103,17 +138,22 @@ default world camera; scene Camera3D components are **05q**.
 
 ## Dispose
 
-`Emitter2D` / `Emitter3D` `dispose()` is idempotent. Call when done; bag teardown also releases
-engine GPU pools.
+`core.particles` `Emitter2D` / `Emitter3D` `dispose()` is idempotent. Call when done for
+**imperative** handles; bag teardown also releases engine GPU pools. Scene binder-owned emitters
+release on scene replace / unload — do not dispose them as author handles.
 
 ## Out of this slice
 
 | Topic | Ticket |
 | --- | --- |
-| Scene / `@WsComponent` emitters | **05l** |
 | Packaged `.p` / `.pfx` AssetKind + atlas | **05m** |
-| GPU / compute particle sim | **12b** |
+| PointSprites | **05s** |
+| ModelInstance particles | **05t** |
+| Trails | **05u** |
+| Emitter Transform rotation / scale (TRS) | **05v** |
+| Scene OVERLAY visual sample | **05w** |
 | Custom GLSL particle shaders | **05e** |
+| GPU / compute particle sim | **12b** |
 
 ## Tests
 

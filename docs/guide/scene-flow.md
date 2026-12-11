@@ -9,12 +9,13 @@ Demos:
 - [`samples/flow`](../../samples/flow/) — stub menu → gameplay → room_b via three packaged SceneCodec JSONs (`assets/scenes/menu.json`, `gameplay.json`, `room_b.json`). SPACE / ENTER / touch advances one hop per rising edge.
 - [`samples/shell`](../../samples/shell/) — product-shell menu → gameplay via UiKit focus / activate (`ui_accept` or pointer) and `scenes().load`; clears UiKit on hop. See [UiKit](uikit.md) and [Input](input.md#uiactions).
 - [`samples/mesh3d`](../../samples/mesh3d/) — SceneCodec **MeshInstance3D** (05k/05o): path `load` requests MESH; bag world camera/env + host retained 3D draw (empty author `render()`).
+- [`samples/particles-scene`](../../samples/particles-scene/) — SceneCodec **Emitter2D** / **Emitter3D** (05l): path `load` preloads emitter textures; bag particle binder syncs after animation (empty author `render()`). Imperative bridge remains [`samples/particles`](../../samples/particles/).
 
 ## API
 
 | Method | Meaning |
 | --- | --- |
-| `load(path)` | Sync path helper: read → SceneCodec decode → preload distinct Sprite / `MeshInstance3D.albedoMap` texture keys → request distinct `MeshInstance3D.mesh` keys as `AssetKind.MESH` → exit previous → enter new → set current |
+| `load(path)` | Sync path helper: read → SceneCodec decode → preload distinct Sprite / `MeshInstance3D.albedoMap` / `Emitter2D.texture` / `Emitter3D.texture` keys → request distinct `MeshInstance3D.mesh` keys as `AssetKind.MESH` → exit previous → enter new → set current |
 | `switchTo(scene)` | Replace with an already-built `Scene` (no Files/Codec; **no** sync texture preload / MESH request — path `load` owns that warm-up) |
 | `unload()` | Exit current (if any) and clear `current()` to null |
 | `current()` | Active scene, or null before the first successful load/switch and after `unload` |
@@ -64,7 +65,7 @@ Texture preload failures during path `load` also fail closed (same throw; previo
 
 `load(path)` walks the decoded tree **before** the scene becomes current for:
 
-- distinct non-blank `Sprite.texture` and `MeshInstance3D.albedoMap` keys → `textures().preload`
+- distinct non-blank `Sprite.texture`, `MeshInstance3D.albedoMap`, `Emitter2D.texture`, and `Emitter3D.texture` keys → `textures().preload`
 - distinct non-blank `MeshInstance3D.mesh` keys → `assets().request(key, AssetKind.MESH)`
 
 MESH stays async: load does not wait for `COMPLETE`. Binders / draw paths skip nodes until the handle reaches `COMPLETE` (no sync hitch on mesh decode). `switchTo` does not preload or request — warm keys yourself or use path `load`.
@@ -79,15 +80,27 @@ services.scenes().load("scenes/mesh3d.json");
 // render: empty — host draws retained 3D then 2D
 ```
 
+### Scene particles (05l)
+
+Path `load` preloads `Emitter2D` / `Emitter3D` texture keys with Sprite / albedoMap. The bag
+particle binder create-once / pose / emit after animation and before `particles().tickAll` —
+authors do not call `createEmitter*` for placed FX. See [Particles](particles.md#scene-seat-05l).
+
+```java
+services.scenes().load("scenes/particles-scene.json");
+// render: empty — binder syncs scene emitters; host ticks and draws
+```
+
 Textures stay in the engine-owned cache across hops; this slice does **not** evict per scene (see honesty).
 
 ## Enter / exit and teardown hooks
 
 Fake and production impls run exit then enter around every successful replace. `addTeardownHook` registers callbacks that run on exit (replace or unload), after the exit lifecycle step and before current is cleared or replaced.
 
-The bag registers a physics clear on this seam so replace/unload drops live bodies (abandoned
-`Transform2D` stop receiving writeback). Ticket 14 owns ECS bake through the same list — do not
-invent bake behaviour here.
+The bag registers physics clear, animation teardown, and **particle binder** release on this seam so
+replace/unload drops live bodies, scene animations, and **binder-owned** emitters (imperative
+`createEmitter*` handles survive until author dispose). Abandoned `Transform2D` stop receiving
+writeback. Ticket 14 owns ECS bake through the same list — do not invent bake behaviour here.
 
 ```java
 services.scenes().addTeardownHook(leaving -> {
