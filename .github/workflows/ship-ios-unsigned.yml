@@ -1,0 +1,68 @@
+# Optional unsigned iOS RoboVM install zip — not wired into required engine CI (iOS deferred).
+name: Ship iOS unsigned (RoboVM)
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: Runner label (macOS required for RoboVM).
+        required: false
+        type: string
+        default: macos-latest
+      project-dir:
+        description: Gradle -p path to the game.
+        required: true
+        type: string
+      gradle-root:
+        required: false
+        type: string
+        default: .
+      engine-ref:
+        required: false
+        type: string
+        default: ""
+      engine-path:
+        required: false
+        type: string
+        default: engine
+      engine-repository:
+        required: false
+        type: string
+        default: Worldsmiths/worldsmiths
+      upload-artifact-name:
+        required: true
+        type: string
+      artifact-retention-days:
+        required: false
+        type: number
+        default: 14
+
+permissions:
+  contents: read
+
+jobs:
+  ship:
+    runs-on: ${{ inputs.runs-on }}
+    steps:
+      - uses: ./.github/actions/ws-checkout-project
+        with:
+          engine-ref: ${{ inputs.engine-ref }}
+          engine-path: ${{ inputs.engine-path }}
+          engine-repository: ${{ inputs.engine-repository }}
+      - uses: ./.github/actions/ws-setup-java-gradle
+      - name: Package unsigned iOS (robovmInstall + zip)
+        shell: bash
+        working-directory: ${{ inputs.gradle-root }}
+        run: >
+          ./gradlew -p "${{ inputs.project-dir }}" :ios:robovmInstall :ios:wsRobovmInstallZip
+          --configuration-cache --no-daemon
+          -Probovm.iosSkipSigning=true
+      - uses: ./.github/actions/ws-assert-ios-robovm
+        with:
+          gradle-root: ${{ inputs.gradle-root }}
+          project-dir: ${{ inputs.project-dir }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.upload-artifact-name }}
+          retention-days: ${{ inputs.artifact-retention-days }}
+          path: ${{ inputs.gradle-root }}/${{ inputs.project-dir }}/.worldsmiths/gen/ios/build/distributions/ios-robovm-install.zip

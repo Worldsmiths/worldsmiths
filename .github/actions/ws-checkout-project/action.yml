@@ -1,0 +1,37 @@
+name: Worldsmiths checkout (game + optional engine pin)
+description: >-
+  Checkout the caller repository. When engine-ref is set, also checkout the engine
+  repository at engine-path so includeBuild consumers resolve a pinned SHA (ADR-0003).
+inputs:
+  engine-ref:
+    description: Git SHA or tag of Worldsmiths/worldsmiths. Empty = single checkout (monorepo or self-contained game).
+    required: false
+    default: ""
+  engine-path:
+    description: Workspace subdirectory for the engine checkout when engine-ref is set.
+    required: false
+    default: engine
+  engine-repository:
+    description: owner/name of the engine GitHub repository.
+    required: false
+    default: Worldsmiths/worldsmiths
+  checkout-ref:
+    description: Optional ref for the primary checkout (defaults to the triggering ref).
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - if: ${{ inputs.checkout-ref == '' }}
+      uses: actions/checkout@v7
+    - if: ${{ inputs.checkout-ref != '' }}
+      uses: actions/checkout@v7
+      with:
+        ref: ${{ inputs.checkout-ref }}
+    - if: ${{ inputs.engine-ref != '' }}
+      uses: actions/checkout@v7
+      with:
+        repository: ${{ inputs.engine-repository }}
+        ref: ${{ inputs.engine-ref }}
+        path: ${{ inputs.engine-path }}
