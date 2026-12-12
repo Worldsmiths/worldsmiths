@@ -1,3 +1,5 @@
+> **Sample status:** Golden — **ship** · Required PR CI: compile, test, and ship (desktop, web, Android). See [samples/README.md](../README.md).
+
 # Rollball sample
 
 D8 3D probe: roll a ball on a pad, collect pickups, win or fall/bounds-fail, restart without

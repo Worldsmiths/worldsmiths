@@ -1,3 +1,5 @@
+> **Sample status:** **Proof** · Not required for PR CI merge; run locally. See [samples/README.md](../README.md).
+
 # Particles Scene sample
 
 SceneCodec **Emitter2D** / **Emitter3D** proof for ticket **05l**: packaged

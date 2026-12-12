@@ -1,3 +1,5 @@
+> **Sample status:** **Proof** · Not required for PR CI merge; run locally. See [samples/README.md](../README.md).
+
 # Flow sample
 
 Multi-scene replace proof for ticket 03: stub menu → gameplay → second SceneCodec room via

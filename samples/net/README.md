@@ -1,3 +1,5 @@
+> **Sample status:** **Proof** · Not required for PR CI merge; run locally. See [samples/README.md](../README.md).
+
 # Net sample
 
 **Net facade** proof for ticket **12** (T4): host/join on loopback or LAN, one host-authoritative replicated **score** int channel shown in HUD/title, disconnect once with **X**. Game sources depend only on `ws-core` (no `ws-net`, no `com.badlogic.gdx`).

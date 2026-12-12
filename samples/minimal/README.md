@@ -1,3 +1,5 @@
+> **Sample status:** Golden — **headless / compile** · Required PR CI: compile only. See [samples/README.md](../README.md).
+
 # Minimal sample
 
 Empty Worldsmiths game that opens a desktop window (clear/blank frame). Use this for the D1 **AC5** manual smoke: open a window with `:desktop:run`. CI does **not** open a window; it only needs the sample to configure and compile.

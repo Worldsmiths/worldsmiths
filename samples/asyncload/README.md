@@ -1,3 +1,5 @@
+> **Sample status:** **Proof** · Not required for PR CI merge; run locally. See [samples/README.md](../README.md).
+
 # AsyncLoad sample
 
 Async asset-loading proof for ticket 02: a packaged heavy texture under `assets/textures/heavy.png`

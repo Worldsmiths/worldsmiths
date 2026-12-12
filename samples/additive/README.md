@@ -1,3 +1,5 @@
+> **Sample status:** Golden — **headless / compile** · Required PR CI: `:game:test` (headless). See [samples/README.md](../README.md).
+
 # Additive sample
 
 Multi-root scene proof for ticket 03b: base → additive chunk → pack+instance ×2 → thin overlay →

@@ -1,3 +1,5 @@
+> **Sample status:** **Proof** · Not required for PR CI merge; run locally. See [samples/README.md](../README.md).
+
 # Localization (i18n) sample
 
 **Localization facade** proof for ticket **09**: packaged `assets/i18n/strings.csv` (`en` + `es`), `localization().load`, UiKit + one HUD `drawString` from `tr`, locale toggle (**L**) → `setLocale` → `uiKit().clear()` + rebuild. Widget ids (`i18n-toggle`, `i18n-title`, `i18n-missing`) stay stable and differ from translation keys. Key `demo.missing` is absent from the CSV so the missing label shows the `???demo.missing???` sentinel.

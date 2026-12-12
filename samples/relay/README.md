@@ -1,3 +1,5 @@
+> **Sample status:** Golden — **headless / compile** · Required PR CI: `:game:test` (headless). See [samples/README.md](../README.md).
+
 # Relay sample
 
 P2 showcase scaffold: ordered **two-leg** race on the ground plane — touch the **+X** gate, then the

@@ -1,3 +1,5 @@
+> **Sample status:** **Proof** · Not required for PR CI merge; run locally. See [samples/README.md](../README.md).
+
 # Sprites sample
 
 Textured 2D sprites proof for ticket 01: packaged PNGs + scene JSON under `assets/`, loaded on create via

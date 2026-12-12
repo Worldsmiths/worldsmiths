@@ -1,3 +1,5 @@
+> **Sample status:** **Proof** · Not required for PR CI merge; run locally. See [samples/README.md](../README.md).
+
 # Animation sample
 
 **Animation facade** proof for ticket **08**: `create` starts a Transform2D position tween, a

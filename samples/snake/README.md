@@ -1,3 +1,5 @@
+> **Sample status:** Golden — **ship** · Required PR CI: compile, test, and ship (desktop, web, Android). See [samples/README.md](../README.md).
+
 # Snake sample
 
 Fuller 2D Snake for D3: a visible grid, head + body segment nodes + food node with `Transform2D` +
