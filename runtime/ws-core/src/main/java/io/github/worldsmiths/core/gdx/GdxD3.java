@@ -130,6 +130,7 @@ final class GdxD3 implements D3 {
             throw new EngineException("Cannot create shader material: files not wired");
         }
         AuthorShaderCompile.Compiled compiled = shaderCompile.compileFromPaths(vertexPath, fragmentPath);
-        return new GdxShaderMaterial(compiled.program, compiled.catalog, textures);
+        return new GdxShaderMaterial(
+                compiled.program, compiled.catalog, compiled.vertexAttributes, textures);
     }
 }

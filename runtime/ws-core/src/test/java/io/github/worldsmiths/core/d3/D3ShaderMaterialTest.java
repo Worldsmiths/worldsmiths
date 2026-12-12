@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeFiles;
+import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -53,6 +54,64 @@ final class D3ShaderMaterialTest {
                 EngineException.class,
                 () -> d3.createShaderMaterial("shaders/demo.vert", "shaders/demo.frag"));
         assertTrue(d3.commands().isEmpty());
+    }
+
+    @Test
+    void createShaderMaterialMissingFragmentPathThrowsAndRecordsNothing() {
+        FakeFiles files = new FakeFiles();
+        files.putInternal("shaders/demo.vert", VERT);
+        FakeD3 d3 = wiredD3(files);
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () -> d3.createShaderMaterial("shaders/demo.vert", "shaders/missing.frag"));
+        assertTrue(thrown.getMessage().contains("shaders/missing.frag"));
+        assertTrue(d3.commands().isEmpty());
+    }
+
+    @Test
+    void setMaterialNullOrWrongFactoryThrowsEngineException() {
+        FakeFiles files = new FakeFiles();
+        seedShaderPair(files);
+        FakeD3 d3 = wiredD3(files);
+        ShaderMaterial mat = d3.createShaderMaterial("shaders/demo.vert", "shaders/demo.frag");
+        Model model = d3.createModelBuilder().createBox(1f, 1f, 1f, 1f, 1f, 1f, 1f);
+        ModelInstance instance = d3.createInstance(model);
+        int commandsBefore = d3.commands().size();
+
+        assertThrows(EngineException.class, () -> instance.setMaterial(null));
+        assertThrows(EngineException.class, () -> instance.setMaterial(new ForeignShaderMaterial()));
+        assertEquals(commandsBefore, d3.commands().size());
+    }
+
+    @Test
+    void setUniformWithWrongTypeThrowsEngineException() {
+        FakeFiles files = new FakeFiles();
+        files.putInternal("shaders/demo.vert", VERT);
+        files.putInternal(
+                "shaders/demo.frag",
+                "#ifdef GL_ES\nprecision mediump float;\n#endif\nuniform vec4 u_tint;\nvoid main() { gl_FragColor = u_tint; }\n");
+        FakeD3 d3 = wiredD3(files);
+        ShaderMaterial mat = d3.createShaderMaterial("shaders/demo.vert", "shaders/demo.frag");
+
+        assertThrows(EngineException.class, () -> mat.setFloat("u_tint", 1f));
+    }
+
+    @Test
+    void setMaterialThrowsWhenMeshMissingShaderVertexAttribute() {
+        FakeFiles files = new FakeFiles();
+        seedShaderPair(files);
+        FakeD3 d3 = wiredD3(files);
+        ShaderMaterial mat = d3.createShaderMaterial("shaders/demo.vert", "shaders/demo.frag");
+        Model model = d3.createTestModel(Collections.<String>emptySet());
+        ModelInstance instance = d3.createInstance(model);
+        int commandsBefore = d3.commands().size();
+
+        EngineException thrown =
+                assertThrows(EngineException.class, () -> instance.setMaterial(mat));
+        assertTrue(thrown.getMessage().contains("a_position"));
+        assertEquals(commandsBefore, d3.commands().size());
     }
 
     @Test
@@ -190,5 +249,28 @@ final class D3ShaderMaterialTest {
         assertTrue(
                 services.d3().commands().stream()
                         .anyMatch(c -> c.kind == FakeD3.Command.Kind.CREATE_SHADER_MATERIAL));
+    }
+
+    private static final class ForeignShaderMaterial implements ShaderMaterial {
+        @Override
+        public void setFloat(String name, float value) {}
+
+        @Override
+        public void setVec2(String name, float x, float y) {}
+
+        @Override
+        public void setVec3(String name, float x, float y, float z) {}
+
+        @Override
+        public void setVec4(String name, float x, float y, float z, float w) {}
+
+        @Override
+        public void setInt(String name, int value) {}
+
+        @Override
+        public void setTexture(String uniformName, String texturePath) {}
+
+        @Override
+        public void dispose() {}
     }
 }

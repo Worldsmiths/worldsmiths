@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.d3.ShaderMaterial;
 import io.github.worldsmiths.core.d3.ShaderUniformCatalog;
+import io.github.worldsmiths.core.d3.ShaderVertexAttributeCatalog;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -12,6 +13,7 @@ import java.util.Map;
 final class GdxShaderMaterial implements ShaderMaterial {
     private final ShaderProgram program;
     private final ShaderUniformCatalog catalog;
+    private final ShaderVertexAttributeCatalog vertexAttributes;
     private final GdxTextures textures;
     private final Map<String, Float> floats = new HashMap<String, Float>();
     private final Map<String, float[]> vectors = new HashMap<String, float[]>();
@@ -20,9 +22,13 @@ final class GdxShaderMaterial implements ShaderMaterial {
     private boolean disposed;
 
     GdxShaderMaterial(
-            ShaderProgram program, ShaderUniformCatalog catalog, GdxTextures textures) {
+            ShaderProgram program,
+            ShaderUniformCatalog catalog,
+            ShaderVertexAttributeCatalog vertexAttributes,
+            GdxTextures textures) {
         this.program = program;
         this.catalog = catalog;
+        this.vertexAttributes = vertexAttributes;
         this.textures = textures;
     }
 
@@ -30,8 +36,13 @@ final class GdxShaderMaterial implements ShaderMaterial {
      * Headless bind/coexistence tests only — no GPU program. Production must use {@link
      * GdxD3#createShaderMaterial}.
      */
-    static GdxShaderMaterial bindTestMaterial(ShaderUniformCatalog catalog) {
-        return new GdxShaderMaterial(null, catalog, null);
+    static GdxShaderMaterial bindTestMaterial(
+            ShaderUniformCatalog catalog, ShaderVertexAttributeCatalog vertexAttributes) {
+        return new GdxShaderMaterial(null, catalog, vertexAttributes, null);
+    }
+
+    ShaderVertexAttributeCatalog vertexAttributes() {
+        return vertexAttributes;
     }
 
     ShaderProgram program() {
@@ -39,6 +50,12 @@ final class GdxShaderMaterial implements ShaderMaterial {
         if (program == null) {
             throw new EngineException("Shader program is not available");
         }
+        return program;
+    }
+
+    /** May be null for headless bind tests; {@link #program()} is required at draw time. */
+    ShaderProgram boundProgram() {
+        ensureActive();
         return program;
     }
 

@@ -3,6 +3,7 @@ package io.github.worldsmiths.core.gdx;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.d3.ShaderUniformCatalog;
+import io.github.worldsmiths.core.d3.ShaderVertexAttributeCatalog;
 
 /** Shared vert/frag load, GLES2/WebGL1 header injection, and eager {@link ShaderProgram} compile. */
 final class AuthorShaderCompile {
@@ -25,10 +26,15 @@ final class AuthorShaderCompile {
     static final class Compiled {
         final ShaderProgram program;
         final ShaderUniformCatalog catalog;
+        final ShaderVertexAttributeCatalog vertexAttributes;
 
-        Compiled(ShaderProgram program, ShaderUniformCatalog catalog) {
+        Compiled(
+                ShaderProgram program,
+                ShaderUniformCatalog catalog,
+                ShaderVertexAttributeCatalog vertexAttributes) {
             this.program = program;
             this.catalog = catalog;
+            this.vertexAttributes = vertexAttributes;
         }
     }
 
@@ -45,8 +51,10 @@ final class AuthorShaderCompile {
         String vertSource = files.readString(vertexPath);
         String fragSource = files.readString(fragmentPath);
         ShaderUniformCatalog catalog = ShaderUniformCatalog.parse(vertSource, fragSource);
+        ShaderVertexAttributeCatalog vertexAttributes =
+                ShaderVertexAttributeCatalog.parse(vertSource);
         ShaderProgram program = compileSources(vertSource, fragSource);
-        return new Compiled(program, catalog);
+        return new Compiled(program, catalog, vertexAttributes);
     }
 
     ShaderProgram compileSources(String vertSource, String fragSource) {

@@ -45,6 +45,32 @@ class AuthorShaderCompileTest {
     }
 
     @Test
+    void missingFragmentPathFailsClosed() {
+        GdxFiles files =
+                new GdxFiles(
+                        path -> {
+                            if ("shaders/pass.vert".equals(path)) {
+                                return new com.badlogic.gdx.files.FileHandle("vert") {
+                                    @Override
+                                    public boolean exists() {
+                                        return true;
+                                    }
+
+                                    @Override
+                                    public String readString() {
+                                        return "void main() {}";
+                                    }
+                                };
+                            }
+                            return null;
+                        });
+        AuthorShaderCompile compile = new AuthorShaderCompile(files);
+        assertThrows(
+                EngineException.class,
+                () -> compile.compileFromPaths("shaders/pass.vert", "shaders/missing.frag"));
+    }
+
+    @Test
     void invalidGlslFailsClosedWithoutLeavingProgram() {
         GdxFiles files =
                 new GdxFiles(

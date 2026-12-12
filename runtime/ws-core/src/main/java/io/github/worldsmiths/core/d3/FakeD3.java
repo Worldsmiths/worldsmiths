@@ -8,9 +8,11 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
 
 /**
  * Recording {@link D3} for headless tests. Captures camera, lights, primitive builds, and batch
@@ -35,6 +37,8 @@ public final class FakeD3 implements D3 {
     private final Map<Integer, float[]> instanceAlbedo = new HashMap<Integer, float[]>();
     private final Map<Integer, float[]> instanceEmissive = new HashMap<Integer, float[]>();
     private final Map<Integer, Integer> instanceShaderMaterial = new HashMap<Integer, Integer>();
+    private final Map<Integer, Set<String>> modelMeshAttributes = new HashMap<Integer, Set<String>>();
+    private final Map<Integer, Integer> instanceModelId = new HashMap<Integer, Integer>();
 
     public FakeD3() {
         this(null, null, null);
@@ -101,8 +105,20 @@ public final class FakeD3 implements D3 {
         }
         int modelId = ((FakeModel) model).id;
         int instanceId = nextInstanceId++;
+        instanceModelId.put(instanceId, modelId);
         commands.add(Command.createInstance(modelId, instanceId));
         return new FakeModelInstance(instanceId);
+    }
+
+    /** Headless test seam: model with explicit mesh vertex attribute names. */
+    Model createTestModel(Set<String> meshAttributeNames) {
+        int id = nextModelId++;
+        HashSet<String> attrs = new HashSet<String>();
+        if (meshAttributeNames != null) {
+            attrs.addAll(meshAttributeNames);
+        }
+        modelMeshAttributes.put(id, Collections.unmodifiableSet(attrs));
+        return new FakeModel(id);
     }
 
     @Override
@@ -115,7 +131,7 @@ public final class FakeD3 implements D3 {
         }
         int id = nextModelId++;
         commands.add(Command.createModelFromLoaded(path, id));
-        return new FakeModel(id);
+        return newStockPrimitiveModel(id);
     }
 
     @Override
@@ -135,9 +151,20 @@ public final class FakeD3 implements D3 {
             throw new EngineException("Shader compile failed (forced for tests)");
         }
         ShaderUniformCatalog catalog = ShaderUniformCatalog.parse(vertSource, fragSource);
+        ShaderVertexAttributeCatalog vertexAttributes =
+                ShaderVertexAttributeCatalog.parse(vertSource);
         int materialId = nextMaterialId++;
         commands.add(Command.createShaderMaterial(materialId, vertexPath, fragmentPath));
-        return new FakeShaderMaterial(materialId, catalog);
+        return new FakeShaderMaterial(materialId, catalog, vertexAttributes);
+    }
+
+    private void registerStockPrimitiveModel(int modelId) {
+        modelMeshAttributes.put(modelId, AuthorShaderMeshAttributes.STOCK_PRIMITIVE_MESH);
+    }
+
+    private FakeModel newStockPrimitiveModel(int modelId) {
+        registerStockPrimitiveModel(modelId);
+        return new FakeModel(modelId);
     }
 
     /** Headless seam: force {@link #createShaderMaterial} to throw without recording success. */
@@ -330,7 +357,7 @@ public final class FakeD3 implements D3 {
             int id = nextModelId++;
             commands.add(
                     Command.createSphere(id, width, height, depth, divisionsU, divisionsV, r, g, b, a));
-            return new FakeModel(id);
+            return newStockPrimitiveModel(id);
         }
 
         @Override
@@ -338,7 +365,7 @@ public final class FakeD3 implements D3 {
                 float width, float height, float depth, float r, float g, float b, float a) {
             int id = nextModelId++;
             commands.add(Command.createBox(id, width, height, depth, r, g, b, a));
-            return new FakeModel(id);
+            return newStockPrimitiveModel(id);
         }
 
         @Override
@@ -373,7 +400,7 @@ public final class FakeD3 implements D3 {
                             eg,
                             eb,
                             ea));
-            return new FakeModel(id);
+            return newStockPrimitiveModel(id);
         }
 
         @Override
@@ -393,7 +420,7 @@ public final class FakeD3 implements D3 {
             commands.add(
                     Command.createBoxEmissive(
                             id, width, height, depth, r, g, b, a, er, eg, eb, ea));
-            return new FakeModel(id);
+            return newStockPrimitiveModel(id);
         }
     }
 
@@ -480,12 +507,17 @@ public final class FakeD3 implements D3 {
         @Override
         public void setMaterial(Material material) {
             if (material == null) {
-                throw new IllegalArgumentException("material must be non-null");
+                throw new EngineException("material must be non-null");
             }
             if (!(material instanceof FakeShaderMaterial)) {
-                throw new IllegalArgumentException("material must come from this D3 factory");
+                throw new EngineException("material must come from this D3 factory");
             }
-            int materialId = ((FakeShaderMaterial) material).id;
+            FakeShaderMaterial shaderMaterial = (FakeShaderMaterial) material;
+            Integer modelId = instanceModelId.get(id);
+            Set<String> meshAttrs = modelId == null ? null : modelMeshAttributes.get(modelId);
+            AuthorShaderMeshAttributes.requireMeshProvides(
+                    shaderMaterial.vertexAttributes(), meshAttrs);
+            int materialId = shaderMaterial.id;
             instanceShaderMaterial.put(id, materialId);
             commands.add(Command.setMaterial(id, materialId));
         }
@@ -500,11 +532,18 @@ public final class FakeD3 implements D3 {
     final class FakeShaderMaterial implements ShaderMaterial {
         private final int id;
         private final ShaderUniformCatalog catalog;
+        private final ShaderVertexAttributeCatalog vertexAttributes;
         private boolean disposed;
 
-        FakeShaderMaterial(int id, ShaderUniformCatalog catalog) {
+        FakeShaderMaterial(
+                int id, ShaderUniformCatalog catalog, ShaderVertexAttributeCatalog vertexAttributes) {
             this.id = id;
             this.catalog = catalog;
+            this.vertexAttributes = vertexAttributes;
+        }
+
+        ShaderVertexAttributeCatalog vertexAttributes() {
+            return vertexAttributes;
         }
 
         @Override

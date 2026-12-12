@@ -8,20 +8,31 @@ import com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute;
 import com.badlogic.gdx.math.Vector3;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.d3.ModelInstance;
+import java.util.Set;
 
 /** GDX-backed {@link ModelInstance}. Not part of the author-facing API. */
 final class GdxModelInstance implements ModelInstance {
     final com.badlogic.gdx.graphics.g3d.ModelInstance delegate;
     private final GdxTextures textures;
     private GdxShaderMaterial boundShaderMaterial;
+    /** Headless tests only; when set, skips GL mesh introspection. */
+    private final Set<String> testMeshAttributeNames;
 
     GdxModelInstance(com.badlogic.gdx.graphics.g3d.ModelInstance delegate) {
         this(delegate, null);
     }
 
     GdxModelInstance(com.badlogic.gdx.graphics.g3d.ModelInstance delegate, GdxTextures textures) {
+        this(delegate, textures, null);
+    }
+
+    GdxModelInstance(
+            com.badlogic.gdx.graphics.g3d.ModelInstance delegate,
+            GdxTextures textures,
+            Set<String> testMeshAttributeNames) {
         this.delegate = delegate;
         this.textures = textures;
+        this.testMeshAttributeNames = testMeshAttributeNames;
     }
 
     @Override
@@ -88,12 +99,19 @@ final class GdxModelInstance implements ModelInstance {
     @Override
     public void setMaterial(io.github.worldsmiths.core.d3.Material material) {
         if (material == null) {
-            throw new IllegalArgumentException("material must be non-null");
+            throw new EngineException("material must be non-null");
         }
         if (!(material instanceof GdxShaderMaterial)) {
-            throw new IllegalArgumentException("material must come from this D3 factory");
+            throw new EngineException("material must come from this D3 factory");
         }
         GdxShaderMaterial shaderMaterial = (GdxShaderMaterial) material;
+        if (testMeshAttributeNames != null) {
+            io.github.worldsmiths.core.d3.AuthorShaderMeshAttributes.requireMeshProvides(
+                    shaderMaterial.vertexAttributes(), testMeshAttributeNames);
+        } else {
+            GdxAuthorShaderMeshAttributes.requireMeshProvides(
+                    delegate, shaderMaterial.vertexAttributes());
+        }
         boundShaderMaterial = shaderMaterial;
         AuthorShaderMaterialAttribute attribute =
                 new AuthorShaderMaterialAttribute(shaderMaterial);

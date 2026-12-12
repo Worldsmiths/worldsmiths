@@ -20,7 +20,7 @@ final class WsAuthorMeshShader extends BaseShader {
     WsAuthorMeshShader(GdxShaderMaterial authorMaterial, Renderable renderable) {
         this.authorMaterial = authorMaterial;
         this.initRenderable = renderable;
-        program = authorMaterial.program();
+        program = authorMaterial.boundProgram();
 
         register(DefaultShader.Inputs.projViewTrans, DefaultShader.Setters.projViewTrans);
         register(DefaultShader.Inputs.viewTrans, DefaultShader.Setters.viewTrans);
@@ -55,8 +55,16 @@ final class WsAuthorMeshShader extends BaseShader {
             Renderable renderable = initRenderable;
             initRenderable = null;
             ShaderProgram toInit = program;
+            if (toInit == null && authorMaterial != null) {
+                toInit = authorMaterial.program();
+            }
             program = null;
+            if (toInit == null) {
+                throw new EngineException("Shader program is not available");
+            }
             init(toInit, renderable);
+        } catch (EngineException e) {
+            throw e;
         } catch (GdxRuntimeException e) {
             throw new EngineException("Shader init failed", e);
         }

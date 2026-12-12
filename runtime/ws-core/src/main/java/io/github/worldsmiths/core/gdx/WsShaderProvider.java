@@ -8,7 +8,7 @@ import com.badlogic.gdx.utils.GdxRuntimeException;
 import io.github.worldsmiths.core.EngineException;
 
 /** Selects {@link WsAuthorMeshShader} when author material is bound; otherwise {@link DefaultShader}. */
-final class WsShaderProvider extends BaseShaderProvider {
+class WsShaderProvider extends BaseShaderProvider {
 
     @Override
     public Shader getShader(Renderable renderable) {
