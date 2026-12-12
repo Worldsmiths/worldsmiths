@@ -401,6 +401,302 @@ class FakeScenesTest {
     }
 
     @Test
+    void additiveAddKeepsBaseLiveAndRecordsAddWithoutExitOfBase() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal("scenes/base.json", SCENE_A_JSON);
+        services.files().putInternal(
+                "scenes/chunk.json",
+                "{\"schemaVersion\":1,\"name\":\"Chunk\",\"nodes\":[]}");
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/base.json");
+        Scene base = scenes.current();
+        scenes.clear();
+
+        SceneInstance chunk = scenes.add("scenes/chunk.json");
+
+        assertEquals(2, scenes.roots().size());
+        assertSame(base, scenes.roots().get(0));
+        assertSame(chunk.scene(), scenes.roots().get(1));
+        assertSame(base, scenes.current());
+        assertEquals("Chunk", chunk.scene().name);
+
+        List<FakeScenes.Command> commands = scenes.commands();
+        assertTrue(containsKind(commands, FakeScenes.Command.Kind.ADD), "expected ADD: " + commands);
+        assertFalse(containsExitFor(commands, base), "base must not EXIT on add: " + commands);
+        assertTrue(containsEnterNamed(commands, "Chunk"), "expected ENTER for chunk: " + commands);
+    }
+
+    @Test
+    void packThenInstanceTwiceUnderParentRecordsPackAndTwoInstances() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal(
+                "scenes/base.json",
+                "{\"schemaVersion\":1,\"name\":\"Base\",\"nodes\":["
+                        + "{\"name\":\"spawn\",\"components\":[],\"children\":[]}"
+                        + "]}");
+        services.files().putInternal(
+                "scenes/enemy.json",
+                "{\"schemaVersion\":1,\"name\":\"Enemy\",\"nodes\":["
+                        + "{\"name\":\"body\",\"components\":[],\"children\":[]}"
+                        + "]}");
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/base.json");
+        Scene base = scenes.current();
+        Node spawn = base.nodes.get(0);
+        scenes.clear();
+
+        PackedScene enemy = scenes.pack("scenes/enemy.json");
+        SceneInstance a = scenes.instance(enemy, spawn);
+        SceneInstance b = scenes.instance(enemy, spawn);
+
+        assertSame(base, scenes.current());
+        assertEquals(1, scenes.roots().size());
+        assertSame(base, scenes.roots().get(0));
+        assertTrue(a.root() != null && b.root() != null);
+        assertTrue(a.root() != b.root(), "distinct grafted roots");
+        assertEquals(2, spawn.children.size());
+        assertSame(a.root(), spawn.children.get(0));
+        assertSame(b.root(), spawn.children.get(1));
+
+        List<FakeScenes.Command> commands = scenes.commands();
+        assertTrue(containsKind(commands, FakeScenes.Command.Kind.PACK), "expected PACK: " + commands);
+        assertEquals(2, countKind(commands, FakeScenes.Command.Kind.INSTANCE));
+        assertFalse(containsExitFor(commands, base), "base must stay live: " + commands);
+    }
+
+    @Test
+    void disposeAdditiveChunkLeavesBaseAndRecordsUnloadInstance() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal("scenes/base.json", SCENE_A_JSON);
+        services.files().putInternal(
+                "scenes/chunk.json",
+                "{\"schemaVersion\":1,\"name\":\"Chunk\",\"nodes\":[]}");
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/base.json");
+        Scene base = scenes.current();
+        SceneInstance chunk = scenes.add("scenes/chunk.json");
+        Scene chunkScene = chunk.scene();
+        scenes.clear();
+
+        chunk.dispose();
+
+        assertEquals(1, scenes.roots().size());
+        assertSame(base, scenes.roots().get(0));
+        assertSame(base, scenes.current());
+        List<FakeScenes.Command> commands = scenes.commands();
+        assertTrue(
+                containsKind(commands, FakeScenes.Command.Kind.UNLOAD_INSTANCE),
+                "expected UNLOAD_INSTANCE: " + commands);
+        assertTrue(containsExitFor(commands, chunkScene), "chunk should EXIT: " + commands);
+        assertFalse(containsExitFor(commands, base), "base must not EXIT: " + commands);
+    }
+
+    @Test
+    void pathReplaceAfterAddCascadesExitOfEveryLiveRoot() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal("scenes/base.json", SCENE_A_JSON);
+        services.files().putInternal(
+                "scenes/chunk.json",
+                "{\"schemaVersion\":1,\"name\":\"Chunk\",\"nodes\":[]}");
+        services.files().putInternal("scenes/next.json", SCENE_B_JSON);
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/base.json");
+        Scene base = scenes.current();
+        SceneInstance chunk = scenes.add("scenes/chunk.json");
+        Scene chunkScene = chunk.scene();
+        scenes.clear();
+
+        scenes.load("scenes/next.json");
+
+        assertEquals(1, scenes.roots().size());
+        assertEquals("B", scenes.current().name);
+        List<FakeScenes.Command> commands = scenes.commands();
+        assertTrue(containsExitFor(commands, base), "expected EXIT for base: " + commands);
+        assertTrue(containsExitFor(commands, chunkScene), "expected EXIT for chunk: " + commands);
+        assertTrue(containsEnterNamed(commands, "B"), "expected ENTER for next: " + commands);
+    }
+
+    @Test
+    void failedAddKeepsPriorLiveSetAndRecordsFailKeep() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal("scenes/base.json", SCENE_A_JSON);
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/base.json");
+        Scene base = scenes.current();
+        int commandsBeforeFail = scenes.commands().size();
+        String missing = "scenes/missing-chunk.json";
+
+        EngineException thrown = assertThrows(EngineException.class, () -> scenes.add(missing));
+        assertTrue(thrown.getMessage().contains(missing), thrown.getMessage());
+        assertSame(base, scenes.current());
+        assertEquals(1, scenes.roots().size());
+        assertSame(base, scenes.roots().get(0));
+
+        List<FakeScenes.Command> commands = scenes.commands();
+        assertTrue(
+                containsFailKeep(commands, missing),
+                "expected FAIL_KEEP_PREVIOUS for " + missing + ": " + commands);
+        assertFalse(containsExitFor(commands, base), "base must not EXIT on fail: " + commands);
+        assertEquals(
+                commandsBeforeFail + 2,
+                commands.size(),
+                "ADD + FAIL_KEEP only: " + commands);
+    }
+
+    @Test
+    void preloadFailureOnAddKeepsPriorLiveSetAndRecordsFailKeep() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal("scenes/base.json", SCENE_A_JSON);
+        String texturedPath = "scenes/missing-texture-chunk.json";
+        services.files().putInternal(
+                texturedPath,
+                "{\"schemaVersion\":1,\"name\":\"NeedsTex\",\"nodes\":["
+                        + "{\"name\":\"hero\",\"components\":["
+                        + "{\"type\":\"Transform2D\",\"x\":0.0,\"y\":0.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
+                        + "{\"type\":\"Sprite\",\"texture\":\"missing-hero.png\",\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":1.0,\"layer\":0,\"visible\":true}"
+                        + "],\"children\":[]}"
+                        + "]}");
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/base.json");
+        Scene base = scenes.current();
+
+        EngineException thrown =
+                assertThrows(EngineException.class, () -> scenes.add(texturedPath));
+        assertTrue(thrown.getMessage().contains(texturedPath), thrown.getMessage());
+        assertSame(base, scenes.current());
+        assertEquals(1, scenes.roots().size());
+        assertTrue(containsFailKeep(scenes.commands(), texturedPath));
+        assertFalse(containsExitFor(scenes.commands(), base));
+    }
+
+    @Test
+    void failedPackKeepsPriorLiveSetAndRecordsFailKeep() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal("scenes/base.json", SCENE_A_JSON);
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/base.json");
+        Scene base = scenes.current();
+        String missing = "scenes/missing-pack.json";
+
+        EngineException thrown = assertThrows(EngineException.class, () -> scenes.pack(missing));
+        assertTrue(thrown.getMessage().contains(missing), thrown.getMessage());
+        assertSame(base, scenes.current());
+        assertEquals(1, scenes.roots().size());
+        assertTrue(containsFailKeep(scenes.commands(), missing));
+        assertFalse(containsExitFor(scenes.commands(), base));
+    }
+
+    @Test
+    void failedInstanceKeepsPriorLiveSetAndRecordsFailKeep() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal("scenes/base.json", SCENE_A_JSON);
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/base.json");
+        Scene base = scenes.current();
+        String missing = "scenes/missing-instance.json";
+
+        EngineException thrown =
+                assertThrows(EngineException.class, () -> scenes.instance(missing, null));
+        assertTrue(thrown.getMessage().contains(missing), thrown.getMessage());
+        assertSame(base, scenes.current());
+        assertEquals(1, scenes.roots().size());
+        assertTrue(containsFailKeep(scenes.commands(), missing));
+        assertFalse(containsExitFor(scenes.commands(), base));
+    }
+
+    @Test
+    void setCurrentRecordsSetCurrentKindOnSuccess() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeScenes scenes = services.scenes();
+
+        Scene base = new Scene("base");
+        Scene chunk = new Scene("chunk");
+        scenes.switchTo(base);
+        scenes.registerLiveRoot(chunk);
+        scenes.clear();
+
+        scenes.setCurrent(chunk);
+
+        assertSame(chunk, scenes.current());
+        assertTrue(
+                containsKind(scenes.commands(), FakeScenes.Command.Kind.SET_CURRENT),
+                "expected SET_CURRENT: " + scenes.commands());
+    }
+
+    @Test
+    void disposeGraftedInstanceDetachesFromParentIdempotently() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal(
+                "scenes/base.json",
+                "{\"schemaVersion\":1,\"name\":\"Base\",\"nodes\":["
+                        + "{\"name\":\"spawn\",\"components\":[],\"children\":[]}"
+                        + "]}");
+        services.files().putInternal(
+                "scenes/enemy.json",
+                "{\"schemaVersion\":1,\"name\":\"Enemy\",\"nodes\":["
+                        + "{\"name\":\"body\",\"components\":[],\"children\":[]}"
+                        + "]}");
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/base.json");
+        Scene base = scenes.current();
+        Node spawn = base.nodes.get(0);
+        PackedScene enemy = scenes.pack("scenes/enemy.json");
+        SceneInstance a = scenes.instance(enemy, spawn);
+        SceneInstance b = scenes.instance(enemy, spawn);
+        scenes.clear();
+
+        a.dispose();
+        a.dispose();
+
+        assertEquals(1, spawn.children.size());
+        assertSame(b.root(), spawn.children.get(0));
+        assertSame(base, scenes.current());
+        assertTrue(containsKind(scenes.commands(), FakeScenes.Command.Kind.UNLOAD_INSTANCE));
+    }
+
+    @Test
+    void instanceWithNullParentRegistersNewLiveRoot() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal("scenes/base.json", SCENE_A_JSON);
+        services.files().putInternal(
+                "scenes/prefab.json",
+                "{\"schemaVersion\":1,\"name\":\"Prefab\",\"nodes\":[]}");
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/base.json");
+        Scene base = scenes.current();
+        scenes.clear();
+
+        SceneInstance prefab = scenes.instance("scenes/prefab.json", null);
+
+        assertEquals(2, scenes.roots().size());
+        assertSame(base, scenes.roots().get(0));
+        assertSame(prefab.scene(), scenes.roots().get(1));
+        assertSame(base, scenes.current());
+        assertTrue(containsKind(scenes.commands(), FakeScenes.Command.Kind.INSTANCE));
+        assertFalse(containsExitFor(scenes.commands(), base));
+    }
+
+    @Test
     void registerLiveRootAppendsInInsertOrderAndSetCurrentSwitchesActive() {
         FakeEngineServices services = new FakeEngineServices();
         FakeScenes scenes = services.scenes();
@@ -513,6 +809,16 @@ class FakeScenesTest {
             }
         }
         return false;
+    }
+
+    private static int countKind(List<FakeScenes.Command> commands, FakeScenes.Command.Kind kind) {
+        int count = 0;
+        for (FakeScenes.Command cmd : commands) {
+            if (cmd.kind == kind) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private static Set<String> setOf(String... values) {

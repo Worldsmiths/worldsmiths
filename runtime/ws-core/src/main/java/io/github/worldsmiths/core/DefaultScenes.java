@@ -57,16 +57,7 @@ public final class DefaultScenes implements Scenes {
 
     @Override
     public void load(String path) {
-        Scene decoded = decodePath(path);
-        try {
-            preloadDistinctTextureKeys(decoded);
-            requestDistinctMeshKeys(decoded);
-        } catch (EngineException e) {
-            throw wrapLoadFailure(path, e);
-        } catch (RuntimeException e) {
-            throw wrapLoadFailure(path, e);
-        }
-        replaceCurrent(decoded);
+        replaceCurrent(decodeAndWarm(path));
     }
 
     @Override
@@ -109,6 +100,56 @@ public final class DefaultScenes implements Scenes {
     }
 
     @Override
+    public PackedScene pack(String path) {
+        Scene decoded = decodeAndWarm(path);
+        return new PackedScene(decoded, path);
+    }
+
+    @Override
+    public SceneInstance add(String path) {
+        Scene decoded = decodeAndWarm(path);
+        return attachSiblingRoot(decoded);
+    }
+
+    @Override
+    public SceneInstance add(PackedScene packed) {
+        if (packed == null) {
+            throw new NullPointerException("packed");
+        }
+        return attachSiblingRoot(cloneScene(packed.prototype()));
+    }
+
+    @Override
+    public SceneInstance add(Scene scene) {
+        if (scene == null) {
+            throw new NullPointerException("scene");
+        }
+        return attachSiblingRoot(scene);
+    }
+
+    @Override
+    public SceneInstance instance(String path, Node parent) {
+        Scene decoded = decodeAndWarm(path);
+        return attachInstance(decoded, parent);
+    }
+
+    @Override
+    public SceneInstance instance(PackedScene packed, Node parent) {
+        if (packed == null) {
+            throw new NullPointerException("packed");
+        }
+        return attachInstance(cloneScene(packed.prototype()), parent);
+    }
+
+    @Override
+    public SceneInstance instance(Scene scene, Node parent) {
+        if (scene == null) {
+            throw new NullPointerException("scene");
+        }
+        return attachInstance(cloneScene(scene), parent);
+    }
+
+    @Override
     public void addTeardownHook(SceneTeardownHook hook) {
         if (hook == null) {
             throw new NullPointerException("hook");
@@ -147,9 +188,9 @@ public final class DefaultScenes implements Scenes {
     }
 
     /**
-     * Registers a sibling live root without exiting others (additive seam until {@code add} lands).
-     * Appends in insert/draw order, enters {@code scene}, and leaves {@link #current()} unchanged
-     * when an active root already exists.
+     * Registers a sibling live root without exiting others (additive seam / tests). Appends in
+     * insert/draw order, enters {@code scene}, and leaves {@link #current()} unchanged when an
+     * active root already exists.
      */
     public void registerLiveRoot(Scene scene) {
         if (scene == null) {
@@ -163,6 +204,85 @@ public final class DefaultScenes implements Scenes {
             current = scene;
         }
         lifecycle.onEnter(scene);
+    }
+
+    private SceneInstance attachSiblingRoot(Scene scene) {
+        registerLiveRoot(scene);
+        return new SceneInstance(
+                new SceneInstance.Disposer() {
+                    @Override
+                    public void dispose(SceneInstance instance) {
+                        disposeInstance(instance);
+                    }
+                },
+                scene,
+                null,
+                null);
+    }
+
+    private SceneInstance attachInstance(Scene cloned, Node parent) {
+        if (parent == null) {
+            return attachSiblingRoot(cloned);
+        }
+        Node graftRoot = graftRootFor(cloned);
+        parent.addChild(graftRoot);
+        return new SceneInstance(
+                new SceneInstance.Disposer() {
+                    @Override
+                    public void dispose(SceneInstance instance) {
+                        disposeInstance(instance);
+                    }
+                },
+                null,
+                graftRoot,
+                parent);
+    }
+
+    private void disposeInstance(SceneInstance instance) {
+        if (instance.scene() != null) {
+            lifecycle.onExit(instance.scene());
+            teardownSelective(instance.scene());
+            return;
+        }
+        Node graftRoot = instance.root();
+        Node parent = instance.parent();
+        if (parent != null && graftRoot != null) {
+            parent.children.remove(graftRoot);
+        }
+        if (graftRoot != null) {
+            Scene leaving = new Scene();
+            leaving.nodes.add(graftRoot);
+            fireTeardown(leaving);
+        }
+    }
+
+    private static Node graftRootFor(Scene cloned) {
+        if (cloned.nodes.size() == 1) {
+            return cloned.nodes.get(0);
+        }
+        Node wrapper = new Node(cloned.name);
+        for (int i = 0; i < cloned.nodes.size(); i++) {
+            wrapper.addChild(cloned.nodes.get(i));
+        }
+        return wrapper;
+    }
+
+    private Scene decodeAndWarm(String path) {
+        Scene decoded = decodePath(path);
+        try {
+            preloadDistinctTextureKeys(decoded);
+            requestDistinctMeshKeys(decoded);
+        } catch (EngineException e) {
+            throw wrapLoadFailure(path, e);
+        } catch (RuntimeException e) {
+            throw wrapLoadFailure(path, e);
+        }
+        return decoded;
+    }
+
+    private Scene cloneScene(Scene source) {
+        SceneCodec codec = SceneCodec.create(registry);
+        return codec.fromJson(codec.toJson(source));
     }
 
     private Scene decodePath(String path) {

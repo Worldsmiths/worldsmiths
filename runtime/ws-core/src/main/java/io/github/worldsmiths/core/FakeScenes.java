@@ -6,7 +6,8 @@ import java.util.List;
 
 /**
  * Recording {@link Scenes} for headless tests. Assert command kinds ({@code LOAD}, {@code SWITCH},
- * {@code UNLOAD}, {@code EXIT}, {@code ENTER}, {@code FAIL_KEEP_PREVIOUS}) without a display.
+ * {@code UNLOAD}, {@code EXIT}, {@code ENTER}, {@code FAIL_KEEP_PREVIOUS}, {@code PACK}, {@code
+ * ADD}, {@code INSTANCE}, {@code UNLOAD_INSTANCE}, {@code SET_CURRENT}) without a display.
  *
  * <p>Delegates path decode, Sprite/albedoMap preload, MESH request, and replace/unload to {@link
  * DefaultScenes} while recording lifecycle for Fake oracles.
@@ -74,7 +75,65 @@ public final class FakeScenes implements Scenes {
 
     @Override
     public void setCurrent(Scene scene) {
+        commands.add(Command.setCurrent(scene));
         delegate.setCurrent(scene);
+    }
+
+    @Override
+    public PackedScene pack(String path) {
+        commands.add(Command.pack(path));
+        try {
+            return delegate.pack(path);
+        } catch (EngineException e) {
+            commands.add(Command.failKeepPrevious(path));
+            throw e;
+        }
+    }
+
+    @Override
+    public SceneInstance add(String path) {
+        commands.add(Command.add(path));
+        try {
+            return wrapDispose(delegate.add(path));
+        } catch (EngineException e) {
+            commands.add(Command.failKeepPrevious(path));
+            throw e;
+        }
+    }
+
+    @Override
+    public SceneInstance add(PackedScene packed) {
+        commands.add(Command.add(packed != null ? packed.path() : null));
+        return wrapDispose(delegate.add(packed));
+    }
+
+    @Override
+    public SceneInstance add(Scene scene) {
+        commands.add(Command.add(null));
+        return wrapDispose(delegate.add(scene));
+    }
+
+    @Override
+    public SceneInstance instance(String path, Node parent) {
+        commands.add(Command.instance(path));
+        try {
+            return wrapDispose(delegate.instance(path, parent));
+        } catch (EngineException e) {
+            commands.add(Command.failKeepPrevious(path));
+            throw e;
+        }
+    }
+
+    @Override
+    public SceneInstance instance(PackedScene packed, Node parent) {
+        commands.add(Command.instance(packed != null ? packed.path() : null));
+        return wrapDispose(delegate.instance(packed, parent));
+    }
+
+    @Override
+    public SceneInstance instance(Scene scene, Node parent) {
+        commands.add(Command.instance(null));
+        return wrapDispose(delegate.instance(scene, parent));
     }
 
     @Override
@@ -111,6 +170,20 @@ public final class FakeScenes implements Scenes {
         commands.clear();
     }
 
+    private SceneInstance wrapDispose(SceneInstance instance) {
+        return new SceneInstance(
+                new SceneInstance.Disposer() {
+                    @Override
+                    public void dispose(SceneInstance handle) {
+                        commands.add(Command.unloadInstance(handle.scene()));
+                        instance.dispose();
+                    }
+                },
+                instance.scene(),
+                instance.root(),
+                instance.parent());
+    }
+
     /** One recorded Scenes lifecycle call. */
     public static final class Command {
         public enum Kind {
@@ -119,7 +192,12 @@ public final class FakeScenes implements Scenes {
             UNLOAD,
             EXIT,
             ENTER,
-            FAIL_KEEP_PREVIOUS
+            FAIL_KEEP_PREVIOUS,
+            PACK,
+            ADD,
+            INSTANCE,
+            UNLOAD_INSTANCE,
+            SET_CURRENT
         }
 
         public final Kind kind;
@@ -154,6 +232,26 @@ public final class FakeScenes implements Scenes {
 
         static Command failKeepPrevious(String path) {
             return new Command(Kind.FAIL_KEEP_PREVIOUS, path, null);
+        }
+
+        static Command pack(String path) {
+            return new Command(Kind.PACK, path, null);
+        }
+
+        static Command add(String path) {
+            return new Command(Kind.ADD, path, null);
+        }
+
+        static Command instance(String path) {
+            return new Command(Kind.INSTANCE, path, null);
+        }
+
+        static Command unloadInstance(Scene scene) {
+            return new Command(Kind.UNLOAD_INSTANCE, null, scene);
+        }
+
+        static Command setCurrent(Scene scene) {
+            return new Command(Kind.SET_CURRENT, null, scene);
         }
 
         @Override
