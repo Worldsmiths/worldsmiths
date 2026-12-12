@@ -17,4 +17,10 @@ public abstract class AndroidTargetExtension {
      * T4).
      */
     public abstract Property<Boolean> getInternet();
+
+    /** When true, portrait is allowed (default). Pair with {@link #getOrientationLandscape()} for lock. */
+    public abstract Property<Boolean> getOrientationPortrait();
+
+    /** When false while portrait is true, generated manifest locks {@code screenOrientation=portrait}. */
+    public abstract Property<Boolean> getOrientationLandscape();
 }

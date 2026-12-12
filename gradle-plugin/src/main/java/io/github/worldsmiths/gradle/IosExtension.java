@@ -17,4 +17,8 @@ public abstract class IosExtension {
     public abstract Property<Integer> getWidth();
 
     public abstract Property<Integer> getHeight();
+
+    public abstract Property<Boolean> getOrientationPortrait();
+
+    public abstract Property<Boolean> getOrientationLandscape();
 }

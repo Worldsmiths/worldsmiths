@@ -48,6 +48,8 @@ public final class AndroidPlugin implements Plugin<Project> {
         AndroidExtension extension =
                 project.getExtensions().create("worldsmithsAndroid", AndroidExtension.class);
         extension.getInternet().convention(false);
+        extension.getOrientationPortrait().convention(true);
+        extension.getOrientationLandscape().convention(true);
 
         ApplicationExtension android =
                 project.getExtensions().getByType(ApplicationExtension.class);
@@ -70,6 +72,8 @@ public final class AndroidPlugin implements Plugin<Project> {
                 .register("wsGenerateManifest", GenerateAndroidManifest.class, task -> {
                     task.getTitle().set(extension.getTitle());
                     task.getInternetPermission().set(extension.getInternet());
+                    task.getOrientationPortrait().set(extension.getOrientationPortrait());
+                    task.getOrientationLandscape().set(extension.getOrientationLandscape());
                     task.getOutputFile().set(manifestOut);
                 });
 

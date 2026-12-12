@@ -29,6 +29,8 @@ public final class IosPlugin implements Plugin<Project> {
         project.getPluginManager().apply("robovm");
 
         IosExtension extension = project.getExtensions().create("worldsmithsIos", IosExtension.class);
+        extension.getOrientationPortrait().convention(true);
+        extension.getOrientationLandscape().convention(true);
 
         File buildDir = project.getLayout().getBuildDirectory().get().getAsFile();
         File launcherOut = new File(buildDir, "generated/sources/ws-launcher");
@@ -39,6 +41,8 @@ public final class IosPlugin implements Plugin<Project> {
                     task.getGameClass().set(extension.getGameClass());
                     task.getWidth().set(extension.getWidth());
                     task.getHeight().set(extension.getHeight());
+                    task.getOrientationPortrait().set(extension.getOrientationPortrait());
+                    task.getOrientationLandscape().set(extension.getOrientationLandscape());
                     task.getOutputDir().set(launcherOut);
                 });
 
@@ -50,6 +54,8 @@ public final class IosPlugin implements Plugin<Project> {
                         File assetsDir = project.getRootProject().file(path);
                         return assetsDir.isDirectory() ? assetsDir.getAbsolutePath() : "";
                     }));
+                    task.getOrientationPortrait().set(extension.getOrientationPortrait());
+                    task.getOrientationLandscape().set(extension.getOrientationLandscape());
                     task.getOutputDir().set(robovmOut);
                 });
 

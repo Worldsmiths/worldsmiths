@@ -29,8 +29,34 @@ public abstract class GenerateIosRobovmConfig extends DefaultTask {
     @Input
     public abstract Property<String> getAssetsDirAbsolute();
 
+    @Input
+    public abstract Property<Boolean> getOrientationPortrait();
+
+    @Input
+    public abstract Property<Boolean> getOrientationLandscape();
+
     @OutputDirectory
     public abstract DirectoryProperty getOutputDir();
+
+    static String supportedInterfaceOrientationsPlist(
+            boolean orientationPortrait, boolean orientationLandscape) {
+        StringBuilder entries = new StringBuilder();
+        if (orientationPortrait) {
+            entries.append("    <string>UIInterfaceOrientationPortrait</string>\n");
+            entries.append("    <string>UIInterfaceOrientationPortraitUpsideDown</string>\n");
+        }
+        if (orientationLandscape) {
+            entries.append("    <string>UIInterfaceOrientationLandscapeLeft</string>\n");
+            entries.append("    <string>UIInterfaceOrientationLandscapeRight</string>\n");
+        }
+        if (entries.length() == 0) {
+            entries.append("    <string>UIInterfaceOrientationPortrait</string>\n");
+        }
+        return "  <key>UISupportedInterfaceOrientations</key>\n"
+                + "  <array>\n"
+                + entries
+                + "  </array>\n";
+    }
 
     @TaskAction
     public void generate() {
@@ -38,6 +64,9 @@ public abstract class GenerateIosRobovmConfig extends DefaultTask {
         String mainClass = getMainClass().get();
         String title = getTitle().get();
         String assetsDir = getAssetsDirAbsolute().get();
+        boolean portrait = Boolean.TRUE.equals(getOrientationPortrait().getOrNull());
+        boolean landscape = Boolean.TRUE.equals(getOrientationLandscape().getOrNull());
+        String orientationsPlist = supportedInterfaceOrientationsPlist(portrait, landscape);
         String executable = "IosDelegate";
         String appId = "io.github.worldsmiths.generated.ios";
 
@@ -150,13 +179,7 @@ public abstract class GenerateIosRobovmConfig extends DefaultTask {
                 + "  <array>\n"
                 + "    <string>arm64</string>\n"
                 + "  </array>\n"
-                + "  <key>UISupportedInterfaceOrientations</key>\n"
-                + "  <array>\n"
-                + "    <string>UIInterfaceOrientationPortrait</string>\n"
-                + "    <string>UIInterfaceOrientationPortraitUpsideDown</string>\n"
-                + "    <string>UIInterfaceOrientationLandscapeLeft</string>\n"
-                + "    <string>UIInterfaceOrientationLandscapeRight</string>\n"
-                + "  </array>\n"
+                + orientationsPlist
                 + "  <key>UIRequiresFullScreen</key>\n"
                 + "  <true/>\n"
                 + "</dict>\n"

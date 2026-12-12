@@ -26,10 +26,20 @@ public abstract class GenerateAndroidManifest extends DefaultTask {
     @Input
     public abstract Property<Boolean> getInternetPermission();
 
+    @Input
+    public abstract Property<Boolean> getOrientationPortrait();
+
+    @Input
+    public abstract Property<Boolean> getOrientationLandscape();
+
     @OutputFile
     public abstract RegularFileProperty getOutputFile();
 
-    static String manifestXml(String title, boolean internetPermission) {
+    static String manifestXml(
+            String title,
+            boolean internetPermission,
+            boolean orientationPortrait,
+            boolean orientationLandscape) {
         String escapedTitle = JavaStringEscapes.escapeXml(title);
         StringBuilder xml = new StringBuilder();
         xml.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n");
@@ -48,7 +58,13 @@ public abstract class GenerateAndroidManifest extends DefaultTask {
         xml.append("            android:name=\"").append(LAUNCHER_ACTIVITY).append("\"\n");
         xml.append("            android:exported=\"true\"\n");
         xml.append(
-                "            android:configChanges=\"keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout\">\n");
+                "            android:configChanges=\"keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout\"");
+        String screenOrientation = screenOrientationLock(orientationPortrait, orientationLandscape);
+        if (screenOrientation != null) {
+            xml.append("\n");
+            xml.append("            android:screenOrientation=\"").append(screenOrientation).append("\"");
+        }
+        xml.append(">\n");
         xml.append("            <intent-filter>\n");
         xml.append("                <action android:name=\"android.intent.action.MAIN\" />\n");
         xml.append("                <category android:name=\"android.intent.category.LAUNCHER\" />\n");
@@ -59,10 +75,22 @@ public abstract class GenerateAndroidManifest extends DefaultTask {
         return xml.toString();
     }
 
+    static String screenOrientationLock(boolean orientationPortrait, boolean orientationLandscape) {
+        if (orientationPortrait && !orientationLandscape) {
+            return "portrait";
+        }
+        if (!orientationPortrait && orientationLandscape) {
+            return "landscape";
+        }
+        return null;
+    }
+
     @TaskAction
     public void generate() {
         boolean internet = Boolean.TRUE.equals(getInternetPermission().getOrNull());
-        String xml = manifestXml(getTitle().get(), internet);
+        boolean portrait = Boolean.TRUE.equals(getOrientationPortrait().getOrNull());
+        boolean landscape = Boolean.TRUE.equals(getOrientationLandscape().getOrNull());
+        String xml = manifestXml(getTitle().get(), internet, portrait, landscape);
         Path out = getOutputFile().get().getAsFile().toPath();
         try {
             Files.createDirectories(out.getParent());

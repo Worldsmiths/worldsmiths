@@ -19,4 +19,8 @@ public abstract class AndroidExtension {
     public abstract Property<Integer> getHeight();
 
     public abstract Property<Boolean> getInternet();
+
+    public abstract Property<Boolean> getOrientationPortrait();
+
+    public abstract Property<Boolean> getOrientationLandscape();
 }

@@ -31,6 +31,12 @@ public abstract class GenerateIosDelegate extends DefaultTask {
     @Input
     public abstract Property<Integer> getHeight();
 
+    @Input
+    public abstract Property<Boolean> getOrientationPortrait();
+
+    @Input
+    public abstract Property<Boolean> getOrientationLandscape();
+
     @OutputDirectory
     public abstract DirectoryProperty getOutputDir();
 
@@ -41,6 +47,8 @@ public abstract class GenerateIosDelegate extends DefaultTask {
         String gameClass = getGameClass().get();
         int width = getWidth().get();
         int height = getHeight().get();
+        boolean portrait = Boolean.TRUE.equals(getOrientationPortrait().getOrNull());
+        boolean landscape = Boolean.TRUE.equals(getOrientationLandscape().getOrNull());
         String code = "package io.github.worldsmiths.generated.ios;\n"
                 + "\n"
                 + "import com.badlogic.gdx.ApplicationListener;\n"
@@ -61,7 +69,16 @@ public abstract class GenerateIosDelegate extends DefaultTask {
                 + "    protected IOSApplication createApplication() {\n"
                 + "        WorldsmithsGame game = new " + gameClass + "();\n"
                 + "        IosBackend.attach(this, game, new IosConfig("
-                + width + ", " + height + "));\n"
+                + width
+                + ", "
+                + height
+                + ", "
+                + "true, "
+                + portrait
+                + ", "
+                + landscape
+                + ", "
+                + "true, true, false));\n"
                 + "        return application;\n"
                 + "    }\n"
                 + "\n"
