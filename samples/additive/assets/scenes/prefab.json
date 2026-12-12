@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "name": "Prefab",
+  "nodes": [
+    {
+      "name": "body",
+      "components": [
+        {
+          "type": "Transform2D",
+          "x": 0.0,
+          "y": 0.0,
+          "rotation": 0.0,
+          "scaleX": 0.5,
+          "scaleY": 0.5
+        },
+        {
+          "type": "Sprite",
+          "r": 0.9,
+          "g": 0.2,
+          "b": 0.55,
+          "a": 1.0,
+          "layer": 1,
+          "visible": true
+        }
+      ],
+      "children": []
+    }
+  ]
+}

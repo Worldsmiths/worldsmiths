@@ -23,7 +23,7 @@ Package: `io.github.worldsmiths.core`.
 | `assets()` | [`Assets`](assets.md) | Async request → handle; TEXTURE merges into textures cache; MESH and MUSIC stay in private registries for D3 / Audio bind |
 | `log()` | [`Log`](log.md) | Portable debug / info / warn / error |
 | `uiKit()` | [`UiKit`](uikit.md) | Session widgets — VBox/HBox, key-bound refresh, focus + `UiActions`, overlay draw |
-| `scenes()` | [`Scenes`](scene-flow.md) | Replace-only scene flow (`load` / `switchTo` / `unload` / `current`) |
+| `scenes()` | [`Scenes`](scene-flow.md) | Multi-root scene flow (`load` / `add` / `pack` / `instance` / `unload` / `roots` / `current`) |
 | `pipeline()` | [`Pipeline`](pipeline.md) | Ordered frame driver (world → post → overlay); stock tint + stage hooks |
 | `particles()` | [`Particles`](particles.md) | CPU particle emitters (2D / thin 3D billboard); engine ticks after physics then animation in the same frame; WORLD 2D ortho = logical / OVERLAY = display under scale modes (**05h**); GPU sim → **12b** |
 | `physics()` | [`Physics`](physics.md) | 2D bodies bound to live `Transform2D` (`STATIC` / `DYNAMIC`); engine steps after `update` before animation then particles; scene replace/unload clears the world; author units = cell space with default **1 cell = 1 m**; Fake hybrid + GDX classic Box2D 1.14.2 (**06**); proof [`samples/physics`](../../samples/physics/); 3D → **06b** (open) |
@@ -53,7 +53,7 @@ Frame contract: before each frame the host calls `GdxEngineServices.pumpAssets` 
 - Files on web = internal packaged only (see [Files](files.md)).
 - Async assets: hybrid backends (AssetManager on desktop/Android/iOS; cooperative on web) — see [Assets](assets.md).
 - Music binds after MUSIC `COMPLETE`. Web decodes the full file; keep Android playback to about one or two streams. Engine mute is backlog **07b**; positional audio is backlog **07c** — see [Audio](audio.md).
-- Scene flow is replace-only (no additive stack, fades, async-gated switch, or per-scene texture eviction) — see [Scene flow](scene-flow.md).
+- Scene flow supports replace (cascade) plus additive / pack / instance; no fades, async-gated switch, process-global pack cache, or per-scene texture eviction — see [Scene flow](scene-flow.md).
 
 ## Tests
 

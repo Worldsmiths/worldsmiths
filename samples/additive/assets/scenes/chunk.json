@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "name": "Chunk",
+  "nodes": [
+    {
+      "name": "tile",
+      "components": [
+        {
+          "type": "Transform2D",
+          "x": -1.5,
+          "y": 0.0,
+          "rotation": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0
+        },
+        {
+          "type": "Sprite",
+          "r": 0.1,
+          "g": 0.7,
+          "b": 0.65,
+          "a": 1.0,
+          "layer": 0,
+          "visible": true
+        }
+      ],
+      "children": []
+    }
+  ]
+}
