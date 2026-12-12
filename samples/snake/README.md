@@ -128,7 +128,7 @@ on a real device or emulator is a **manual founder gate**, not automated:
 3. Launch Snake; swipe to move, tap (or swipe) after death to restart. Soft keyboard should stay hidden.
 4. Confirm score updates in the title / UI the same as desktop.
 
-Do not treat a green `snake-android` job as device play evidence.
+Do not treat a green `snake-android` job as device play evidence. Repo-wide policy: [`CONTRIBUTING.md`](../../CONTRIBUTING.md#ci--device--simulator-play).
 
 ## Build / install iOS
 

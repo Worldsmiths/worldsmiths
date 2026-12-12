@@ -1,27 +1,44 @@
-# worldsmiths
+# Worldsmiths
 
-Hobby 0.x 2D engine (unpublished). `./gradlew build` compiles a Java 8 runtime
-(`ws-core`), LibGDX-backed desktop and web backends, a bill of materials, and the
-included Gradle plugin.
+Hobby **0.x** 2D game engine (unpublished). You write game logic against a small Java 8 API (`ws-core`); desktop and web use LibGDX-backed backends, with optional Android (and iOS scaffolding for later). A Gradle settings plugin (`io.github.worldsmiths.engine`) generates `:desktop`, `:web`, and `:android` modules for your game.
 
-The Gradle plugin id is `io.github.worldsmiths.engine`. A game applies it in
-`settings.gradle.kts`. It generates `:desktop` and, when configured, `:web` and
-`:android` for a game that compiles for Java 8. The engine's own build does not
-apply it.
+This repository is the **engine monorepo**: runtime, Gradle plugin, golden samples, and reusable GitHub Actions for shipping. License and publishing posture live in [`docs/adr/`](docs/adr/).
 
-Group id and package: `io.github.worldsmiths`, from `gradle/libs.versions.toml`.
+## Resolve the engine (consumers)
 
-External consumers resolve engine modules with bare `includeBuild` of this
-checkout (not Maven Central; Gradle auto-substitutes matching project names).
-See [`docs/includebuild-substitutions.md`](docs/includebuild-substitutions.md).
-Android opt-in also needs `pluginManagement { repositories { google() } }` (AGP on
-the engine plugin classpath) plus DRM `google()` for Android artifacts.
+Worldsmiths is **not** on Maven Central or the Gradle Plugin Portal yet. Until a pre-v1 publish step ([ADR-0003](docs/adr/0003-coordinates-and-publishing.md)), every game checks out this repo (or a pinned revision) and uses **bare `includeBuild`** — Gradle auto-substitutes matching module names; you do not need `dependencySubstitution` on the happy path.
 
-Ship archives: desktop `:desktop:distZip` / `:desktop:installDist`, web
-`:web:wsItchWebZip` (itch-style zip with `index.html` at the root), and Android
-`:android:assembleDebug` (debug APK; CI uploads it). Game assets come from
-`worldsmiths.assetsDir` (default `"assets"`). Decisions are recorded in
-`docs/adr/`.
+1. Clone or CI-checkout the engine next to your game (sibling directory, submodule, or second checkout).
+2. In `settings.gradle.kts`, `pluginManagement { includeBuild("$engineRoot/gradle-plugin") }` and `includeBuild(engineRoot)`.
+3. Apply `plugins { id("io.github.worldsmiths.engine") }` and declare `worldsmiths { targets { … } }`.
+
+Full snippet, Android `google()` requirements, and the module ↔ project table: [`docs/includebuild-substitutions.md`](docs/includebuild-substitutions.md).
+
+**Start here for examples:** [`samples/README.md`](samples/README.md) lists **golden** samples (CI-backed) vs **proof** demos (local only). Ship-tier games to copy first: [`samples/snake/`](samples/snake/) and [`samples/rollball/`](samples/rollball/).
+
+Group id and plugin coordinates today: `io.github.worldsmiths` (see `gradle/libs.versions.toml`).
+
+## Ship desktop, web, and Android
+
+Game assets default to `worldsmiths.assetsDir` (`"assets"`). From your game project directory:
+
+| Target | Gradle tasks | Output (typical) |
+| --- | --- | --- |
+| Desktop | `:desktop:distZip` / `:desktop:installDist` | Distribution zip / install tree |
+| Web (itch-shaped) | `:web:wsItchWebZip` | Zip with **`index.html` at the archive root** |
+| Android (debug) | `:android:assembleDebug` | Debug APK (`ANDROID_HOME` + SDK required) |
+
+Ship tasks expect **`ws-ship-marker.txt`** in assets; CI and Actions fail closed if it is missing.
+
+**GitHub Actions:** reusable workflows and composites ship the same archives as CI artifacts — no itch Butler push and no Maven publish by default. Inputs, dual-checkout `engine-ref`, and pin policy: [`.github/README.md`](.github/README.md).
+
+### iOS
+
+iOS (RoboVM) modules can be generated for local experiments, but **device/simulator play and required engine CI for iOS are deferred** until real hardware is in the loop. Optional unsigned packaging exists for consumers: `ship-ios-unsigned.yml` (see `.github/README.md`). It does **not** gate merges on this repo.
+
+### CI green ≠ play on device or simulator
+
+Pull request CI compiles tests, builds ship archives, and runs **Snake Playwright** in a headless browser. It does **not** install APKs on phones, open desktop windows on runners, or prove iOS simulators. Treat green CI as **build/ship contract** evidence; emulator, device, and founder smoke stay manual ([`CONTRIBUTING.md`](CONTRIBUTING.md), ship sample READMEs).
 
 ## Target settings (curated DSL)
 
@@ -51,16 +68,16 @@ targets {
 }
 ```
 
-`icon` is relative to `worldsmiths.assetsDir` (desktop run working directory and
-shipped assets root). Omit it for no custom window icon. `storagePrefix` matches
-gdx-teavm `WebApplicationConfiguration.storagePrefix`. Android needs an SDK
-(`ANDROID_HOME`); device/emulator play for samples is a manual founder gate (see
-[`samples/snake/README.md`](samples/snake/README.md#founder-manual-play-gate-human)).
+`icon` is relative to `worldsmiths.assetsDir`. `storagePrefix` matches gdx-teavm `WebApplicationConfiguration.storagePrefix`.
 
-## Build
+## Build this monorepo
 
-JDK 21 or newer. Then:
+JDK **21+** to run Gradle. The engine runtime and plugin build on JDK 21; generated game modules target **Java 8**.
 
 ```bash
 ./gradlew build
 ```
+
+On Windows use `.\gradlew.bat`. This runs unit tests (including a LibGDX-import gate across **all** sample game trees), compiles backends, and validates plugin contracts.
+
+Maintainers and agents: [`CONTRIBUTING.md`](CONTRIBUTING.md).
