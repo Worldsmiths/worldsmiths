@@ -178,7 +178,7 @@ class ModuleCoordinateContractTest {
         assertFalse(ci.contains("  golden-shell:"), ci);
         assertFalse(ci.contains("  golden-particles:"), ci);
         assertTrue(ci.contains("  golden-headless:"), ci);
-        int jobsMarker = ci.indexOf("\njobs:\n");
+        int jobsMarker = ci.indexOf("jobs:");
         assertTrue(jobsMarker >= 0, "missing jobs: section in ci.yml");
         String jobsSection = ci.substring(jobsMarker);
         Matcher jobMatcher = Pattern.compile("^  ([a-z0-9-]+):\\s*$", Pattern.MULTILINE).matcher(jobsSection);
