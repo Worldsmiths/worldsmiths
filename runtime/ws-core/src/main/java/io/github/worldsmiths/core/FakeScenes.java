@@ -175,6 +175,10 @@ public final class FakeScenes implements Scenes {
                 new SceneInstance.Disposer() {
                     @Override
                     public void dispose(SceneInstance handle) {
+                        // Cascade / unload may have already invalidated the delegate handle.
+                        if (instance.isDisposed()) {
+                            return;
+                        }
                         commands.add(Command.unloadInstance(handle.scene()));
                         instance.dispose();
                     }

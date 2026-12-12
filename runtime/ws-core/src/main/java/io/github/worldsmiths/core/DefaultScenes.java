@@ -21,6 +21,8 @@ public final class DefaultScenes implements Scenes {
     private final List<SceneCascadeEndHook> cascadeEndHooks = new ArrayList<SceneCascadeEndHook>();
     /** Sibling live roots in insert order (host draw order). */
     private final List<Scene> roots = new ArrayList<Scene>();
+    /** Outstanding {@link SceneInstance} handles; invalidated on cascade / no-arg unload. */
+    private final List<SceneInstance> liveInstances = new ArrayList<SceneInstance>();
     private ComponentRegistry registry = ComponentRegistries.builtins();
     private Scene current;
 
@@ -124,7 +126,7 @@ public final class DefaultScenes implements Scenes {
         if (scene == null) {
             throw new NullPointerException("scene");
         }
-        return attachSiblingRoot(scene);
+        return attachSiblingRoot(cloneScene(scene));
     }
 
     @Override
@@ -159,7 +161,8 @@ public final class DefaultScenes implements Scenes {
 
     /**
      * Registers a cascade-end hook invoked after replace / no-arg unload finishes exiting live
-     * roots. Selective unload ({@link #teardownSelective(Scene)}) does not fire these hooks.
+     * roots and clearing {@link #roots()} (hooks see an empty live set). Selective unload ({@link
+     * #teardownSelective(Scene)}) does not fire these hooks.
      */
     @Override
     public void addCascadeEndHook(SceneCascadeEndHook hook) {
@@ -171,12 +174,13 @@ public final class DefaultScenes implements Scenes {
 
     /**
      * Scoped teardown for one leaving root/subtree without cascade end. Used by additive selective
-     * unload (and tests) so base-owned binder/physics/animation resources survive. Idempotent for
-     * null or unknown leaving identity — hooks must not throw. When {@code leaving} is a live root,
-     * removes it from the registry; if it was active, active becomes the first remaining root (or
-     * null).
+     * unload (and same-package tests via {@link FakeScenes}) so base-owned binder/physics/animation
+     * resources survive. Idempotent for null or unknown leaving identity — hooks must not throw.
+     * When {@code leaving} is a live root, removes it from the registry; if it was active, active
+     * becomes the first remaining root (or null). Package-private so authors cannot bypass {@link
+     * SceneInstance#dispose()}.
      */
-    public void teardownSelective(Scene leaving) {
+    void teardownSelective(Scene leaving) {
         fireTeardown(leaving);
         if (leaving == null) {
             return;
@@ -188,11 +192,12 @@ public final class DefaultScenes implements Scenes {
     }
 
     /**
-     * Registers a sibling live root without exiting others (additive seam / tests). Appends in
-     * insert/draw order, enters {@code scene}, and leaves {@link #current()} unchanged when an
-     * active root already exists.
+     * Registers a sibling live root without exiting others (additive seam / same-package tests via
+     * {@link FakeScenes}). Appends in insert/draw order, enters {@code scene}, and leaves {@link
+     * #current()} unchanged when an active root already exists. Package-private so authors cannot
+     * enter a root without a {@link SceneInstance} handle.
      */
-    public void registerLiveRoot(Scene scene) {
+    void registerLiveRoot(Scene scene) {
         if (scene == null) {
             throw new NullPointerException("scene");
         }
@@ -208,37 +213,68 @@ public final class DefaultScenes implements Scenes {
 
     private SceneInstance attachSiblingRoot(Scene scene) {
         registerLiveRoot(scene);
-        return new SceneInstance(
-                new SceneInstance.Disposer() {
-                    @Override
-                    public void dispose(SceneInstance instance) {
-                        disposeInstance(instance);
-                    }
-                },
-                scene,
-                null,
-                null);
+        SceneInstance handle =
+                new SceneInstance(
+                        new SceneInstance.Disposer() {
+                            @Override
+                            public void dispose(SceneInstance instance) {
+                                disposeInstance(instance);
+                            }
+                        },
+                        scene,
+                        null,
+                        null);
+        liveInstances.add(handle);
+        return handle;
     }
 
     private SceneInstance attachInstance(Scene cloned, Node parent) {
         if (parent == null) {
             return attachSiblingRoot(cloned);
         }
+        if (!isReachableFromLiveRoots(parent)) {
+            throw new EngineException("Graft parent is not under a live root");
+        }
         Node graftRoot = graftRootFor(cloned);
         parent.addChild(graftRoot);
-        return new SceneInstance(
-                new SceneInstance.Disposer() {
-                    @Override
-                    public void dispose(SceneInstance instance) {
-                        disposeInstance(instance);
-                    }
-                },
-                null,
-                graftRoot,
-                parent);
+        SceneInstance handle =
+                new SceneInstance(
+                        new SceneInstance.Disposer() {
+                            @Override
+                            public void dispose(SceneInstance instance) {
+                                disposeInstance(instance);
+                            }
+                        },
+                        null,
+                        graftRoot,
+                        parent);
+        liveInstances.add(handle);
+        return handle;
+    }
+
+    private boolean isReachableFromLiveRoots(Node target) {
+        for (int i = 0; i < roots.size(); i++) {
+            if (containsNode(roots.get(i).nodes, target)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsNode(Iterable<Node> nodes, Node target) {
+        for (Node node : nodes) {
+            if (node == target) {
+                return true;
+            }
+            if (containsNode(node.children, target)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void disposeInstance(SceneInstance instance) {
+        liveInstances.remove(instance);
         if (instance.scene() != null) {
             lifecycle.onExit(instance.scene());
             teardownSelective(instance.scene());
@@ -254,6 +290,14 @@ public final class DefaultScenes implements Scenes {
             leaving.nodes.add(graftRoot);
             fireTeardown(leaving);
         }
+    }
+
+    /** Marks every outstanding handle disposed so later {@link SceneInstance#dispose()} is a no-op. */
+    private void invalidateLiveInstances() {
+        for (int i = 0; i < liveInstances.size(); i++) {
+            liveInstances.get(i).markDisposed();
+        }
+        liveInstances.clear();
     }
 
     private static Node graftRootFor(Scene cloned) {
@@ -309,10 +353,11 @@ public final class DefaultScenes implements Scenes {
 
     private void replaceCurrent(Scene next) {
         boolean exited = exitAllRoots();
+        current = null;
+        roots.clear();
         if (exited) {
             fireCascadeEnd();
         }
-        roots.clear();
         roots.add(next);
         current = next;
         lifecycle.onEnter(next);
@@ -321,6 +366,7 @@ public final class DefaultScenes implements Scenes {
     /** @return true when at least one live root was exited and scoped teardown ran */
     private boolean exitAllRoots() {
         if (roots.isEmpty()) {
+            invalidateLiveInstances();
             return false;
         }
         // Snapshot so cascade is stable if a hook mutates the registry.
@@ -330,6 +376,7 @@ public final class DefaultScenes implements Scenes {
             lifecycle.onExit(leaving);
             fireTeardown(leaving);
         }
+        invalidateLiveInstances();
         return true;
     }
 

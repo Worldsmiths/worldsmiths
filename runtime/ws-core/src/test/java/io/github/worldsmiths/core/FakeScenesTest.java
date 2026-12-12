@@ -525,6 +525,137 @@ class FakeScenesTest {
     }
 
     @Test
+    void instanceRejectsParentNotUnderLiveRootsWithoutPartialAttach() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal(
+                "scenes/base.json",
+                "{\"schemaVersion\":1,\"name\":\"Base\",\"nodes\":["
+                        + "{\"name\":\"spawn\",\"components\":[],\"children\":[]}"
+                        + "]}");
+        services.files().putInternal(
+                "scenes/enemy.json",
+                "{\"schemaVersion\":1,\"name\":\"Enemy\",\"nodes\":["
+                        + "{\"name\":\"body\",\"components\":[],\"children\":[]}"
+                        + "]}");
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/base.json");
+        Scene base = scenes.current();
+        Node orphan = new Node("orphan");
+        PackedScene enemy = scenes.pack("scenes/enemy.json");
+        scenes.clear();
+
+        EngineException thrown =
+                assertThrows(EngineException.class, () -> scenes.instance(enemy, orphan));
+        assertTrue(
+                thrown.getMessage() != null && thrown.getMessage().length() > 0,
+                "message should explain non-live graft parent");
+        assertEquals(0, orphan.children.size(), "must not partially attach under orphan parent");
+        assertSame(base, scenes.current());
+        assertEquals(1, scenes.roots().size());
+        assertSame(base, scenes.roots().get(0));
+        assertTrue(
+                containsKind(scenes.commands(), FakeScenes.Command.Kind.INSTANCE),
+                "INSTANCE kind still recorded before reject: " + scenes.commands());
+        assertFalse(
+                containsKind(scenes.commands(), FakeScenes.Command.Kind.ENTER),
+                "no ENTER on rejected graft: " + scenes.commands());
+    }
+
+    @Test
+    void addSceneClonesSoAuthorMutationsAndSecondAddDoNotShareIdentity() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        Scene author = new Scene("shared");
+        Node marker = new Node("marker");
+        author.nodes.add(marker);
+
+        SceneInstance first = scenes.add(author);
+        SceneInstance second = scenes.add(author);
+
+        assertTrue(first.scene() != author, "add(Scene) must register a clone, not author identity");
+        assertTrue(second.scene() != author, "second add must also clone");
+        assertTrue(first.scene() != second.scene(), "each add must be a distinct live root");
+        assertEquals(2, scenes.roots().size());
+        assertSame(first.scene(), scenes.roots().get(0));
+        assertSame(second.scene(), scenes.roots().get(1));
+
+        author.name = "mutated";
+        author.nodes.clear();
+        assertEquals("shared", first.scene().name);
+        assertEquals(1, first.scene().nodes.size());
+        assertEquals("marker", first.scene().nodes.get(0).name);
+    }
+
+    @Test
+    void cascadeEndHooksSeeEmptyRootsOnUnloadAndReplace() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeScenes scenes = services.scenes();
+        final AtomicReference<List<Scene>> rootsDuringEnd = new AtomicReference<List<Scene>>();
+        scenes.addCascadeEndHook(
+                new SceneCascadeEndHook() {
+                    @Override
+                    public void onCascadeEnd() {
+                        rootsDuringEnd.set(scenes.roots());
+                    }
+                });
+
+        Scene base = new Scene("base");
+        Scene chunk = new Scene("chunk");
+        scenes.switchTo(base);
+        scenes.registerLiveRoot(chunk);
+
+        scenes.switchTo(new Scene("next"));
+        assertTrue(
+                rootsDuringEnd.get() != null && rootsDuringEnd.get().isEmpty(),
+                "replace cascade-end must see empty roots(): " + rootsDuringEnd.get());
+
+        rootsDuringEnd.set(null);
+        scenes.registerLiveRoot(new Scene("extra"));
+        scenes.unload();
+        assertTrue(
+                rootsDuringEnd.get() != null && rootsDuringEnd.get().isEmpty(),
+                "unload cascade-end must see empty roots(): " + rootsDuringEnd.get());
+    }
+
+    @Test
+    void disposeAfterCascadeIsNoOpWithoutSecondExit() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal("scenes/base.json", SCENE_A_JSON);
+        services.files().putInternal(
+                "scenes/chunk.json",
+                "{\"schemaVersion\":1,\"name\":\"Chunk\",\"nodes\":[]}");
+        services.files().putInternal("scenes/next.json", SCENE_B_JSON);
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/base.json");
+        SceneInstance chunk = scenes.add("scenes/chunk.json");
+        Scene chunkScene = chunk.scene();
+        scenes.clear();
+
+        scenes.load("scenes/next.json");
+        int exitsAfterCascade = countExitFor(scenes.commands(), chunkScene);
+        assertEquals(1, exitsAfterCascade, "cascade should EXIT chunk once: " + scenes.commands());
+        scenes.clear();
+
+        chunk.dispose();
+
+        assertEquals(
+                0,
+                countExitFor(scenes.commands(), chunkScene),
+                "stale dispose must not EXIT again: " + scenes.commands());
+        assertFalse(
+                containsKind(scenes.commands(), FakeScenes.Command.Kind.UNLOAD_INSTANCE),
+                "stale dispose must not record UNLOAD_INSTANCE: " + scenes.commands());
+        assertEquals(1, scenes.roots().size());
+        assertEquals("B", scenes.current().name);
+    }
+
+    @Test
     void failedAddKeepsPriorLiveSetAndRecordsFailKeep() {
         FakeEngineServices services = new FakeEngineServices();
         services.files().putInternal("scenes/base.json", SCENE_A_JSON);
@@ -774,12 +905,17 @@ class FakeScenesTest {
     }
 
     private static boolean containsExitFor(List<FakeScenes.Command> commands, Scene scene) {
+        return countExitFor(commands, scene) > 0;
+    }
+
+    private static int countExitFor(List<FakeScenes.Command> commands, Scene scene) {
+        int count = 0;
         for (FakeScenes.Command cmd : commands) {
             if (cmd.kind == FakeScenes.Command.Kind.EXIT && cmd.scene == scene) {
-                return true;
+                count++;
             }
         }
-        return false;
+        return count;
     }
 
     private static boolean containsEnterNamed(List<FakeScenes.Command> commands, String name) {

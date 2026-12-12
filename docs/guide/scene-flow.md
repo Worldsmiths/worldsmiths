@@ -17,7 +17,7 @@ Demos:
 | Job | API | Meaning |
 | --- | --- | --- |
 | **Replace** | `load(path)` / `switchTo(scene)` | Decode or adopt next; **exit every live root**; enter next as sole active root |
-| **Additive** | `add(path\|PackedScene\|Scene)` | Attach a sibling live root; prior roots stay; returns `SceneInstance` |
+| **Additive** | `add(path\|PackedScene\|Scene)` | Attach a sibling live root (in-memory/`PackedScene` forms clone like `instance`); prior roots stay; returns `SceneInstance` |
 | **Instance** | `instance(path\|PackedScene\|Scene, parent?)` | Clone under optional parent (`null` → new live root; non-null → graft); returns `SceneInstance` |
 | **Pack** | `pack(path)` | Decode + warm once into an author-held `PackedScene` (not live); spawn many via `instance` / `add` |
 | **Active** | `setCurrent(scene)` / `current()` / `roots()` | Active pointer among live roots; host still draws all `roots()` |
@@ -43,15 +43,15 @@ services.scenes().load("scenes/next.json");                       // cascade rep
 | `load(path)` | Sync path helper: read → SceneCodec decode → preload distinct Sprite / `MeshInstance3D.albedoMap` / `Emitter2D.texture` / `Emitter3D.texture` keys → request distinct `MeshInstance3D.mesh` keys as `AssetKind.MESH` → **cascade-exit every live root** → enter new as sole current |
 | `switchTo(scene)` | Cascade-replace with an already-built `Scene` (no Files/Codec; **no** sync texture preload / MESH request — path `load` owns that warm-up) |
 | `unload()` | Cascade-exit every live root and clear `roots()` / `current()` to empty / null |
-| `add(path\|PackedScene\|Scene)` | Attach sibling live root without exiting others; path form warm-ups like `load` |
+| `add(path\|PackedScene\|Scene)` | Attach sibling live root without exiting others; path form warm-ups like `load`; `PackedScene`/`Scene` forms clone into the registry (author identity stays out) |
 | `pack(path)` | Author-held packed prototype; does not register a live root; no process-global path cache |
-| `instance(path\|PackedScene\|Scene, parent)` | Clone; `parent == null` → new live root; else graft under parent (handle holds parent edge — no `Node.parent` field) |
+| `instance(path\|PackedScene\|Scene, parent)` | Clone; `parent == null` → new live root; else graft under parent (must be under a live `roots()` tree; handle holds parent edge — no `Node.parent` field) |
 | `current()` | Active scene among `roots()`, or null before the first successful load/switch and after `unload` |
 | `roots()` | Live sibling roots in registry insert order (host draw order); unmodifiable snapshot |
 | `setCurrent(scene)` | Set active among live roots; non-member throws `EngineException` (previous active unchanged) |
 | `setRegistry(registry)` | Component registry for path `load` / SceneCodec; defaults to `ComponentRegistries.builtins()` |
 | `addTeardownHook(hook)` | `SceneTeardownHook` on exit (replace, unload, or selective). Scope release to the leaving root/subtree |
-| `addCascadeEndHook(hook)` | Fires after cascade replace / no-arg unload finishes; selective dispose does **not** fire cascade end |
+| `addCascadeEndHook(hook)` | Fires after cascade replace / no-arg unload exits and clears `roots()` (hooks see empty live set); replace enters next only after; selective dispose does **not** fire cascade end |
 
 Paths are packaged **internal** asset paths (forward slashes; same ceiling as [Files](files.md)).
 
@@ -93,7 +93,7 @@ public void update(float delta) {
 }
 ```
 
-Lifecycle on a successful replace: exit each live root (teardown hooks scoped to leaving) → cascade-end hooks → set sole current → enter new. Enter completes before `load` / `switchTo` returns. Loading the same path again is a full cascade replace (exit + enter), not a cached no-op.
+Lifecycle on a successful replace: exit each live root (teardown hooks scoped to leaving) → clear `roots()` / `current()` → cascade-end hooks (empty live set) → set sole current → enter new. No-arg `unload()` uses the same exit → clear → cascade-end ordering. Outstanding `SceneInstance` handles are invalidated on cascade so later `dispose()` is a no-op. Enter completes before `load` / `switchTo` returns. Loading the same path again is a full cascade replace (exit + enter), not a cached no-op.
 
 After `unload()`, `current()` is null, `roots()` is empty, and retained SceneWalk / host draw yields no sprite commands.
 

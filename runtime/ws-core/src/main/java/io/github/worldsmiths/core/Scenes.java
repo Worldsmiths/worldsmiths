@@ -91,8 +91,9 @@ public interface Scenes {
     SceneInstance add(PackedScene packed);
 
     /**
-     * Attaches an already-built {@link Scene} as a sibling live root. Skips Files/Codec and texture
-     * / MESH warm-up.
+     * Clones an already-built {@link Scene} and attaches the clone as a sibling live root (same
+     * ownership model as {@link #instance(Scene, Node)}). Skips Files/Codec and texture / MESH
+     * warm-up. The author-held {@code scene} is not registered and may be mutated independently.
      *
      * @throws NullPointerException if {@code scene} is null
      */
@@ -100,25 +101,30 @@ public interface Scenes {
 
     /**
      * Decodes a packaged path and instances it. {@code parent == null} registers a new live root;
-     * otherwise grafts under {@code parent}.
+     * otherwise grafts under {@code parent} (must be reachable from a live {@link #roots()} tree).
      *
      * @throws EngineException if the file is missing, undecodable, or texture preload fails
-     *     (message includes {@code path}); live set unchanged
+     *     (message includes {@code path}), or if {@code parent} is not under a live root; live set
+     *     unchanged (no partial attach)
      */
     SceneInstance instance(String path, Node parent);
 
     /**
      * Clones a {@link PackedScene} and instances it. {@code parent == null} registers a new live
-     * root; otherwise grafts under {@code parent}.
+     * root; otherwise grafts under {@code parent} (must be reachable from a live {@link #roots()}
+     * tree).
      *
+     * @throws EngineException if {@code parent} is not under a live root; live set unchanged
      * @throws NullPointerException if {@code packed} is null
      */
     SceneInstance instance(PackedScene packed, Node parent);
 
     /**
      * Instances an in-memory {@link Scene} (cloned). {@code parent == null} registers a new live
-     * root; otherwise grafts under {@code parent}. Skips Files/Codec warm-up for the source.
+     * root; otherwise grafts under {@code parent} (must be reachable from a live {@link #roots()}
+     * tree). Skips Files/Codec warm-up for the source.
      *
+     * @throws EngineException if {@code parent} is not under a live root; live set unchanged
      * @throws NullPointerException if {@code scene} is null
      */
     SceneInstance instance(Scene scene, Node parent);
@@ -131,8 +137,10 @@ public interface Scenes {
     void addTeardownHook(SceneTeardownHook hook);
 
     /**
-     * Registers a hook invoked after cascade replace / no-arg unload finishes exiting live roots.
-     * Selective unload of one leaving root does not fire cascade end.
+     * Registers a hook invoked after cascade replace / no-arg unload finishes exiting live roots
+     * and clearing {@link #roots()} / {@link #current()}. Hooks always observe an empty live set;
+     * replace registers and enters the next sole root only after cascade-end returns. Selective
+     * unload of one leaving root does not fire cascade end.
      */
     void addCascadeEndHook(SceneCascadeEndHook hook);
 }

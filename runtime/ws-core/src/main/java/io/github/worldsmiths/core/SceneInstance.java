@@ -51,8 +51,17 @@ public final class SceneInstance {
     }
 
     /**
+     * Marks this handle disposed without running the disposer. Used when cascade / no-arg unload
+     * already exited the live set so a later {@link #dispose()} is a no-op.
+     */
+    void markDisposed() {
+        disposed = true;
+    }
+
+    /**
      * Selectively unloads this instance: sibling roots exit + scoped teardown; grafts detach from
-     * parent and release the subtree. Idempotent.
+     * parent and release the subtree. Idempotent — including after cascade / no-arg unload
+     * invalidated the handle.
      */
     public void dispose() {
         if (disposed) {
