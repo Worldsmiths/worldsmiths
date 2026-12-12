@@ -106,7 +106,7 @@ public final class IosPlugin implements Plugin<Project> {
             }
         });
 
-        // RoboVM default install dir is build/robovm (ios-phase0 CI + snake-ios ship).
+        // RoboVM default install dir is build/robovm (local :ios:robovmInstall / wsRobovmInstallZip).
         project.getTasks().register(WsRobovmInstallZip.TASK_NAME, WsRobovmInstallZip.class, task -> {
             task.dependsOn("robovmInstall");
             task.getInstallDirectory().set(project.getLayout().getBuildDirectory().dir("robovm"));

@@ -133,7 +133,7 @@ Do not treat a green rollball Android ship job as device play evidence. **CI ≠
 ## Build / install iOS
 
 Requires **macOS + Xcode**. The sample `gradle.properties` raises the Gradle daemon heap to
-`-Xmx2g` so RoboVM AOT does not OOM (same deviation as `fixtures/ios-phase0`). Default
+`-Xmx2g` so RoboVM AOT does not OOM on default Gradle daemon heaps. Default
 `worldsmiths.assetsDir` is `"assets"` (ships `ws-ship-marker.txt` into RoboVM resources).
 
 ```bash
@@ -154,7 +154,8 @@ Configure still succeeds and generates `:ios` on non-macOS hosts, but `robovmIns
 
 ### Founder manual play gate (human)
 
-CI iOS ship proves `robovmInstall` + marker membership + zip upload.
+Required engine CI does not package iOS; run `robovmInstall` / `wsRobovmInstallZip` locally on
+macOS to prove marker membership in the install tree and zip.
 **CI ≠ play.** Simulator playability is a **manual founder gate**:
 
 1. On a Mac with Xcode, boot an iPhone simulator (or let RoboVM pick the default).
@@ -163,7 +164,7 @@ CI iOS ship proves `robovmInstall` + marker membership + zip upload.
 3. Drag to steer; tap after WIN/FAIL to restart.
 4. Confirm score / WIN / FAIL updates the same as desktop / Android.
 
-Do not treat a green iOS package job as simulator play evidence.
+Do not treat a successful local iOS package as simulator play evidence.
 
 ## Ship archives (desktop + web)
 

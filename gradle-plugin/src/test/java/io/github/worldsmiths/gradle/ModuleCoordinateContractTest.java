@@ -67,7 +67,16 @@ class ModuleCoordinateContractTest {
         assertBareIncludeBuild(readEngine("samples/minimal/settings.gradle.kts"));
         assertBareIncludeBuild(readEngine("samples/relay/settings.gradle.kts"));
         assertBareIncludeBuild(readEngine("samples/postfx/settings.gradle.kts"));
-        assertBareIncludeBuild(readEngine("fixtures/ios-phase0/settings.gradle.kts"));
+        assertBareIncludeBuild(readEngine("samples/physics/settings.gradle.kts"));
+    }
+
+    @Test
+    void requiredCiDoesNotRunDeferredIosPackaging() throws IOException {
+        String ci = readEngine(".github/workflows/ci.yml");
+        assertFalse(ci.contains("  ios-phase0:"), ci);
+        assertFalse(ci.contains("  snake-ios:"), ci);
+        assertFalse(ci.contains("  rollball-ios:"), ci);
+        assertFalse(ci.contains("fixtures/ios-phase0"), ci);
     }
 
     @Test

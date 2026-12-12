@@ -113,40 +113,6 @@ jobs:
             samples/snake/.worldsmiths/gen/desktop/build/distributions/*.zip
             samples/snake/.worldsmiths/gen/web/build/distributions/web-itch.zip
 
-  # Phase-0 RoboVM-in-generated kill gate. Hard-fail if packaging fails under
-  # configuration-cache must-not-fail hygiene. Fixture remains as a dedicated
-  # kill-gate job; Snake ship is snake-ios below.
-  ios-phase0:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Package Phase-0 generated :ios (robovmInstall + zip)
-        run: >
-          ./gradlew -p fixtures/ios-phase0 :ios:robovmInstall :ios:wsRobovmInstallZip
-          --configuration-cache --no-daemon
-          -Probovm.iosSkipSigning=true
-      - name: Assert ship marker in install tree and zip
-        run: |
-          set -euo pipefail
-          marker="ws-ship-marker.txt"
-          install_dir="fixtures/ios-phase0/.worldsmiths/gen/ios/build/robovm"
-          zip="fixtures/ios-phase0/.worldsmiths/gen/ios/build/distributions/ios-robovm-install.zip"
-          test -d "$install_dir"
-          # -print -quit avoids find|head SIGPIPE under pipefail.
-          found="$(find "$install_dir" -name "$marker" -print -quit)"
-          test -n "$found"
-          test -f "$zip"
-          unzip -l "$zip" | grep -F "$marker"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ios-phase0-robovm-install
-          path: fixtures/ios-phase0/.worldsmiths/gen/ios/build/distributions/ios-robovm-install.zip
-
   # Ship APK: Ubuntu assembleDebug + marker assert + upload (Dp peer of distZip / itch zip).
   # Device/emulator play is a founder manual gate — not automated here.
   snake-android:
@@ -194,39 +160,6 @@ jobs:
         with:
           name: snake-android-apk
           path: samples/snake/.worldsmiths/gen/android/build/outputs/apk/debug/*.apk
-
-  # Ship iOS: macOS robovmInstall + marker assert + zip upload (Dp peer of APK / distZip).
-  # Simulator play is a founder manual gate — not automated here (CI ≠ play).
-  snake-ios:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Package Snake generated :ios (robovmInstall + zip)
-        run: >
-          ./gradlew -p samples/snake :ios:robovmInstall :ios:wsRobovmInstallZip
-          --configuration-cache --no-daemon
-          -Probovm.iosSkipSigning=true
-      - name: Assert ship marker in install tree and zip
-        run: |
-          set -euo pipefail
-          marker="ws-ship-marker.txt"
-          install_dir="samples/snake/.worldsmiths/gen/ios/build/robovm"
-          zip="samples/snake/.worldsmiths/gen/ios/build/distributions/ios-robovm-install.zip"
-          test -d "$install_dir"
-          # -print -quit avoids find|head SIGPIPE under pipefail.
-          found="$(find "$install_dir" -name "$marker" -print -quit)"
-          test -n "$found"
-          test -f "$zip"
-          unzip -l "$zip" | grep -F "$marker"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: snake-ios-robovm-install
-          path: samples/snake/.worldsmiths/gen/ios/build/distributions/ios-robovm-install.zip
 
   # Ship archives: desktop distZip + itch-style web zip; fail closed if the assets marker is missing.
   # Peer of snake-ship for samples/rollball (no Playwright/GPU).
@@ -308,37 +241,4 @@ jobs:
         with:
           name: rollball-android-apk
           path: samples/rollball/.worldsmiths/gen/android/build/outputs/apk/debug/*.apk
-
-  # Ship iOS: macOS robovmInstall + marker assert + zip upload (Dp peer of APK / distZip).
-  # Simulator play is a founder manual gate — not automated here (CI ≠ play).
-  rollball-ios:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Package Rollball generated :ios (robovmInstall + zip)
-        run: >
-          ./gradlew -p samples/rollball :ios:robovmInstall :ios:wsRobovmInstallZip
-          --configuration-cache --no-daemon
-          -Probovm.iosSkipSigning=true
-      - name: Assert ship marker in install tree and zip
-        run: |
-          set -euo pipefail
-          marker="ws-ship-marker.txt"
-          install_dir="samples/rollball/.worldsmiths/gen/ios/build/robovm"
-          zip="samples/rollball/.worldsmiths/gen/ios/build/distributions/ios-robovm-install.zip"
-          test -d "$install_dir"
-          # -print -quit avoids find|head SIGPIPE under pipefail.
-          found="$(find "$install_dir" -name "$marker" -print -quit)"
-          test -n "$found"
-          test -f "$zip"
-          unzip -l "$zip" | grep -F "$marker"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: rollball-ios-robovm-install
-          path: samples/rollball/.worldsmiths/gen/ios/build/distributions/ios-robovm-install.zip
 
