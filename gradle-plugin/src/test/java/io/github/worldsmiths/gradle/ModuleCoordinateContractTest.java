@@ -8,6 +8,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -17,6 +22,32 @@ import org.junit.jupiter.api.Test;
  * under {@code backends/<platform>}.
  */
 class ModuleCoordinateContractTest {
+
+    private static final Set<String> SETTLED_GOLDEN_SAMPLES =
+            Set.of(
+                    "minimal",
+                    "snake",
+                    "rollball",
+                    "relay",
+                    "additive",
+                    "physics",
+                    "shell",
+                    "particles");
+
+    private static final List<String> PROOF_SAMPLES =
+            List.of(
+                    "animation",
+                    "asyncload",
+                    "custom-shader",
+                    "flow",
+                    "i18n",
+                    "mesh3d",
+                    "music",
+                    "net",
+                    "particles-scene",
+                    "postfx",
+                    "save",
+                    "sprites");
 
     @Test
     void pluginMavenIdsMatchEngineModuleCoordinates() {
@@ -77,6 +108,59 @@ class ModuleCoordinateContractTest {
         assertFalse(ci.contains("  snake-ios:"), ci);
         assertFalse(ci.contains("  rollball-ios:"), ci);
         assertFalse(ci.contains("fixtures/ios-phase0"), ci);
+    }
+
+    @Test
+    void requiredCiSampleStepsOnlyReferenceSettledGoldens() throws IOException {
+        String ci = readEngine(".github/workflows/ci.yml");
+        Matcher matcher = Pattern.compile("-p samples/([a-z0-9-]+)").matcher(ci);
+        Set<String> seen = new HashSet<>();
+        while (matcher.find()) {
+            seen.add(matcher.group(1));
+        }
+        assertFalse(seen.isEmpty(), "expected -p samples/<golden> gates in ci.yml");
+        assertTrue(
+                SETTLED_GOLDEN_SAMPLES.containsAll(seen),
+                "CI referenced non-golden samples: " + seen);
+        assertTrue(
+                seen.containsAll(SETTLED_GOLDEN_SAMPLES),
+                "CI missing golden sample gates: " + SETTLED_GOLDEN_SAMPLES + " vs " + seen);
+        for (String proof : PROOF_SAMPLES) {
+            assertFalse(
+                    ci.contains("samples/" + proof),
+                    "proof sample must not appear in required CI: " + proof);
+        }
+    }
+
+    @Test
+    void shipJobsDogfoodReusablePackagingWorkflows() throws IOException {
+        String ci = readEngine(".github/workflows/ci.yml");
+        assertTrue(ci.contains("uses: ./.github/workflows/ship-desktop-web.yml"), ci);
+        assertTrue(ci.contains("uses: ./.github/workflows/ship-android-debug.yml"), ci);
+        assertFalse(ci.contains("assembleDebug --no-daemon"), ci);
+        assertFalse(ci.contains("wsItchWebZip"), ci);
+    }
+
+    @Test
+    void goldenSummaryAggregatorNeedsRequiredJobs() throws IOException {
+        String ci = readEngine(".github/workflows/ci.yml");
+        assertTrue(ci.contains("  golden-summary:"), ci);
+        List<String> requiredNeeds =
+                List.of(
+                        "build",
+                        "golden-additive",
+                        "golden-physics",
+                        "golden-shell",
+                        "golden-particles",
+                        "snake-web",
+                        "snake-ship",
+                        "snake-android",
+                        "rollball-ship",
+                        "rollball-android");
+        for (String job : requiredNeeds) {
+            assertTrue(ci.contains("      " + job + ":"), "missing needs." + job + " in ci.yml");
+        }
+        assertTrue(ci.contains("Fail if any required golden gate failed"), ci);
     }
 
     @Test

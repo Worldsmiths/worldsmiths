@@ -1,5 +1,11 @@
 name: CI
 
+# Branch protection (recommended required checks):
+#   build — engine + golden sample tests on ubuntu/macos/windows
+#   snake-ship, snake-android — ship golden dogfood
+#   golden-summary — markdown table; fails if any required golden gate failed
+# Optional but valuable: snake-web, rollball-ship, rollball-android, golden-additive, …
+
 on:
   push:
   pull_request:
@@ -19,11 +25,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: ./.github/actions/ws-setup-java-gradle
       # AGP validateSigningDebug can fail creating ~/.android or ~/.config/.android on GHA
       # (Ubuntu 24.04 / runner-image flakes). Pre-create both canonical debug keystores.
       - name: Ensure Android debug keystore
@@ -42,15 +44,125 @@ jobs:
                 -dname "CN=Android Debug,O=Android,C=US"
             fi
           done
-      - run: ./gradlew build --no-daemon
+      - name: Engine build
+        id: engine
+        run: ./gradlew build --no-daemon
       - name: Compile samples/minimal desktop
+        id: minimal
         run: ./gradlew -p samples/minimal :desktop:compileJava --no-daemon
       - name: Compile and test samples/snake
+        id: snake
         run: ./gradlew -p samples/snake :desktop:compileJava :game:test --no-daemon
       - name: Compile and test samples/rollball
+        id: rollball
         run: ./gradlew -p samples/rollball :desktop:compileJava :game:test --no-daemon
       - name: Compile and test samples/relay
+        id: relay
         run: ./gradlew -p samples/relay :desktop:compileJava :game:test --no-daemon
+      - name: Golden gate summary (build matrix)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mark() {
+            if [[ "$1" == "success" ]]; then echo "pass"; else echo "**fail**"; fi
+          }
+          {
+            echo "### build (${{ matrix.os }})"
+            echo ""
+            echo "| Sample | Gate | Result |"
+            echo "| --- | --- | --- |"
+            echo "| engine | \`./gradlew build\` | $(mark "${{ steps.engine.outcome }}") |"
+            echo "| minimal | desktop compile | $(mark "${{ steps.minimal.outcome }}") |"
+            echo "| snake | compile + :game:test | $(mark "${{ steps.snake.outcome }}") |"
+            echo "| rollball | compile + :game:test | $(mark "${{ steps.rollball.outcome }}") |"
+            echo "| relay | compile + :game:test | $(mark "${{ steps.relay.outcome }}") |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Ubuntu-only headless goldens (cost control; proofs not gated on PR).
+  golden-additive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/ws-setup-java-gradle
+      - name: Test samples/additive
+        id: gate
+        run: ./gradlew -p samples/additive :desktop:compileJava :game:test --no-daemon
+      - name: Golden gate summary
+        if: always()
+        run: |
+          mark="pass"
+          [[ "${{ steps.gate.outcome }}" == "success" ]] || mark="**fail**"
+          {
+            echo "### golden-additive"
+            echo ""
+            echo "| Sample | Gate | Result |"
+            echo "| --- | --- | --- |"
+            echo "| additive | compile + :game:test | ${mark} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  golden-physics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/ws-setup-java-gradle
+      - name: Test samples/physics
+        id: gate
+        run: ./gradlew -p samples/physics :desktop:compileJava :game:test --no-daemon
+      - name: Golden gate summary
+        if: always()
+        run: |
+          mark="pass"
+          [[ "${{ steps.gate.outcome }}" == "success" ]] || mark="**fail**"
+          {
+            echo "### golden-physics"
+            echo ""
+            echo "| Sample | Gate | Result |"
+            echo "| --- | --- | --- |"
+            echo "| physics | compile + :game:test | ${mark} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  golden-shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/ws-setup-java-gradle
+      - name: Test samples/shell
+        id: gate
+        run: ./gradlew -p samples/shell :desktop:compileJava :game:test --no-daemon
+      - name: Golden gate summary
+        if: always()
+        run: |
+          mark="pass"
+          [[ "${{ steps.gate.outcome }}" == "success" ]] || mark="**fail**"
+          {
+            echo "### golden-shell"
+            echo ""
+            echo "| Sample | Gate | Result |"
+            echo "| --- | --- | --- |"
+            echo "| shell | compile + :game:test | ${mark} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  golden-particles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/ws-setup-java-gradle
+      - name: Test samples/particles
+        id: gate
+        run: ./gradlew -p samples/particles :desktop:compileJava :game:test --no-daemon
+      - name: Golden gate summary
+        if: always()
+        run: |
+          mark="pass"
+          [[ "${{ steps.gate.outcome }}" == "success" ]] || mark="**fail**"
+          {
+            echo "### golden-particles"
+            echo ""
+            echo "| Sample | Gate | Result |"
+            echo "| --- | --- | --- |"
+            echo "| particles | compile + :game:test | ${mark} |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # Playwright + system Chrome: ubuntu only (deviation from full OS matrix; macOS/Windows
   # Chrome channel is less reliable in GHA). JS+Wasm TeaVM builds and JS browser check.
@@ -58,187 +170,149 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: ./.github/actions/ws-setup-java-gradle
       - name: Build Snake web JS and Wasm
+        id: teavm
         run: ./gradlew -p samples/snake :web:gdx_teavm_web_js_build :web:gdx_teavm_web_wasm_build --no-daemon
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Playwright browser check (JS)
+        id: playwright
         working-directory: samples/snake/browser-check
         run: |
           npm ci --no-audit --no-fund
           CHROME="$(command -v google-chrome)" node check.mjs ../.worldsmiths/gen/web/build/dist/js/webapp
+      - name: Golden gate summary
+        if: always()
+        run: |
+          mark_pw="pass"
+          mark_tv="pass"
+          [[ "${{ steps.playwright.outcome }}" == "success" ]] || mark_pw="**fail**"
+          [[ "${{ steps.teavm.outcome }}" == "success" ]] || mark_tv="**fail**"
+          {
+            echo "### snake-web"
+            echo ""
+            echo "| Step | Result |"
+            echo "| --- | --- |"
+            echo "| TeaVM JS/Wasm build | ${mark_tv} |"
+            echo "| Playwright browser check | ${mark_pw} |"
+          } >> "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: snake-web-browser-evidence
+          retention-days: 14
           path: |
             samples/snake/browser-check/build/
           if-no-files-found: ignore
 
-  # Ship archives: desktop distZip + itch-style web zip; fail closed if the assets marker is missing.
   snake-ship:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Build Snake ship archives
-        run: ./gradlew -p samples/snake :desktop:distZip :web:wsItchWebZip --no-daemon
-      - name: Assert ship marker in both archives
-        run: |
-          set -euo pipefail
-          marker="ws-ship-marker.txt"
-          # -print -quit avoids find|head SIGPIPE under pipefail.
-          desk_zip="$(find samples/snake/.worldsmiths/gen/desktop/build/distributions -name '*.zip' -print -quit)"
-          web_zip="samples/snake/.worldsmiths/gen/web/build/distributions/web-itch.zip"
-          test -n "$desk_zip"
-          test -f "$web_zip"
-          unzip -l "$desk_zip" | grep -F "$marker"
-          unzip -l "$web_zip" | grep -F "$marker"
-          # unzip -l prints size/date columns before the name; allow leading whitespace.
-          unzip -l "$web_zip" | grep -E '(^|[[:space:]]|/)index\.html$'
-      - uses: actions/upload-artifact@v7
-        with:
-          name: snake-ship-archives
-          path: |
-            samples/snake/.worldsmiths/gen/desktop/build/distributions/*.zip
-            samples/snake/.worldsmiths/gen/web/build/distributions/web-itch.zip
+    uses: ./.github/workflows/ship-desktop-web.yml
+    with:
+      project-dir: samples/snake
+      upload-artifact-name: snake-ship-archives
 
-  # Ship APK: Ubuntu assembleDebug + marker assert + upload (Dp peer of distZip / itch zip).
-  # Device/emulator play is a founder manual gate — not automated here.
   snake-android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
-      # See build job: pre-create debug keystores so validateSigningDebug is not flake-prone.
-      - name: Ensure Android debug keystore
-        shell: bash
-        run: |
-          set -euo pipefail
-          for dir in "$HOME/.android" "$HOME/.config/.android"; do
-            mkdir -p "$dir"
-            ks="$dir/debug.keystore"
-            if [ ! -f "$ks" ]; then
-              keytool -genkeypair \
-                -keystore "$ks" \
-                -storepass android -keypass android \
-                -alias androiddebugkey \
-                -keyalg RSA -keysize 2048 -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
-            fi
-          done
-      - name: Build Snake debug APK
-        run: ./gradlew -p samples/snake :android:assembleDebug --no-daemon
-      - name: Assert ship marker in debug APK
-        run: |
-          set -euo pipefail
-          marker="ws-ship-marker.txt"
-          # -print -quit avoids find|head SIGPIPE under pipefail.
-          apk="$(find samples/snake/.worldsmiths/gen/android/build/outputs/apk/debug -name '*.apk' -print -quit)"
-          test -n "$apk"
-          test -f "$apk"
-          unzip -l "$apk" | grep -F "$marker"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: snake-android-apk
-          path: samples/snake/.worldsmiths/gen/android/build/outputs/apk/debug/*.apk
+    uses: ./.github/workflows/ship-android-debug.yml
+    with:
+      project-dir: samples/snake
+      upload-artifact-name: snake-android-apk
 
-  # Ship archives: desktop distZip + itch-style web zip; fail closed if the assets marker is missing.
-  # Peer of snake-ship for samples/rollball (no Playwright/GPU).
   rollball-ship:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Build Rollball ship archives
-        run: ./gradlew -p samples/rollball :desktop:distZip :web:wsItchWebZip --no-daemon
-      - name: Assert ship marker in both archives
-        run: |
-          set -euo pipefail
-          marker="ws-ship-marker.txt"
-          # -print -quit avoids find|head SIGPIPE under pipefail.
-          desk_zip="$(find samples/rollball/.worldsmiths/gen/desktop/build/distributions -name '*.zip' -print -quit)"
-          web_zip="samples/rollball/.worldsmiths/gen/web/build/distributions/web-itch.zip"
-          test -n "$desk_zip"
-          test -f "$web_zip"
-          unzip -l "$desk_zip" | grep -F "$marker"
-          unzip -l "$web_zip" | grep -F "$marker"
-          # unzip -l prints size/date columns before the name; allow leading whitespace.
-          unzip -l "$web_zip" | grep -E '(^|[[:space:]]|/)index\.html$'
-      - uses: actions/upload-artifact@v7
-        with:
-          name: rollball-ship-archives
-          path: |
-            samples/rollball/.worldsmiths/gen/desktop/build/distributions/*.zip
-            samples/rollball/.worldsmiths/gen/web/build/distributions/web-itch.zip
+    uses: ./.github/workflows/ship-desktop-web.yml
+    with:
+      project-dir: samples/rollball
+      upload-artifact-name: rollball-ship-archives
 
-  # Ship APK: Ubuntu assembleDebug + marker assert + upload (Dp peer of distZip / itch zip).
-  # Device/emulator play is a founder manual gate — not automated here.
   rollball-android:
+    uses: ./.github/workflows/ship-android-debug.yml
+    with:
+      project-dir: samples/rollball
+      upload-artifact-name: rollball-android-apk
+
+  golden-summary:
+    name: Golden gate summary
+    needs:
+      build:
+      golden-additive:
+      golden-physics:
+      golden-shell:
+      golden-particles:
+      snake-web:
+      snake-ship:
+      snake-android:
+      rollball-ship:
+      rollball-android:
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
-      # See build job: pre-create debug keystores so validateSigningDebug is not flake-prone.
-      - name: Ensure Android debug keystore
-        shell: bash
+      - name: Aggregate golden gate table
+        env:
+          RESULT_BUILD: ${{ needs.build.result }}
+          RESULT_ADDITIVE: ${{ needs.golden-additive.result }}
+          RESULT_PHYSICS: ${{ needs.golden-physics.result }}
+          RESULT_SHELL: ${{ needs.golden-shell.result }}
+          RESULT_PARTICLES: ${{ needs.golden-particles.result }}
+          RESULT_SNAKE_WEB: ${{ needs.snake-web.result }}
+          RESULT_SNAKE_SHIP: ${{ needs.snake-ship.result }}
+          RESULT_SNAKE_ANDROID: ${{ needs.snake-android.result }}
+          RESULT_ROLLBALL_SHIP: ${{ needs.rollball-ship.result }}
+          RESULT_ROLLBALL_ANDROID: ${{ needs.rollball-android.result }}
         run: |
           set -euo pipefail
-          for dir in "$HOME/.android" "$HOME/.config/.android"; do
-            mkdir -p "$dir"
-            ks="$dir/debug.keystore"
-            if [ ! -f "$ks" ]; then
-              keytool -genkeypair \
-                -keystore "$ks" \
-                -storepass android -keypass android \
-                -alias androiddebugkey \
-                -keyalg RSA -keysize 2048 -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
+          row() {
+            local job="$1" tier="$2" result="$3"
+            local display="${result}"
+            if [[ "${result}" != "success" ]]; then
+              display="**${result}**"
             fi
-          done
-      - name: Build Rollball debug APK
-        run: ./gradlew -p samples/rollball :android:assembleDebug --no-daemon
-      - name: Assert ship marker in debug APK
+            echo "| ${job} | ${tier} | ${display} |"
+          }
+          {
+            echo "## Golden gates"
+            echo ""
+            echo "| Job | Tier / sample | Result |"
+            echo "| --- | --- | --- |"
+            row "build" "engine + minimal/snake/rollball/relay (matrix OS)" "${RESULT_BUILD}"
+            row "golden-additive" "headless additive :game:test" "${RESULT_ADDITIVE}"
+            row "golden-physics" "headless physics :game:test" "${RESULT_PHYSICS}"
+            row "golden-shell" "headless shell :game:test" "${RESULT_SHELL}"
+            row "golden-particles" "headless particles :game:test" "${RESULT_PARTICLES}"
+            row "snake-web" "ship golden Playwright" "${RESULT_SNAKE_WEB}"
+            row "snake-ship" "ship golden desktop+web" "${RESULT_SNAKE_SHIP}"
+            row "snake-android" "ship golden Android debug" "${RESULT_SNAKE_ANDROID}"
+            row "rollball-ship" "ship golden desktop+web" "${RESULT_ROLLBALL_SHIP}"
+            row "rollball-android" "ship golden Android debug" "${RESULT_ROLLBALL_ANDROID}"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Fail if any required golden gate failed
+        env:
+          RESULT_BUILD: ${{ needs.build.result }}
+          RESULT_ADDITIVE: ${{ needs.golden-additive.result }}
+          RESULT_PHYSICS: ${{ needs.golden-physics.result }}
+          RESULT_SHELL: ${{ needs.golden-shell.result }}
+          RESULT_PARTICLES: ${{ needs.golden-particles.result }}
+          RESULT_SNAKE_WEB: ${{ needs.snake-web.result }}
+          RESULT_SNAKE_SHIP: ${{ needs.snake-ship.result }}
+          RESULT_SNAKE_ANDROID: ${{ needs.snake-android.result }}
+          RESULT_ROLLBALL_SHIP: ${{ needs.rollball-ship.result }}
+          RESULT_ROLLBALL_ANDROID: ${{ needs.rollball-android.result }}
         run: |
           set -euo pipefail
-          marker="ws-ship-marker.txt"
-          # -print -quit avoids find|head SIGPIPE under pipefail.
-          apk="$(find samples/rollball/.worldsmiths/gen/android/build/outputs/apk/debug -name '*.apk' -print -quit)"
-          test -n "$apk"
-          test -f "$apk"
-          unzip -l "$apk" | grep -F "$marker"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: rollball-android-apk
-          path: samples/rollball/.worldsmiths/gen/android/build/outputs/apk/debug/*.apk
-
+          check() {
+            local name="$1" result="$2"
+            if [[ "${result}" != "success" ]]; then
+              echo "Required golden gate failed: ${name} (${result})" >&2
+              exit 1
+            fi
+          }
+          check build "${RESULT_BUILD}"
+          check golden-additive "${RESULT_ADDITIVE}"
+          check golden-physics "${RESULT_PHYSICS}"
+          check golden-shell "${RESULT_SHELL}"
+          check golden-particles "${RESULT_PARTICLES}"
+          check snake-web "${RESULT_SNAKE_WEB}"
+          check snake-ship "${RESULT_SNAKE_SHIP}"
+          check snake-android "${RESULT_SNAKE_ANDROID}"
+          check rollball-ship "${RESULT_ROLLBALL_SHIP}"
+          check rollball-android "${RESULT_ROLLBALL_ANDROID}"
