@@ -2,6 +2,7 @@ package io.github.worldsmiths.core.d3;
 
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeAssets;
+import io.github.worldsmiths.core.FakeFiles;
 import io.github.worldsmiths.core.FakeTextures;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -22,22 +23,26 @@ import java.util.Queue;
 public final class FakeD3 implements D3 {
     private final FakeAssets assets;
     private final FakeTextures textures;
+    private final FakeFiles files;
     private final List<Command> commands = new ArrayList<Command>();
     private final Queue<Ray> seededPickRays = new ArrayDeque<Ray>();
     private boolean batchDisposed;
     private boolean modelsDisposed;
+    private boolean forceShaderCompileFailure;
     private int nextModelId;
     private int nextInstanceId;
+    private int nextMaterialId;
     private final Map<Integer, float[]> instanceAlbedo = new HashMap<Integer, float[]>();
     private final Map<Integer, float[]> instanceEmissive = new HashMap<Integer, float[]>();
+    private final Map<Integer, Integer> instanceShaderMaterial = new HashMap<Integer, Integer>();
 
     public FakeD3() {
-        this(null, null);
+        this(null, null, null);
     }
 
     /** When wired to {@link FakeAssets}, bind consults the mesh registry after MESH COMPLETE. */
     public FakeD3(FakeAssets assets) {
-        this(assets, null);
+        this(assets, null, null);
     }
 
     /**
@@ -45,8 +50,17 @@ public final class FakeD3 implements D3 {
      * ModelInstance#setAlbedoMap} resolve (particles-style).
      */
     public FakeD3(FakeAssets assets, FakeTextures textures) {
+        this(assets, textures, null);
+    }
+
+    /**
+     * Full bag wiring: {@code files} for {@link #createShaderMaterial}; {@code textures} for {@link
+     * ShaderMaterial#setTexture} and albedo maps.
+     */
+    public FakeD3(FakeAssets assets, FakeTextures textures, FakeFiles files) {
         this.assets = assets;
         this.textures = textures;
+        this.files = files;
     }
 
     @Override
@@ -104,6 +118,33 @@ public final class FakeD3 implements D3 {
         return new FakeModel(id);
     }
 
+    @Override
+    public ShaderMaterial createShaderMaterial(String vertexPath, String fragmentPath) {
+        if (vertexPath == null || vertexPath.trim().isEmpty()) {
+            throw new EngineException("Cannot create shader material: vertex path is null or blank");
+        }
+        if (fragmentPath == null || fragmentPath.trim().isEmpty()) {
+            throw new EngineException("Cannot create shader material: fragment path is null or blank");
+        }
+        if (files == null) {
+            throw new EngineException("Cannot create shader material: files not wired");
+        }
+        String vertSource = files.readString(vertexPath);
+        String fragSource = files.readString(fragmentPath);
+        if (forceShaderCompileFailure) {
+            throw new EngineException("Shader compile failed (forced for tests)");
+        }
+        ShaderUniformCatalog catalog = ShaderUniformCatalog.parse(vertSource, fragSource);
+        int materialId = nextMaterialId++;
+        commands.add(Command.createShaderMaterial(materialId, vertexPath, fragmentPath));
+        return new FakeShaderMaterial(materialId, catalog);
+    }
+
+    /** Headless seam: force {@link #createShaderMaterial} to throw without recording success. */
+    public void forceShaderCompileFailure(boolean force) {
+        this.forceShaderCompileFailure = force;
+    }
+
     /** Queues the next {@link Camera#getPickRay} return value (FIFO). */
     public void seedPickRay(Ray ray) {
         if (ray == null) {
@@ -142,8 +183,11 @@ public final class FakeD3 implements D3 {
         modelsDisposed = false;
         nextModelId = 0;
         nextInstanceId = 0;
+        nextMaterialId = 0;
+        forceShaderCompileFailure = false;
         instanceAlbedo.clear();
         instanceEmissive.clear();
+        instanceShaderMaterial.clear();
     }
 
     /**
@@ -407,12 +451,14 @@ public final class FakeD3 implements D3 {
 
         @Override
         public void setAlbedo(float r, float g, float b, float a) {
+            rejectStockMaterialWhenShaderBound();
             instanceAlbedo.put(id, new float[] {r, g, b, a});
             commands.add(Command.setAlbedo(id, r, g, b, a));
         }
 
         @Override
         public void setAlbedoMap(String path) {
+            rejectStockMaterialWhenShaderBound();
             if (path == null || path.trim().isEmpty()) {
                 throw new EngineException("Cannot set albedo map: path is null or blank");
             }
@@ -426,8 +472,103 @@ public final class FakeD3 implements D3 {
 
         @Override
         public void setEmissive(float r, float g, float b, float a) {
+            rejectStockMaterialWhenShaderBound();
             instanceEmissive.put(id, new float[] {r, g, b, a});
             commands.add(Command.setEmissive(id, r, g, b, a));
+        }
+
+        @Override
+        public void setMaterial(Material material) {
+            if (material == null) {
+                throw new IllegalArgumentException("material must be non-null");
+            }
+            if (!(material instanceof FakeShaderMaterial)) {
+                throw new IllegalArgumentException("material must come from this D3 factory");
+            }
+            int materialId = ((FakeShaderMaterial) material).id;
+            instanceShaderMaterial.put(id, materialId);
+            commands.add(Command.setMaterial(id, materialId));
+        }
+
+        private void rejectStockMaterialWhenShaderBound() {
+            if (instanceShaderMaterial.containsKey(id)) {
+                throw new EngineException("Cannot use stock material setters while a ShaderMaterial is bound");
+            }
+        }
+    }
+
+    final class FakeShaderMaterial implements ShaderMaterial {
+        private final int id;
+        private final ShaderUniformCatalog catalog;
+        private boolean disposed;
+
+        FakeShaderMaterial(int id, ShaderUniformCatalog catalog) {
+            this.id = id;
+            this.catalog = catalog;
+        }
+
+        @Override
+        public void setFloat(String name, float value) {
+            ensureActive();
+            catalog.require(name, ShaderUniformCatalog.Type.FLOAT);
+            commands.add(Command.setUniformFloat(id, name, value));
+        }
+
+        @Override
+        public void setVec2(String name, float x, float y) {
+            ensureActive();
+            catalog.require(name, ShaderUniformCatalog.Type.VEC2);
+            commands.add(Command.setUniformVec2(id, name, x, y));
+        }
+
+        @Override
+        public void setVec3(String name, float x, float y, float z) {
+            ensureActive();
+            catalog.require(name, ShaderUniformCatalog.Type.VEC3);
+            commands.add(Command.setUniformVec3(id, name, x, y, z));
+        }
+
+        @Override
+        public void setVec4(String name, float x, float y, float z, float w) {
+            ensureActive();
+            catalog.require(name, ShaderUniformCatalog.Type.VEC4);
+            commands.add(Command.setUniformVec4(id, name, x, y, z, w));
+        }
+
+        @Override
+        public void setInt(String name, int value) {
+            ensureActive();
+            catalog.require(name, ShaderUniformCatalog.Type.INT);
+            commands.add(Command.setUniformInt(id, name, value));
+        }
+
+        @Override
+        public void setTexture(String uniformName, String texturePath) {
+            ensureActive();
+            catalog.require(uniformName, ShaderUniformCatalog.Type.SAMPLER2D);
+            if (texturePath == null || texturePath.trim().isEmpty()) {
+                throw new EngineException("Cannot set texture uniform: path is null or blank");
+            }
+            if (textures == null) {
+                throw new EngineException("Cannot set texture uniform: textures not wired");
+            }
+            textures.resolve(texturePath);
+            commands.add(Command.setUniformTexture(id, uniformName, texturePath));
+        }
+
+        @Override
+        public void dispose() {
+            if (disposed) {
+                return;
+            }
+            disposed = true;
+            commands.add(Command.shaderMaterialDispose(id));
+        }
+
+        private void ensureActive() {
+            if (disposed) {
+                throw new EngineException("ShaderMaterial has been disposed");
+            }
         }
     }
 
@@ -485,6 +626,15 @@ public final class FakeD3 implements D3 {
             SET_ALBEDO,
             SET_ALBEDO_MAP,
             SET_EMISSIVE,
+            CREATE_SHADER_MATERIAL,
+            SET_MATERIAL,
+            SET_UNIFORM_FLOAT,
+            SET_UNIFORM_VEC2,
+            SET_UNIFORM_VEC3,
+            SET_UNIFORM_VEC4,
+            SET_UNIFORM_INT,
+            SET_UNIFORM_TEXTURE,
+            SHADER_MATERIAL_DISPOSE,
             CREATE_BATCH,
             BATCH_BEGIN,
             BATCH_RENDER,
@@ -529,6 +679,10 @@ public final class FakeD3 implements D3 {
         public final int i1;
         /** Mesh path for {@link Kind#CREATE_MODEL_FROM_LOADED}; else {@code null}. */
         public final String path;
+        /** Fragment path for {@link Kind#CREATE_SHADER_MATERIAL}; else {@code null}. */
+        public final String fragPath;
+        /** Uniform name for {@code SET_UNIFORM_*} kinds; else {@code null}. */
+        public final String uniformName;
         /**
          * Camera passed to {@link ModelBatch#begin} when kind is {@link Kind#BATCH_BEGIN}; else
          * {@code null}.
@@ -557,8 +711,31 @@ public final class FakeD3 implements D3 {
                 int i0,
                 int i1,
                 String path) {
-            this(kind, x, y, z, scaleX, scaleY, scaleZ, r, g, b, alpha, emissiveR, emissiveG, emissiveB,
-                    emissiveA, eulerX, eulerY, eulerZ, i0, i1, path, null);
+            this(
+                    kind,
+                    x,
+                    y,
+                    z,
+                    scaleX,
+                    scaleY,
+                    scaleZ,
+                    r,
+                    g,
+                    b,
+                    alpha,
+                    emissiveR,
+                    emissiveG,
+                    emissiveB,
+                    emissiveA,
+                    eulerX,
+                    eulerY,
+                    eulerZ,
+                    i0,
+                    i1,
+                    path,
+                    null,
+                    null,
+                    null);
         }
 
         private Command(
@@ -583,6 +760,8 @@ public final class FakeD3 implements D3 {
                 int i0,
                 int i1,
                 String path,
+                String fragPath,
+                String uniformName,
                 Camera camera) {
             this.kind = kind;
             this.x = x;
@@ -605,6 +784,8 @@ public final class FakeD3 implements D3 {
             this.i0 = i0;
             this.i1 = i1;
             this.path = path;
+            this.fragPath = fragPath;
+            this.uniformName = uniformName;
             this.camera = camera;
         }
 
@@ -635,6 +816,8 @@ public final class FakeD3 implements D3 {
                     0f,
                     0,
                     0,
+                    null,
+                    null,
                     null,
                     camera);
         }
@@ -973,6 +1156,261 @@ public final class FakeD3 implements D3 {
                     0f,
                     instanceId,
                     0,
+                    null,
+                    null,
+                    null,
+                    null);
+        }
+
+        static Command createShaderMaterial(int materialId, String vertPath, String fragPath) {
+            return new Command(
+                    Kind.CREATE_SHADER_MATERIAL,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    materialId,
+                    0,
+                    vertPath,
+                    fragPath,
+                    null,
+                    null);
+        }
+
+        static Command setMaterial(int instanceId, int materialId) {
+            return new Command(
+                    Kind.SET_MATERIAL,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    instanceId,
+                    materialId,
+                    null,
+                    null,
+                    null,
+                    null);
+        }
+
+        static Command setUniformFloat(int materialId, String name, float value) {
+            return new Command(
+                    Kind.SET_UNIFORM_FLOAT,
+                    value,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    materialId,
+                    0,
+                    null,
+                    null,
+                    name,
+                    null);
+        }
+
+        static Command setUniformVec2(int materialId, String name, float x, float y) {
+            return new Command(
+                    Kind.SET_UNIFORM_VEC2,
+                    x,
+                    y,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    materialId,
+                    0,
+                    null,
+                    null,
+                    name,
+                    null);
+        }
+
+        static Command setUniformVec3(int materialId, String name, float x, float y, float z) {
+            return new Command(
+                    Kind.SET_UNIFORM_VEC3,
+                    x,
+                    y,
+                    z,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    materialId,
+                    0,
+                    null,
+                    null,
+                    name,
+                    null);
+        }
+
+        static Command setUniformVec4(int materialId, String name, float x, float y, float z, float w) {
+            return new Command(
+                    Kind.SET_UNIFORM_VEC4,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    x,
+                    y,
+                    z,
+                    w,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    materialId,
+                    0,
+                    null,
+                    null,
+                    name,
+                    null);
+        }
+
+        static Command setUniformInt(int materialId, String name, int value) {
+            return new Command(
+                    Kind.SET_UNIFORM_INT,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    materialId,
+                    value,
+                    null,
+                    null,
+                    name,
+                    null);
+        }
+
+        static Command setUniformTexture(int materialId, String name, String texturePath) {
+            return new Command(
+                    Kind.SET_UNIFORM_TEXTURE,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    materialId,
+                    0,
+                    texturePath,
+                    null,
+                    name,
+                    null);
+        }
+
+        static Command shaderMaterialDispose(int materialId) {
+            return new Command(
+                    Kind.SHADER_MATERIAL_DISPOSE,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    materialId,
+                    0,
+                    null,
+                    null,
+                    null,
                     null);
         }
 
@@ -998,7 +1436,10 @@ public final class FakeD3 implements D3 {
                     eulerZ,
                     instanceId,
                     i1,
-                    path);
+                    path,
+                    fragPath,
+                    uniformName,
+                    camera);
         }
 
         static Command createInstance(int modelId, int instanceId) {

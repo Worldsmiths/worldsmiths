@@ -9,6 +9,7 @@ import io.github.worldsmiths.core.d3.ModelInstance;
 import io.github.worldsmiths.core.d3.OrthographicCamera;
 import io.github.worldsmiths.core.d3.PerspectiveCamera;
 import io.github.worldsmiths.core.d3.D3;
+import io.github.worldsmiths.core.d3.ShaderMaterial;
 import io.github.worldsmiths.core.viewport.Viewport;
 
 /**
@@ -94,5 +95,11 @@ final class GdxD3 implements D3 {
             throw new EngineException("Cannot bind mesh before load COMPLETE: " + path);
         }
         return new GdxModel(gdx, false);
+    }
+
+    @Override
+    public ShaderMaterial createShaderMaterial(String vertexPath, String fragmentPath) {
+        throw new EngineException(
+                "ShaderMaterial on the GDX backend is not implemented yet (custom author shaders T2)");
     }
 }

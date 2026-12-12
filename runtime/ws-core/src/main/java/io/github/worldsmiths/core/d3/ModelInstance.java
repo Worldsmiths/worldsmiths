@@ -35,4 +35,10 @@ public interface ModelInstance {
 
     /** Instance-local emissive tint applied to all mesh parts (RGBA, 0–1). */
     void setEmissive(float r, float g, float b, float a);
+
+    /**
+     * Binds a shareable {@link Material} on this instance. While a {@link ShaderMaterial} is bound,
+     * stock {@link #setAlbedo}, {@link #setAlbedoMap}, and {@link #setEmissive} fail closed.
+     */
+    void setMaterial(Material material);
 }

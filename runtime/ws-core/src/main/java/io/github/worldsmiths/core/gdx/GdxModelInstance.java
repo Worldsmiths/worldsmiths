@@ -81,6 +81,15 @@ final class GdxModelInstance implements ModelInstance {
         applyColorAttribute(ColorAttribute.Emissive, r, g, b, a);
     }
 
+    @Override
+    public void setMaterial(io.github.worldsmiths.core.d3.Material material) {
+        if (material == null) {
+            throw new IllegalArgumentException("material must be non-null");
+        }
+        throw new EngineException(
+                "ShaderMaterial bind on the GDX backend is not implemented yet (custom author shaders T2)");
+    }
+
     private void applyColorAttribute(long attribute, float r, float g, float b, float a) {
         Color color = new Color(r, g, b, a);
         for (Material material : delegate.materials) {

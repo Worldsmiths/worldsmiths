@@ -38,4 +38,11 @@ public interface D3 {
      * io.github.worldsmiths.core.EngineException}.
      */
     Model createModelFromLoaded(String path);
+
+    /**
+     * Registers a shareable {@link ShaderMaterial} from packaged vert/frag sources. Synchronous
+     * path-pair load and eager compile (or Fake simulate) — fail-closed on missing paths, compile
+     * failure, or unwired {@link io.github.worldsmiths.core.Files} in headless fakes.
+     */
+    ShaderMaterial createShaderMaterial(String vertexPath, String fragmentPath);
 }
