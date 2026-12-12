@@ -4,6 +4,8 @@ import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.pipeline.Pipeline;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Shared backend wiring: bind retained-scene draw into {@link Pipeline#runFrame}'s world-pass extra.
@@ -30,8 +32,9 @@ public final class GdxPipelineFrames {
     }
 
     /**
-     * Builds the nullable world-pass {@link Runnable} that resolves {@code services.scenes().current()}
-     * and invokes {@code retainedDraw}. Returns {@code null} when {@code retainedDraw} is null.
+     * Builds the nullable world-pass {@link Runnable} that resolves {@code services.scenes().roots()}
+     * in registry insert order and invokes {@code retainedDraw}. Returns {@code null} when {@code
+     * retainedDraw} is null.
      */
     public static Runnable worldPassExtra(
             final EngineServices services, final RetainedScenePass retainedDraw) {
@@ -41,15 +44,21 @@ public final class GdxPipelineFrames {
         return new Runnable() {
             @Override
             public void run() {
-                Scene current = services == null ? null : services.scenes().current();
-                retainedDraw.draw(current);
+                List<Scene> roots =
+                        services == null
+                                ? Collections.<Scene>emptyList()
+                                : services.scenes().roots();
+                retainedDraw.draw(roots);
             }
         };
     }
 
-    /** Backend callback: draw the current retained scene (or no-op when renderer is absent). */
+    /**
+     * Backend callback: draw all live retained roots in registry insert order (or no-op when the
+     * renderer is absent / roots empty).
+     */
     @FunctionalInterface
     public interface RetainedScenePass {
-        void draw(Scene current);
+        void draw(List<Scene> roots);
     }
 }

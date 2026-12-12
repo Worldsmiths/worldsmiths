@@ -132,8 +132,39 @@ public final class SceneShapeRenderer {
      * them when headless.
      */
     public void render(Scene scene) {
-        List<RectDraw> rects = SceneWalk.collectDrawCommands(scene);
-        lastDrawCommands = collectDrawCommands(scene);
+        if (scene == null) {
+            renderAll(Collections.<Scene>emptyList());
+        } else {
+            renderAll(Collections.singletonList(scene));
+        }
+    }
+
+    /**
+     * Draws every live root in registry insert order into one ortho pass (or records when
+     * headless). Empty roots clear the last draw commands.
+     */
+    public void renderAll(List<Scene> roots) {
+        List<RectDraw> rects = new ArrayList<RectDraw>();
+        if (roots != null) {
+            for (int i = 0; i < roots.size(); i++) {
+                rects.addAll(SceneWalk.collectDrawCommands(roots.get(i)));
+            }
+        }
+        List<ShapeDrawCommand> draws = new ArrayList<ShapeDrawCommand>(rects.size());
+        for (RectDraw rect : rects) {
+            draws.add(
+                    new ShapeDrawCommand(
+                            rect.x,
+                            rect.y,
+                            rect.width,
+                            rect.height,
+                            rect.r,
+                            rect.g,
+                            rect.b,
+                            rect.a,
+                            rect.textureKey));
+        }
+        lastDrawCommands = draws;
         if (rects.isEmpty()) {
             return;
         }

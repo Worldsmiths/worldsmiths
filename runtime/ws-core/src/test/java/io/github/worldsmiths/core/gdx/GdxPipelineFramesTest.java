@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.FakeScenes;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.pipeline.FakePipeline;
@@ -28,7 +29,7 @@ class GdxPipelineFramesTest {
         services.scenes().switchTo(scene);
 
         final List<String> timeline = new ArrayList<String>();
-        final AtomicReference<Scene> drawn = new AtomicReference<Scene>();
+        final AtomicReference<List<Scene>> drawn = new AtomicReference<List<Scene>>();
 
         GdxPipelineFrames.runFrame(
                 pipeline,
@@ -55,16 +56,57 @@ class GdxPipelineFramesTest {
                 services,
                 new GdxPipelineFrames.RetainedScenePass() {
                     @Override
-                    public void draw(Scene current) {
+                    public void draw(List<Scene> roots) {
                         timeline.add("retained");
-                        drawn.set(current);
+                        drawn.set(roots);
                     }
                 });
 
         assertEquals(Arrays.asList("update", "render", "retained", "renderOverlay"), timeline);
-        assertSame(scene, drawn.get());
+        assertEquals(1, drawn.get().size());
+        assertSame(scene, drawn.get().get(0));
         assertEquals(FakePipeline.Command.Kind.PASS_WORLD, pipeline.commands().get(0).kind);
         assertEquals(FakePipeline.Command.Kind.PASS_OVERLAY, pipeline.commands().get(1).kind);
+    }
+
+    @Test
+    void runFramePassesLiveRootsInInsertOrder() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePipeline pipeline = services.pipeline();
+        FakeScenes scenes = services.scenes();
+        Scene base = new Scene("base");
+        Scene chunk = new Scene("chunk");
+        scenes.switchTo(base);
+        scenes.registerLiveRoot(chunk);
+
+        final AtomicReference<List<Scene>> drawn = new AtomicReference<List<Scene>>();
+        GdxPipelineFrames.runFrame(
+                pipeline,
+                new WorldsmithsGame() {
+                    @Override
+                    public void create(EngineServices services) {}
+
+                    @Override
+                    public void update(float delta) {}
+
+                    @Override
+                    public void render() {}
+
+                    @Override
+                    public void renderOverlay() {}
+                },
+                0.016f,
+                services,
+                new GdxPipelineFrames.RetainedScenePass() {
+                    @Override
+                    public void draw(List<Scene> roots) {
+                        drawn.set(roots);
+                    }
+                });
+
+        assertEquals(2, drawn.get().size());
+        assertSame(base, drawn.get().get(0));
+        assertSame(chunk, drawn.get().get(1));
     }
 
     @Test

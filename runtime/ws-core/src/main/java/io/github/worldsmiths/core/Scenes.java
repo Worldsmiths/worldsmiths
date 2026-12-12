@@ -1,9 +1,13 @@
 package io.github.worldsmiths.core;
 
+import java.util.List;
+
 /**
- * Replace-only scene flow facade from {@link EngineServices#scenes()}. Path load and {@link
- * #switchTo(Scene)} exit the previous current (if any), set {@link #current()}, then enter the next.
- * Failed path loads throw {@link EngineException} and keep the previous current.
+ * Scene flow facade from {@link EngineServices#scenes()}. Path load and {@link #switchTo(Scene)}
+ * cascade-exit every live root (if any), set the sole next root as {@link #current()}, then enter
+ * it. Failed path loads throw {@link EngineException} and keep the previous live set. Sibling live
+ * roots are drawn in registry insert order ({@link #roots()}); {@link #current()} is the settable
+ * active pointer among them.
  */
 public interface Scenes {
 
@@ -33,12 +37,30 @@ public interface Scenes {
     void switchTo(Scene scene);
 
     /**
-     * Exits the current scene (if any) and clears {@link #current()} to null.
+     * Exits every live root (if any) and clears {@link #roots()} / {@link #current()} to empty /
+     * null.
      */
     void unload();
 
-    /** Active scene, or null after {@link #unload()} / before the first successful load/switch. */
+    /**
+     * Active scene among {@link #roots()}, or null after {@link #unload()} / before the first
+     * successful load/switch.
+     */
     Scene current();
+
+    /**
+     * Live sibling roots in registry insert order (host draw order). Empty after {@link #unload()}
+     * / before the first successful load/switch. Returned list is an unmodifiable snapshot.
+     */
+    List<Scene> roots();
+
+    /**
+     * Sets the active {@link #current()} among live {@link #roots()}.
+     *
+     * @throws EngineException if {@code scene} is not a live root; previous active is unchanged
+     * @throws NullPointerException if {@code scene} is null
+     */
+    void setCurrent(Scene scene);
 
     /**
      * Registers a teardown hook invoked when a scene exits (replace or unload). The list starts

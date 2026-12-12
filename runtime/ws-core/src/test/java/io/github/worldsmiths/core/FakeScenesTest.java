@@ -354,6 +354,98 @@ class FakeScenesTest {
     }
 
     @Test
+    void rootsReflectsSoleLiveRootAfterLoadSwitchAndUnload() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal("scenes/a.json", SCENE_A_JSON);
+        services.files().putInternal("scenes/b.json", SCENE_B_JSON);
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        assertTrue(scenes.roots().isEmpty());
+
+        scenes.load("scenes/a.json");
+        Scene sceneA = scenes.current();
+        assertEquals(1, scenes.roots().size());
+        assertSame(sceneA, scenes.roots().get(0));
+        assertSame(sceneA, scenes.current());
+
+        scenes.load("scenes/b.json");
+        Scene sceneB = scenes.current();
+        assertEquals(1, scenes.roots().size());
+        assertSame(sceneB, scenes.roots().get(0));
+
+        scenes.unload();
+        assertNull(scenes.current());
+        assertTrue(scenes.roots().isEmpty());
+    }
+
+    @Test
+    void setCurrentRejectsNonLiveSceneAndLeavesActiveUnchanged() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal("scenes/a.json", SCENE_A_JSON);
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(ComponentRegistries.builtins());
+
+        scenes.load("scenes/a.json");
+        Scene sceneA = scenes.current();
+        Scene stranger = new Scene("stranger");
+
+        EngineException thrown =
+                assertThrows(EngineException.class, () -> scenes.setCurrent(stranger));
+        assertTrue(
+                thrown.getMessage() != null && thrown.getMessage().length() > 0,
+                "message should explain non-live setCurrent");
+        assertSame(sceneA, scenes.current());
+        assertEquals(1, scenes.roots().size());
+        assertSame(sceneA, scenes.roots().get(0));
+    }
+
+    @Test
+    void registerLiveRootAppendsInInsertOrderAndSetCurrentSwitchesActive() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeScenes scenes = services.scenes();
+
+        Scene base = new Scene("base");
+        Scene chunk = new Scene("chunk");
+        scenes.switchTo(base);
+        scenes.registerLiveRoot(chunk);
+
+        assertEquals(2, scenes.roots().size());
+        assertSame(base, scenes.roots().get(0));
+        assertSame(chunk, scenes.roots().get(1));
+        assertSame(base, scenes.current());
+
+        scenes.setCurrent(chunk);
+        assertSame(chunk, scenes.current());
+        assertEquals(2, scenes.roots().size());
+        assertSame(base, scenes.roots().get(0));
+        assertSame(chunk, scenes.roots().get(1));
+    }
+
+    @Test
+    void replaceCascadesExitOfEveryLiveRootThenSoleNextIsActive() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeScenes scenes = services.scenes();
+
+        Scene base = new Scene("base");
+        Scene chunk = new Scene("chunk");
+        Scene next = new Scene("next");
+        scenes.switchTo(base);
+        scenes.registerLiveRoot(chunk);
+        scenes.clear();
+
+        scenes.switchTo(next);
+
+        assertEquals(1, scenes.roots().size());
+        assertSame(next, scenes.roots().get(0));
+        assertSame(next, scenes.current());
+        List<FakeScenes.Command> commands = scenes.commands();
+        assertTrue(containsExitFor(commands, base), "expected EXIT for base: " + commands);
+        assertTrue(containsExitFor(commands, chunk), "expected EXIT for chunk: " + commands);
+        assertTrue(containsEnterNamed(commands, "next"), "expected ENTER for next: " + commands);
+    }
+
+    @Test
     void undecodableLoadAfterAThrowsKeepsCurrentAAndRecordsFailKeep() {
         FakeEngineServices services = new FakeEngineServices();
         services.files().putInternal("scenes/a.json", SCENE_A_JSON);

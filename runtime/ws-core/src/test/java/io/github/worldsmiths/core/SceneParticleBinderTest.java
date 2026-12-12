@@ -252,6 +252,32 @@ class SceneParticleBinderTest {
     }
 
     @Test
+    void multiRootSyncDoesNotDisposeBaseWhenSecondRootBinds() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        String baseTexture = "textures/base.png";
+        String chunkTexture = "textures/chunk.png";
+        particles.putTexture(baseTexture);
+        particles.putTexture(chunkTexture);
+
+        Scene base = sceneWithEmitter2D(0f, 0f, baseTexture, "WORLD", true, true);
+        Scene chunk = sceneWithEmitter2D(1f, 0f, chunkTexture, "WORLD", true, true);
+        FakeScenes scenes = services.scenes();
+        scenes.switchTo(base);
+        SceneParticleBinder binder = services.sceneParticleBinder();
+        binder.syncAll(scenes.roots());
+        assertEquals(1, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_2D));
+        particles.clear();
+
+        scenes.registerLiveRoot(chunk);
+        binder.syncAll(scenes.roots());
+
+        assertFalse(containsKind(particles.commands(), FakeParticles.Command.Kind.DISPOSE));
+        assertFalse(containsKind(particles.commands(), FakeParticles.Command.Kind.DIE));
+        assertEquals(1, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_2D));
+    }
+
+    @Test
     void additiveUnloadOfSecondRootLeavesBaseEmitters() {
         FakeEngineServices services = new FakeEngineServices();
         FakeParticles particles = services.particles();
@@ -334,6 +360,7 @@ class SceneParticleBinderTest {
             if ("forBag".equals(name)
                     || "sync".equals(name)
                     || "syncRetained".equals(name)
+                    || "syncAll".equals(name)
                     || "release".equals(name)
                     || "releaseLeaving".equals(name)) {
                 assertFalse(

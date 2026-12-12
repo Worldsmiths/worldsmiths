@@ -13,6 +13,7 @@ import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeAssets;
 import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.FakeScenes;
 import io.github.worldsmiths.core.LoadHandle;
 import io.github.worldsmiths.core.LoadState;
 import io.github.worldsmiths.core.MeshInstance3D;
@@ -272,6 +273,51 @@ class GdxEngineHostTest {
         assertFalse(
                 draws.stream().anyMatch(d -> "marker-a.png".equals(d.textureKey)),
                 "draw must not include previous scene markers");
+    }
+
+    @Test
+    void multiRootUpdateAndRenderDrawsSpritesInInsertOrder() {
+        WorldsmithsGame game =
+                new WorldsmithsGame() {
+                    @Override
+                    public void create(EngineServices services) {
+                        Scene base =
+                                new Scene("base")
+                                        .add(
+                                                new Node("a")
+                                                        .add(new Transform2D(0f, 0f))
+                                                        .add(new Sprite("marker-a.png")));
+                        Scene chunk =
+                                new Scene("chunk")
+                                        .add(
+                                                new Node("b")
+                                                        .add(new Transform2D(1f, 0f))
+                                                        .add(new Sprite("marker-b.png")));
+                        FakeScenes scenes = (FakeScenes) services.scenes();
+                        scenes.switchTo(base);
+                        scenes.registerLiveRoot(chunk);
+                    }
+
+                    @Override
+                    public void update(float delta) {}
+
+                    @Override
+                    public void render() {}
+
+                    @Override
+                    public void renderOverlay() {}
+                };
+        SceneShapeRenderer recorder = SceneShapeRenderer.recordingOnly();
+        FakeEngineServices fake = new FakeEngineServices();
+        GdxEngineHost host = new GdxEngineHost(game, recorder, fake);
+        host.create();
+
+        host.updateAndRender(0.016f);
+
+        List<ShapeDrawCommand> draws = recorder.lastDrawCommands();
+        assertEquals(2, draws.size());
+        assertEquals("marker-a.png", draws.get(0).textureKey);
+        assertEquals("marker-b.png", draws.get(1).textureKey);
     }
 
     @Test

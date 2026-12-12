@@ -168,9 +168,11 @@ public final class GdxEngineHost implements ApplicationListener {
                 services,
                 new GdxPipelineFrames.RetainedScenePass() {
                     @Override
-                    public void draw(Scene current) {
+                    public void draw(List<Scene> roots) {
+                        // Sibling roots: registry insert order. One 3D sync+batch across all
+                        // roots, then 2D each root in the same order.
                         if (meshRenderer != null) {
-                            meshRenderer.render(current, services);
+                            meshRenderer.renderAll(roots, services);
                             recordRetainedPass("3d");
                         }
                         // Skip when Fake/override bag: no display, and Gdx.gl may be a stale
@@ -179,7 +181,7 @@ public final class GdxEngineHost implements ApplicationListener {
                             resetGlStateForOrtho2d();
                         }
                         if (sceneRenderer != null) {
-                            sceneRenderer.render(current);
+                            sceneRenderer.renderAll(roots);
                             recordRetainedPass("2d");
                         }
                     }

@@ -59,6 +59,15 @@ public final class SceneMeshBagSupport {
         return require(services).sync(scene, d3);
     }
 
+    /**
+     * Host drawer: sync every live root in insert order without thrash-disposing between roots.
+     * Empty or null roots clear prior binder-owned Models.
+     */
+    public static Iterable<ModelInstance> syncAll(
+            EngineServices services, Iterable<Scene> roots, D3 d3) {
+        return require(services).syncAll(roots, d3);
+    }
+
     /** Same-package resolve for Fake tests and bag helpers. */
     static SceneMeshBinder require(EngineServices services) {
         if (services == null) {

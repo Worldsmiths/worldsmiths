@@ -69,8 +69,8 @@ public final class FakeEngineServices implements EngineServices {
                     new Runnable() {
                         @Override
                         public void run() {
-                            SceneParticleBagSupport.sync(
-                                    FakeEngineServices.this, scenes.current());
+                            SceneParticleBagSupport.syncAll(
+                                    FakeEngineServices.this, scenes.roots());
                         }
                     });
     private final FakeSave save;

@@ -71,7 +71,7 @@ public final class SceneMeshBinder {
 
     /**
      * Additive seam: bind {@code scene} without disposing prior binder-owned Models. Used to keep a
-     * base live while a second root is also bound (before multi-root host sync in a later task).
+     * base live while a second root is also bound.
      */
     Iterable<ModelInstance> syncRetained(Scene scene, D3 d3) {
         if (d3 == null) {
@@ -86,6 +86,40 @@ public final class SceneMeshBinder {
         ready.clear();
         for (Node node : scene.nodes) {
             walk(node, d3);
+        }
+        return ready();
+    }
+
+    /**
+     * Multi-root host sync: walks every live root in insert order into one ready list without
+     * thrash-disposing binder-owned Models between roots. Empty or null roots release all owned
+     * Models (same as {@link #sync(Scene, D3)} with a null scene).
+     */
+    Iterable<ModelInstance> syncAll(Iterable<Scene> liveRoots, D3 d3) {
+        if (d3 == null) {
+            throw new NullPointerException("d3");
+        }
+        if (liveRoots == null) {
+            return sync(null, d3);
+        }
+        List<Scene> roots = new ArrayList<Scene>();
+        for (Scene root : liveRoots) {
+            if (root != null) {
+                roots.add(root);
+            }
+        }
+        if (roots.isEmpty()) {
+            return sync(null, d3);
+        }
+        ready.clear();
+        if (boundScene == null) {
+            boundScene = roots.get(0);
+        }
+        for (int i = 0; i < roots.size(); i++) {
+            Scene scene = roots.get(i);
+            for (Node node : scene.nodes) {
+                walk(node, d3);
+            }
         }
         return ready();
     }

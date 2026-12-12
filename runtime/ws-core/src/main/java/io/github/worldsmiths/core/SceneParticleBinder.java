@@ -4,8 +4,10 @@ import io.github.worldsmiths.core.particles.Emitter2DConfig;
 import io.github.worldsmiths.core.particles.Emitter3DConfig;
 import io.github.worldsmiths.core.particles.ParticlePass;
 import io.github.worldsmiths.core.particles.Particles;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -71,6 +73,37 @@ public final class SceneParticleBinder {
         }
         for (Node node : scene.nodes) {
             walk(node);
+        }
+    }
+
+    /**
+     * Multi-root host sync: walks every live root without thrash-disposing binder-owned emitters
+     * between roots. Empty or null roots release all owned emitters (same as {@link #sync(Scene)}
+     * with a null scene).
+     */
+    void syncAll(Iterable<Scene> liveRoots) {
+        if (liveRoots == null) {
+            sync(null);
+            return;
+        }
+        List<Scene> roots = new ArrayList<Scene>();
+        for (Scene root : liveRoots) {
+            if (root != null) {
+                roots.add(root);
+            }
+        }
+        if (roots.isEmpty()) {
+            sync(null);
+            return;
+        }
+        if (boundScene == null) {
+            boundScene = roots.get(0);
+        }
+        for (int i = 0; i < roots.size(); i++) {
+            Scene scene = roots.get(i);
+            for (Node node : scene.nodes) {
+                walk(node);
+            }
         }
     }
 

@@ -2,13 +2,15 @@ package io.github.worldsmiths.core;
 
 import com.badlogic.gdx.utils.SerializationException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
  * Production {@link Scenes} implementation: Files → SceneCodec → texture preload + MESH request →
- * exit/enter. Used by GDX service bags; headless tests use {@link FakeScenes}.
+ * exit/enter. Holds a live-root registry (insert order = host draw order) plus an active {@link
+ * #current()} pointer. Used by GDX service bags; headless tests use {@link FakeScenes}.
  */
 public final class DefaultScenes implements Scenes {
     private final Files files;
@@ -17,6 +19,8 @@ public final class DefaultScenes implements Scenes {
     private final LifecycleListener lifecycle;
     private final List<SceneTeardownHook> teardownHooks = new ArrayList<SceneTeardownHook>();
     private final List<SceneCascadeEndHook> cascadeEndHooks = new ArrayList<SceneCascadeEndHook>();
+    /** Sibling live roots in insert order (host draw order). */
+    private final List<Scene> roots = new ArrayList<Scene>();
     private ComponentRegistry registry = ComponentRegistries.builtins();
     private Scene current;
 
@@ -75,8 +79,9 @@ public final class DefaultScenes implements Scenes {
 
     @Override
     public void unload() {
-        boolean exited = exitCurrent();
+        boolean exited = exitAllRoots();
         current = null;
+        roots.clear();
         if (exited) {
             fireCascadeEnd();
         }
@@ -85,6 +90,22 @@ public final class DefaultScenes implements Scenes {
     @Override
     public Scene current() {
         return current;
+    }
+
+    @Override
+    public List<Scene> roots() {
+        return Collections.unmodifiableList(new ArrayList<Scene>(roots));
+    }
+
+    @Override
+    public void setCurrent(Scene scene) {
+        if (scene == null) {
+            throw new NullPointerException("scene");
+        }
+        if (!containsRoot(scene)) {
+            throw new EngineException("Scene is not a live root");
+        }
+        current = scene;
     }
 
     @Override
@@ -110,10 +131,38 @@ public final class DefaultScenes implements Scenes {
     /**
      * Scoped teardown for one leaving root/subtree without cascade end. Used by additive selective
      * unload (and tests) so base-owned binder/physics/animation resources survive. Idempotent for
-     * null or unknown leaving identity — hooks must not throw.
+     * null or unknown leaving identity — hooks must not throw. When {@code leaving} is a live root,
+     * removes it from the registry; if it was active, active becomes the first remaining root (or
+     * null).
      */
     public void teardownSelective(Scene leaving) {
         fireTeardown(leaving);
+        if (leaving == null) {
+            return;
+        }
+        boolean removed = roots.remove(leaving);
+        if (removed && current == leaving) {
+            current = roots.isEmpty() ? null : roots.get(0);
+        }
+    }
+
+    /**
+     * Registers a sibling live root without exiting others (additive seam until {@code add} lands).
+     * Appends in insert/draw order, enters {@code scene}, and leaves {@link #current()} unchanged
+     * when an active root already exists.
+     */
+    public void registerLiveRoot(Scene scene) {
+        if (scene == null) {
+            throw new NullPointerException("scene");
+        }
+        if (containsRoot(scene)) {
+            throw new EngineException("Scene is already a live root");
+        }
+        roots.add(scene);
+        if (current == null) {
+            current = scene;
+        }
+        lifecycle.onEnter(scene);
     }
 
     private Scene decodePath(String path) {
@@ -139,23 +188,38 @@ public final class DefaultScenes implements Scenes {
     }
 
     private void replaceCurrent(Scene next) {
-        boolean exited = exitCurrent();
+        boolean exited = exitAllRoots();
         if (exited) {
             fireCascadeEnd();
         }
+        roots.clear();
+        roots.add(next);
         current = next;
         lifecycle.onEnter(next);
     }
 
-    /** @return true when a live current was exited and scoped teardown ran */
-    private boolean exitCurrent() {
-        if (current == null) {
+    /** @return true when at least one live root was exited and scoped teardown ran */
+    private boolean exitAllRoots() {
+        if (roots.isEmpty()) {
             return false;
         }
-        Scene leaving = current;
-        lifecycle.onExit(leaving);
-        fireTeardown(leaving);
+        // Snapshot so cascade is stable if a hook mutates the registry.
+        List<Scene> leavingRoots = new ArrayList<Scene>(roots);
+        for (int i = 0; i < leavingRoots.size(); i++) {
+            Scene leaving = leavingRoots.get(i);
+            lifecycle.onExit(leaving);
+            fireTeardown(leaving);
+        }
         return true;
+    }
+
+    private boolean containsRoot(Scene scene) {
+        for (int i = 0; i < roots.size(); i++) {
+            if (roots.get(i) == scene) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void fireTeardown(Scene leaving) {

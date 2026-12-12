@@ -224,6 +224,7 @@ class SceneMeshBinderTest {
             if ("forBag".equals(name)
                     || "sync".equals(name)
                     || "syncRetained".equals(name)
+                    || "syncAll".equals(name)
                     || "release".equals(name)
                     || "releaseLeaving".equals(name)
                     || "ready".equals(name)) {
@@ -285,6 +286,38 @@ class SceneMeshBinderTest {
         assertEquals(priorModelId, dispose.i0);
         assertTrue(d3.modelsDisposed());
         assertFalse(binder.ready().iterator().hasNext());
+    }
+
+    @Test
+    void multiRootSyncDoesNotDisposeBaseWhenSecondRootBinds() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAssets assets = services.assets();
+        FakeD3 d3 = services.d3();
+        String baseMesh = "meshes/base.gltf";
+        String chunkMesh = "meshes/chunk.gltf";
+        assets.putMesh(baseMesh);
+        assets.putMesh(chunkMesh);
+        assets.request(baseMesh, AssetKind.MESH);
+        assets.request(chunkMesh, AssetKind.MESH);
+        assets.pump();
+
+        Scene base = sceneWithMesh(baseMesh, 0f, 0f, 0f);
+        Scene chunk = sceneWithMesh(chunkMesh, 1f, 0f, 0f);
+        FakeScenes scenes = services.scenes();
+        scenes.switchTo(base);
+        SceneMeshBinder binder = services.sceneMeshBinder();
+        binder.syncAll(scenes.roots(), d3);
+        int baseModelId = findKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED).i0;
+        d3.clear();
+
+        scenes.registerLiveRoot(chunk);
+        binder.syncAll(scenes.roots(), d3);
+
+        assertFalse(
+                containsDisposeOf(d3.commands(), baseModelId),
+                "multi-root sync must not thrash-dispose base Models");
+        assertEquals(2, toList(binder.ready()).size());
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.MODEL_DISPOSE));
     }
 
     @Test

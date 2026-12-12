@@ -137,8 +137,8 @@ public final class GdxEngineServices {
                             public void run() {
                                 EngineServices services = servicesRef.get();
                                 if (services != null) {
-                                    SceneParticleBagSupport.sync(
-                                            services, scenesForSync.current());
+                                    SceneParticleBagSupport.syncAll(
+                                            services, scenesForSync.roots());
                                 }
                             }
                         });

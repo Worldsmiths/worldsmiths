@@ -68,6 +68,16 @@ public final class FakeScenes implements Scenes {
     }
 
     @Override
+    public List<Scene> roots() {
+        return delegate.roots();
+    }
+
+    @Override
+    public void setCurrent(Scene scene) {
+        delegate.setCurrent(scene);
+    }
+
+    @Override
     public void addTeardownHook(SceneTeardownHook hook) {
         delegate.addTeardownHook(hook);
     }
@@ -83,6 +93,14 @@ public final class FakeScenes implements Scenes {
      */
     public void teardownSelective(Scene leaving) {
         delegate.teardownSelective(leaving);
+    }
+
+    /**
+     * Registers a sibling live root without exiting others. See {@link
+     * DefaultScenes#registerLiveRoot(Scene)}.
+     */
+    public void registerLiveRoot(Scene scene) {
+        delegate.registerLiveRoot(scene);
     }
 
     public List<Command> commands() {

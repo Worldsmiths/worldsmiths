@@ -6,6 +6,8 @@ import io.github.worldsmiths.core.SceneMeshBagSupport;
 import io.github.worldsmiths.core.d3.D3;
 import io.github.worldsmiths.core.d3.ModelBatch;
 import io.github.worldsmiths.core.d3.ModelInstance;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Host retained-3D drawer: syncs the bag binder via {@link SceneMeshBagSupport}, then
@@ -46,6 +48,18 @@ public final class SceneMeshRenderer {
      * batch (no begin/end). Package-visible for {@link GdxEngineHost}.
      */
     void render(Scene scene, EngineServices services) {
+        if (scene == null) {
+            renderAll(Collections.<Scene>emptyList(), services);
+        } else {
+            renderAll(Collections.singletonList(scene), services);
+        }
+    }
+
+    /**
+     * Syncs every live root in insert order (no thrash between roots) and submits one ModelBatch.
+     * Empty roots skip the batch (no begin/end). Package-visible for {@link GdxEngineHost}.
+     */
+    void renderAll(List<Scene> roots, EngineServices services) {
         if (disposed) {
             throw new IllegalStateException("SceneMeshRenderer is disposed");
         }
@@ -53,12 +67,12 @@ public final class SceneMeshRenderer {
             throw new NullPointerException("services");
         }
         D3 d3 = services.d3();
-        if (scene == null) {
-            SceneMeshBagSupport.sync(services, null, d3);
+        if (roots == null || roots.isEmpty()) {
+            SceneMeshBagSupport.syncAll(services, Collections.<Scene>emptyList(), d3);
             lastDrawnCount = 0;
             return;
         }
-        Iterable<ModelInstance> ready = SceneMeshBagSupport.sync(services, scene, d3);
+        Iterable<ModelInstance> ready = SceneMeshBagSupport.syncAll(services, roots, d3);
         ModelBatch mb = ensureBatch(d3);
         int drawn = 0;
         mb.begin(services.worldCamera());

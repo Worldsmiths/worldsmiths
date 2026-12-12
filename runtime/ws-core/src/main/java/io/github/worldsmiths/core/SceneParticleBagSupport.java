@@ -59,6 +59,14 @@ public final class SceneParticleBagSupport {
         require(services).sync(scene);
     }
 
+    /**
+     * Host after-update: sync every live root without thrash-disposing between roots. Empty or
+     * null roots clear prior binder-owned emitters.
+     */
+    public static void syncAll(EngineServices services, Iterable<Scene> roots) {
+        require(services).syncAll(roots);
+    }
+
     /** Same-package resolve for Fake tests and bag helpers. */
     static SceneParticleBinder require(EngineServices services) {
         if (services == null) {
