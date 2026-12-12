@@ -164,8 +164,13 @@ class ModuleCoordinateContractTest {
                         "snake-web",
                         "golden-ship-desktop-web",
                         "golden-ship-android");
+        int needsIdx = ci.indexOf("  golden-summary:");
+        assertTrue(needsIdx >= 0, "missing golden-summary job");
+        String summaryBlock = ci.substring(needsIdx, Math.min(ci.length(), needsIdx + 800));
         for (String job : requiredNeeds) {
-            assertTrue(ci.contains("      " + job + ":"), "missing needs." + job + " in ci.yml");
+            assertTrue(
+                    summaryBlock.contains(job),
+                    "missing needs entry for " + job + " under golden-summary in ci.yml");
         }
         assertTrue(ci.contains("Fail if any required golden gate failed"), ci);
     }

@@ -270,11 +270,13 @@ jobs:
   golden-summary:
     name: Golden gate summary
     needs:
-      build:
-      golden-headless:
-      snake-web:
-      golden-ship-desktop-web:
-      golden-ship-android:
+      [
+        build,
+        golden-headless,
+        snake-web,
+        golden-ship-desktop-web,
+        golden-ship-android,
+      ]
     if: always()
     runs-on: ubuntu-latest
     steps:
