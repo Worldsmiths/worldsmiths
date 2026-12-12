@@ -42,7 +42,14 @@ public interface Scenes {
 
     /**
      * Registers a teardown hook invoked when a scene exits (replace or unload). The list starts
-     * empty; ticket 14 will own bake via this seam.
+     * empty; ticket 14 will own bake via this seam. Hooks should scope release to the leaving
+     * root/subtree; full wipe belongs on {@link #addCascadeEndHook(SceneCascadeEndHook)}.
      */
     void addTeardownHook(SceneTeardownHook hook);
+
+    /**
+     * Registers a hook invoked after cascade replace / no-arg unload finishes exiting live roots.
+     * Selective unload of one leaving root does not fire cascade end.
+     */
+    void addCascadeEndHook(SceneCascadeEndHook hook);
 }

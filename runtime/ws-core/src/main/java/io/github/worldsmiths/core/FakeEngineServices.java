@@ -115,6 +115,14 @@ public final class FakeEngineServices implements EngineServices {
                 new SceneTeardownHook() {
                     @Override
                     public void onTeardown(Scene leaving) {
+                        physics.clearOwnedBy(leaving);
+                        animation.clearOwnedBy(leaving);
+                    }
+                });
+        scenes.addCascadeEndHook(
+                new SceneCascadeEndHook() {
+                    @Override
+                    public void onCascadeEnd() {
                         physics.clear();
                         animation.clear();
                     }

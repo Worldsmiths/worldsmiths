@@ -1,6 +1,8 @@
 package io.github.worldsmiths.core.gdx;
 
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.SceneOwnedResources;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.physics.Body2D;
 import io.github.worldsmiths.core.physics.Body2DConfig;
@@ -10,6 +12,7 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * GDX-backed {@link Physics} wrapping classic Box2D ({@code gdx-box2d:1.14.2}). Fixed-step
@@ -158,6 +161,23 @@ final class GdxPhysics implements Physics {
         live.clear();
         sim.destroyAll();
         accumulator = 0f;
+    }
+
+    @Override
+    public void clearOwnedBy(Scene leaving) {
+        if (disposed) {
+            return;
+        }
+        Set<Object> owned = SceneOwnedResources.collect(leaving);
+        if (owned.isEmpty()) {
+            return;
+        }
+        for (int i = live.size() - 1; i >= 0; i--) {
+            GdxBody2D body = live.get(i);
+            if (owned.contains(body.transform)) {
+                body.dispose();
+            }
+        }
     }
 
     /** Release the Box2D world. Idempotent. Called from bag dispose. */

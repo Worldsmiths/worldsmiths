@@ -5,10 +5,13 @@ import io.github.worldsmiths.core.d3.Model;
 import io.github.worldsmiths.core.d3.ModelInstance;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Engine-owned binder: walks {@link Transform3D} + {@link MeshInstance3D} nodes, binds once when
@@ -26,6 +29,7 @@ public final class SceneMeshBinder {
     private Scene boundScene;
     private final Map<String, Model> modelsByPath = new LinkedHashMap<String, Model>();
     private final Map<Node, ModelInstance> instancesByNode = new IdentityHashMap<Node, ModelInstance>();
+    private final Map<Node, String> meshPathByNode = new IdentityHashMap<Node, String>();
     private final List<ModelInstance> ready = new ArrayList<ModelInstance>();
 
     SceneMeshBinder(Assets assets) {
@@ -51,6 +55,7 @@ public final class SceneMeshBinder {
         if (scene != boundScene) {
             disposeOwnedModels();
             instancesByNode.clear();
+            meshPathByNode.clear();
             ready.clear();
             boundScene = scene;
         }
@@ -58,6 +63,27 @@ public final class SceneMeshBinder {
         if (scene == null) {
             return ready();
         }
+        for (Node node : scene.nodes) {
+            walk(node, d3);
+        }
+        return ready();
+    }
+
+    /**
+     * Additive seam: bind {@code scene} without disposing prior binder-owned Models. Used to keep a
+     * base live while a second root is also bound (before multi-root host sync in a later task).
+     */
+    Iterable<ModelInstance> syncRetained(Scene scene, D3 d3) {
+        if (d3 == null) {
+            throw new NullPointerException("d3");
+        }
+        if (scene == null) {
+            return ready();
+        }
+        if (boundScene == null) {
+            boundScene = scene;
+        }
+        ready.clear();
         for (Node node : scene.nodes) {
             walk(node, d3);
         }
@@ -73,8 +99,47 @@ public final class SceneMeshBinder {
     void release() {
         disposeOwnedModels();
         instancesByNode.clear();
+        meshPathByNode.clear();
         ready.clear();
         boundScene = null;
+    }
+
+    /**
+     * Partial release: dispose instances for nodes under {@code leaving} and Models that no longer
+     * have any bound instance. Idempotent for null / unknown leaving. Does not clear unrelated
+     * binder-owned resources.
+     */
+    void releaseLeaving(Scene leaving) {
+        if (leaving == null) {
+            return;
+        }
+        Set<Node> leavingNodes =
+                Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+        collectNodes(leaving.nodes, leavingNodes);
+        for (Node node : leavingNodes) {
+            instancesByNode.remove(node);
+            meshPathByNode.remove(node);
+        }
+        Set<String> stillNeeded = new HashSet<String>(meshPathByNode.values());
+        Iterator<Map.Entry<String, Model>> it = modelsByPath.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, Model> entry = it.next();
+            if (!stillNeeded.contains(entry.getKey())) {
+                entry.getValue().dispose();
+                it.remove();
+            }
+        }
+        ready.clear();
+        if (boundScene == leaving) {
+            boundScene = null;
+        }
+    }
+
+    private static void collectNodes(Iterable<Node> nodes, Set<Node> out) {
+        for (Node node : nodes) {
+            out.add(node);
+            collectNodes(node.children, out);
+        }
     }
 
     private void walk(Node node, D3 d3) {
@@ -108,6 +173,7 @@ public final class SceneMeshBinder {
             }
             instance = d3.createInstance(model);
             instancesByNode.put(node, instance);
+            meshPathByNode.put(node, path);
         }
         applyPoseAndMaterials(instance, transform, mesh);
         ready.add(instance);

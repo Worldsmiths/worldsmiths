@@ -2,10 +2,13 @@ package io.github.worldsmiths.core.physics;
 
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeScheduleSeq;
+import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.SceneOwnedResources;
 import io.github.worldsmiths.core.Transform2D;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Recording {@link Physics} for headless tests. Records CREATE / STEP / DISPOSE / CLEAR (and thin
@@ -201,6 +204,20 @@ public final class FakePhysics implements Physics {
         live.clear();
         accumulator = 0f;
         commands.add(Command.clear());
+    }
+
+    @Override
+    public void clearOwnedBy(Scene leaving) {
+        Set<Object> owned = SceneOwnedResources.collect(leaving);
+        if (owned.isEmpty()) {
+            return;
+        }
+        for (int i = live.size() - 1; i >= 0; i--) {
+            FakeBody2D body = live.get(i);
+            if (owned.contains(body.transform)) {
+                body.dispose();
+            }
+        }
     }
 
     public List<Command> commands() {

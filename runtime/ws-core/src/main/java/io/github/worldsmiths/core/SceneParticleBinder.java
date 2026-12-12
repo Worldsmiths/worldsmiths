@@ -4,8 +4,10 @@ import io.github.worldsmiths.core.particles.Emitter2DConfig;
 import io.github.worldsmiths.core.particles.Emitter3DConfig;
 import io.github.worldsmiths.core.particles.ParticlePass;
 import io.github.worldsmiths.core.particles.Particles;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Engine-owned binder: walks Transform2D+{@link Emitter2D} and Transform3D+{@link Emitter3D}
@@ -56,10 +58,53 @@ public final class SceneParticleBinder {
         }
     }
 
+    /**
+     * Additive seam: bind {@code scene} without disposing prior binder-owned emitters. Keeps a base
+     * live while a second root is also bound.
+     */
+    void syncRetained(Scene scene) {
+        if (scene == null) {
+            return;
+        }
+        if (boundScene == null) {
+            boundScene = scene;
+        }
+        for (Node node : scene.nodes) {
+            walk(node);
+        }
+    }
+
     /** Disposes binder-owned emitters. */
     void release() {
         disposeOwnedEmitters();
         boundScene = null;
+    }
+
+    /**
+     * Partial release: dispose emitters for nodes under {@code leaving}. Idempotent for null /
+     * unknown leaving. Leaves unrelated binder-owned emitters live.
+     */
+    void releaseLeaving(Scene leaving) {
+        if (leaving == null) {
+            return;
+        }
+        Set<Node> leavingNodes =
+                Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+        collectNodes(leaving.nodes, leavingNodes);
+        for (Node node : leavingNodes) {
+            disposeEmitter2D(node, emitters2D.get(node));
+            disposeEmitter3D(node, emitters3D.get(node));
+        }
+        if (boundScene == leaving) {
+            boundScene = null;
+        }
+    }
+
+    private static void collectNodes(Iterable<Node> nodes, Set<Node> out) {
+        for (Node node : nodes) {
+            out.add(node);
+            collectNodes(node.children, out);
+        }
     }
 
     private void walk(Node node) {

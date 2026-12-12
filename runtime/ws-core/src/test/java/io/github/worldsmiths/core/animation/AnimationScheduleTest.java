@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.worldsmiths.core.ComponentRegistries;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.Node;
+import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.particles.Emitter2D;
@@ -124,6 +126,32 @@ class AnimationScheduleTest {
         animation.clearCommands();
         services.scenes().unload();
 
+        assertEquals(0, animation.livePlayCount());
+        assertNotNull(findFirst(animation.commands(), FakeAnimation.Command.Kind.CLEAR));
+    }
+
+    @Test
+    void additiveUnloadOfSecondRootLeavesBaseAnimationPlays() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAnimation animation = services.animation();
+
+        Transform2D basePose = new Transform2D(0f, 0f);
+        Transform2D chunkPose = new Transform2D(0f, 0f);
+        Scene chunk = new Scene("chunk").add(new Node("fx").add(chunkPose));
+
+        animation.tweenTransform2D(basePose, 10f, 0f, 1f, Ease.LINEAR);
+        animation.tweenTransform2D(chunkPose, 10f, 0f, 1f, Ease.LINEAR);
+        assertEquals(2, animation.livePlayCount());
+
+        animation.clearCommands();
+        services.scenes().teardownSelective(chunk);
+
+        assertEquals(1, animation.livePlayCount());
+        assertEquals(null, findFirst(animation.commands(), FakeAnimation.Command.Kind.CLEAR));
+
+        animation.clearCommands();
+        services.scenes().switchTo(new Scene("base"));
+        services.scenes().unload();
         assertEquals(0, animation.livePlayCount());
         assertNotNull(findFirst(animation.commands(), FakeAnimation.Command.Kind.CLEAR));
     }

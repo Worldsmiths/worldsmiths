@@ -38,6 +38,13 @@ public final class SceneParticleBagSupport {
                 new SceneTeardownHook() {
                     @Override
                     public void onTeardown(Scene leaving) {
+                        binder.releaseLeaving(leaving);
+                    }
+                });
+        scenes.addCascadeEndHook(
+                new SceneCascadeEndHook() {
+                    @Override
+                    public void onCascadeEnd() {
                         binder.release();
                     }
                 });

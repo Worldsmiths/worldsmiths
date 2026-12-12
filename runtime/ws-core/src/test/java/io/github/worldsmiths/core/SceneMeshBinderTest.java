@@ -223,7 +223,9 @@ class SceneMeshBinderTest {
                     "createForMigration author bridge must be removed (05o AC10)");
             if ("forBag".equals(name)
                     || "sync".equals(name)
+                    || "syncRetained".equals(name)
                     || "release".equals(name)
+                    || "releaseLeaving".equals(name)
                     || "ready".equals(name)) {
                 assertFalse(
                         java.lang.reflect.Modifier.isPublic(method.getModifiers()),
@@ -285,6 +287,39 @@ class SceneMeshBinderTest {
         assertFalse(binder.ready().iterator().hasNext());
     }
 
+    @Test
+    void additiveUnloadOfSecondRootLeavesBaseMeshModels() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAssets assets = services.assets();
+        FakeD3 d3 = services.d3();
+        String baseMesh = "meshes/base.gltf";
+        String chunkMesh = "meshes/chunk.gltf";
+        assets.putMesh(baseMesh);
+        assets.putMesh(chunkMesh);
+        assets.request(baseMesh, AssetKind.MESH);
+        assets.request(chunkMesh, AssetKind.MESH);
+        assets.pump();
+
+        Scene base = sceneWithMesh(baseMesh, 0f, 0f, 0f);
+        Scene chunk = sceneWithMesh(chunkMesh, 1f, 0f, 0f);
+        SceneMeshBinder binder = services.sceneMeshBinder();
+        binder.sync(base, d3);
+        binder.syncRetained(chunk, d3);
+        int baseModelId = findKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED).i0;
+        d3.clear();
+
+        services.scenes().teardownSelective(chunk);
+
+        assertFalse(
+                containsDisposeOf(d3.commands(), baseModelId),
+                "base MODEL_DISPOSE must not run on selective unload");
+        assertTrue(containsKind(d3.commands(), FakeD3.Command.Kind.MODEL_DISPOSE));
+        d3.clear();
+        binder.sync(base, d3);
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED));
+        assertEquals(1, toList(binder.ready()).size());
+    }
+
     private static Scene sceneWithMesh(String meshPath, float x, float y, float z) {
         Transform3D transform = new Transform3D(x, y, z);
         MeshInstance3D mesh = new MeshInstance3D(meshPath);
@@ -294,6 +329,15 @@ class SceneMeshBinderTest {
     private static boolean containsKind(List<FakeD3.Command> commands, FakeD3.Command.Kind kind) {
         for (FakeD3.Command command : commands) {
             if (command.kind == kind) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsDisposeOf(List<FakeD3.Command> commands, int modelId) {
+        for (FakeD3.Command command : commands) {
+            if (command.kind == FakeD3.Command.Kind.MODEL_DISPOSE && command.i0 == modelId) {
                 return true;
             }
         }

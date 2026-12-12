@@ -252,6 +252,36 @@ class SceneParticleBinderTest {
     }
 
     @Test
+    void additiveUnloadOfSecondRootLeavesBaseEmitters() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        String baseTexture = "textures/base.png";
+        String chunkTexture = "textures/chunk.png";
+        particles.putTexture(baseTexture);
+        particles.putTexture(chunkTexture);
+
+        Scene base = sceneWithEmitter2D(0f, 0f, baseTexture, "WORLD", true, true);
+        Scene chunk = sceneWithEmitter2D(1f, 0f, chunkTexture, "WORLD", true, true);
+        SceneParticleBinder binder = services.sceneParticleBinder();
+        binder.sync(base);
+        binder.syncRetained(chunk);
+        assertEquals(2, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_2D));
+        particles.clear();
+
+        services.scenes().teardownSelective(chunk);
+
+        assertEquals(1, countKind(particles.commands(), FakeParticles.Command.Kind.DISPOSE));
+        particles.clear();
+        particles.drawWorld();
+        assertEquals(1, countKind(particles.commands(), FakeParticles.Command.Kind.DRAW_WORLD));
+        assertEquals(baseTexture, particles.commands().get(0).path);
+
+        particles.clear();
+        binder.sync(base);
+        assertEquals(0, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_2D));
+    }
+
+    @Test
     void releaseDisposesBinderOwnedOnlyImperativeSurvives() {
         FakeEngineServices services = new FakeEngineServices();
         FakeParticles particles = services.particles();
@@ -301,7 +331,11 @@ class SceneParticleBinderTest {
                 "SceneParticleBinder ctor must not be public author surface");
         for (java.lang.reflect.Method method : SceneParticleBinder.class.getDeclaredMethods()) {
             String name = method.getName();
-            if ("forBag".equals(name) || "sync".equals(name) || "release".equals(name)) {
+            if ("forBag".equals(name)
+                    || "sync".equals(name)
+                    || "syncRetained".equals(name)
+                    || "release".equals(name)
+                    || "releaseLeaving".equals(name)) {
                 assertFalse(
                         java.lang.reflect.Modifier.isPublic(method.getModifiers()),
                         name + " must not be public author surface");

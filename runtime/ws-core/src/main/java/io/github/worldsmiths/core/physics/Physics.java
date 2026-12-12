@@ -1,5 +1,6 @@
 package io.github.worldsmiths.core.physics;
 
+import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Transform2D;
 
 /**
@@ -48,8 +49,14 @@ public interface Physics {
     void step(float delta);
 
     /**
-     * Remove all live bodies and reset step accumulator. Idempotent. Scene replace/unload teardown
+     * Remove all live bodies and reset step accumulator. Idempotent. Cascade replace/unload end
      * hooks call this; authors may also clear between harness setups.
      */
     void clear();
+
+    /**
+     * Dispose bodies bound to {@link Transform2D} nodes under {@code leaving}. Idempotent for null
+     * / unknown leaving. Does not reset the step accumulator — use {@link #clear()} on cascade end.
+     */
+    void clearOwnedBy(Scene leaving);
 }

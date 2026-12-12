@@ -31,6 +31,7 @@ import io.github.worldsmiths.core.net.NoopPeer;
 import io.github.worldsmiths.core.net.Peer;
 import io.github.worldsmiths.core.Save;
 import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.SceneCascadeEndHook;
 import io.github.worldsmiths.core.SceneMeshBagSupport;
 import io.github.worldsmiths.core.SceneParticleBagSupport;
 import io.github.worldsmiths.core.Scenes;
@@ -107,6 +108,14 @@ public final class GdxEngineServices {
                 new SceneTeardownHook() {
                     @Override
                     public void onTeardown(Scene leaving) {
+                        physics.clearOwnedBy(leaving);
+                        animation.clearOwnedBy(leaving);
+                    }
+                });
+        scenes.addCascadeEndHook(
+                new SceneCascadeEndHook() {
+                    @Override
+                    public void onCascadeEnd() {
                         physics.clear();
                         animation.clear();
                     }

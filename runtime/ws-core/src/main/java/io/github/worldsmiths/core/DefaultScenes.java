@@ -16,6 +16,7 @@ public final class DefaultScenes implements Scenes {
     private final Assets assets;
     private final LifecycleListener lifecycle;
     private final List<SceneTeardownHook> teardownHooks = new ArrayList<SceneTeardownHook>();
+    private final List<SceneCascadeEndHook> cascadeEndHooks = new ArrayList<SceneCascadeEndHook>();
     private ComponentRegistry registry = ComponentRegistries.builtins();
     private Scene current;
 
@@ -74,8 +75,11 @@ public final class DefaultScenes implements Scenes {
 
     @Override
     public void unload() {
-        exitCurrent();
+        boolean exited = exitCurrent();
         current = null;
+        if (exited) {
+            fireCascadeEnd();
+        }
     }
 
     @Override
@@ -89,6 +93,27 @@ public final class DefaultScenes implements Scenes {
             throw new NullPointerException("hook");
         }
         teardownHooks.add(hook);
+    }
+
+    /**
+     * Registers a cascade-end hook invoked after replace / no-arg unload finishes exiting live
+     * roots. Selective unload ({@link #teardownSelective(Scene)}) does not fire these hooks.
+     */
+    @Override
+    public void addCascadeEndHook(SceneCascadeEndHook hook) {
+        if (hook == null) {
+            throw new NullPointerException("hook");
+        }
+        cascadeEndHooks.add(hook);
+    }
+
+    /**
+     * Scoped teardown for one leaving root/subtree without cascade end. Used by additive selective
+     * unload (and tests) so base-owned binder/physics/animation resources survive. Idempotent for
+     * null or unknown leaving identity — hooks must not throw.
+     */
+    public void teardownSelective(Scene leaving) {
+        fireTeardown(leaving);
     }
 
     private Scene decodePath(String path) {
@@ -114,19 +139,34 @@ public final class DefaultScenes implements Scenes {
     }
 
     private void replaceCurrent(Scene next) {
-        exitCurrent();
+        boolean exited = exitCurrent();
+        if (exited) {
+            fireCascadeEnd();
+        }
         current = next;
         lifecycle.onEnter(next);
     }
 
-    private void exitCurrent() {
+    /** @return true when a live current was exited and scoped teardown ran */
+    private boolean exitCurrent() {
         if (current == null) {
-            return;
+            return false;
         }
         Scene leaving = current;
         lifecycle.onExit(leaving);
+        fireTeardown(leaving);
+        return true;
+    }
+
+    private void fireTeardown(Scene leaving) {
         for (int i = 0; i < teardownHooks.size(); i++) {
             teardownHooks.get(i).onTeardown(leaving);
+        }
+    }
+
+    private void fireCascadeEnd() {
+        for (int i = 0; i < cascadeEndHooks.size(); i++) {
+            cascadeEndHooks.get(i).onCascadeEnd();
         }
     }
 

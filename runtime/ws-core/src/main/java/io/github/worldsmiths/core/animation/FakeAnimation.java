@@ -2,12 +2,15 @@ package io.github.worldsmiths.core.animation;
 
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeScheduleSeq;
+import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.SceneOwnedResources;
 import io.github.worldsmiths.core.Sprite;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.Transform3D;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Recording {@link Animation} for headless tests. Mutates bound component fields on {@link
@@ -53,6 +56,7 @@ public final class FakeAnimation implements Animation {
                         target.y = toY;
                     }
                 };
+        play.ownedTarget = target;
         play.duration = duration;
         live.add(play);
         commands.add(Command.tween());
@@ -76,6 +80,7 @@ public final class FakeAnimation implements Animation {
                         target.a = toA;
                     }
                 };
+        play.ownedTarget = target;
         play.duration = duration;
         live.add(play);
         commands.add(Command.tween());
@@ -110,6 +115,7 @@ public final class FakeAnimation implements Animation {
                         target.a = toA;
                     }
                 };
+        play.ownedTarget = target;
         play.duration = duration;
         live.add(play);
         commands.add(Command.tween());
@@ -141,6 +147,7 @@ public final class FakeAnimation implements Animation {
                         target.z = toZ;
                     }
                 };
+        play.ownedTarget = target;
         play.duration = duration;
         live.add(play);
         commands.add(Command.tween());
@@ -164,6 +171,7 @@ public final class FakeAnimation implements Animation {
                         writeChannel2D(target, channel, track.sample(track.endTime()));
                     }
                 };
+        play.ownedTarget = target;
         play.duration = track.endTime();
         live.add(play);
         commands.add(Command.play());
@@ -185,6 +193,7 @@ public final class FakeAnimation implements Animation {
                         writeSpriteChannel(target, channel, track.sample(track.endTime()));
                     }
                 };
+        play.ownedTarget = target;
         play.duration = track.endTime();
         live.add(play);
         commands.add(Command.play());
@@ -207,6 +216,7 @@ public final class FakeAnimation implements Animation {
                         writeChannel3D(target, channel, track.sample(track.endTime()));
                     }
                 };
+        play.ownedTarget = target;
         play.duration = track.endTime();
         live.add(play);
         commands.add(Command.play());
@@ -243,6 +253,22 @@ public final class FakeAnimation implements Animation {
         }
         live.clear();
         commands.add(Command.clear());
+    }
+
+    @Override
+    public void clearOwnedBy(Scene leaving) {
+        Set<Object> owned = SceneOwnedResources.collect(leaving);
+        if (owned.isEmpty()) {
+            return;
+        }
+        for (int i = live.size() - 1; i >= 0; i--) {
+            LivePlay play = live.get(i);
+            if (owned.contains(play.ownedTarget)) {
+                play.stopped = true;
+                live.remove(i);
+                commands.add(Command.stop());
+            }
+        }
     }
 
     public List<Command> commands() {
@@ -375,6 +401,7 @@ public final class FakeAnimation implements Animation {
     }
 
     private abstract class LivePlay implements AnimationHandle {
+        Object ownedTarget;
         float duration;
         float elapsed;
         boolean stopped;

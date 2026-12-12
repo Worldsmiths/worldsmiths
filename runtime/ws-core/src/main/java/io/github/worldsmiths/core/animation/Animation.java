@@ -1,5 +1,6 @@
 package io.github.worldsmiths.core.animation;
 
+import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Sprite;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.Transform3D;
@@ -35,6 +36,12 @@ public interface Animation {
      */
     void tickAll(float delta);
 
-    /** Cancel all live plays (scene teardown peer). Idempotent. */
+    /** Cancel all live plays (cascade teardown peer). Idempotent. */
     void clear();
+
+    /**
+     * Cancel live plays whose targets are {@link Transform2D} / {@link Sprite} / {@link
+     * Transform3D} components under {@code leaving}. Idempotent for null / unknown leaving.
+     */
+    void clearOwnedBy(Scene leaving);
 }

@@ -2,11 +2,14 @@ package io.github.worldsmiths.core.animation;
 
 import com.badlogic.gdx.math.Interpolation;
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.SceneOwnedResources;
 import io.github.worldsmiths.core.Sprite;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.Transform3D;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Shared default {@link Animation} used by the GDX bag. Mutates bound {@link Transform2D} / {@link
@@ -42,9 +45,7 @@ public final class DefaultAnimation implements Animation {
                         target.y = toY;
                     }
                 };
-        play.duration = duration;
-        live.add(play);
-        return play;
+        return enqueue(play, target, duration);
     }
 
     @Override
@@ -64,9 +65,7 @@ public final class DefaultAnimation implements Animation {
                         target.a = toA;
                     }
                 };
-        play.duration = duration;
-        live.add(play);
-        return play;
+        return enqueue(play, target, duration);
     }
 
     @Override
@@ -97,9 +96,7 @@ public final class DefaultAnimation implements Animation {
                         target.a = toA;
                     }
                 };
-        play.duration = duration;
-        live.add(play);
-        return play;
+        return enqueue(play, target, duration);
     }
 
     @Override
@@ -127,9 +124,7 @@ public final class DefaultAnimation implements Animation {
                         target.z = toZ;
                     }
                 };
-        play.duration = duration;
-        live.add(play);
-        return play;
+        return enqueue(play, target, duration);
     }
 
     @Override
@@ -148,9 +143,7 @@ public final class DefaultAnimation implements Animation {
                         writeChannel2D(target, channel, track.sample(track.endTime()));
                     }
                 };
-        play.duration = track.endTime();
-        live.add(play);
-        return play;
+        return enqueue(play, target, track.endTime());
     }
 
     @Override
@@ -168,9 +161,7 @@ public final class DefaultAnimation implements Animation {
                         writeSpriteChannel(target, channel, track.sample(track.endTime()));
                     }
                 };
-        play.duration = track.endTime();
-        live.add(play);
-        return play;
+        return enqueue(play, target, track.endTime());
     }
 
     @Override
@@ -189,9 +180,7 @@ public final class DefaultAnimation implements Animation {
                         writeChannel3D(target, channel, track.sample(track.endTime()));
                     }
                 };
-        play.duration = track.endTime();
-        live.add(play);
-        return play;
+        return enqueue(play, target, track.endTime());
     }
 
     @Override
@@ -220,9 +209,31 @@ public final class DefaultAnimation implements Animation {
         live.clear();
     }
 
+    @Override
+    public void clearOwnedBy(Scene leaving) {
+        Set<Object> owned = SceneOwnedResources.collect(leaving);
+        if (owned.isEmpty()) {
+            return;
+        }
+        for (int i = live.size() - 1; i >= 0; i--) {
+            LivePlay play = live.get(i);
+            if (owned.contains(play.ownedTarget)) {
+                play.stopped = true;
+                live.remove(i);
+            }
+        }
+    }
+
     /** Retained live-set entries (test observation). Stopped/completed plays are not retained. */
     public int livePlayCount() {
         return live.size();
+    }
+
+    private AnimationHandle enqueue(LivePlay play, Object ownedTarget, float duration) {
+        play.ownedTarget = ownedTarget;
+        play.duration = duration;
+        live.add(play);
+        return play;
     }
 
     /** Firewall: author {@link Ease} → LibGDX {@link Interpolation}. */
@@ -337,6 +348,7 @@ public final class DefaultAnimation implements Animation {
     }
 
     private abstract class LivePlay implements AnimationHandle {
+        Object ownedTarget;
         float duration;
         float elapsed;
         boolean stopped;

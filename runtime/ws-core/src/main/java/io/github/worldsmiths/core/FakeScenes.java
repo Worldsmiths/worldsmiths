@@ -72,6 +72,19 @@ public final class FakeScenes implements Scenes {
         delegate.addTeardownHook(hook);
     }
 
+    @Override
+    public void addCascadeEndHook(SceneCascadeEndHook hook) {
+        delegate.addCascadeEndHook(hook);
+    }
+
+    /**
+     * Scoped teardown without cascade end — additive selective unload seam. See {@link
+     * DefaultScenes#teardownSelective(Scene)}.
+     */
+    public void teardownSelective(Scene leaving) {
+        delegate.teardownSelective(leaving);
+    }
+
     public List<Command> commands() {
         return Collections.unmodifiableList(commands);
     }

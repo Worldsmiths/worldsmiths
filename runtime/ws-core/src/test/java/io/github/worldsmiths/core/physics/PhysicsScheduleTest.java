@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.worldsmiths.core.ComponentRegistries;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.Node;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.WorldsmithsGame;
@@ -133,6 +134,36 @@ class PhysicsScheduleTest {
         physics.clearCommands();
         services.scenes().switchTo(new Scene("B"));
 
+        assertEquals(0, physics.liveBodyCount());
+        assertNotNull(findFirst(physics.commands(), FakePhysics.Command.Kind.CLEAR));
+    }
+
+    @Test
+    void additiveUnloadOfSecondRootLeavesBasePhysicsBodies() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePhysics physics = services.physics();
+
+        Transform2D basePose = new Transform2D(0f, 5f);
+        Transform2D chunkPose = new Transform2D(2f, 5f);
+        Scene base = new Scene("base").add(new Node("crate").add(basePose));
+        Scene chunk = new Scene("chunk").add(new Node("debris").add(chunkPose));
+
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f).density(1f), basePose);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f).density(1f), chunkPose);
+        assertEquals(2, physics.liveBodyCount());
+
+        physics.clearCommands();
+        services.scenes().teardownSelective(chunk);
+
+        assertEquals(1, physics.liveBodyCount());
+        assertEquals(null, findFirst(physics.commands(), FakePhysics.Command.Kind.CLEAR));
+        assertNotNull(findFirst(physics.commands(), FakePhysics.Command.Kind.DISPOSE));
+
+        physics.clearCommands();
+        services.scenes().switchTo(base);
+        services.scenes().unload();
         assertEquals(0, physics.liveBodyCount());
         assertNotNull(findFirst(physics.commands(), FakePhysics.Command.Kind.CLEAR));
     }
