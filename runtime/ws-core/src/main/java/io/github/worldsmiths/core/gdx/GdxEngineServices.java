@@ -122,7 +122,7 @@ public final class GdxEngineServices {
                 });
         PointerEdgeAccumulator pointerEdges = new PointerEdgeAccumulator();
         installPointerEdgeMultiplexer(pointerEdges);
-        D3 d3 = new GdxD3(meshes, viewport, textures);
+        D3 d3 = new GdxD3(meshes, viewport, textures, files);
         // Pipeline is built before Bag exists; sync hook reads the bag via this holder.
         final AtomicReference<EngineServices> servicesRef = new AtomicReference<EngineServices>();
         final DefaultScenes scenesForSync = scenes;

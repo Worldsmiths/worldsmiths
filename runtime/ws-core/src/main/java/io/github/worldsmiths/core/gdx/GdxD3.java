@@ -22,23 +22,44 @@ final class GdxD3 implements D3 {
     private final GdxMeshes meshes;
     private final Viewport viewport;
     private final GdxTextures textures;
+    private final AuthorShaderCompile shaderCompile;
 
     GdxD3() {
-        this(new GdxMeshes(), null, null);
+        this(new GdxMeshes(), null, null, null);
     }
 
     GdxD3(GdxMeshes meshes) {
-        this(meshes, null, null);
+        this(meshes, null, null, null);
     }
 
     GdxD3(GdxMeshes meshes, Viewport viewport) {
-        this(meshes, viewport, null);
+        this(meshes, viewport, null, null);
     }
 
     GdxD3(GdxMeshes meshes, Viewport viewport, GdxTextures textures) {
+        this(meshes, viewport, textures, null);
+    }
+
+    GdxD3(GdxMeshes meshes, Viewport viewport, GdxTextures textures, GdxFiles files) {
+        this(
+                meshes,
+                viewport,
+                textures,
+                files,
+                files != null ? new AuthorShaderCompile(files) : null);
+    }
+
+    GdxD3(
+            GdxMeshes meshes,
+            Viewport viewport,
+            GdxTextures textures,
+            GdxFiles files,
+            AuthorShaderCompile shaderCompile) {
         this.meshes = meshes;
         this.viewport = viewport;
         this.textures = textures;
+        this.files = files;
+        this.shaderCompile = shaderCompile;
     }
 
     @Override
@@ -69,7 +90,12 @@ final class GdxD3 implements D3 {
 
     @Override
     public ModelBatch createModelBatch() {
-        return new GdxModelBatch(new com.badlogic.gdx.graphics.g3d.ModelBatch());
+        return new GdxModelBatch(
+                new com.badlogic.gdx.graphics.g3d.ModelBatch(newShaderProvider()));
+    }
+
+    static WsShaderProvider newShaderProvider() {
+        return new WsShaderProvider();
     }
 
     @Override
@@ -99,7 +125,10 @@ final class GdxD3 implements D3 {
 
     @Override
     public ShaderMaterial createShaderMaterial(String vertexPath, String fragmentPath) {
-        throw new EngineException(
-                "ShaderMaterial on the GDX backend is not implemented yet (custom author shaders T2)");
+        if (shaderCompile == null) {
+            throw new EngineException("Cannot create shader material: files not wired");
+        }
+        AuthorShaderCompile.Compiled compiled = shaderCompile.compileFromPaths(vertexPath, fragmentPath);
+        return new GdxShaderMaterial(compiled.program, compiled.catalog, textures);
     }
 }

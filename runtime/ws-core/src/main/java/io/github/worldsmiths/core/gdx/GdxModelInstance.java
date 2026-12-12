@@ -13,6 +13,7 @@ import io.github.worldsmiths.core.d3.ModelInstance;
 final class GdxModelInstance implements ModelInstance {
     final com.badlogic.gdx.graphics.g3d.ModelInstance delegate;
     private final GdxTextures textures;
+    private GdxShaderMaterial boundShaderMaterial;
 
     GdxModelInstance(com.badlogic.gdx.graphics.g3d.ModelInstance delegate) {
         this(delegate, null);
@@ -55,11 +56,13 @@ final class GdxModelInstance implements ModelInstance {
 
     @Override
     public void setAlbedo(float r, float g, float b, float a) {
+        rejectStockMaterialWhenShaderBound();
         applyColorAttribute(ColorAttribute.Diffuse, r, g, b, a);
     }
 
     @Override
     public void setAlbedoMap(String path) {
+        rejectStockMaterialWhenShaderBound();
         if (path == null || path.trim().isEmpty()) {
             throw new EngineException("Cannot set albedo map: path is null or blank");
         }
@@ -78,6 +81,7 @@ final class GdxModelInstance implements ModelInstance {
 
     @Override
     public void setEmissive(float r, float g, float b, float a) {
+        rejectStockMaterialWhenShaderBound();
         applyColorAttribute(ColorAttribute.Emissive, r, g, b, a);
     }
 
@@ -86,8 +90,26 @@ final class GdxModelInstance implements ModelInstance {
         if (material == null) {
             throw new IllegalArgumentException("material must be non-null");
         }
-        throw new EngineException(
-                "ShaderMaterial bind on the GDX backend is not implemented yet (custom author shaders T2)");
+        if (!(material instanceof GdxShaderMaterial)) {
+            throw new IllegalArgumentException("material must come from this D3 factory");
+        }
+        GdxShaderMaterial shaderMaterial = (GdxShaderMaterial) material;
+        boundShaderMaterial = shaderMaterial;
+        AuthorShaderMaterialAttribute attribute =
+                new AuthorShaderMaterialAttribute(shaderMaterial);
+        for (Material gdxMaterial : delegate.materials) {
+            if (gdxMaterial == null) {
+                continue;
+            }
+            gdxMaterial.set(attribute);
+        }
+    }
+
+    private void rejectStockMaterialWhenShaderBound() {
+        if (boundShaderMaterial != null) {
+            throw new EngineException(
+                    "Cannot use stock material setters while a ShaderMaterial is bound");
+        }
     }
 
     private void applyColorAttribute(long attribute, float r, float g, float b, float a) {

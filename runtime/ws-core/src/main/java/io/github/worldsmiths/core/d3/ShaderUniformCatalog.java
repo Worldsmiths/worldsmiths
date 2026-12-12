@@ -1,14 +1,16 @@
 package io.github.worldsmiths.core.d3;
 
 import io.github.worldsmiths.core.EngineException;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Parses GLES2-style {@code uniform} declarations for Fake eager validation (T1). */
-final class ShaderUniformCatalog {
-    enum Type {
+/** Parses GLES2-style {@code uniform} declarations for eager validation (Fake + GDX). */
+public final class ShaderUniformCatalog {
+    public enum Type {
         FLOAT,
         VEC2,
         VEC3,
@@ -28,7 +30,7 @@ final class ShaderUniformCatalog {
         this.byName = byName;
     }
 
-    static ShaderUniformCatalog parse(String vertSource, String fragSource) {
+    public static ShaderUniformCatalog parse(String vertSource, String fragSource) {
         Map<String, Type> merged = new HashMap<String, Type>();
         merge(merged, vertSource);
         merge(merged, fragSource);
@@ -77,7 +79,15 @@ final class ShaderUniformCatalog {
         return null;
     }
 
-    void require(String name, Type expected) {
+    public Set<String> uniformNames() {
+        return Collections.unmodifiableSet(byName.keySet());
+    }
+
+    public Type typeOf(String name) {
+        return byName.get(name);
+    }
+
+    public void require(String name, Type expected) {
         if (name == null || name.trim().isEmpty()) {
             throw new EngineException("Uniform name is null or blank");
         }
