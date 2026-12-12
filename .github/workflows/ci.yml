@@ -46,7 +46,7 @@ jobs:
                 -dname "CN=Android Debug,O=Android,C=US"
             fi
           done
-      - name: Engine build
+      - name: Engine build (unit + functional tests)
         id: engine
         run: ./gradlew build --no-daemon
       - name: Compile samples/minimal desktop
@@ -72,14 +72,18 @@ jobs:
           {
             echo "### build (${{ matrix.os }})"
             echo ""
-            echo "| Sample | Gate | Result |"
+            echo "| Gate | What runs | Result |"
             echo "| --- | --- | --- |"
-            echo "| engine | \`./gradlew build\` | $(mark "${{ steps.engine.outcome }}") |"
+            echo "| engine | \`./gradlew build\` (all engine unit/functional tests) | $(mark "${{ steps.engine.outcome }}") |"
             echo "| minimal | desktop compile | $(mark "${{ steps.minimal.outcome }}") |"
             echo "| snake | compile + :game:test | $(mark "${{ steps.snake.outcome }}") |"
             echo "| rollball | compile + :game:test | $(mark "${{ steps.rollball.outcome }}") |"
             echo "| relay | compile + :game:test | $(mark "${{ steps.relay.outcome }}") |"
+            echo ""
           } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "${{ steps.engine.outcome }}" != "success" ]]; then
+            bash .github/scripts/ws-summarize-failed-tests.sh .
+          fi
 
   # Ubuntu-only headless goldens (one runner; sequential sample gates).
   golden-headless:
@@ -302,11 +306,13 @@ jobs:
             echo ""
             echo "| Job | Tier / sample | Result |"
             echo "| --- | --- | --- |"
-            row "build" "engine + minimal/snake/rollball/relay (matrix OS)" "${RESULT_BUILD}"
+            row "build" "engine \`./gradlew build\` (unit/functional) + golden sample compile/test (matrix OS)" "${RESULT_BUILD}"
             row "golden-headless" "additive/physics/shell/particles :game:test" "${RESULT_HEADLESS}"
             row "snake-web" "ship golden Playwright" "${RESULT_SNAKE_WEB}"
             row "golden-ship-desktop-web" "snake + rollball desktop+web ship" "${RESULT_SHIP_DESKTOP}"
             row "golden-ship-android" "snake + rollball Android debug ship" "${RESULT_SHIP_ANDROID}"
+            echo ""
+            echo "Per-test failures (when \`build\` is red) are listed on the **build** job summary, not only here."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Fail if any required golden gate failed
         env:

@@ -50,7 +50,7 @@ class SettingsPluginFunctionalTest {
 
     @Test
     void desktopCompilesTypedLauncherWithFullClasspathAndReusesConfigurationCache() throws IOException {
-        BuildResult first = runner(":desktop:compileJava", ":desktop:wsPrintRuntimeClasspath").build();
+        BuildResult first = build(":desktop:compileJava", ":desktop:wsPrintRuntimeClasspath");
 
         assertEquals(TaskOutcome.SUCCESS, first.task(":desktop:compileJava").getOutcome());
         assertTrue(first.getOutput().contains(STORED), first.getOutput());
@@ -76,7 +76,7 @@ class SettingsPluginFunctionalTest {
         assertTrue(script.contains("resizable = true"), script);
         assertFalse(script.contains("icon ="), script);
 
-        BuildResult second = runner(":desktop:compileJava", ":desktop:wsPrintRuntimeClasspath").build();
+        BuildResult second = build(":desktop:compileJava", ":desktop:wsPrintRuntimeClasspath");
 
         assertTrue(second.getOutput().contains(REUSED), second.getOutput());
         assertTrue(second.getOutput().contains("ws-classpath: commons-lang3-3.17.0.jar"), second.getOutput());
@@ -86,7 +86,7 @@ class SettingsPluginFunctionalTest {
     void desktopTargetDefaultsFlowIntoGeneratedLauncher() throws IOException {
         write("settings.gradle.kts", defaultSettings(""));
 
-        BuildResult result = runner(":desktop:compileJava").build();
+        BuildResult result = build(":desktop:compileJava");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":desktop:compileJava").getOutcome());
         String launcher = readLauncherSource();
@@ -115,7 +115,7 @@ class SettingsPluginFunctionalTest {
                 + "        }\n"
                 + "    }\n"));
 
-        BuildResult result = runner(":desktop:compileJava").build();
+        BuildResult result = build(":desktop:compileJava");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":desktop:compileJava").getOutcome());
         String script = read(".worldsmiths/gen/desktop/build.gradle.kts");
@@ -132,7 +132,7 @@ class SettingsPluginFunctionalTest {
     void assetsDirDefaultsToAssetsInGeneratedDesktopScript() throws IOException {
         write("settings.gradle.kts", defaultSettings(""));
 
-        BuildResult result = runner("projects").build();
+        BuildResult result = build("projects");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":projects").getOutcome());
         String script = read(".worldsmiths/gen/desktop/build.gradle.kts");
@@ -148,7 +148,7 @@ class SettingsPluginFunctionalTest {
                 + "        web {}\n"
                 + "    }\n"));
 
-        BuildResult result = runner("projects").build();
+        BuildResult result = build("projects");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":projects").getOutcome());
         assertTrue(read(".worldsmiths/gen/desktop/build.gradle.kts").contains("assetsDir = \"game-assets\""));
@@ -164,7 +164,7 @@ class SettingsPluginFunctionalTest {
                 + "        ios {}\n"
                 + "    }\n"));
 
-        BuildResult result = runner("projects").build();
+        BuildResult result = build("projects");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":projects").getOutcome());
         assertTrue(read(".worldsmiths/gen/ios/build.gradle.kts").contains("assetsDir = \"game-assets\""));
@@ -179,7 +179,7 @@ class SettingsPluginFunctionalTest {
                 + "        ios {}\n"
                 + "    }\n"));
 
-        BuildResult result = runner(":ios:wsGenerateRobovmConfig").build();
+        BuildResult result = build(":ios:wsGenerateRobovmConfig");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":ios:wsGenerateRobovmConfig").getOutcome());
         String robovmXml = read(".worldsmiths/gen/ios/build/generated/ws-robovm/robovm.xml");
@@ -202,7 +202,7 @@ class SettingsPluginFunctionalTest {
                 + "        ios {}\n"
                 + "    }\n"));
 
-        BuildResult result = runner(":ios:wsGenerateRobovmConfig").build();
+        BuildResult result = build(":ios:wsGenerateRobovmConfig");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":ios:wsGenerateRobovmConfig").getOutcome());
         String robovmXml = read(".worldsmiths/gen/ios/build/generated/ws-robovm/robovm.xml");
@@ -218,7 +218,7 @@ class SettingsPluginFunctionalTest {
                 + "        ios {}\n"
                 + "    }\n"));
 
-        BuildResult result = runner(":ios:wsGenerateRobovmConfig").build();
+        BuildResult result = build(":ios:wsGenerateRobovmConfig");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":ios:wsGenerateRobovmConfig").getOutcome());
         String robovmXml = read(".worldsmiths/gen/ios/build/generated/ws-robovm/robovm.xml");
@@ -241,7 +241,7 @@ class SettingsPluginFunctionalTest {
                 + "        android {}\n"
                 + "    }\n"));
 
-        BuildResult result = runner("projects").build();
+        BuildResult result = build("projects");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":projects").getOutcome());
         assertTrue(read(".worldsmiths/gen/android/build.gradle.kts").contains("assetsDir = \"game-assets\""));
@@ -257,10 +257,10 @@ class SettingsPluginFunctionalTest {
                 + "        android {}\n"
                 + "    }\n"));
 
-        BuildResult result = runner(
+        BuildResult result = build(
                 "projects",
                 ":android:wsGenerateManifest",
-                ":android:wsCopyAndroidNatives").build();
+                ":android:wsCopyAndroidNatives");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":projects").getOutcome());
         assertEquals(TaskOutcome.SUCCESS, result.task(":android:wsGenerateManifest").getOutcome());
@@ -277,10 +277,10 @@ class SettingsPluginFunctionalTest {
                 + "        android {}\n"
                 + "    }\n"));
 
-        BuildResult result = runner(
+        BuildResult result = build(
                 "projects",
                 ":android:wsGenerateManifest",
-                ":android:wsCopyAndroidNatives").build();
+                ":android:wsCopyAndroidNatives");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":projects").getOutcome());
         assertEquals(TaskOutcome.SUCCESS, result.task(":android:wsGenerateManifest").getOutcome());
@@ -296,7 +296,7 @@ class SettingsPluginFunctionalTest {
                 + "        android {}\n"
                 + "    }\n"));
 
-        BuildResult result = runner(":android:wsCopyAndroidNatives").build();
+        BuildResult result = build(":android:wsCopyAndroidNatives");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":android:wsCopyAndroidNatives").getOutcome());
         Path jniRoot = projectDir.resolve(".worldsmiths/gen/android/build/ws-jniLibs");
@@ -328,7 +328,7 @@ class SettingsPluginFunctionalTest {
                 + "        }\n"
                 + "    }\n"));
 
-        BuildResult result = runner(":android:assembleDebug").build();
+        BuildResult result = build(":android:assembleDebug");
         assertAssembleDebugOk(result);
 
         Path apk = findDebugApk(projectDir.resolve(".worldsmiths/gen/android/build/outputs/apk/debug"));
@@ -345,7 +345,7 @@ class SettingsPluginFunctionalTest {
     void desktopDistZipIncludesMarkerFromAssetsDir() throws IOException {
         write("assets/ws-ship-marker.txt", "worldsmiths-ship-marker\n");
 
-        BuildResult result = runner(":desktop:distZip").build();
+        BuildResult result = build(":desktop:distZip");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":desktop:distZip").getOutcome());
         Path distZip = findSingleZip(projectDir.resolve(".worldsmiths/gen/desktop/build/distributions"));
@@ -358,7 +358,7 @@ class SettingsPluginFunctionalTest {
     void emptyAssetsDirDoesNotBreakDesktopDistZip() throws IOException {
         Files.createDirectories(projectDir.resolve("assets"));
 
-        BuildResult result = runner(":desktop:distZip").build();
+        BuildResult result = build(":desktop:distZip");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":desktop:distZip").getOutcome());
     }
@@ -374,7 +374,7 @@ class SettingsPluginFunctionalTest {
         write(".worldsmiths/gen/web/build/dist/js/webapp/index.html", "<html></html>\n");
         write(".worldsmiths/gen/web/build/dist/js/webapp/ws-ship-marker.txt", "worldsmiths-ship-marker\n");
 
-        BuildResult result = runner(":web:wsItchWebZip", "-x", "gdx_teavm_web_js_build").build();
+        BuildResult result = build(":web:wsItchWebZip", "-x", "gdx_teavm_web_js_build");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":web:wsItchWebZip").getOutcome());
         Path itchZip = projectDir.resolve(".worldsmiths/gen/web/build/distributions/web-itch.zip");
@@ -387,10 +387,10 @@ class SettingsPluginFunctionalTest {
 
     @Test
     void editingGameSourcesKeepsTheConfigurationCache() throws IOException {
-        runner(":game:compileJava", ":desktop:compileJava").build();
+        build(":game:compileJava", ":desktop:compileJava");
         writeGameClass("edited game");
 
-        BuildResult second = runner(":game:compileJava", ":desktop:compileJava").build();
+        BuildResult second = build(":game:compileJava", ":desktop:compileJava");
 
         assertTrue(second.getOutput().contains(REUSED), second.getOutput());
         assertEquals(TaskOutcome.SUCCESS, second.task(":game:compileJava").getOutcome());
@@ -398,10 +398,10 @@ class SettingsPluginFunctionalTest {
 
     @Test
     void deletedGeneratedModuleIsRestoredOnCacheHit() throws IOException {
-        runner(":desktop:compileJava").build();
+        build(":desktop:compileJava");
         deleteRecursively(projectDir.resolve(".worldsmiths"));
 
-        BuildResult second = runner(":desktop:compileJava").build();
+        BuildResult second = build(":desktop:compileJava");
 
         assertTrue(second.getOutput().contains(REUSED), second.getOutput());
         assertTrue(Files.isRegularFile(projectDir.resolve(".worldsmiths/gen/desktop/build.gradle.kts")));
@@ -422,7 +422,7 @@ class SettingsPluginFunctionalTest {
 
     @Test
     void configuringAGameDoesNotAddAPublishTask() {
-        BuildResult result = runner("tasks", "--all").build();
+        BuildResult result = build("tasks", "--all");
 
         assertFalse(result.getOutput().contains("publish"), result.getOutput());
     }
@@ -440,7 +440,7 @@ class SettingsPluginFunctionalTest {
 
     @Test
     void raisingTheGameReleaseIsNotHiddenByTheConfigurationCache() throws IOException {
-        runner("help").build();
+        build("help");
         rewriteGameRelease(17);
 
         BuildResult result = runner("help").buildAndFail();
@@ -454,7 +454,7 @@ class SettingsPluginFunctionalTest {
     void coreModuleCompiledForJava8Configures() throws IOException {
         useModuleEvaluatedBeforeDesktop();
 
-        BuildResult result = runner("help").build();
+        BuildResult result = build("help");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":help").getOutcome());
         assertFalse(result.getOutput().contains("already evaluated"), result.getOutput());
@@ -493,7 +493,7 @@ class SettingsPluginFunctionalTest {
     void gameModuleWithoutJavaIsNotChecked() throws IOException {
         write("game/build.gradle.kts", "");
 
-        BuildResult result = runner("help").build();
+        BuildResult result = build("help");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":help").getOutcome());
     }
@@ -511,7 +511,7 @@ class SettingsPluginFunctionalTest {
 
     @Test
     void withoutTargetsWebDoesNotIncludeWebProject() {
-        BuildResult result = runner("projects").build();
+        BuildResult result = build("projects");
 
         assertTrue(result.getOutput().contains("Project ':desktop'"), result.getOutput());
         assertFalse(result.getOutput().contains("Project ':web'"), result.getOutput());
@@ -520,7 +520,7 @@ class SettingsPluginFunctionalTest {
 
     @Test
     void withoutTargetsAndroidDoesNotIncludeAndroidProject() {
-        BuildResult result = runner("projects").build();
+        BuildResult result = build("projects");
 
         assertTrue(result.getOutput().contains("Project ':desktop'"), result.getOutput());
         assertFalse(result.getOutput().contains("Project ':android'"), result.getOutput());
@@ -529,7 +529,7 @@ class SettingsPluginFunctionalTest {
 
     @Test
     void withoutTargetsIosDoesNotIncludeIosProject() {
-        BuildResult result = runner("projects").build();
+        BuildResult result = build("projects");
 
         assertTrue(result.getOutput().contains("Project ':desktop'"), result.getOutput());
         assertFalse(result.getOutput().contains("Project ':ios'"), result.getOutput());
@@ -548,10 +548,10 @@ class SettingsPluginFunctionalTest {
                 + "        }\n"
                 + "    }\n"));
 
-        BuildResult result = runner(
+        BuildResult result = build(
                 "projects",
                 ":ios:wsGenerateDelegate",
-                ":ios:wsGenerateRobovmConfig").build();
+                ":ios:wsGenerateRobovmConfig");
 
         assertTrue(result.getOutput().contains("Project ':ios'"), result.getOutput());
         assertTrue(Files.isRegularFile(projectDir.resolve(".worldsmiths/gen/ios/build.gradle.kts")));
@@ -593,7 +593,7 @@ class SettingsPluginFunctionalTest {
                 + "        ios {}\n"
                 + "    }\n"));
 
-        BuildResult result = runner("projects", ":ios:wsGenerateDelegate").build();
+        BuildResult result = build("projects", ":ios:wsGenerateDelegate");
 
         assertTrue(result.getOutput().contains("Project ':ios'"), result.getOutput());
         String script = read(".worldsmiths/gen/ios/build.gradle.kts");
@@ -628,9 +628,9 @@ class SettingsPluginFunctionalTest {
         // runner() always passes --configuration-cache. RoboVM tasks declare
         // notCompatibleWithConfigurationCache, so STORED/REUSED may be absent / discarded —
         // Phase-0 bar is must-not-fail (reuse not required), proven by .build() succeeding.
-        BuildResult result = runner(
+        BuildResult result = build(
                 ":ios:robovmInstall",
-                "-Probovm.iosSkipSigning=true").build();
+                "-Probovm.iosSkipSigning=true");
 
         assertRobovmInstallOk(result);
         assertFalse(
@@ -652,7 +652,7 @@ class SettingsPluginFunctionalTest {
                 ".worldsmiths/gen/ios/build/robovm/Payload/Starfall.app/ws-ship-marker.txt",
                 "worldsmiths-ship-marker\n");
 
-        BuildResult result = runner(":ios:wsRobovmInstallZip", "-x", "robovmInstall").build();
+        BuildResult result = build(":ios:wsRobovmInstallZip", "-x", "robovmInstall");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":ios:wsRobovmInstallZip").getOutcome());
         Path zip = projectDir.resolve(
@@ -679,10 +679,10 @@ class SettingsPluginFunctionalTest {
                 + "        }\n"
                 + "    }\n"));
 
-        BuildResult result = runner(
+        BuildResult result = build(
                 "projects",
                 ":android:wsGenerateManifest",
-                ":android:wsGenerateLauncher").build();
+                ":android:wsGenerateLauncher");
 
         assertTrue(result.getOutput().contains("Project ':android'"), result.getOutput());
         assertTrue(Files.isRegularFile(projectDir.resolve(".worldsmiths/gen/android/build.gradle.kts")));
@@ -720,7 +720,7 @@ class SettingsPluginFunctionalTest {
                 + "        }\n"
                 + "    }\n"));
 
-        BuildResult result = runner(":android:wsGenerateManifest").build();
+        BuildResult result = build(":android:wsGenerateManifest");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":android:wsGenerateManifest").getOutcome());
         String script = read(".worldsmiths/gen/android/build.gradle.kts");
@@ -764,17 +764,17 @@ class SettingsPluginFunctionalTest {
                 + "        }\n"
                 + "    }\n"));
 
-        BuildResult first = runner(":android:assembleDebug").build();
+        BuildResult first = build(":android:assembleDebug");
         assertAssembleDebugOk(first);
         assertTrue(
                 first.getOutput().contains(STORED) || first.getOutput().contains(REUSED),
                 first.getOutput());
 
         // AGP may install missing build-tools on the first run, which invalidates the CC entry once.
-        BuildResult second = runner(":android:assembleDebug").build();
+        BuildResult second = build(":android:assembleDebug");
         assertAssembleDebugOk(second);
         if (!second.getOutput().contains(REUSED)) {
-            BuildResult third = runner(":android:assembleDebug").build();
+            BuildResult third = build(":android:assembleDebug");
             assertAssembleDebugOk(third);
             assertTrue(third.getOutput().contains(REUSED), third.getOutput());
         }
@@ -796,12 +796,12 @@ class SettingsPluginFunctionalTest {
                 + "        }\n"
                 + "    }\n"));
 
-        BuildResult result = runner(
+        BuildResult result = build(
                 "projects",
                 ":web:wsGenerateLauncher",
                 ":web:wsPrintTeaVmFlags",
                 ":web:tasks",
-                "--all").build();
+                "--all");
 
         assertTrue(result.getOutput().contains("Project ':web'"), result.getOutput());
         assertTrue(Files.isRegularFile(projectDir.resolve(".worldsmiths/gen/web/build.gradle.kts")));
@@ -834,7 +834,7 @@ class SettingsPluginFunctionalTest {
                 + "        web {}\n"
                 + "    }\n"));
 
-        BuildResult result = runner(":web:wsGenerateLauncher").build();
+        BuildResult result = build(":web:wsGenerateLauncher");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":web:wsGenerateLauncher").getOutcome());
         String script = read(".worldsmiths/gen/web/build.gradle.kts");
@@ -856,7 +856,7 @@ class SettingsPluginFunctionalTest {
                 + "        }\n"
                 + "    }\n"));
 
-        BuildResult result = runner(":web:wsGenerateLauncher").build();
+        BuildResult result = build(":web:wsGenerateLauncher");
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":web:wsGenerateLauncher").getOutcome());
         String script = read(".worldsmiths/gen/web/build.gradle.kts");
@@ -965,15 +965,21 @@ class SettingsPluginFunctionalTest {
         }
     }
 
+    private BuildResult build(String... tasks) {
+        return TestkitNestedBuilds.runBuild(runner(tasks));
+    }
+
     private GradleRunner runner(String... tasks) {
         String[] args = new String[tasks.length + 2];
         System.arraycopy(tasks, 0, args, 0, tasks.length);
         args[tasks.length] = "--configuration-cache";
         args[tasks.length + 1] = "--stacktrace";
+        Path nestedGradleUserHome = projectDir.resolve(".nested-gradle-user-home");
         return GradleRunner.create()
                 .withProjectDir(projectDir.toFile())
                 .withPluginClasspath()
                 .withArguments(args)
+                .withEnvironment(TestkitNestedBuilds.environmentForNestedBuild(nestedGradleUserHome))
                 .forwardOutput();
     }
 
