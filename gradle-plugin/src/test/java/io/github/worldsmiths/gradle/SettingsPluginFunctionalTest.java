@@ -568,10 +568,12 @@ class SettingsPluginFunctionalTest {
         assertTrue(launcher.contains("IosBackend.attach"), launcher);
         assertTrue(launcher.contains("IosApplicationHost"), launcher);
         assertTrue(
-                launcher.contains("new IosConfig(640, 480)"),
-                "DSL width/height must reach IosConfig in the generated Delegate\n" + launcher);
+                launcher.contains("new IosConfig(640, 480, true, true, true, true, true, false)"),
+                "DSL width/height and default orientation flags must reach IosConfig\n" + launcher);
         assertTrue(launcher.contains("IOSApplicationConfiguration"), launcher);
         assertTrue(launcher.contains("new IOSApplication"), launcher);
+        assertTrue(launcher.contains("gdxConfig.orientationPortrait = config.isOrientationPortrait()"), launcher);
+        assertTrue(launcher.contains("gdxConfig.orientationLandscape = config.isOrientationLandscape()"), launcher);
 
         String robovmXml = read(".worldsmiths/gen/ios/build/generated/ws-robovm/robovm.xml");
         assertTrue(robovmXml.contains("${app.mainclass}"), robovmXml);
@@ -581,8 +583,9 @@ class SettingsPluginFunctionalTest {
                 robovmProps.contains("app.mainclass=io.github.worldsmiths.generated.ios.IosDelegate"),
                 robovmProps);
         assertTrue(robovmProps.contains("app.name=Starfall iOS"), robovmProps);
-        assertTrue(Files.isRegularFile(projectDir.resolve(
-                ".worldsmiths/gen/ios/build/generated/ws-robovm/Info.plist.xml")));
+        String infoPlist = read(".worldsmiths/gen/ios/build/generated/ws-robovm/Info.plist.xml");
+        assertTrue(infoPlist.contains("UIInterfaceOrientationPortrait"), infoPlist);
+        assertTrue(infoPlist.contains("UIInterfaceOrientationLandscapeLeft"), infoPlist);
     }
 
     @Test
@@ -601,7 +604,9 @@ class SettingsPluginFunctionalTest {
         String launcher = read(".worldsmiths/gen/ios/build/generated/sources/ws-launcher/"
                 + "io/github/worldsmiths/generated/ios/IosDelegate.java");
         assertTrue(launcher.contains("IosBackend.attach"), launcher);
-        assertTrue(launcher.contains("new IosConfig(800, 600)"), launcher);
+        assertTrue(
+                launcher.contains("new IosConfig(800, 600, true, true, true, true, true, false)"),
+                launcher);
     }
 
     @Test
