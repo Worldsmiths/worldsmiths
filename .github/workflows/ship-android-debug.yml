@@ -1,0 +1,63 @@
+# Reusable ship: Android assembleDebug APK (unsigned debug; CI ≠ device play).
+name: Ship Android debug APK
+
+on:
+  workflow_call:
+    inputs:
+      project-dir:
+        description: Gradle -p path to the game.
+        required: true
+        type: string
+      gradle-root:
+        description: Directory containing gradlew.
+        required: false
+        type: string
+        default: .
+      engine-ref:
+        description: Pinned engine git SHA/tag; empty = single checkout.
+        required: false
+        type: string
+        default: ""
+      engine-path:
+        required: false
+        type: string
+        default: engine
+      engine-repository:
+        required: false
+        type: string
+        default: Worldsmiths/worldsmiths
+      upload-artifact-name:
+        required: true
+        type: string
+      artifact-retention-days:
+        required: false
+        type: number
+        default: 14
+
+permissions:
+  contents: read
+
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ./.github/actions/ws-checkout-project
+        with:
+          engine-ref: ${{ inputs.engine-ref }}
+          engine-path: ${{ inputs.engine-path }}
+          engine-repository: ${{ inputs.engine-repository }}
+      - uses: ./.github/actions/ws-setup-java-gradle
+      - uses: ./.github/actions/ws-setup-android-sdk
+      - name: Build debug APK
+        shell: bash
+        working-directory: ${{ inputs.gradle-root }}
+        run: ./gradlew -p "${{ inputs.project-dir }}" :android:assembleDebug --no-daemon
+      - uses: ./.github/actions/ws-assert-android-apk
+        with:
+          gradle-root: ${{ inputs.gradle-root }}
+          project-dir: ${{ inputs.project-dir }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.upload-artifact-name }}
+          retention-days: ${{ inputs.artifact-retention-days }}
+          path: ${{ inputs.gradle-root }}/${{ inputs.project-dir }}/.worldsmiths/gen/android/build/outputs/apk/debug/*.apk

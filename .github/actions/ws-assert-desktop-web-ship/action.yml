@@ -1,0 +1,21 @@
+name: Assert Worldsmiths desktop + itch web ship archives
+description: Fail closed on missing ws-ship-marker.txt or itch index.html at archive root.
+inputs:
+  gradle-root:
+    description: Directory containing gradlew (repository root for most callers).
+    required: false
+    default: .
+  project-dir:
+    description: Gradle -p path to the game project (e.g. samples/snake or .).
+    required: false
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - name: Assert desktop and web ship markers
+      shell: bash
+      run: |
+        set -euo pipefail
+        pr="$(bash "${GITHUB_WORKSPACE}/.github/scripts/ws-resolve-project-root.sh" "${{ inputs.gradle-root }}" "${{ inputs.project-dir }}")"
+        bash "${GITHUB_WORKSPACE}/.github/scripts/ws-assert-desktop-web-archives.sh" "${pr}"

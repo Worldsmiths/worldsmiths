@@ -1,0 +1,70 @@
+# Reusable ship: desktop distZip + itch-style web zip (GitHub artifacts only; no Butler/Maven).
+# Monorepo dogfood: engine-ref "" and project-dir samples/<name>. Consumers: pin engine-ref SHA.
+name: Ship desktop + itch web
+
+on:
+  workflow_call:
+    inputs:
+      project-dir:
+        description: Gradle -p path to the game (e.g. samples/snake or .).
+        required: true
+        type: string
+      gradle-root:
+        description: Directory containing gradlew relative to the workspace root.
+        required: false
+        type: string
+        default: .
+      engine-ref:
+        description: Pinned engine git SHA/tag for dual-checkout; empty = single checkout.
+        required: false
+        type: string
+        default: ""
+      engine-path:
+        description: Subdirectory for engine checkout when engine-ref is set.
+        required: false
+        type: string
+        default: engine
+      engine-repository:
+        description: Engine GitHub repo (owner/name).
+        required: false
+        type: string
+        default: Worldsmiths/worldsmiths
+      upload-artifact-name:
+        description: GitHub Actions artifact name for desktop zip + web-itch.zip.
+        required: true
+        type: string
+      artifact-retention-days:
+        description: Artifact retention (days).
+        required: false
+        type: number
+        default: 14
+
+permissions:
+  contents: read
+
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ./.github/actions/ws-checkout-project
+        with:
+          engine-ref: ${{ inputs.engine-ref }}
+          engine-path: ${{ inputs.engine-path }}
+          engine-repository: ${{ inputs.engine-repository }}
+      - uses: ./.github/actions/ws-setup-java-gradle
+      - name: Build desktop and itch web archives
+        shell: bash
+        working-directory: ${{ inputs.gradle-root }}
+        run: ./gradlew -p "${{ inputs.project-dir }}" :desktop:distZip :web:wsItchWebZip --no-daemon
+      - uses: ./.github/actions/ws-assert-desktop-web-ship
+        with:
+          gradle-root: ${{ inputs.gradle-root }}
+          project-dir: ${{ inputs.project-dir }}
+      - name: Upload ship archives
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.upload-artifact-name }}
+          retention-days: ${{ inputs.artifact-retention-days }}
+          path: |
+            ${{ inputs.gradle-root }}/${{ inputs.project-dir }}/.worldsmiths/gen/desktop/build/distributions/*.zip
+            ${{ inputs.gradle-root }}/${{ inputs.project-dir }}/.worldsmiths/gen/web/build/distributions/web-itch.zip

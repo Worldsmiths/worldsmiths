@@ -1,0 +1,32 @@
+name: Worldsmiths Android SDK + debug keystore
+description: >-
+  Installs Android SDK packages and pre-creates debug keystores (mitigates
+  validateSigningDebug flakes on GitHub-hosted runners).
+inputs:
+  sdk-packages:
+    description: Semicolon-separated package list for android-actions/setup-android.
+    required: false
+    default: platform-tools platforms;android-36 build-tools;36.0.0
+
+runs:
+  using: composite
+  steps:
+    - uses: android-actions/setup-android@v4
+      with:
+        packages: ${{ inputs.sdk-packages }}
+    - name: Ensure Android debug keystore
+      shell: bash
+      run: |
+        set -euo pipefail
+        for dir in "$HOME/.android" "$HOME/.config/.android"; do
+          mkdir -p "$dir"
+          ks="$dir/debug.keystore"
+          if [ ! -f "$ks" ]; then
+            keytool -genkeypair \
+              -keystore "$ks" \
+              -storepass android -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+        done

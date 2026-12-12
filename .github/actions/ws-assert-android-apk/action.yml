@@ -1,0 +1,21 @@
+name: Assert Worldsmiths Android debug APK ship marker
+description: Fail closed if ws-ship-marker.txt is missing from the debug APK.
+inputs:
+  gradle-root:
+    description: Directory containing gradlew.
+    required: false
+    default: .
+  project-dir:
+    description: Gradle -p path to the game project.
+    required: false
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - name: Assert APK ship marker
+      shell: bash
+      run: |
+        set -euo pipefail
+        pr="$(bash "${GITHUB_WORKSPACE}/.github/scripts/ws-resolve-project-root.sh" "${{ inputs.gradle-root }}" "${{ inputs.project-dir }}")"
+        bash "${GITHUB_WORKSPACE}/.github/scripts/ws-assert-android-apk.sh" "${pr}"

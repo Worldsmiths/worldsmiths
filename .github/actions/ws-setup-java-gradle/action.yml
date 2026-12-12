@@ -1,0 +1,16 @@
+name: Worldsmiths Java 21 + Gradle
+description: Temurin JDK 21 and Gradle setup (matches engine CI).
+inputs:
+  java-version:
+    description: JDK version for setup-java.
+    required: false
+    default: "21"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java-version }}
+    - uses: gradle/actions/setup-gradle@v6
