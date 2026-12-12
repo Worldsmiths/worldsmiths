@@ -1,6 +1,6 @@
 # Worldsmiths GitHub Actions
 
-Reusable composites and `workflow_call` ship workflows for **includeBuild** consumers and engine CI dogfood (cutover in a follow-on PR).
+Reusable composites and `workflow_call` ship workflows for **includeBuild** consumers; engine `ci.yml` dogfoods the ship paths on golden samples (snake, rollball).
 
 ## Pin policy (SemVer / SHA)
 
