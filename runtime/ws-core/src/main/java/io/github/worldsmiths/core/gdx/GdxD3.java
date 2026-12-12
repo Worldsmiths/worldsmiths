@@ -22,6 +22,7 @@ final class GdxD3 implements D3 {
     private final GdxMeshes meshes;
     private final Viewport viewport;
     private final GdxTextures textures;
+    private final GdxFiles files;
     private final AuthorShaderCompile shaderCompile;
 
     GdxD3() {

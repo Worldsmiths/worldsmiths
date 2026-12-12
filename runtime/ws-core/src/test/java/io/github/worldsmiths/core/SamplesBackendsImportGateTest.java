@@ -57,7 +57,8 @@ class SamplesBackendsImportGateTest {
                             "save",
                             "shell",
                             "net",
-                            "particles-scene"));
+                            "particles-scene",
+                            "custom-shader"));
 
     /** Net sample game must not import ws-net or raw sockets (transport stays in backends). */
     private static final List<String> NET_SAMPLE_BANNED_PREFIXES =
