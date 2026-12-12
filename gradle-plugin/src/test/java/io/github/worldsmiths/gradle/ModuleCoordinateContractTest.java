@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -133,12 +134,23 @@ class ModuleCoordinateContractTest {
     }
 
     @Test
-    void shipJobsDogfoodReusablePackagingWorkflows() throws IOException {
+    void shipJobsDogfoodShipCompositesAndPublishReusableWorkflows() throws IOException {
         String ci = readEngine(".github/workflows/ci.yml");
-        assertTrue(ci.contains("uses: ./.github/workflows/ship-desktop-web.yml"), ci);
-        assertTrue(ci.contains("uses: ./.github/workflows/ship-android-debug.yml"), ci);
-        assertFalse(ci.contains("assembleDebug --no-daemon"), ci);
-        assertFalse(ci.contains("wsItchWebZip"), ci);
+        assertTrue(
+                Files.isRegularFile(engineRoot().resolve(".github/workflows/ship-desktop-web.yml")),
+                "consumers still pin ship-desktop-web.yml");
+        assertTrue(
+                Files.isRegularFile(engineRoot().resolve(".github/workflows/ship-android-debug.yml")),
+                "consumers still pin ship-android-debug.yml");
+        assertTrue(ci.contains("golden-ship-desktop-web:"), ci);
+        assertTrue(ci.contains("golden-ship-android:"), ci);
+        assertTrue(ci.contains("./.github/actions/ws-assert-desktop-web-ship"), ci);
+        assertTrue(ci.contains("./.github/actions/ws-assert-android-apk"), ci);
+        assertFalse(
+                ci.contains("uses: ./.github/workflows/ship-desktop-web.yml"),
+                "CI consolidates ship dogfood into composite jobs for runner budget");
+        assertFalse(
+                ci.contains("uses: ./.github/workflows/ship-android-debug.yml"), ci);
     }
 
     @Test
@@ -148,19 +160,40 @@ class ModuleCoordinateContractTest {
         List<String> requiredNeeds =
                 List.of(
                         "build",
-                        "golden-additive",
-                        "golden-physics",
-                        "golden-shell",
-                        "golden-particles",
+                        "golden-headless",
                         "snake-web",
-                        "snake-ship",
-                        "snake-android",
-                        "rollball-ship",
-                        "rollball-android");
+                        "golden-ship-desktop-web",
+                        "golden-ship-android");
         for (String job : requiredNeeds) {
             assertTrue(ci.contains("      " + job + ":"), "missing needs." + job + " in ci.yml");
         }
         assertTrue(ci.contains("Fail if any required golden gate failed"), ci);
+    }
+
+    @Test
+    void requiredCiUsesSingleGoldenHeadlessJobWithinRunnerBudget() throws IOException {
+        String ci = readEngine(".github/workflows/ci.yml");
+        assertFalse(ci.contains("  golden-additive:"), ci);
+        assertFalse(ci.contains("  golden-physics:"), ci);
+        assertFalse(ci.contains("  golden-shell:"), ci);
+        assertFalse(ci.contains("  golden-particles:"), ci);
+        assertTrue(ci.contains("  golden-headless:"), ci);
+        int jobsMarker = ci.indexOf("jobs:");
+        assertTrue(jobsMarker >= 0, "missing jobs: section in ci.yml");
+        String jobsSection = ci.substring(jobsMarker);
+        Matcher jobMatcher = Pattern.compile("^  ([a-z0-9-]+):\\s*$", Pattern.MULTILINE).matcher(jobsSection);
+        List<String> jobs = new ArrayList<>();
+        while (jobMatcher.find()) {
+            jobs.add(jobMatcher.group(1));
+        }
+        assertEquals(
+                6,
+                jobs.size(),
+                "expected six top-level PR jobs (build + 4 gates + summary), got: " + jobs);
+        assertEquals(
+                8,
+                3 + (jobs.size() - 1),
+                "peak runners = build matrix×3 + non-matrix jobs (excl. build) = 8");
     }
 
     @Test

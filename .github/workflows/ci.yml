@@ -1,10 +1,12 @@
 name: CI
 
-# Branch protection (recommended required checks):
+# Branch protection (align required checks with golden-summary needs — all are required):
 #   build — engine + golden sample tests on ubuntu/macos/windows
-#   snake-ship, snake-android — ship golden dogfood
+#   golden-headless — ubuntu additive/physics/shell/particles :game:test
+#   snake-web — TeaVM + Playwright
+#   golden-ship-desktop-web, golden-ship-android — ship composites dogfood (snake + rollball)
 #   golden-summary — markdown table; fails if any required golden gate failed
-# Optional but valuable: snake-web, rollball-ship, rollball-android, golden-additive, …
+# Peak PR runners ≈ build×3 + golden-headless + snake-web + golden-ship-desktop-web + golden-ship-android + golden-summary = 8
 
 on:
   push:
@@ -79,89 +81,39 @@ jobs:
             echo "| relay | compile + :game:test | $(mark "${{ steps.relay.outcome }}") |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # Ubuntu-only headless goldens (cost control; proofs not gated on PR).
-  golden-additive:
+  # Ubuntu-only headless goldens (one runner; sequential sample gates).
+  golden-headless:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/ws-setup-java-gradle
       - name: Test samples/additive
-        id: gate
+        id: additive
         run: ./gradlew -p samples/additive :desktop:compileJava :game:test --no-daemon
-      - name: Golden gate summary
-        if: always()
-        run: |
-          mark="pass"
-          [[ "${{ steps.gate.outcome }}" == "success" ]] || mark="**fail**"
-          {
-            echo "### golden-additive"
-            echo ""
-            echo "| Sample | Gate | Result |"
-            echo "| --- | --- | --- |"
-            echo "| additive | compile + :game:test | ${mark} |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  golden-physics:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/ws-setup-java-gradle
       - name: Test samples/physics
-        id: gate
+        id: physics
         run: ./gradlew -p samples/physics :desktop:compileJava :game:test --no-daemon
-      - name: Golden gate summary
-        if: always()
-        run: |
-          mark="pass"
-          [[ "${{ steps.gate.outcome }}" == "success" ]] || mark="**fail**"
-          {
-            echo "### golden-physics"
-            echo ""
-            echo "| Sample | Gate | Result |"
-            echo "| --- | --- | --- |"
-            echo "| physics | compile + :game:test | ${mark} |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  golden-shell:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/ws-setup-java-gradle
       - name: Test samples/shell
-        id: gate
+        id: shell
         run: ./gradlew -p samples/shell :desktop:compileJava :game:test --no-daemon
-      - name: Golden gate summary
-        if: always()
-        run: |
-          mark="pass"
-          [[ "${{ steps.gate.outcome }}" == "success" ]] || mark="**fail**"
-          {
-            echo "### golden-shell"
-            echo ""
-            echo "| Sample | Gate | Result |"
-            echo "| --- | --- | --- |"
-            echo "| shell | compile + :game:test | ${mark} |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  golden-particles:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/ws-setup-java-gradle
       - name: Test samples/particles
-        id: gate
+        id: particles
         run: ./gradlew -p samples/particles :desktop:compileJava :game:test --no-daemon
       - name: Golden gate summary
         if: always()
+        shell: bash
         run: |
-          mark="pass"
-          [[ "${{ steps.gate.outcome }}" == "success" ]] || mark="**fail**"
+          set -euo pipefail
+          mark() { if [[ "$1" == "success" ]]; then echo "pass"; else echo "**fail**"; fi; }
           {
-            echo "### golden-particles"
+            echo "### golden-headless"
             echo ""
             echo "| Sample | Gate | Result |"
             echo "| --- | --- | --- |"
-            echo "| particles | compile + :game:test | ${mark} |"
+            echo "| additive | compile + :game:test | $(mark "${{ steps.additive.outcome }}") |"
+            echo "| physics | compile + :game:test | $(mark "${{ steps.physics.outcome }}") |"
+            echo "| shell | compile + :game:test | $(mark "${{ steps.shell.outcome }}") |"
+            echo "| particles | compile + :game:test | $(mark "${{ steps.particles.outcome }}") |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # Playwright + system Chrome: ubuntu only (deviation from full OS matrix; macOS/Windows
@@ -207,58 +159,132 @@ jobs:
             samples/snake/browser-check/build/
           if-no-files-found: ignore
 
-  snake-ship:
-    uses: ./.github/workflows/ship-desktop-web.yml
-    with:
-      project-dir: samples/snake
-      upload-artifact-name: snake-ship-archives
+  # Dogfood ship composites (same steps as reusable workflows) on one runner per platform.
+  golden-ship-desktop-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/ws-setup-java-gradle
+      - name: Ship samples/snake desktop + web
+        id: snake_ship
+        shell: bash
+        run: ./gradlew -p samples/snake :desktop:distZip :web:wsItchWebZip --no-daemon
+      - uses: ./.github/actions/ws-assert-desktop-web-ship
+        with:
+          project-dir: samples/snake
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snake-ship-archives
+          retention-days: 14
+          path: |
+            samples/snake/.worldsmiths/gen/desktop/build/distributions/*.zip
+            samples/snake/.worldsmiths/gen/web/build/distributions/web-itch.zip
+      - name: Ship samples/rollball desktop + web
+        id: rollball_ship
+        shell: bash
+        run: ./gradlew -p samples/rollball :desktop:distZip :web:wsItchWebZip --no-daemon
+      - uses: ./.github/actions/ws-assert-desktop-web-ship
+        with:
+          project-dir: samples/rollball
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rollball-ship-archives
+          retention-days: 14
+          path: |
+            samples/rollball/.worldsmiths/gen/desktop/build/distributions/*.zip
+            samples/rollball/.worldsmiths/gen/web/build/distributions/web-itch.zip
+      - name: Golden gate summary
+        if: always()
+        shell: bash
+        run: |
+          mark() { if [[ "$1" == "success" ]]; then echo "pass"; else echo "**fail**"; fi; }
+          {
+            echo "### golden-ship-desktop-web"
+            echo ""
+            echo "| Sample | Gate | Result |"
+            echo "| --- | --- | --- |"
+            echo "| snake | distZip + wsItchWebZip + asserts | $(mark "${{ steps.snake_ship.outcome }}") |"
+            echo "| rollball | distZip + wsItchWebZip + asserts | $(mark "${{ steps.rollball_ship.outcome }}") |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-  snake-android:
-    uses: ./.github/workflows/ship-android-debug.yml
-    with:
-      project-dir: samples/snake
-      upload-artifact-name: snake-android-apk
-
-  rollball-ship:
-    uses: ./.github/workflows/ship-desktop-web.yml
-    with:
-      project-dir: samples/rollball
-      upload-artifact-name: rollball-ship-archives
-
-  rollball-android:
-    uses: ./.github/workflows/ship-android-debug.yml
-    with:
-      project-dir: samples/rollball
-      upload-artifact-name: rollball-android-apk
+  golden-ship-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/ws-setup-java-gradle
+      - uses: ./.github/actions/ws-setup-android-sdk
+      - name: Ensure Android debug keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dir in "$HOME/.android" "$HOME/.config/.android"; do
+            mkdir -p "$dir"
+            ks="$dir/debug.keystore"
+            if [ ! -f "$ks" ]; then
+              keytool -genkeypair \
+                -keystore "$ks" \
+                -storepass android -keypass android \
+                -alias androiddebugkey \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          done
+      - name: Ship samples/snake Android debug
+        id: snake_android
+        shell: bash
+        run: ./gradlew -p samples/snake :android:assembleDebug --no-daemon
+      - uses: ./.github/actions/ws-assert-android-apk
+        with:
+          project-dir: samples/snake
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snake-android-apk
+          retention-days: 14
+          path: samples/snake/.worldsmiths/gen/android/build/outputs/apk/debug/*.apk
+      - name: Ship samples/rollball Android debug
+        id: rollball_android
+        shell: bash
+        run: ./gradlew -p samples/rollball :android:assembleDebug --no-daemon
+      - uses: ./.github/actions/ws-assert-android-apk
+        with:
+          project-dir: samples/rollball
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rollball-android-apk
+          retention-days: 14
+          path: samples/rollball/.worldsmiths/gen/android/build/outputs/apk/debug/*.apk
+      - name: Golden gate summary
+        if: always()
+        shell: bash
+        run: |
+          mark() { if [[ "$1" == "success" ]]; then echo "pass"; else echo "**fail**"; fi; }
+          {
+            echo "### golden-ship-android"
+            echo ""
+            echo "| Sample | Gate | Result |"
+            echo "| --- | --- | --- |"
+            echo "| snake | assembleDebug + asserts | $(mark "${{ steps.snake_android.outcome }}") |"
+            echo "| rollball | assembleDebug + asserts | $(mark "${{ steps.rollball_android.outcome }}") |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   golden-summary:
     name: Golden gate summary
     needs:
       build:
-      golden-additive:
-      golden-physics:
-      golden-shell:
-      golden-particles:
+      golden-headless:
       snake-web:
-      snake-ship:
-      snake-android:
-      rollball-ship:
-      rollball-android:
+      golden-ship-desktop-web:
+      golden-ship-android:
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Aggregate golden gate table
         env:
           RESULT_BUILD: ${{ needs.build.result }}
-          RESULT_ADDITIVE: ${{ needs.golden-additive.result }}
-          RESULT_PHYSICS: ${{ needs.golden-physics.result }}
-          RESULT_SHELL: ${{ needs.golden-shell.result }}
-          RESULT_PARTICLES: ${{ needs.golden-particles.result }}
+          RESULT_HEADLESS: ${{ needs.golden-headless.result }}
           RESULT_SNAKE_WEB: ${{ needs.snake-web.result }}
-          RESULT_SNAKE_SHIP: ${{ needs.snake-ship.result }}
-          RESULT_SNAKE_ANDROID: ${{ needs.snake-android.result }}
-          RESULT_ROLLBALL_SHIP: ${{ needs.rollball-ship.result }}
-          RESULT_ROLLBALL_ANDROID: ${{ needs.rollball-android.result }}
+          RESULT_SHIP_DESKTOP: ${{ needs.golden-ship-desktop-web.result }}
+          RESULT_SHIP_ANDROID: ${{ needs.golden-ship-android.result }}
         run: |
           set -euo pipefail
           row() {
@@ -275,28 +301,18 @@ jobs:
             echo "| Job | Tier / sample | Result |"
             echo "| --- | --- | --- |"
             row "build" "engine + minimal/snake/rollball/relay (matrix OS)" "${RESULT_BUILD}"
-            row "golden-additive" "headless additive :game:test" "${RESULT_ADDITIVE}"
-            row "golden-physics" "headless physics :game:test" "${RESULT_PHYSICS}"
-            row "golden-shell" "headless shell :game:test" "${RESULT_SHELL}"
-            row "golden-particles" "headless particles :game:test" "${RESULT_PARTICLES}"
+            row "golden-headless" "additive/physics/shell/particles :game:test" "${RESULT_HEADLESS}"
             row "snake-web" "ship golden Playwright" "${RESULT_SNAKE_WEB}"
-            row "snake-ship" "ship golden desktop+web" "${RESULT_SNAKE_SHIP}"
-            row "snake-android" "ship golden Android debug" "${RESULT_SNAKE_ANDROID}"
-            row "rollball-ship" "ship golden desktop+web" "${RESULT_ROLLBALL_SHIP}"
-            row "rollball-android" "ship golden Android debug" "${RESULT_ROLLBALL_ANDROID}"
+            row "golden-ship-desktop-web" "snake + rollball desktop+web ship" "${RESULT_SHIP_DESKTOP}"
+            row "golden-ship-android" "snake + rollball Android debug ship" "${RESULT_SHIP_ANDROID}"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Fail if any required golden gate failed
         env:
           RESULT_BUILD: ${{ needs.build.result }}
-          RESULT_ADDITIVE: ${{ needs.golden-additive.result }}
-          RESULT_PHYSICS: ${{ needs.golden-physics.result }}
-          RESULT_SHELL: ${{ needs.golden-shell.result }}
-          RESULT_PARTICLES: ${{ needs.golden-particles.result }}
+          RESULT_HEADLESS: ${{ needs.golden-headless.result }}
           RESULT_SNAKE_WEB: ${{ needs.snake-web.result }}
-          RESULT_SNAKE_SHIP: ${{ needs.snake-ship.result }}
-          RESULT_SNAKE_ANDROID: ${{ needs.snake-android.result }}
-          RESULT_ROLLBALL_SHIP: ${{ needs.rollball-ship.result }}
-          RESULT_ROLLBALL_ANDROID: ${{ needs.rollball-android.result }}
+          RESULT_SHIP_DESKTOP: ${{ needs.golden-ship-desktop-web.result }}
+          RESULT_SHIP_ANDROID: ${{ needs.golden-ship-android.result }}
         run: |
           set -euo pipefail
           check() {
@@ -307,12 +323,7 @@ jobs:
             fi
           }
           check build "${RESULT_BUILD}"
-          check golden-additive "${RESULT_ADDITIVE}"
-          check golden-physics "${RESULT_PHYSICS}"
-          check golden-shell "${RESULT_SHELL}"
-          check golden-particles "${RESULT_PARTICLES}"
+          check golden-headless "${RESULT_HEADLESS}"
           check snake-web "${RESULT_SNAKE_WEB}"
-          check snake-ship "${RESULT_SNAKE_SHIP}"
-          check snake-android "${RESULT_SNAKE_ANDROID}"
-          check rollball-ship "${RESULT_ROLLBALL_SHIP}"
-          check rollball-android "${RESULT_ROLLBALL_ANDROID}"
+          check golden-ship-desktop-web "${RESULT_SHIP_DESKTOP}"
+          check golden-ship-android "${RESULT_SHIP_ANDROID}"

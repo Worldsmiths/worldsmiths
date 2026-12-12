@@ -1,6 +1,8 @@
 package io.github.worldsmiths.core;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -18,6 +20,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Sample game import gate: every nested sample game main-sources tree
@@ -119,6 +122,43 @@ class SamplesBackendsImportGateTest {
     }
 
     @Test
+    void libgdxCoreViolationSurfacesSampleName(@TempDir Path samplesRoot) throws IOException {
+        String sampleName = "sprites";
+        Path javaFile =
+                samplesRoot
+                        .resolve(sampleName)
+                        .resolve("game")
+                        .resolve("src")
+                        .resolve("main")
+                        .resolve("java")
+                        .resolve("com")
+                        .resolve("example")
+                        .resolve("InjectedGateProbe.java");
+        Files.createDirectories(javaFile.getParent());
+        Files.write(
+                javaFile,
+                ("package com.example;\n"
+                                + "import com.badlogic.gdx.Gdx;\n"
+                                + "public final class InjectedGateProbe {}\n")
+                        .getBytes(StandardCharsets.UTF_8));
+
+        List<String> coreHits = collectLibgdxCoreViolations(samplesRoot);
+        assertEquals(1, coreHits.size(), coreHits.toString());
+        assertTrue(
+                coreHits.get(0).startsWith(sampleName + ":"),
+                "expected sample name prefix, got " + coreHits.get(0));
+
+        AssertionError failure =
+                assertThrows(AssertionError.class, () -> assertNoLibgdxCoreImports(samplesRoot));
+        assertTrue(
+                failure.getMessage().contains(sampleName),
+                "failure must name the offending sample: " + failure.getMessage());
+        assertTrue(
+                failure.getMessage().contains("com.badlogic.gdx"),
+                failure.getMessage());
+    }
+
+    @Test
     void everyDiscoveredSampleGameTreeIsUnderLibgdxCoreBan() throws IOException {
         Path samplesRoot = repoRoot().resolve("samples");
         List<Path> gameTrees = listSampleGameTrees(samplesRoot);
@@ -173,7 +213,6 @@ class SamplesBackendsImportGateTest {
                         + sampleNames);
 
         List<String> backendHits = new ArrayList<String>();
-        List<String> coreHits = new ArrayList<String>();
         List<String> netTransportHits = new ArrayList<String>();
         for (Path gameSources : gameTrees) {
             String sampleName = sampleNameForMainSources(samplesRoot, gameSources);
@@ -191,9 +230,6 @@ class SamplesBackendsImportGateTest {
                 if (hasBannedBackendImport(text)) {
                     backendHits.add(relative);
                 }
-                if (isSubjectToLibgdxCoreBan(sampleName) && hasBannedLibgdxCoreImport(text)) {
-                    coreHits.add(sampleName + ": " + relative);
-                }
                 if ("net".equals(sampleName) && hasBannedNetTransportImport(text)) {
                     netTransportHits.add(relative);
                 }
@@ -203,11 +239,7 @@ class SamplesBackendsImportGateTest {
             fail("samples/*/game sources must not import banned backend / ApplicationConfiguration types:\n"
                     + backendHits.stream().collect(Collectors.joining("\n")));
         }
-        if (!coreHits.isEmpty()) {
-            fail(
-                    "samples/*/game/src/main/java must not import com.badlogic.gdx (sample name on each line):\n"
-                            + coreHits.stream().collect(Collectors.joining("\n")));
-        }
+        assertNoLibgdxCoreImports(samplesRoot);
         if (!netTransportHits.isEmpty()) {
             fail("net sample game sources must not import ws-net or java.net:\n"
                     + netTransportHits.stream().collect(Collectors.joining("\n")));
@@ -220,6 +252,34 @@ class SamplesBackendsImportGateTest {
      */
     static boolean isSubjectToLibgdxCoreBan(String sampleName) {
         return sampleName != null && !sampleName.isEmpty();
+    }
+
+    static List<String> collectLibgdxCoreViolations(Path samplesRoot) throws IOException {
+        List<String> coreHits = new ArrayList<String>();
+        for (Path gameSources : listSampleGameTrees(samplesRoot)) {
+            String sampleName = sampleNameForMainSources(samplesRoot, gameSources);
+            List<Path> javaFiles = new ArrayList<Path>();
+            try (Stream<Path> walk = Files.walk(gameSources)) {
+                walk.filter(p -> p.toString().endsWith(".java")).forEach(javaFiles::add);
+            }
+            for (Path file : javaFiles) {
+                String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+                    if (isSubjectToLibgdxCoreBan(sampleName) && hasBannedLibgdxCoreImport(text)) {
+                        String relative = samplesRoot.relativize(file).toString();
+                        coreHits.add(sampleName + ": " + relative);
+                    }
+            }
+        }
+        return coreHits;
+    }
+
+    static void assertNoLibgdxCoreImports(Path samplesRoot) throws IOException {
+        List<String> coreHits = collectLibgdxCoreViolations(samplesRoot);
+        if (!coreHits.isEmpty()) {
+            fail(
+                    "samples/*/game/src/main/java must not import com.badlogic.gdx (sample name on each line):\n"
+                            + coreHits.stream().collect(Collectors.joining("\n")));
+        }
     }
 
     /** Package-visible for focused ban assertions above. */
