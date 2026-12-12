@@ -1,3 +1,5 @@
+> **Sample status:** **Proof** · Not required for PR CI merge; run locally. See [samples/README.md](../README.md).
+
 # Postfx sample
 
 Stock **pipeline tint** proof for ticket 05b, a **viewport human-AT** vehicle for ticket **05d**,

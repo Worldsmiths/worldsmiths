@@ -1,3 +1,5 @@
+> **Sample status:** Golden — **headless / compile** · Required PR CI: `:game:test` (headless). See [samples/README.md](../README.md).
+
 # Shell sample
 
 **Product-shell** proof for ticket **11** / **11b**: menu VBox (Play / Settings), Settings with Label+Toggle / Label+Slider rows (stub save floats) plus modal locale dismiss → `setLocale` → `save` put/flush → `refreshLocalized`, Play → `scenes().load` gameplay with UiKit clear on hop. `UiActions.poll` runs only in menu/Settings mode. UiKit draws from `renderOverlay` using graphics width/height (not FIT logical).

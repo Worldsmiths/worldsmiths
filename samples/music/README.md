@@ -1,3 +1,5 @@
+> **Sample status:** **Proof** · Not required for PR CI merge; run locally. See [samples/README.md](../README.md).
+
 # Music sample
 
 Single-BGM proof for ticket 07. Packaged `assets/audio/theme.mp3` is requested as `AssetKind.MUSIC`. After the host pumps the handle to COMPLETE, the game binds with `audio().createMusicFromLoaded`, calls `setLooping(true)`, and plays. **S** or **Space** stops playback.

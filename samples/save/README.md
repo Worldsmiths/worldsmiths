@@ -1,3 +1,5 @@
+> **Sample status:** **Proof** · Not required for PR CI merge; run locally. See [samples/README.md](../README.md).
+
 # Save sample
 
 **Save facade** proof for ticket **10**: packaged `assets/i18n/strings.csv` (`en` + `es`), restore `locale` + `progress` from `EngineServices.save()` on create, mutate with **L** (locale) / **P** (progress), flush with **S** (Save) and `pause()`. Game-owned keys only: `locale`, `progress`. Payload stays Preferences-small (one string + one int).

@@ -1,3 +1,5 @@
+> **Sample status:** **Proof** · Not required for PR CI merge; run locally. See [samples/README.md](../README.md).
+
 # Custom-shader sample
 
 **05e** proof: author `ShaderMaterial` from packaged `assets/shaders/*.vert` / `*.frag`, bound on one

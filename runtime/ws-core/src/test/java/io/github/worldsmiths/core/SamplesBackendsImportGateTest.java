@@ -12,9 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -24,9 +22,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Sample game import gate: every nested sample game main-sources tree
  * (samples/&lt;name&gt;/game/src/main/java) must not import platform backends,
- * ApplicationConfiguration types, or any com.badlogic.gdx (full D9b ban: snake + rollball +
- * minimal + relay + postfx + particles + physics + i18n + animation + save + shell + net +
- * particles-scene). Test sources under game/src/test are out of scope so desktop regression
+ * ApplicationConfiguration types, or any com.badlogic.gdx (every scanned
+ * {@code samples/<name>/game/src/main/java} tree). Test sources under game/src/test are out of scope so desktop regression
  * harnesses may use Lwjgl3.
  *
  * <p>Runs under root {@code ./gradlew build} via {@code :runtime:ws-core:test} (no display).
@@ -41,24 +38,29 @@ class SamplesBackendsImportGateTest {
 
     private static final String LIBGDX_CORE_PREFIX = "com.badlogic.gdx";
 
-    /** All samples must not import any {@code com.badlogic.gdx.*} (D9b full gate). */
-    private static final Set<String> LIBGDX_CORE_BANNED_SAMPLES =
-            new HashSet<String>(
-                    Arrays.asList(
-                            "snake",
-                            "rollball",
-                            "minimal",
-                            "relay",
-                            "postfx",
-                            "particles",
-                            "physics",
-                            "i18n",
-                            "animation",
-                            "save",
-                            "shell",
-                            "net",
-                            "particles-scene",
-                            "custom-shader"));
+    /** Every flat {@code samples/<name>} project with a {@code game} module (20 as of QoL tiers). */
+    private static final List<String> EXPECTED_SAMPLE_GAME_TREES =
+            Arrays.asList(
+                    "additive",
+                    "animation",
+                    "asyncload",
+                    "custom-shader",
+                    "flow",
+                    "i18n",
+                    "mesh3d",
+                    "minimal",
+                    "music",
+                    "net",
+                    "particles",
+                    "particles-scene",
+                    "physics",
+                    "postfx",
+                    "relay",
+                    "rollball",
+                    "save",
+                    "shell",
+                    "snake",
+                    "sprites");
 
     /** Net sample game must not import ws-net or raw sockets (transport stays in backends). */
     private static final List<String> NET_SAMPLE_BANNED_PREFIXES =
@@ -117,6 +119,38 @@ class SamplesBackendsImportGateTest {
     }
 
     @Test
+    void everyDiscoveredSampleGameTreeIsUnderLibgdxCoreBan() throws IOException {
+        Path samplesRoot = repoRoot().resolve("samples");
+        List<Path> gameTrees = listSampleGameTrees(samplesRoot);
+        List<String> sampleNames = gameTrees.stream()
+                .map(p -> sampleNameForMainSources(samplesRoot, p))
+                .sorted()
+                .collect(Collectors.toList());
+        List<String> missingExpected = EXPECTED_SAMPLE_GAME_TREES.stream()
+                .filter(name -> !sampleNames.contains(name))
+                .collect(Collectors.toList());
+        assertTrue(
+                missingExpected.isEmpty(),
+                "expected every settled sample game tree under samples/, missing: "
+                        + missingExpected
+                        + "; discovered: "
+                        + sampleNames);
+        List<String> unexpected = sampleNames.stream()
+                .filter(name -> !EXPECTED_SAMPLE_GAME_TREES.contains(name))
+                .collect(Collectors.toList());
+        assertTrue(
+                unexpected.isEmpty(),
+                "unexpected samples/*/game trees (update EXPECTED_SAMPLE_GAME_TREES): "
+                        + unexpected);
+
+        for (String name : sampleNames) {
+            assertTrue(
+                    isSubjectToLibgdxCoreBan(name),
+                    name + " must be under the LibGDX core ban");
+        }
+    }
+
+    @Test
     void allSampleGameJavaSourcesMustNotImportBannedBackends() throws IOException {
         Path samplesRoot = repoRoot().resolve("samples");
         assertTrue(Files.isDirectory(samplesRoot), "missing samples/ at " + samplesRoot);
@@ -128,45 +162,15 @@ class SamplesBackendsImportGateTest {
                 .map(p -> sampleNameForMainSources(samplesRoot, p))
                 .sorted()
                 .collect(Collectors.toList());
+        List<String> missingExpected = EXPECTED_SAMPLE_GAME_TREES.stream()
+                .filter(name -> !sampleNames.contains(name))
+                .collect(Collectors.toList());
         assertTrue(
-                sampleNames.contains("snake"),
-                "expected samples/snake/game among scanned trees, got " + sampleNames);
-        assertTrue(
-                sampleNames.contains("rollball"),
-                "expected samples/rollball/game among scanned trees, got " + sampleNames);
-        assertTrue(
-                sampleNames.contains("minimal"),
-                "expected samples/minimal/game among scanned trees, got " + sampleNames);
-        assertTrue(
-                sampleNames.contains("relay"),
-                "expected samples/relay/game among scanned trees, got " + sampleNames);
-        assertTrue(
-                sampleNames.contains("postfx"),
-                "expected samples/postfx/game among scanned trees, got " + sampleNames);
-        assertTrue(
-                sampleNames.contains("particles"),
-                "expected samples/particles/game among scanned trees, got " + sampleNames);
-        assertTrue(
-                sampleNames.contains("physics"),
-                "expected samples/physics/game among scanned trees, got " + sampleNames);
-        assertTrue(
-                sampleNames.contains("i18n"),
-                "expected samples/i18n/game among scanned trees, got " + sampleNames);
-        assertTrue(
-                sampleNames.contains("animation"),
-                "expected samples/animation/game among scanned trees, got " + sampleNames);
-        assertTrue(
-                sampleNames.contains("save"),
-                "expected samples/save/game among scanned trees, got " + sampleNames);
-        assertTrue(
-                sampleNames.contains("shell"),
-                "expected samples/shell/game among scanned trees, got " + sampleNames);
-        assertTrue(
-                sampleNames.contains("net"),
-                "expected samples/net/game among scanned trees, got " + sampleNames);
-        assertTrue(
-                sampleNames.contains("particles-scene"),
-                "expected samples/particles-scene/game among scanned trees, got " + sampleNames);
+                missingExpected.isEmpty(),
+                "expected every settled sample game tree under samples/, missing: "
+                        + missingExpected
+                        + "; discovered: "
+                        + sampleNames);
 
         List<String> backendHits = new ArrayList<String>();
         List<String> coreHits = new ArrayList<String>();
@@ -187,8 +191,8 @@ class SamplesBackendsImportGateTest {
                 if (hasBannedBackendImport(text)) {
                     backendHits.add(relative);
                 }
-                if (LIBGDX_CORE_BANNED_SAMPLES.contains(sampleName) && hasBannedLibgdxCoreImport(text)) {
-                    coreHits.add(relative);
+                if (isSubjectToLibgdxCoreBan(sampleName) && hasBannedLibgdxCoreImport(text)) {
+                    coreHits.add(sampleName + ": " + relative);
                 }
                 if ("net".equals(sampleName) && hasBannedNetTransportImport(text)) {
                     netTransportHits.add(relative);
@@ -200,13 +204,22 @@ class SamplesBackendsImportGateTest {
                     + backendHits.stream().collect(Collectors.joining("\n")));
         }
         if (!coreHits.isEmpty()) {
-            fail("D9b: snake/rollball/minimal/relay/postfx/particles/physics/i18n/animation/save/shell/net/particles-scene game sources must not import com.badlogic.gdx:\n"
-                    + coreHits.stream().collect(Collectors.joining("\n")));
+            fail(
+                    "samples/*/game/src/main/java must not import com.badlogic.gdx (sample name on each line):\n"
+                            + coreHits.stream().collect(Collectors.joining("\n")));
         }
         if (!netTransportHits.isEmpty()) {
             fail("net sample game sources must not import ws-net or java.net:\n"
                     + netTransportHits.stream().collect(Collectors.joining("\n")));
         }
+    }
+
+    /**
+     * LibGDX core imports are banned in every {@code samples/<name>/game/src/main/java} tree
+     * discovered under {@code samples/}.
+     */
+    static boolean isSubjectToLibgdxCoreBan(String sampleName) {
+        return sampleName != null && !sampleName.isEmpty();
     }
 
     /** Package-visible for focused ban assertions above. */

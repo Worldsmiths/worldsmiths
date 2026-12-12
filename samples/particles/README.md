@@ -1,3 +1,5 @@
+> **Sample status:** Golden — **headless / compile** · Required PR CI: `:game:test` (headless). See [samples/README.md](../README.md).
+
 # Particles sample
 
 CPU **particle facade** proof for ticket 05c: `create` enables stock tint, starts a **world**-tagged

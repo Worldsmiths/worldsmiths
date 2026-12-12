@@ -1,3 +1,5 @@
+> **Sample status:** Golden — **headless / compile** · Required PR CI: `:game:test` (headless). See [samples/README.md](../README.md).
+
 # Physics sample
 
 **Physics facade** proof for ticket **06**: `create` builds a STATIC floor and two DYNAMIC crates

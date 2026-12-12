@@ -1,3 +1,5 @@
+> **Sample status:** **Proof** · Not required for PR CI merge; run locally. See [samples/README.md](../README.md).
+
 # Mesh3d sample
 
 SceneCodec **MeshInstance3D** proof for tickets **05k** / **05o**: packaged `assets/scenes/mesh3d.json`
