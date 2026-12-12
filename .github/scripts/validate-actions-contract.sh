@@ -52,6 +52,17 @@ grep_in '.github/workflows/ship-android-debug.yml' 'assembleDebug'
 grep_in '.github/workflows/ship-ios-unsigned.yml' 'wsRobovmInstallZip'
 grep_in '.github/workflows/ship-ios-unsigned.yml' 'runs-on:'
 
+echo "Checking ship workflows omit Butler/Maven publish..."
+for wf in \
+  .github/workflows/ship-desktop-web.yml \
+  .github/workflows/ship-android-debug.yml \
+  .github/workflows/ship-ios-unsigned.yml; do
+  if grep -viE '^[[:space:]]*#' "$wf" | grep -qiE 'butler[[:space:]]+push|uses:.*butler|maven.*publish|publishToMaven|ossrh'; then
+    echo "FAIL ${wf}: ship workflow must not Butler-push or Maven-publish" >&2
+    fail=1
+  fi
+done
+
 if [[ "${fail}" -ne 0 ]]; then
   echo "Action/workflow contract validation failed." >&2
   exit 1
