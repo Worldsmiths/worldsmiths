@@ -474,6 +474,100 @@ class UiKitTest {
   }
 
   @Test
+  void radioGroupCreateSelectedIdAndFocusableMinHit() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Novice", "Tactician");
+    RadioGroup tier = kit.radioGroup("shell-tier");
+    Radio novice = kit.radio("tier-novice", "Novice");
+    Radio tact = kit.radio("tier-tact", "Tactician");
+    tier.add(novice);
+    tier.add(tact);
+    tier.selected("tier-novice");
+    kit.focusScope().add(novice);
+    kit.focusScope().add(tact);
+    kit.layout();
+
+    assertEquals("tier-novice", tier.selectedId());
+    assertTrue(novice.selected());
+    assertFalse(tact.selected());
+    assertTrue(novice instanceof Focusable);
+    assertTrue(tact instanceof Focusable);
+    assertNotNull(novice.bounds());
+    assertNotNull(tact.bounds());
+    assertMinHit(novice.bounds());
+    assertMinHit(tact.bounds());
+    assertTrue(containsCreate(kit.commands(), "shell-tier", UiLeafType.RADIO_GROUP));
+    assertTrue(containsCreate(kit.commands(), "tier-novice", UiLeafType.RADIO));
+    assertTrue(containsCreate(kit.commands(), "tier-tact", UiLeafType.RADIO));
+    assertTrue(containsLayout(kit.commands(), "tier-novice"));
+    assertTrue(containsLayout(kit.commands(), "tier-tact"));
+  }
+
+  @Test
+  void activatingRadioClearsSiblingAndRecordsValuePerLeaf() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Novice", "Tactician");
+    RadioGroup tier = kit.radioGroup("shell-tier");
+    Radio novice = kit.radio("tier-novice", "Novice");
+    Radio tact = kit.radio("tier-tact", "Tactician");
+    tier.add(novice);
+    tier.add(tact);
+    tier.selected("tier-novice");
+    kit.focusScope().add(novice);
+    kit.focusScope().add(tact);
+    kit.layout();
+    kit.focusScope().focusNext();
+    assertEquals("tier-tact", kit.focusScope().focusedId());
+    kit.clearCommands();
+
+    UiHit hit = kit.focusScope().activateFocused();
+
+    assertTrue(hit.activated());
+    assertEquals("tier-tact", tier.selectedId());
+    assertFalse(novice.selected());
+    assertTrue(tact.selected());
+    assertTrue(containsActivate(kit.commands(), "tier-tact"));
+    assertTrue(containsValue(kit.commands(), "tier-novice", 0f));
+    assertTrue(containsValue(kit.commands(), "tier-tact", 1f));
+  }
+
+  @Test
+  void orphanRadioFailsClosedOnAddOrLayout() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Novice");
+    Radio orphan = kit.radio("tier-novice", "Novice");
+    VBox menu = kit.vbox("menu");
+    assertThrows(EngineException.class, () -> menu.add(orphan));
+    assertThrows(EngineException.class, kit::layout);
+  }
+
+  @Test
+  void clearingOnlySelectedRadioIsRefused() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Novice", "Tactician");
+    RadioGroup tier = kit.radioGroup("shell-tier");
+    Radio novice = kit.radio("tier-novice", "Novice");
+    Radio tact = kit.radio("tier-tact", "Tactician");
+    tier.add(novice);
+    tier.add(tact);
+    tier.selected("tier-novice");
+    kit.focusScope().add(novice);
+    kit.layout();
+
+    tier.selected(null);
+    tier.selected("");
+    kit.focusScope().activateFocused();
+
+    assertEquals("tier-novice", tier.selectedId());
+    assertTrue(novice.selected());
+    assertFalse(tact.selected());
+  }
+
+  @Test
   void uiPointersDragSeeksSliderValueWithinRange() {
     FakeEngineServices services = new FakeEngineServices();
     FakeUiKit kit = new FakeUiKit();

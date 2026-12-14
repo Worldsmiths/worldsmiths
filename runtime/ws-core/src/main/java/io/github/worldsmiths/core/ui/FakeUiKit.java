@@ -164,6 +164,21 @@ public final class FakeUiKit implements UiKit {
   }
 
   @Override
+  public RadioGroup radioGroup(String id) {
+    return session.radioGroup(id);
+  }
+
+  @Override
+  public Radio radio(String id, String label) {
+    return session.radio(id, label);
+  }
+
+  @Override
+  public Radio radioKey(String id, String key) {
+    return session.radioKey(id, key);
+  }
+
+  @Override
   public Panel panel(String id) {
     return session.panel(id);
   }
@@ -245,6 +260,7 @@ public final class FakeUiKit implements UiKit {
       DRAW_SLIDER,
       DRAW_PROGRESS,
       DRAW_CHECKBOX,
+      DRAW_RADIO,
       DRAW_TRAY_SLOT,
       DRAW_SWATCH,
       DRAW_MODAL,
@@ -353,6 +369,12 @@ public final class FakeUiKit implements UiKit {
           break;
         case CHECKBOX:
           kind = Kind.DRAW_CHECKBOX;
+          break;
+        case RADIO:
+          kind = Kind.DRAW_RADIO;
+          break;
+        case RADIO_GROUP:
+          kind = Kind.DRAW_BUTTON;
           break;
         case TRAY_SLOT:
           kind = Kind.DRAW_TRAY_SLOT;

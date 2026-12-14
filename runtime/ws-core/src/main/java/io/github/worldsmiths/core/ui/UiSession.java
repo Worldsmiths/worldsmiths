@@ -172,6 +172,27 @@ final class UiSession {
     return leaf;
   }
 
+  SessionRadioGroup radioGroup(String id) {
+    SessionRadioGroup group = new SessionRadioGroup(id);
+    roots.add(group);
+    recorder.onCreate(id, UiLeafType.RADIO_GROUP);
+    return group;
+  }
+
+  SessionRadio radio(String id, String label) {
+    SessionRadio leaf = new SessionRadio(id, label == null ? "" : label, null);
+    roots.add(leaf);
+    recorder.onCreate(id, UiLeafType.RADIO);
+    return leaf;
+  }
+
+  SessionRadio radioKey(String id, String key) {
+    SessionRadio leaf = new SessionRadio(id, "", key == null ? "" : key);
+    roots.add(leaf);
+    recorder.onCreate(id, UiLeafType.RADIO);
+    return leaf;
+  }
+
   void refreshLocalized(Localization localization) {
     Objects.requireNonNull(localization, "localization");
     for (SessionRoot root : roots) {
@@ -187,6 +208,12 @@ final class UiSession {
       ((SessionLabel) root).refreshLocalized(localization);
     } else if (root instanceof SessionCheckBox) {
       ((SessionCheckBox) root).refreshLocalized(localization);
+    } else if (root instanceof SessionRadio) {
+      ((SessionRadio) root).refreshLocalized(localization);
+    } else if (root instanceof SessionRadioGroup) {
+      for (SessionRadio child : ((SessionRadioGroup) root).radios) {
+        child.refreshLocalized(localization);
+      }
     } else if (root instanceof SessionVBox) {
       for (SessionRoot child : ((SessionVBox) root).children) {
         refreshLocalizedNode(child, localization);
@@ -261,6 +288,10 @@ final class UiSession {
       ((SessionProgressBar) child).parentContainer = container;
     } else if (child instanceof SessionCheckBox) {
       ((SessionCheckBox) child).parentContainer = container;
+    } else if (child instanceof SessionRadio) {
+      ((SessionRadio) child).parentContainer = container;
+    } else if (child instanceof SessionRadioGroup) {
+      ((SessionRadioGroup) child).parentContainer = container;
     } else if (child instanceof SessionVBox) {
       ((SessionVBox) child).parentContainer = container;
     } else if (child instanceof SessionHBox) {
@@ -275,6 +306,9 @@ final class UiSession {
       return;
     }
     SessionRoot child = (SessionRoot) node;
+    if (child instanceof SessionRadio && !(container instanceof SessionRadioGroup)) {
+      throw new EngineException("Radio must be added to a RadioGroup");
+    }
     reparent(child, container);
     if (!children.contains(child)) {
       children.add(child);
@@ -360,6 +394,10 @@ final class UiSession {
         y = layoutProgress((SessionProgressBar) root, x, y) + CHILD_GAP * uiScale;
       } else if (root instanceof SessionCheckBox) {
         y = layoutCheckBox((SessionCheckBox) root, x, y) + CHILD_GAP * uiScale;
+      } else if (root instanceof SessionRadioGroup) {
+        y = layoutRadioGroup((SessionRadioGroup) root, x, y, bodyMaxW);
+      } else if (root instanceof SessionRadio) {
+        throw new EngineException("Radio must be under a RadioGroup");
       }
     }
 
@@ -410,6 +448,8 @@ final class UiSession {
         h = Math.max(h, progressHeight());
       } else if (child instanceof SessionCheckBox) {
         h = Math.max(h, checkBoxHeight((SessionCheckBox) child));
+      } else if (child instanceof SessionRadioGroup) {
+        h = Math.max(h, measureRadioGroupHeight((SessionRadioGroup) child));
       } else if (child instanceof SessionVBox) {
         h = Math.max(h, measureVBoxHeight((SessionVBox) child));
       } else if (child instanceof SessionHBox) {
@@ -442,6 +482,8 @@ final class UiSession {
         height += progressHeight();
       } else if (child instanceof SessionCheckBox) {
         height += checkBoxHeight((SessionCheckBox) child);
+      } else if (child instanceof SessionRadioGroup) {
+        height += measureRadioGroupHeight((SessionRadioGroup) child);
       } else if (child instanceof SessionHBox) {
         height += measureHBoxHeight((SessionHBox) child);
       } else if (child instanceof SessionVBox) {
@@ -450,6 +492,20 @@ final class UiSession {
         SessionScroll scroll = (SessionScroll) child;
         height += scroll.bounds != null ? scroll.bounds.height : MIN_HIT;
       }
+      any = true;
+    }
+    return height;
+  }
+
+  private float measureRadioGroupHeight(SessionRadioGroup group) {
+    float gap = CHILD_GAP * uiScale;
+    float height = 0f;
+    boolean any = false;
+    for (SessionRadio radio : group.radios) {
+      if (any) {
+        height += gap;
+      }
+      height += radioHeight(radio);
       any = true;
     }
     return height;
@@ -510,6 +566,17 @@ final class UiSession {
     float box = 24f * uiScale;
     float gap = CHILD_GAP * uiScale;
     float textW = measure.advance(checkBox.labelText, TextStyle.Role.BODY) + BUTTON_PAD * uiScale;
+    return Math.max(MIN_HIT, box + gap + textW);
+  }
+
+  private float radioHeight(SessionRadio radio) {
+    return Math.max(MIN_HIT, measure.lineHeight(TextStyle.Role.BODY) + BUTTON_PAD * uiScale);
+  }
+
+  private float radioWidth(SessionRadio radio) {
+    float box = 24f * uiScale;
+    float gap = CHILD_GAP * uiScale;
+    float textW = measure.advance(radio.labelText, TextStyle.Role.BODY) + BUTTON_PAD * uiScale;
     return Math.max(MIN_HIT, box + gap + textW);
   }
 
@@ -595,6 +662,13 @@ final class UiSession {
             checkBox.bounds.height);
         maxChildW = Math.max(maxChildW, cw);
         cursor += ch + gap;
+      } else if (child instanceof SessionRadioGroup) {
+        float after = layoutRadioGroup((SessionRadioGroup) child, x, cursor, maxW);
+        SessionRadioGroup nested = (SessionRadioGroup) child;
+        if (nested.bounds != null) {
+          maxChildW = Math.max(maxChildW, nested.bounds.width);
+        }
+        cursor = after;
       } else if (child instanceof SessionHBox) {
         float after = layoutHBox((SessionHBox) child, x, cursor, maxW);
         SessionHBox nested = (SessionHBox) child;
@@ -624,6 +698,32 @@ final class UiSession {
     float height = Math.max(0f, cursor - y);
     box.bounds = new UiBounds(x, y, Math.max(MIN_HIT, maxChildW), Math.max(0f, height));
     recorder.onLayout(box.id, box.bounds.x, box.bounds.y, box.bounds.width, box.bounds.height);
+    return cursor + gap;
+  }
+
+  private float layoutRadioGroup(SessionRadioGroup group, float x, float y, float maxW) {
+    float cursor = y;
+    float gap = CHILD_GAP * uiScale;
+    float maxChildW = 0f;
+    for (SessionRadio radio : group.radios) {
+      float natural = radioWidth(radio);
+      float rw = Math.min(maxW, natural);
+      float rh = radioHeight(radio);
+      rw = Math.max(MIN_HIT, rw);
+      rh = Math.max(MIN_HIT, rh);
+      radio.bounds = new UiBounds(x, cursor, rw, rh);
+      recorder.onLayout(
+          radio.id, radio.bounds.x, radio.bounds.y, radio.bounds.width, radio.bounds.height);
+      maxChildW = Math.max(maxChildW, rw);
+      cursor += rh + gap;
+    }
+    if (!group.radios.isEmpty()) {
+      cursor -= gap;
+    }
+    float height = Math.max(0f, cursor - y);
+    group.bounds = new UiBounds(x, y, Math.max(MIN_HIT, maxChildW), Math.max(0f, height));
+    recorder.onLayout(
+        group.id, group.bounds.x, group.bounds.y, group.bounds.width, group.bounds.height);
     return cursor + gap;
   }
 
@@ -695,6 +795,12 @@ final class UiSession {
             checkBox.bounds.width,
             checkBox.bounds.height);
         cursor += cw + gap;
+      } else if (child instanceof SessionRadioGroup) {
+        float nestedMaxW = Math.max(0f, maxW - (cursor - x));
+        layoutRadioGroup((SessionRadioGroup) child, cursor, y, nestedMaxW);
+        SessionRadioGroup nested = (SessionRadioGroup) child;
+        float used = nested.bounds != null ? nested.bounds.width : 0f;
+        cursor += used + gap;
       } else if (child instanceof SessionVBox) {
         float nestedMaxW = Math.max(0f, maxW - (cursor - x));
         layoutVBox((SessionVBox) child, cursor, y, nestedMaxW);
@@ -836,6 +942,10 @@ final class UiSession {
       layoutProgress((SessionProgressBar) child, x, contentTop);
     } else if (child instanceof SessionCheckBox) {
       layoutCheckBox((SessionCheckBox) child, x, contentTop);
+    } else if (child instanceof SessionRadioGroup) {
+      layoutRadioGroup((SessionRadioGroup) child, x, contentTop, maxW);
+    } else if (child instanceof SessionRadio) {
+      throw new EngineException("Radio must be under a RadioGroup");
     } else if (child instanceof SessionScroll) {
       layoutScroll((SessionScroll) child, x, contentTop, maxW, viewportH);
     }
@@ -859,6 +969,12 @@ final class UiSession {
     }
     if (node instanceof SessionCheckBox) {
       return checkBoxHeight((SessionCheckBox) node);
+    }
+    if (node instanceof SessionRadioGroup) {
+      return measureRadioGroupHeight((SessionRadioGroup) node);
+    }
+    if (node instanceof SessionRadio) {
+      return radioHeight((SessionRadio) node);
     }
     if (node instanceof SessionVBox) {
       return measureVBoxHeight((SessionVBox) node);
@@ -906,6 +1022,10 @@ final class UiSession {
       layoutProgress((SessionProgressBar) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionCheckBox) {
       layoutCheckBox((SessionCheckBox) child, scroll.bounds.x, contentTop);
+    } else if (child instanceof SessionRadioGroup) {
+      layoutRadioGroup((SessionRadioGroup) child, scroll.bounds.x, contentTop, maxW);
+    } else if (child instanceof SessionRadio) {
+      throw new EngineException("Radio must be under a RadioGroup");
     } else if (child instanceof SessionScroll) {
       layoutScroll((SessionScroll) child, scroll.bounds.x, contentTop, maxW, scroll.bounds.height);
     }
@@ -977,6 +1097,12 @@ final class UiSession {
     if (node instanceof SessionCheckBox) {
       return ((SessionCheckBox) node).parentContainer;
     }
+    if (node instanceof SessionRadio) {
+      return ((SessionRadio) node).parentContainer;
+    }
+    if (node instanceof SessionRadioGroup) {
+      return ((SessionRadioGroup) node).parentContainer;
+    }
     if (node instanceof SessionVBox) {
       return ((SessionVBox) node).parentContainer;
     }
@@ -1003,6 +1129,8 @@ final class UiSession {
       target.toggle.flip(recorder);
     } else if (activated && target.checkBox != null) {
       target.checkBox.flip(recorder);
+    } else if (activated && target.radio != null) {
+      target.radio.select(recorder);
     } else if (activated && target.slider != null) {
       target.slider.seekFromX(x, recorder);
     }
@@ -1110,6 +1238,8 @@ final class UiSession {
         collectScrolls(((SessionVBox) root).children, out);
       } else if (root instanceof SessionHBox) {
         collectScrolls(((SessionHBox) root).children, out);
+      } else if (root instanceof SessionRadioGroup) {
+        // RadioGroup holds only radios; no nested scrolls.
       }
     }
   }
@@ -1159,6 +1289,12 @@ final class UiSession {
       drawProgress(draw2d, (SessionProgressBar) root, flipH);
     } else if (root instanceof SessionCheckBox) {
       drawCheckBox(draw2d, font, (SessionCheckBox) root, flipH, isFocused(root.id));
+    } else if (root instanceof SessionRadioGroup) {
+      for (SessionRadio child : ((SessionRadioGroup) root).radios) {
+        drawRadio(draw2d, font, child, flipH, isFocused(child.id));
+      }
+    } else if (root instanceof SessionRadio) {
+      drawRadio(draw2d, font, (SessionRadio) root, flipH, isFocused(root.id));
     } else if (root instanceof SessionScroll) {
       drawScroll(draw2d, font, (SessionScroll) root, flipH);
     }
@@ -1422,6 +1558,52 @@ final class UiSession {
     }
   }
 
+  private void drawRadio(
+      Draw2D draw2d, Font font, SessionRadio radio, float flipH, boolean focused) {
+    if (radio.bounds == null) {
+      return;
+    }
+    recorder.onDraw(UiLeafType.RADIO, radio.id);
+    float x = radio.bounds.x;
+    float y = toDrawY(radio.bounds, flipH);
+    float alpha = radio.enabled ? 1f : 0.4f;
+    float box = Math.min(24f * uiScale, radio.bounds.height - 8f * uiScale);
+    box = Math.max(12f * uiScale, box);
+    float bx = x + 4f * uiScale;
+    float by = y + (radio.bounds.height - box) * 0.5f;
+    // Radio chrome reuses checkbox Theme roles (ring / selected dot).
+    draw2d.setColor(
+        theme.checkboxBoxR, theme.checkboxBoxG, theme.checkboxBoxB, theme.checkboxBoxA * alpha);
+    UiGlyphs.beginFilled(draw2d);
+    UiGlyphs.roundedPanel(draw2d, bx, by, box, box, box * 0.5f);
+    if (radio.selected) {
+      float inset = box * 0.28f;
+      draw2d.setColor(
+          theme.checkboxMarkR,
+          theme.checkboxMarkG,
+          theme.checkboxMarkB,
+          theme.checkboxMarkA * alpha);
+      UiGlyphs.roundedPanel(
+          draw2d, bx + inset, by + inset, box - 2f * inset, box - 2f * inset, (box - 2f * inset) * 0.5f);
+    }
+    draw2d.end();
+    if (font != null && radio.labelText != null && !radio.labelText.isEmpty()) {
+      float sizePx = textSizePx(TextStyle.Role.BODY);
+      float textX = bx + box + CHILD_GAP * uiScale;
+      float textY = y + (radio.bounds.height + sizePx) * 0.5f;
+      draw2d.setColor(1f, 1f, 1f, alpha);
+      font.drawString(radio.labelText, textX, textY, sizePx);
+    }
+    if (focused) {
+      draw2d.setColor(theme.focusR, theme.focusG, theme.focusB, theme.focusA);
+      UiGlyphs.beginLine(draw2d);
+      float pad = 2f;
+      draw2d.rect(
+          x - pad, y - pad, radio.bounds.width + 2f * pad, radio.bounds.height + 2f * pad);
+      draw2d.end();
+    }
+  }
+
   private static float toDrawY(UiBounds bounds, float viewportHeight) {
     return viewportHeight - bounds.y - bounds.height;
   }
@@ -1467,6 +1649,10 @@ final class UiSession {
       for (SessionRoot child : ((SessionHBox) root).children) {
         collectHitTargets(child, out, clip);
       }
+    } else if (root instanceof SessionRadioGroup) {
+      for (SessionRadio child : ((SessionRadioGroup) root).radios) {
+        collectHitTargets(child, out, clip);
+      }
     } else if (root instanceof SessionButton) {
       SessionButton btn = (SessionButton) root;
       if (btn.bounds != null) {
@@ -1487,6 +1673,11 @@ final class UiSession {
       if (checkBox.bounds != null) {
         out.add(HitTarget.checkBox(checkBox, clip));
       }
+    } else if (root instanceof SessionRadio) {
+      SessionRadio radio = (SessionRadio) root;
+      if (radio.bounds != null) {
+        out.add(HitTarget.radio(radio, clip));
+      }
     }
   }
 
@@ -1498,6 +1689,7 @@ final class UiSession {
     final Focusable focusable;
     final SessionToggle toggle;
     final SessionCheckBox checkBox;
+    final SessionRadio radio;
     final SessionSlider slider;
     final UiBounds clip;
 
@@ -1509,6 +1701,7 @@ final class UiSession {
         Focusable focusable,
         SessionToggle toggle,
         SessionCheckBox checkBox,
+        SessionRadio radio,
         SessionSlider slider,
         UiBounds clip) {
       this.id = id;
@@ -1518,6 +1711,7 @@ final class UiSession {
       this.focusable = focusable;
       this.toggle = toggle;
       this.checkBox = checkBox;
+      this.radio = radio;
       this.slider = slider;
       this.clip = clip;
     }
@@ -1528,7 +1722,7 @@ final class UiSession {
 
     static HitTarget button(SessionButton button, UiBounds clip) {
       return new HitTarget(
-          button.id, button.bounds, button.enabled, true, button, null, null, null, clip);
+          button.id, button.bounds, button.enabled, true, button, null, null, null, null, clip);
     }
 
     static HitTarget toggle(SessionToggle toggle) {
@@ -1537,7 +1731,7 @@ final class UiSession {
 
     static HitTarget toggle(SessionToggle toggle, UiBounds clip) {
       return new HitTarget(
-          toggle.id, toggle.bounds, toggle.enabled, true, toggle, toggle, null, null, clip);
+          toggle.id, toggle.bounds, toggle.enabled, true, toggle, toggle, null, null, null, clip);
     }
 
     static HitTarget checkBox(SessionCheckBox checkBox, UiBounds clip) {
@@ -1550,7 +1744,13 @@ final class UiSession {
           null,
           checkBox,
           null,
+          null,
           clip);
+    }
+
+    static HitTarget radio(SessionRadio radio, UiBounds clip) {
+      return new HitTarget(
+          radio.id, radio.bounds, radio.enabled, true, radio, null, null, radio, null, clip);
     }
 
     static HitTarget slider(SessionSlider slider) {
@@ -1559,11 +1759,11 @@ final class UiSession {
 
     static HitTarget slider(SessionSlider slider, UiBounds clip) {
       return new HitTarget(
-          slider.id, slider.bounds, slider.enabled, true, slider, null, null, slider, clip);
+          slider.id, slider.bounds, slider.enabled, true, slider, null, null, null, slider, clip);
     }
 
     static HitTarget inert(String id, UiBounds bounds) {
-      return new HitTarget(id, bounds, false, false, null, null, null, null, null);
+      return new HitTarget(id, bounds, false, false, null, null, null, null, null, null);
     }
   }
 
@@ -1993,6 +2193,134 @@ final class UiSession {
     }
   }
 
+  final class SessionRadio extends SessionRoot implements Radio {
+    private String labelText;
+    /** Opaque localization key when key-bound; {@code null} for literal factories. */
+    private final String localizationKey;
+    boolean selected;
+    private boolean enabled = true;
+    SessionRoot parentContainer;
+    SessionRadioGroup group;
+
+    SessionRadio(String id, String labelText, String localizationKey) {
+      super(id);
+      this.labelText = labelText;
+      this.localizationKey = localizationKey;
+    }
+
+    void refreshLocalized(Localization localization) {
+      if (localizationKey != null) {
+        labelText = localization.tr(localizationKey);
+      }
+    }
+
+    void select(UiRecorder recorder) {
+      if (group == null) {
+        throw new EngineException("Radio must be under a RadioGroup");
+      }
+      group.selectFromActivate(this, recorder);
+    }
+
+    @Override
+    public String label() {
+      return labelText;
+    }
+
+    @Override
+    public boolean selected() {
+      return selected;
+    }
+
+    @Override
+    public Radio enabled(boolean value) {
+      this.enabled = value;
+      return this;
+    }
+
+    @Override
+    public boolean enabled() {
+      return enabled;
+    }
+  }
+
+  final class SessionRadioGroup extends SessionRoot implements RadioGroup {
+    final List<SessionRadio> radios = new ArrayList<SessionRadio>();
+    SessionRoot parentContainer;
+    private String selectedId;
+
+    SessionRadioGroup(String id) {
+      super(id);
+    }
+
+    @Override
+    public RadioGroup add(Radio radio) {
+      if (!(radio instanceof SessionRadio)) {
+        throw new EngineException("RadioGroup.add accepts only session Radio leaves");
+      }
+      SessionRadio leaf = (SessionRadio) radio;
+      if (leaf.group != null && leaf.group != this) {
+        throw new EngineException("Radio already belongs to another RadioGroup");
+      }
+      roots.remove(leaf);
+      leaf.parentContainer = this;
+      leaf.group = this;
+      if (!radios.contains(leaf)) {
+        radios.add(leaf);
+      }
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public String selectedId() {
+      return selectedId;
+    }
+
+    @Override
+    public RadioGroup selected(String id) {
+      if (id == null || id.isEmpty()) {
+        // Q2B: refuse empty selection once (or before) a selection exists.
+        return this;
+      }
+      SessionRadio found = null;
+      for (SessionRadio radio : radios) {
+        if (id.equals(radio.id)) {
+          found = radio;
+          break;
+        }
+      }
+      if (found == null) {
+        return this;
+      }
+      applySelection(found, false, null);
+      return this;
+    }
+
+    void selectFromActivate(SessionRadio radio, UiRecorder recorder) {
+      recorder.onActivate(radio.id);
+      applySelection(radio, true, recorder);
+    }
+
+    private void applySelection(SessionRadio chosen, boolean recordValues, UiRecorder recorder) {
+      for (SessionRadio radio : radios) {
+        boolean next = radio == chosen;
+        if (recordValues && radio.selected != next) {
+          recorder.onValue(radio.id, next ? 1f : 0f);
+        }
+        radio.selected = next;
+      }
+      selectedId = chosen.id;
+    }
+
+    List<Focusable> focusablesInChildOrder() {
+      List<Focusable> out = new ArrayList<Focusable>();
+      for (SessionRadio radio : radios) {
+        out.add(radio);
+      }
+      return out;
+    }
+  }
+
   final class SessionPanel extends SessionRoot implements Panel {
     final List<SessionLabel> labels = new ArrayList<SessionLabel>();
 
@@ -2076,6 +2404,9 @@ final class UiSession {
         return this;
       }
       SessionRoot next = (SessionRoot) node;
+      if (next instanceof SessionRadio) {
+        throw new EngineException("Radio must be added to a RadioGroup");
+      }
       if (child != null && child != next) {
         child = null;
       }
@@ -2189,7 +2520,8 @@ final class UiSession {
       if (!(focusable instanceof SessionButton)
           && !(focusable instanceof SessionToggle)
           && !(focusable instanceof SessionSlider)
-          && !(focusable instanceof SessionCheckBox)) {
+          && !(focusable instanceof SessionCheckBox)
+          && !(focusable instanceof SessionRadio)) {
         return;
       }
       if (!ring.contains(focusable)) {
@@ -2283,10 +2615,14 @@ final class UiSession {
       if (parent == null) {
         return false;
       }
-      List<Focusable> siblings =
-          vertical
-              ? ((SessionVBox) parent).focusablesInChildOrder()
-              : ((SessionHBox) parent).focusablesInChildOrder();
+      List<Focusable> siblings;
+      if (parent instanceof SessionRadioGroup) {
+        siblings = ((SessionRadioGroup) parent).focusablesInChildOrder();
+      } else if (vertical) {
+        siblings = ((SessionVBox) parent).focusablesInChildOrder();
+      } else {
+        siblings = ((SessionHBox) parent).focusablesInChildOrder();
+      }
       List<Focusable> inRing = new ArrayList<Focusable>();
       for (Focusable sibling : siblings) {
         if (ring.contains(sibling)) {
@@ -2311,7 +2647,7 @@ final class UiSession {
     private SessionRoot findFocusBox(Focusable focusable, boolean vertical) {
       SessionRoot cursor = parentOf(focusable);
       while (cursor != null) {
-        if (vertical && cursor instanceof SessionVBox) {
+        if (vertical && (cursor instanceof SessionVBox || cursor instanceof SessionRadioGroup)) {
           return cursor;
         }
         if (!vertical && cursor instanceof SessionHBox) {
@@ -2339,6 +2675,9 @@ final class UiSession {
       if (focusable instanceof SessionCheckBox) {
         return ((SessionCheckBox) focusable).parentContainer;
       }
+      if (focusable instanceof SessionRadio) {
+        return ((SessionRadio) focusable).parentContainer;
+      }
       return null;
     }
 
@@ -2364,6 +2703,10 @@ final class UiSession {
       }
       if (focused instanceof SessionCheckBox) {
         ((SessionCheckBox) focused).flip(recorder);
+        return new UiHit(focused.id(), true);
+      }
+      if (focused instanceof SessionRadio) {
+        ((SessionRadio) focused).select(recorder);
         return new UiHit(focused.id(), true);
       }
       if (focused instanceof SessionSlider) {

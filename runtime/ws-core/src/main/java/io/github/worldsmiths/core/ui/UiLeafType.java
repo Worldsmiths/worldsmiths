@@ -13,6 +13,8 @@ enum UiLeafType {
   SLIDER,
   PROGRESS,
   CHECKBOX,
+  RADIO,
+  RADIO_GROUP,
   /** @deprecated jam tray; demoted from stock UiKit factories (T2). */
   @Deprecated
   TRAY_SLOT,

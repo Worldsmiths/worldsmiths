@@ -47,10 +47,12 @@ public final class Theme {
   public final float progressFillG;
   public final float progressFillB;
   public final float progressFillA;
+  /** Checkbox box fill; also used as Radio outer ring chrome. */
   public final float checkboxBoxR;
   public final float checkboxBoxG;
   public final float checkboxBoxB;
   public final float checkboxBoxA;
+  /** Checkbox mark fill; also used as Radio selected-dot chrome. */
   public final float checkboxMarkR;
   public final float checkboxMarkG;
   public final float checkboxMarkB;

@@ -78,6 +78,21 @@ public final class DefaultUiKit implements UiKit {
   }
 
   @Override
+  public RadioGroup radioGroup(String id) {
+    return session.radioGroup(id);
+  }
+
+  @Override
+  public Radio radio(String id, String label) {
+    return session.radio(id, label);
+  }
+
+  @Override
+  public Radio radioKey(String id, String key) {
+    return session.radioKey(id, key);
+  }
+
+  @Override
   public Panel panel(String id) {
     return session.panel(id);
   }

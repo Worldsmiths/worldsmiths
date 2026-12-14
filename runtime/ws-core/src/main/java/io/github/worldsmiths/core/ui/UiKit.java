@@ -11,9 +11,9 @@ import io.github.worldsmiths.core.Localization;
  * <p>Menus use {@link #vbox(String)} / {@link #hbox(String)} to place multiple buttons. Two or more
  * bare root buttons without a container fail closed at {@link #layout()}.
  *
- * <p>Key-bound leaves ({@link #buttonKey}/{@link #labelKey}/{@link #checkboxKey}) store opaque
- * localization keys; call {@link #refreshLocalized(Localization)} after {@code setLocale} to
- * re-resolve text in place.
+ * <p>Key-bound leaves ({@link #buttonKey}/{@link #labelKey}/{@link #checkboxKey}/{@link #radioKey})
+ * store opaque localization keys; call {@link #refreshLocalized(Localization)} after {@code
+ * setLocale} to re-resolve text in place.
  */
 public interface UiKit {
 
@@ -59,6 +59,18 @@ public interface UiKit {
    */
   CheckBox checkboxKey(String id, String key);
 
+  /** Exclusive radio set; add options via {@link RadioGroup#add(Radio)} only. */
+  RadioGroup radioGroup(String id);
+
+  /** Labeled radio option; must be added to a {@link RadioGroup}. */
+  Radio radio(String id, String label);
+
+  /**
+   * Key-bound radio: widget {@code id} is distinct from opaque localization {@code key}. Call {@link
+   * #refreshLocalized(Localization)} after {@code setLocale} to re-resolve the label in place.
+   */
+  Radio radioKey(String id, String key);
+
   Panel panel(String id);
 
   VBox vbox(String id);
@@ -74,8 +86,8 @@ public interface UiKit {
 
   /**
    * Re-resolve text on key-bound leaves via {@link Localization#tr(String)}. Literal {@link
-   * #button}/{@link #label}/{@link #checkbox} leaves are unchanged. Does not clear or recreate
-   * widgets.
+   * #button}/{@link #label}/{@link #checkbox}/{@link #radio} leaves are unchanged. Does not clear
+   * or recreate widgets.
    */
   void refreshLocalized(Localization localization);
 
