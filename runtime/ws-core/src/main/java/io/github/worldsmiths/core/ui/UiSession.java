@@ -158,6 +158,20 @@ final class UiSession {
     return leaf;
   }
 
+  SessionCheckBox checkbox(String id, String label) {
+    SessionCheckBox leaf = new SessionCheckBox(id, label == null ? "" : label, null);
+    roots.add(leaf);
+    recorder.onCreate(id, UiLeafType.CHECKBOX);
+    return leaf;
+  }
+
+  SessionCheckBox checkboxKey(String id, String key) {
+    SessionCheckBox leaf = new SessionCheckBox(id, "", key == null ? "" : key);
+    roots.add(leaf);
+    recorder.onCreate(id, UiLeafType.CHECKBOX);
+    return leaf;
+  }
+
   void refreshLocalized(Localization localization) {
     Objects.requireNonNull(localization, "localization");
     for (SessionRoot root : roots) {
@@ -171,6 +185,8 @@ final class UiSession {
       ((SessionButton) root).refreshLocalized(localization);
     } else if (root instanceof SessionLabel) {
       ((SessionLabel) root).refreshLocalized(localization);
+    } else if (root instanceof SessionCheckBox) {
+      ((SessionCheckBox) root).refreshLocalized(localization);
     } else if (root instanceof SessionVBox) {
       for (SessionRoot child : ((SessionVBox) root).children) {
         refreshLocalizedNode(child, localization);
@@ -243,6 +259,8 @@ final class UiSession {
       ((SessionSlider) child).parentContainer = container;
     } else if (child instanceof SessionProgressBar) {
       ((SessionProgressBar) child).parentContainer = container;
+    } else if (child instanceof SessionCheckBox) {
+      ((SessionCheckBox) child).parentContainer = container;
     } else if (child instanceof SessionVBox) {
       ((SessionVBox) child).parentContainer = container;
     } else if (child instanceof SessionHBox) {
@@ -340,6 +358,8 @@ final class UiSession {
         y = layoutSlider((SessionSlider) root, x, y) + CHILD_GAP * uiScale;
       } else if (root instanceof SessionProgressBar) {
         y = layoutProgress((SessionProgressBar) root, x, y) + CHILD_GAP * uiScale;
+      } else if (root instanceof SessionCheckBox) {
+        y = layoutCheckBox((SessionCheckBox) root, x, y) + CHILD_GAP * uiScale;
       }
     }
 
@@ -388,6 +408,8 @@ final class UiSession {
         h = Math.max(h, sliderHeight());
       } else if (child instanceof SessionProgressBar) {
         h = Math.max(h, progressHeight());
+      } else if (child instanceof SessionCheckBox) {
+        h = Math.max(h, checkBoxHeight((SessionCheckBox) child));
       } else if (child instanceof SessionVBox) {
         h = Math.max(h, measureVBoxHeight((SessionVBox) child));
       } else if (child instanceof SessionHBox) {
@@ -418,6 +440,8 @@ final class UiSession {
         height += sliderHeight();
       } else if (child instanceof SessionProgressBar) {
         height += progressHeight();
+      } else if (child instanceof SessionCheckBox) {
+        height += checkBoxHeight((SessionCheckBox) child);
       } else if (child instanceof SessionHBox) {
         height += measureHBoxHeight((SessionHBox) child);
       } else if (child instanceof SessionVBox) {
@@ -476,6 +500,17 @@ final class UiSession {
 
   private float progressWidth() {
     return sliderWidth();
+  }
+
+  private float checkBoxHeight(SessionCheckBox checkBox) {
+    return Math.max(MIN_HIT, measure.lineHeight(TextStyle.Role.BODY) + BUTTON_PAD * uiScale);
+  }
+
+  private float checkBoxWidth(SessionCheckBox checkBox) {
+    float box = 24f * uiScale;
+    float gap = CHILD_GAP * uiScale;
+    float textW = measure.advance(checkBox.labelText, TextStyle.Role.BODY) + BUTTON_PAD * uiScale;
+    return Math.max(MIN_HIT, box + gap + textW);
   }
 
   private float layoutVBox(SessionVBox box, float x, float y, float maxW) {
@@ -544,6 +579,22 @@ final class UiSession {
             progress.bounds.height);
         maxChildW = Math.max(maxChildW, pw);
         cursor += ph + gap;
+      } else if (child instanceof SessionCheckBox) {
+        SessionCheckBox checkBox = (SessionCheckBox) child;
+        float natural = checkBoxWidth(checkBox);
+        float cw = Math.min(maxW, natural);
+        float ch = checkBoxHeight(checkBox);
+        cw = Math.max(MIN_HIT, cw);
+        ch = Math.max(MIN_HIT, ch);
+        checkBox.bounds = new UiBounds(x, cursor, cw, ch);
+        recorder.onLayout(
+            checkBox.id,
+            checkBox.bounds.x,
+            checkBox.bounds.y,
+            checkBox.bounds.width,
+            checkBox.bounds.height);
+        maxChildW = Math.max(maxChildW, cw);
+        cursor += ch + gap;
       } else if (child instanceof SessionHBox) {
         float after = layoutHBox((SessionHBox) child, x, cursor, maxW);
         SessionHBox nested = (SessionHBox) child;
@@ -631,6 +682,19 @@ final class UiSession {
             progress.bounds.width,
             progress.bounds.height);
         cursor += pw + gap;
+      } else if (child instanceof SessionCheckBox) {
+        SessionCheckBox checkBox = (SessionCheckBox) child;
+        float cw = checkBoxWidth(checkBox);
+        float ch = Math.max(MIN_HIT, rowH);
+        cw = Math.max(MIN_HIT, cw);
+        checkBox.bounds = new UiBounds(cursor, y, cw, ch);
+        recorder.onLayout(
+            checkBox.id,
+            checkBox.bounds.x,
+            checkBox.bounds.y,
+            checkBox.bounds.width,
+            checkBox.bounds.height);
+        cursor += cw + gap;
       } else if (child instanceof SessionVBox) {
         float nestedMaxW = Math.max(0f, maxW - (cursor - x));
         layoutVBox((SessionVBox) child, cursor, y, nestedMaxW);
@@ -707,6 +771,19 @@ final class UiSession {
     return y + ph;
   }
 
+  private float layoutCheckBox(SessionCheckBox checkBox, float x, float y) {
+    float cw = checkBoxWidth(checkBox);
+    float ch = checkBoxHeight(checkBox);
+    checkBox.bounds = new UiBounds(x, y, cw, ch);
+    recorder.onLayout(
+        checkBox.id,
+        checkBox.bounds.x,
+        checkBox.bounds.y,
+        checkBox.bounds.width,
+        checkBox.bounds.height);
+    return y + ch;
+  }
+
   private float layoutScroll(
       SessionScroll scroll, float x, float y, float maxW, float remainingHeight) {
     float viewportH = scroll.requestedViewportHeight;
@@ -757,6 +834,8 @@ final class UiSession {
       layoutSlider((SessionSlider) child, x, contentTop);
     } else if (child instanceof SessionProgressBar) {
       layoutProgress((SessionProgressBar) child, x, contentTop);
+    } else if (child instanceof SessionCheckBox) {
+      layoutCheckBox((SessionCheckBox) child, x, contentTop);
     } else if (child instanceof SessionScroll) {
       layoutScroll((SessionScroll) child, x, contentTop, maxW, viewportH);
     }
@@ -777,6 +856,9 @@ final class UiSession {
     }
     if (node instanceof SessionProgressBar) {
       return progressHeight();
+    }
+    if (node instanceof SessionCheckBox) {
+      return checkBoxHeight((SessionCheckBox) node);
     }
     if (node instanceof SessionVBox) {
       return measureVBoxHeight((SessionVBox) node);
@@ -822,6 +904,8 @@ final class UiSession {
       layoutSlider((SessionSlider) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionProgressBar) {
       layoutProgress((SessionProgressBar) child, scroll.bounds.x, contentTop);
+    } else if (child instanceof SessionCheckBox) {
+      layoutCheckBox((SessionCheckBox) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionScroll) {
       layoutScroll((SessionScroll) child, scroll.bounds.x, contentTop, maxW, scroll.bounds.height);
     }
@@ -890,6 +974,9 @@ final class UiSession {
     if (node instanceof SessionProgressBar) {
       return ((SessionProgressBar) node).parentContainer;
     }
+    if (node instanceof SessionCheckBox) {
+      return ((SessionCheckBox) node).parentContainer;
+    }
     if (node instanceof SessionVBox) {
       return ((SessionVBox) node).parentContainer;
     }
@@ -914,6 +1001,8 @@ final class UiSession {
     }
     if (activated && target.toggle != null) {
       target.toggle.flip(recorder);
+    } else if (activated && target.checkBox != null) {
+      target.checkBox.flip(recorder);
     } else if (activated && target.slider != null) {
       target.slider.seekFromX(x, recorder);
     }
@@ -1068,6 +1157,8 @@ final class UiSession {
       drawSlider(draw2d, (SessionSlider) root, flipH, isFocused(root.id));
     } else if (root instanceof SessionProgressBar) {
       drawProgress(draw2d, (SessionProgressBar) root, flipH);
+    } else if (root instanceof SessionCheckBox) {
+      drawCheckBox(draw2d, font, (SessionCheckBox) root, flipH, isFocused(root.id));
     } else if (root instanceof SessionScroll) {
       drawScroll(draw2d, font, (SessionScroll) root, flipH);
     }
@@ -1283,6 +1374,54 @@ final class UiSession {
     draw2d.end();
   }
 
+  private void drawCheckBox(
+      Draw2D draw2d, Font font, SessionCheckBox checkBox, float flipH, boolean focused) {
+    if (checkBox.bounds == null) {
+      return;
+    }
+    recorder.onDraw(UiLeafType.CHECKBOX, checkBox.id);
+    float x = checkBox.bounds.x;
+    float y = toDrawY(checkBox.bounds, flipH);
+    float alpha = checkBox.enabled ? 1f : 0.4f;
+    float box = Math.min(24f * uiScale, checkBox.bounds.height - 8f * uiScale);
+    box = Math.max(12f * uiScale, box);
+    float bx = x + 4f * uiScale;
+    float by = y + (checkBox.bounds.height - box) * 0.5f;
+    draw2d.setColor(
+        theme.checkboxBoxR, theme.checkboxBoxG, theme.checkboxBoxB, theme.checkboxBoxA * alpha);
+    UiGlyphs.beginFilled(draw2d);
+    UiGlyphs.roundedPanel(draw2d, bx, by, box, box, 3f);
+    if (checkBox.checked) {
+      float inset = box * 0.22f;
+      draw2d.setColor(
+          theme.checkboxMarkR,
+          theme.checkboxMarkG,
+          theme.checkboxMarkB,
+          theme.checkboxMarkA * alpha);
+      UiGlyphs.roundedPanel(
+          draw2d, bx + inset, by + inset, box - 2f * inset, box - 2f * inset, 2f);
+    }
+    draw2d.end();
+    if (font != null && checkBox.labelText != null && !checkBox.labelText.isEmpty()) {
+      float sizePx = textSizePx(TextStyle.Role.BODY);
+      float textX = bx + box + CHILD_GAP * uiScale;
+      float textY = y + (checkBox.bounds.height + sizePx) * 0.5f;
+      draw2d.setColor(1f, 1f, 1f, alpha);
+      font.drawString(checkBox.labelText, textX, textY, sizePx);
+    }
+    if (focused) {
+      draw2d.setColor(theme.focusR, theme.focusG, theme.focusB, theme.focusA);
+      UiGlyphs.beginLine(draw2d);
+      float pad = 2f;
+      draw2d.rect(
+          x - pad,
+          y - pad,
+          checkBox.bounds.width + 2f * pad,
+          checkBox.bounds.height + 2f * pad);
+      draw2d.end();
+    }
+  }
+
   private static float toDrawY(UiBounds bounds, float viewportHeight) {
     return viewportHeight - bounds.y - bounds.height;
   }
@@ -1343,6 +1482,11 @@ final class UiSession {
       if (slider.bounds != null) {
         out.add(HitTarget.slider(slider, clip));
       }
+    } else if (root instanceof SessionCheckBox) {
+      SessionCheckBox checkBox = (SessionCheckBox) root;
+      if (checkBox.bounds != null) {
+        out.add(HitTarget.checkBox(checkBox, clip));
+      }
     }
   }
 
@@ -1353,6 +1497,7 @@ final class UiSession {
     final boolean activatable;
     final Focusable focusable;
     final SessionToggle toggle;
+    final SessionCheckBox checkBox;
     final SessionSlider slider;
     final UiBounds clip;
 
@@ -1363,6 +1508,7 @@ final class UiSession {
         boolean activatable,
         Focusable focusable,
         SessionToggle toggle,
+        SessionCheckBox checkBox,
         SessionSlider slider,
         UiBounds clip) {
       this.id = id;
@@ -1371,6 +1517,7 @@ final class UiSession {
       this.activatable = activatable;
       this.focusable = focusable;
       this.toggle = toggle;
+      this.checkBox = checkBox;
       this.slider = slider;
       this.clip = clip;
     }
@@ -1380,7 +1527,8 @@ final class UiSession {
     }
 
     static HitTarget button(SessionButton button, UiBounds clip) {
-      return new HitTarget(button.id, button.bounds, button.enabled, true, button, null, null, clip);
+      return new HitTarget(
+          button.id, button.bounds, button.enabled, true, button, null, null, null, clip);
     }
 
     static HitTarget toggle(SessionToggle toggle) {
@@ -1388,7 +1536,21 @@ final class UiSession {
     }
 
     static HitTarget toggle(SessionToggle toggle, UiBounds clip) {
-      return new HitTarget(toggle.id, toggle.bounds, toggle.enabled, true, toggle, toggle, null, clip);
+      return new HitTarget(
+          toggle.id, toggle.bounds, toggle.enabled, true, toggle, toggle, null, null, clip);
+    }
+
+    static HitTarget checkBox(SessionCheckBox checkBox, UiBounds clip) {
+      return new HitTarget(
+          checkBox.id,
+          checkBox.bounds,
+          checkBox.enabled,
+          true,
+          checkBox,
+          null,
+          checkBox,
+          null,
+          clip);
     }
 
     static HitTarget slider(SessionSlider slider) {
@@ -1396,11 +1558,12 @@ final class UiSession {
     }
 
     static HitTarget slider(SessionSlider slider, UiBounds clip) {
-      return new HitTarget(slider.id, slider.bounds, slider.enabled, true, slider, null, slider, clip);
+      return new HitTarget(
+          slider.id, slider.bounds, slider.enabled, true, slider, null, null, slider, clip);
     }
 
     static HitTarget inert(String id, UiBounds bounds) {
-      return new HitTarget(id, bounds, false, false, null, null, null, null);
+      return new HitTarget(id, bounds, false, false, null, null, null, null, null);
     }
   }
 
@@ -1776,6 +1939,60 @@ final class UiSession {
     }
   }
 
+  final class SessionCheckBox extends SessionRoot implements CheckBox {
+    private String labelText;
+    /** Opaque localization key when key-bound; {@code null} for literal factories. */
+    private final String localizationKey;
+    private boolean checked;
+    private boolean enabled = true;
+    SessionRoot parentContainer;
+
+    SessionCheckBox(String id, String labelText, String localizationKey) {
+      super(id);
+      this.labelText = labelText;
+      this.localizationKey = localizationKey;
+    }
+
+    void refreshLocalized(Localization localization) {
+      if (localizationKey != null) {
+        labelText = localization.tr(localizationKey);
+      }
+    }
+
+    void flip(UiRecorder recorder) {
+      checked = !checked;
+      recorder.onActivate(id);
+      recorder.onValue(id, checked ? 1f : 0f);
+    }
+
+    @Override
+    public String label() {
+      return labelText;
+    }
+
+    @Override
+    public boolean checked() {
+      return checked;
+    }
+
+    @Override
+    public CheckBox checked(boolean value) {
+      this.checked = value;
+      return this;
+    }
+
+    @Override
+    public CheckBox enabled(boolean value) {
+      this.enabled = value;
+      return this;
+    }
+
+    @Override
+    public boolean enabled() {
+      return enabled;
+    }
+  }
+
   final class SessionPanel extends SessionRoot implements Panel {
     final List<SessionLabel> labels = new ArrayList<SessionLabel>();
 
@@ -1971,7 +2188,8 @@ final class UiSession {
       }
       if (!(focusable instanceof SessionButton)
           && !(focusable instanceof SessionToggle)
-          && !(focusable instanceof SessionSlider)) {
+          && !(focusable instanceof SessionSlider)
+          && !(focusable instanceof SessionCheckBox)) {
         return;
       }
       if (!ring.contains(focusable)) {
@@ -2118,6 +2336,9 @@ final class UiSession {
       if (focusable instanceof SessionSlider) {
         return ((SessionSlider) focusable).parentContainer;
       }
+      if (focusable instanceof SessionCheckBox) {
+        return ((SessionCheckBox) focusable).parentContainer;
+      }
       return null;
     }
 
@@ -2139,6 +2360,10 @@ final class UiSession {
       }
       if (focused instanceof SessionToggle) {
         ((SessionToggle) focused).flip(recorder);
+        return new UiHit(focused.id(), true);
+      }
+      if (focused instanceof SessionCheckBox) {
+        ((SessionCheckBox) focused).flip(recorder);
         return new UiHit(focused.id(), true);
       }
       if (focused instanceof SessionSlider) {

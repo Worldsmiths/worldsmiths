@@ -12,6 +12,7 @@ enum UiLeafType {
   TOGGLE,
   SLIDER,
   PROGRESS,
+  CHECKBOX,
   /** @deprecated jam tray; demoted from stock UiKit factories (T2). */
   @Deprecated
   TRAY_SLOT,

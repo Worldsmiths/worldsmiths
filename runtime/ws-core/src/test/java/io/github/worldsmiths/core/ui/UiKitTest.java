@@ -381,6 +381,99 @@ class UiKitTest {
   }
 
   @Test
+  void labeledCheckBoxCreateLayoutFocusableMinHit() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Music");
+    CheckBox music = kit.checkbox("shell-music", "Music");
+    kit.focusScope().add(music);
+    kit.layout();
+
+    assertEquals("Music", music.label());
+    assertTrue(music instanceof Focusable);
+    assertEquals("shell-music", kit.focusScope().focusedId());
+    assertNotNull(music.bounds());
+    assertMinHit(music.bounds());
+    assertTrue(containsCreate(kit.commands(), "shell-music", UiLeafType.CHECKBOX));
+    assertTrue(containsLayout(kit.commands(), "shell-music"));
+  }
+
+  @Test
+  void checkBoxActivateFlipsCheckedAndRecordsValue() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Music");
+    CheckBox music = kit.checkbox("shell-music", "Music").checked(false);
+    kit.focusScope().add(music);
+    kit.layout();
+    kit.clearCommands();
+
+    UiHit hit = kit.focusScope().activateFocused();
+
+    assertTrue(hit.activated());
+    assertTrue(music.checked());
+    assertTrue(containsActivate(kit.commands(), "shell-music"));
+    assertTrue(containsValue(kit.commands(), "shell-music", 1f));
+  }
+
+  @Test
+  void checkBoxPointerHitFlipsCheckedAndRecordsValue() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Music");
+    CheckBox music = kit.checkbox("shell-music", "Music").checked(false);
+    kit.focusScope().add(music);
+    kit.layout();
+    kit.clearCommands();
+
+    UiHit hit = kit.hit(music.bounds().centerX(), music.bounds().centerY());
+
+    assertEquals("shell-music", hit.id());
+    assertTrue(hit.activated());
+    assertTrue(music.checked());
+    assertTrue(containsActivate(kit.commands(), "shell-music"));
+    assertTrue(containsValue(kit.commands(), "shell-music", 1f));
+  }
+
+  @Test
+  void disabledCheckBoxSkipsActivateAndValue() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Music");
+    CheckBox music = kit.checkbox("shell-music", "Music").checked(false).enabled(false);
+    kit.focusScope().add(music);
+    kit.layout();
+    kit.clearCommands();
+
+    UiHit focused = kit.focusScope().activateFocused();
+    assertEquals("shell-music", focused.id());
+    assertFalse(focused.activated());
+    assertFalse(music.checked());
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.ACTIVATE));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.VALUE));
+
+    UiHit hit = kit.hit(music.bounds().centerX(), music.bounds().centerY());
+    assertEquals("shell-music", hit.id());
+    assertFalse(hit.activated());
+    assertFalse(music.checked());
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.ACTIVATE));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.VALUE));
+  }
+
+  @Test
+  void checkBoxIsSeparateLeafFromToggle() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Music");
+    CheckBox music = kit.checkbox("shell-music", "Music");
+    Toggle mute = kit.toggle("mute");
+    assertFalse(music instanceof Toggle);
+    assertFalse(mute instanceof CheckBox);
+    assertTrue(containsCreate(kit.commands(), "shell-music", UiLeafType.CHECKBOX));
+    assertTrue(containsCreate(kit.commands(), "mute", UiLeafType.TOGGLE));
+  }
+
+  @Test
   void uiPointersDragSeeksSliderValueWithinRange() {
     FakeEngineServices services = new FakeEngineServices();
     FakeUiKit kit = new FakeUiKit();

@@ -47,6 +47,14 @@ public final class Theme {
   public final float progressFillG;
   public final float progressFillB;
   public final float progressFillA;
+  public final float checkboxBoxR;
+  public final float checkboxBoxG;
+  public final float checkboxBoxB;
+  public final float checkboxBoxA;
+  public final float checkboxMarkR;
+  public final float checkboxMarkG;
+  public final float checkboxMarkB;
+  public final float checkboxMarkA;
   /** Absolute logical px for body leaves (default role). */
   public final TextStyle body;
   /** Absolute logical px for title leaves. */
@@ -96,6 +104,14 @@ public final class Theme {
         1f,
         0.3f,
         0.7f,
+        0.4f,
+        1f,
+        0.4f,
+        0.4f,
+        0.45f,
+        1f,
+        0.25f,
+        0.75f,
         0.4f,
         1f,
         TextStyle.body(),
@@ -253,8 +269,8 @@ public final class Theme {
   }
 
   /**
-   * Full color roles including progress track/fill; typography uses {@link TextStyle#body()} / {@link
-   * TextStyle#title()}.
+   * Full color roles including progress track/fill; checkbox and typography use defaults ({@link
+   * TextStyle#body()} / {@link TextStyle#title()}).
    */
   public Theme(
       float panelR,
@@ -346,11 +362,19 @@ public final class Theme {
         progressFillG,
         progressFillB,
         progressFillA,
+        0.4f,
+        0.4f,
+        0.45f,
+        1f,
+        0.25f,
+        0.75f,
+        0.4f,
+        1f,
         TextStyle.body(),
         TextStyle.title());
   }
 
-  /** Full color roles without progress; progress uses defaults. */
+  /** Full color roles without progress; progress and checkbox use defaults. */
   public Theme(
       float panelR,
       float panelG,
@@ -435,6 +459,119 @@ public final class Theme {
         0.7f,
         0.4f,
         1f,
+        0.4f,
+        0.4f,
+        0.45f,
+        1f,
+        0.25f,
+        0.75f,
+        0.4f,
+        1f,
+        body,
+        title);
+  }
+
+  /** Full color roles including progress; checkbox uses defaults. */
+  public Theme(
+      float panelR,
+      float panelG,
+      float panelB,
+      float panelA,
+      float buttonR,
+      float buttonG,
+      float buttonB,
+      float buttonA,
+      float focusR,
+      float focusG,
+      float focusB,
+      float focusA,
+      float toggleOnR,
+      float toggleOnG,
+      float toggleOnB,
+      float toggleOnA,
+      float toggleOffR,
+      float toggleOffG,
+      float toggleOffB,
+      float toggleOffA,
+      float sliderTrackR,
+      float sliderTrackG,
+      float sliderTrackB,
+      float sliderTrackA,
+      float sliderFillR,
+      float sliderFillG,
+      float sliderFillB,
+      float sliderFillA,
+      float sliderThumbR,
+      float sliderThumbG,
+      float sliderThumbB,
+      float sliderThumbA,
+      float scrollTrackR,
+      float scrollTrackG,
+      float scrollTrackB,
+      float scrollTrackA,
+      float progressTrackR,
+      float progressTrackG,
+      float progressTrackB,
+      float progressTrackA,
+      float progressFillR,
+      float progressFillG,
+      float progressFillB,
+      float progressFillA,
+      TextStyle body,
+      TextStyle title) {
+    this(
+        panelR,
+        panelG,
+        panelB,
+        panelA,
+        buttonR,
+        buttonG,
+        buttonB,
+        buttonA,
+        focusR,
+        focusG,
+        focusB,
+        focusA,
+        toggleOnR,
+        toggleOnG,
+        toggleOnB,
+        toggleOnA,
+        toggleOffR,
+        toggleOffG,
+        toggleOffB,
+        toggleOffA,
+        sliderTrackR,
+        sliderTrackG,
+        sliderTrackB,
+        sliderTrackA,
+        sliderFillR,
+        sliderFillG,
+        sliderFillB,
+        sliderFillA,
+        sliderThumbR,
+        sliderThumbG,
+        sliderThumbB,
+        sliderThumbA,
+        scrollTrackR,
+        scrollTrackG,
+        scrollTrackB,
+        scrollTrackA,
+        progressTrackR,
+        progressTrackG,
+        progressTrackB,
+        progressTrackA,
+        progressFillR,
+        progressFillG,
+        progressFillB,
+        progressFillA,
+        0.4f,
+        0.4f,
+        0.45f,
+        1f,
+        0.25f,
+        0.75f,
+        0.4f,
+        1f,
         body,
         title);
   }
@@ -484,6 +621,14 @@ public final class Theme {
       float progressFillG,
       float progressFillB,
       float progressFillA,
+      float checkboxBoxR,
+      float checkboxBoxG,
+      float checkboxBoxB,
+      float checkboxBoxA,
+      float checkboxMarkR,
+      float checkboxMarkG,
+      float checkboxMarkB,
+      float checkboxMarkA,
       TextStyle body,
       TextStyle title) {
     this.panelR = panelR;
@@ -530,6 +675,14 @@ public final class Theme {
     this.progressFillG = progressFillG;
     this.progressFillB = progressFillB;
     this.progressFillA = progressFillA;
+    this.checkboxBoxR = checkboxBoxR;
+    this.checkboxBoxG = checkboxBoxG;
+    this.checkboxBoxB = checkboxBoxB;
+    this.checkboxBoxA = checkboxBoxA;
+    this.checkboxMarkR = checkboxMarkR;
+    this.checkboxMarkG = checkboxMarkG;
+    this.checkboxMarkB = checkboxMarkB;
+    this.checkboxMarkA = checkboxMarkA;
     this.body = body == null ? TextStyle.body() : body;
     this.title = title == null ? TextStyle.title() : title;
   }

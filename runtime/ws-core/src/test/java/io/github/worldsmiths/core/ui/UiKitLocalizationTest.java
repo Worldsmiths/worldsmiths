@@ -97,6 +97,45 @@ class UiKitLocalizationTest {
   }
 
   @Test
+  void checkboxKeyRefreshInPlaceWithoutDisposeCreateAndActivateUsesWidgetId() {
+    FakeUiKit kit = new FakeUiKit();
+    FakeLocalization loc = locWithMenus();
+    Map<String, String> en = new HashMap<String, String>();
+    en.put("shell.music", "Music");
+    Map<String, String> es = new HashMap<String, String>();
+    es.put("shell.music", "Musica");
+    loc.putTable("en", en);
+    loc.putTable("es", es);
+    loc.setLocale("en");
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "Music", "Musica");
+
+    CheckBox music = kit.checkboxKey("shell-music", "shell.music");
+    kit.focusScope().add(music);
+    kit.refreshLocalized(loc);
+    kit.layout();
+    assertEquals("Music", music.label());
+    assertEquals("shell-music", kit.focusScope().focusedId());
+
+    kit.clearCommands();
+    loc.setLocale("es");
+    kit.refreshLocalized(loc);
+    kit.layout();
+
+    assertEquals("Musica", music.label());
+    assertEquals("shell-music", kit.focusScope().focusedId());
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DISPOSE));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.CREATE));
+
+    kit.clearCommands();
+    UiHit hit = kit.focusScope().activateFocused();
+    assertEquals("shell-music", hit.id());
+    assertTrue(hit.activated());
+    assertFalse("shell.music".equals(hit.id()));
+  }
+
+  @Test
   void missingKeyShowsSentinelAndLayoutDoesNotThrow() {
     FakeUiKit kit = new FakeUiKit();
     FakeLocalization loc = locWithMenus();

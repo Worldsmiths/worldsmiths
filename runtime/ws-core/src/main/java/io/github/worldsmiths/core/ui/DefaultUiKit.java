@@ -68,6 +68,16 @@ public final class DefaultUiKit implements UiKit {
   }
 
   @Override
+  public CheckBox checkbox(String id, String label) {
+    return session.checkbox(id, label);
+  }
+
+  @Override
+  public CheckBox checkboxKey(String id, String key) {
+    return session.checkboxKey(id, key);
+  }
+
+  @Override
   public Panel panel(String id) {
     return session.panel(id);
   }

@@ -154,6 +154,16 @@ public final class FakeUiKit implements UiKit {
   }
 
   @Override
+  public CheckBox checkbox(String id, String label) {
+    return session.checkbox(id, label);
+  }
+
+  @Override
+  public CheckBox checkboxKey(String id, String key) {
+    return session.checkboxKey(id, key);
+  }
+
+  @Override
   public Panel panel(String id) {
     return session.panel(id);
   }
@@ -234,6 +244,7 @@ public final class FakeUiKit implements UiKit {
       DRAW_TOGGLE,
       DRAW_SLIDER,
       DRAW_PROGRESS,
+      DRAW_CHECKBOX,
       DRAW_TRAY_SLOT,
       DRAW_SWATCH,
       DRAW_MODAL,
@@ -339,6 +350,9 @@ public final class FakeUiKit implements UiKit {
           break;
         case PROGRESS:
           kind = Kind.DRAW_PROGRESS;
+          break;
+        case CHECKBOX:
+          kind = Kind.DRAW_CHECKBOX;
           break;
         case TRAY_SLOT:
           kind = Kind.DRAW_TRAY_SLOT;

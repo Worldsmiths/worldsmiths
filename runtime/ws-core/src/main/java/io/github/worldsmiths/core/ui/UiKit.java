@@ -11,8 +11,9 @@ import io.github.worldsmiths.core.Localization;
  * <p>Menus use {@link #vbox(String)} / {@link #hbox(String)} to place multiple buttons. Two or more
  * bare root buttons without a container fail closed at {@link #layout()}.
  *
- * <p>Key-bound leaves ({@link #buttonKey}/{@link #labelKey}) store opaque localization keys; call
- * {@link #refreshLocalized(Localization)} after {@code setLocale} to re-resolve text in place.
+ * <p>Key-bound leaves ({@link #buttonKey}/{@link #labelKey}/{@link #checkboxKey}) store opaque
+ * localization keys; call {@link #refreshLocalized(Localization)} after {@code setLocale} to
+ * re-resolve text in place.
  */
 public interface UiKit {
 
@@ -49,6 +50,15 @@ public interface UiKit {
   /** Determinate progress leaf with {@link ProgressBar#min(float)} / {@link ProgressBar#max(float)} / value. */
   ProgressBar progress(String id);
 
+  /** Labeled boolean control; separate leaf from unlabeled {@link #toggle(String)} switch. */
+  CheckBox checkbox(String id, String label);
+
+  /**
+   * Key-bound checkbox: widget {@code id} is distinct from opaque localization {@code key}. Call {@link
+   * #refreshLocalized(Localization)} after {@code setLocale} to re-resolve the label in place.
+   */
+  CheckBox checkboxKey(String id, String key);
+
   Panel panel(String id);
 
   VBox vbox(String id);
@@ -64,7 +74,8 @@ public interface UiKit {
 
   /**
    * Re-resolve text on key-bound leaves via {@link Localization#tr(String)}. Literal {@link
-   * #button}/{@link #label} leaves are unchanged. Does not clear or recreate widgets.
+   * #button}/{@link #label}/{@link #checkbox} leaves are unchanged. Does not clear or recreate
+   * widgets.
    */
   void refreshLocalized(Localization localization);
 
