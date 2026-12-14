@@ -938,4 +938,130 @@ class UiKitTest {
         widthTwo < widthOne * 2f - 1f,
         "width must not double-scale text advance; got one=" + widthOne + " two=" + widthTwo);
   }
+
+  @Test
+  void dockBottomRootSitsAgainstContentBottomInOneLayout() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    int viewportH = 640;
+    kit.setViewport(360, viewportH, Insets.ZERO, 1f);
+    HBox chrome = kit.hbox("shell-chrome");
+    ProgressBar load = kit.progress("shell-load").min(0f).max(1f).value(0.4f);
+    chrome.add(load);
+    kit.dock(chrome, Dock.BOTTOM);
+
+    kit.layout(); // single pass — no inset double-layout
+
+    UiBounds chromeB = chrome.bounds();
+    assertNotNull(chromeB);
+    float contentBottom = viewportH; // Insets.ZERO, uiScale 1
+    assertEquals(
+        contentBottom,
+        chromeB.y + chromeB.height,
+        0.01f,
+        "BOTTOM dock bottom edge must equal content bottom");
+    assertTrue(containsLayout(kit.commands(), "shell-chrome"));
+  }
+
+  @Test
+  void multiRootSameEdgeDockLastWinsEarlierFallsBackToTopPack() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    int viewportH = 640;
+    kit.setViewport(360, viewportH, Insets.ZERO, 1f);
+
+    HBox first = kit.hbox("first-chrome");
+    first.add(kit.progress("first-bar").min(0f).max(1f).value(0.2f));
+    HBox second = kit.hbox("second-chrome");
+    second.add(kit.progress("second-bar").min(0f).max(1f).value(0.8f));
+    kit.dock(first, Dock.BOTTOM);
+    kit.dock(second, Dock.BOTTOM);
+
+    kit.layout();
+
+    UiBounds firstB = first.bounds();
+    UiBounds secondB = second.bounds();
+    assertNotNull(firstB);
+    assertNotNull(secondB);
+    float contentBottom = viewportH;
+    // Last-wins: only the later same-edge dock sits on the edge; earlier falls back to top-pack.
+    assertEquals(contentBottom, secondB.y + secondB.height, 0.01f);
+    assertTrue(
+        firstB.y + firstB.height < contentBottom - 1f,
+        "earlier same-edge dock must not also pin to BOTTOM");
+    assertTrue(firstB.y < secondB.y, "earlier demoted dock packs from the top");
+  }
+
+  @Test
+  void hboxExpandStretchesProgressBarLeftoverWidthLabelKeepsNatural() {
+    FakeUiKit naturalKit = new FakeUiKit();
+    naturalKit.setTheme(Theme.defaults());
+    naturalKit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(naturalKit, "Load");
+
+    HBox naturalRow = naturalKit.hbox("natural-row");
+    Label naturalLabel = naturalKit.label("natural-label", "Load");
+    ProgressBar naturalBar = naturalKit.progress("natural-bar").min(0f).max(1f).value(0.4f);
+    naturalRow.add(naturalLabel);
+    naturalRow.add(naturalBar);
+    naturalKit.layout();
+    float naturalBarW = naturalBar.bounds().width;
+    float naturalLabelW = naturalLabel.bounds().width;
+
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Load");
+
+    HBox row = kit.hbox("load-row");
+    Label label = kit.label("load-label", "Load");
+    ProgressBar bar = kit.progress("load-bar").min(0f).max(1f).value(0.4f);
+    row.add(label);
+    row.add(bar);
+    row.expand(bar);
+
+    kit.layout();
+
+    UiBounds labelB = label.bounds();
+    UiBounds barB = bar.bounds();
+    assertNotNull(labelB);
+    assertNotNull(barB);
+    assertEquals(naturalLabelW, labelB.width, 0.01f, "label keeps natural width");
+    assertTrue(
+        barB.width > naturalBarW + 1f,
+        "expanded ProgressBar must stretch leftover; natural="
+            + naturalBarW
+            + " expanded="
+            + barB.width);
+    assertNoOverlap(labelB, barB);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"360,640", "1280,720"})
+  void undockedButtonVBoxTopPacksNonOverlapMinHit(int w, int h) {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(w, h, Insets.ZERO, 1f);
+    seedAllText(kit, "Play", "Settings");
+
+    VBox menu = kit.vbox("menu");
+    Button play = kit.button("play", "Play");
+    Button settings = kit.button("settings", "Settings");
+    menu.add(play);
+    menu.add(settings);
+    // Deliberately no dock / no expand — default top-pack must hold.
+
+    kit.layout();
+
+    UiBounds playB = play.bounds();
+    UiBounds settingsB = settings.bounds();
+    assertNotNull(playB);
+    assertNotNull(settingsB);
+    assertTrue(playB.y < settingsB.y, "undocked VBox packs top-down");
+    assertMinHit(playB);
+    assertMinHit(settingsB);
+    assertNoOverlap(playB, settingsB);
+    assertOnScreen(playB, w, h);
+    assertOnScreen(settingsB, w, h);
+  }
 }

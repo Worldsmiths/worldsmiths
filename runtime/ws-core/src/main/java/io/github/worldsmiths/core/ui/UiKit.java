@@ -63,6 +63,12 @@ public interface UiKit {
   FocusScope focusScope();
 
   /**
+   * Place a root node against the content {@link Dock} edge on the next {@link #layout()}. Undocked
+   * roots keep top-pack. Nested (non-root) nodes are refused.
+   */
+  void dock(UiNode node, Dock dock);
+
+  /**
    * Re-resolve text on key-bound leaves via {@link Localization#tr(String)}. Literal {@link
    * #button}/{@link #label} leaves are unchanged. Does not clear or recreate widgets.
    */

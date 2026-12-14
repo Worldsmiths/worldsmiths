@@ -4,4 +4,10 @@ package io.github.worldsmiths.core.ui;
 public interface HBox extends UiNode {
 
   HBox add(UiNode child);
+
+  /** Stretch {@code child} across leftover main-axis (width) after natural packing. */
+  HBox expand(UiNode child);
+
+  /** Cross-axis (vertical) alignment; default {@link Align#STRETCH}. */
+  HBox align(Align align);
 }

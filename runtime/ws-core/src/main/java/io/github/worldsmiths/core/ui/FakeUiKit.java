@@ -184,6 +184,11 @@ public final class FakeUiKit implements UiKit {
   }
 
   @Override
+  public void dock(UiNode node, Dock dock) {
+    session.dock(node, dock);
+  }
+
+  @Override
   public void refreshLocalized(Localization localization) {
     session.refreshLocalized(localization);
   }
