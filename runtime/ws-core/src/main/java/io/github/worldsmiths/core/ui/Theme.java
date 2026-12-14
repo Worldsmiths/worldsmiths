@@ -39,6 +39,14 @@ public final class Theme {
   public final float scrollTrackG;
   public final float scrollTrackB;
   public final float scrollTrackA;
+  public final float progressTrackR;
+  public final float progressTrackG;
+  public final float progressTrackB;
+  public final float progressTrackA;
+  public final float progressFillR;
+  public final float progressFillG;
+  public final float progressFillB;
+  public final float progressFillA;
   /** Absolute logical px for body leaves (default role). */
   public final TextStyle body;
   /** Absolute logical px for title leaves. */
@@ -82,11 +90,19 @@ public final class Theme {
         0.08f,
         0.1f,
         0.55f,
+        0.18f,
+        0.18f,
+        0.22f,
+        1f,
+        0.3f,
+        0.7f,
+        0.4f,
+        1f,
         TextStyle.body(),
         TextStyle.title());
   }
 
-  /** Panel / button / focus roles; toggle, slider, scroll, and typography use defaults. */
+  /** Panel / button / focus roles; toggle, slider, scroll, progress, and typography use defaults. */
   public Theme(
       float panelR,
       float panelG,
@@ -137,11 +153,19 @@ public final class Theme {
         0.08f,
         0.1f,
         0.55f,
+        0.18f,
+        0.18f,
+        0.22f,
+        1f,
+        0.3f,
+        0.7f,
+        0.4f,
+        1f,
         TextStyle.body(),
         TextStyle.title());
   }
 
-  /** Full color roles; typography uses {@link TextStyle#body()} / {@link TextStyle#title()}. */
+  /** Full color roles without progress; progress and typography use defaults. */
   public Theme(
       float panelR,
       float panelG,
@@ -216,10 +240,117 @@ public final class Theme {
         scrollTrackG,
         scrollTrackB,
         scrollTrackA,
+        0.18f,
+        0.18f,
+        0.22f,
+        1f,
+        0.3f,
+        0.7f,
+        0.4f,
+        1f,
         TextStyle.body(),
         TextStyle.title());
   }
 
+  /**
+   * Full color roles including progress track/fill; typography uses {@link TextStyle#body()} / {@link
+   * TextStyle#title()}.
+   */
+  public Theme(
+      float panelR,
+      float panelG,
+      float panelB,
+      float panelA,
+      float buttonR,
+      float buttonG,
+      float buttonB,
+      float buttonA,
+      float focusR,
+      float focusG,
+      float focusB,
+      float focusA,
+      float toggleOnR,
+      float toggleOnG,
+      float toggleOnB,
+      float toggleOnA,
+      float toggleOffR,
+      float toggleOffG,
+      float toggleOffB,
+      float toggleOffA,
+      float sliderTrackR,
+      float sliderTrackG,
+      float sliderTrackB,
+      float sliderTrackA,
+      float sliderFillR,
+      float sliderFillG,
+      float sliderFillB,
+      float sliderFillA,
+      float sliderThumbR,
+      float sliderThumbG,
+      float sliderThumbB,
+      float sliderThumbA,
+      float scrollTrackR,
+      float scrollTrackG,
+      float scrollTrackB,
+      float scrollTrackA,
+      float progressTrackR,
+      float progressTrackG,
+      float progressTrackB,
+      float progressTrackA,
+      float progressFillR,
+      float progressFillG,
+      float progressFillB,
+      float progressFillA) {
+    this(
+        panelR,
+        panelG,
+        panelB,
+        panelA,
+        buttonR,
+        buttonG,
+        buttonB,
+        buttonA,
+        focusR,
+        focusG,
+        focusB,
+        focusA,
+        toggleOnR,
+        toggleOnG,
+        toggleOnB,
+        toggleOnA,
+        toggleOffR,
+        toggleOffG,
+        toggleOffB,
+        toggleOffA,
+        sliderTrackR,
+        sliderTrackG,
+        sliderTrackB,
+        sliderTrackA,
+        sliderFillR,
+        sliderFillG,
+        sliderFillB,
+        sliderFillA,
+        sliderThumbR,
+        sliderThumbG,
+        sliderThumbB,
+        sliderThumbA,
+        scrollTrackR,
+        scrollTrackG,
+        scrollTrackB,
+        scrollTrackA,
+        progressTrackR,
+        progressTrackG,
+        progressTrackB,
+        progressTrackA,
+        progressFillR,
+        progressFillG,
+        progressFillB,
+        progressFillA,
+        TextStyle.body(),
+        TextStyle.title());
+  }
+
+  /** Full color roles without progress; progress uses defaults. */
   public Theme(
       float panelR,
       float panelG,
@@ -259,6 +390,102 @@ public final class Theme {
       float scrollTrackA,
       TextStyle body,
       TextStyle title) {
+    this(
+        panelR,
+        panelG,
+        panelB,
+        panelA,
+        buttonR,
+        buttonG,
+        buttonB,
+        buttonA,
+        focusR,
+        focusG,
+        focusB,
+        focusA,
+        toggleOnR,
+        toggleOnG,
+        toggleOnB,
+        toggleOnA,
+        toggleOffR,
+        toggleOffG,
+        toggleOffB,
+        toggleOffA,
+        sliderTrackR,
+        sliderTrackG,
+        sliderTrackB,
+        sliderTrackA,
+        sliderFillR,
+        sliderFillG,
+        sliderFillB,
+        sliderFillA,
+        sliderThumbR,
+        sliderThumbG,
+        sliderThumbB,
+        sliderThumbA,
+        scrollTrackR,
+        scrollTrackG,
+        scrollTrackB,
+        scrollTrackA,
+        0.18f,
+        0.18f,
+        0.22f,
+        1f,
+        0.3f,
+        0.7f,
+        0.4f,
+        1f,
+        body,
+        title);
+  }
+
+  public Theme(
+      float panelR,
+      float panelG,
+      float panelB,
+      float panelA,
+      float buttonR,
+      float buttonG,
+      float buttonB,
+      float buttonA,
+      float focusR,
+      float focusG,
+      float focusB,
+      float focusA,
+      float toggleOnR,
+      float toggleOnG,
+      float toggleOnB,
+      float toggleOnA,
+      float toggleOffR,
+      float toggleOffG,
+      float toggleOffB,
+      float toggleOffA,
+      float sliderTrackR,
+      float sliderTrackG,
+      float sliderTrackB,
+      float sliderTrackA,
+      float sliderFillR,
+      float sliderFillG,
+      float sliderFillB,
+      float sliderFillA,
+      float sliderThumbR,
+      float sliderThumbG,
+      float sliderThumbB,
+      float sliderThumbA,
+      float scrollTrackR,
+      float scrollTrackG,
+      float scrollTrackB,
+      float scrollTrackA,
+      float progressTrackR,
+      float progressTrackG,
+      float progressTrackB,
+      float progressTrackA,
+      float progressFillR,
+      float progressFillG,
+      float progressFillB,
+      float progressFillA,
+      TextStyle body,
+      TextStyle title) {
     this.panelR = panelR;
     this.panelG = panelG;
     this.panelB = panelB;
@@ -295,6 +522,14 @@ public final class Theme {
     this.scrollTrackG = scrollTrackG;
     this.scrollTrackB = scrollTrackB;
     this.scrollTrackA = scrollTrackA;
+    this.progressTrackR = progressTrackR;
+    this.progressTrackG = progressTrackG;
+    this.progressTrackB = progressTrackB;
+    this.progressTrackA = progressTrackA;
+    this.progressFillR = progressFillR;
+    this.progressFillG = progressFillG;
+    this.progressFillB = progressFillB;
+    this.progressFillA = progressFillA;
     this.body = body == null ? TextStyle.body() : body;
     this.title = title == null ? TextStyle.title() : title;
   }

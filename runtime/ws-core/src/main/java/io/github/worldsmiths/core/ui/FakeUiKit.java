@@ -149,6 +149,11 @@ public final class FakeUiKit implements UiKit {
   }
 
   @Override
+  public ProgressBar progress(String id) {
+    return session.progress(id);
+  }
+
+  @Override
   public Panel panel(String id) {
     return session.panel(id);
   }
@@ -228,6 +233,7 @@ public final class FakeUiKit implements UiKit {
       DRAW_PANEL,
       DRAW_TOGGLE,
       DRAW_SLIDER,
+      DRAW_PROGRESS,
       DRAW_TRAY_SLOT,
       DRAW_SWATCH,
       DRAW_MODAL,
@@ -330,6 +336,9 @@ public final class FakeUiKit implements UiKit {
           break;
         case SLIDER:
           kind = Kind.DRAW_SLIDER;
+          break;
+        case PROGRESS:
+          kind = Kind.DRAW_PROGRESS;
           break;
         case TRAY_SLOT:
           kind = Kind.DRAW_TRAY_SLOT;

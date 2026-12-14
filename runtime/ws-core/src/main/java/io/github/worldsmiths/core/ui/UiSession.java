@@ -151,6 +151,13 @@ final class UiSession {
     return leaf;
   }
 
+  SessionProgressBar progress(String id) {
+    SessionProgressBar leaf = new SessionProgressBar(id);
+    roots.add(leaf);
+    recorder.onCreate(id, UiLeafType.PROGRESS);
+    return leaf;
+  }
+
   void refreshLocalized(Localization localization) {
     Objects.requireNonNull(localization, "localization");
     for (SessionRoot root : roots) {
@@ -234,6 +241,8 @@ final class UiSession {
       ((SessionToggle) child).parentContainer = container;
     } else if (child instanceof SessionSlider) {
       ((SessionSlider) child).parentContainer = container;
+    } else if (child instanceof SessionProgressBar) {
+      ((SessionProgressBar) child).parentContainer = container;
     } else if (child instanceof SessionVBox) {
       ((SessionVBox) child).parentContainer = container;
     } else if (child instanceof SessionHBox) {
@@ -329,6 +338,8 @@ final class UiSession {
         y = layoutToggle((SessionToggle) root, x, y) + CHILD_GAP * uiScale;
       } else if (root instanceof SessionSlider) {
         y = layoutSlider((SessionSlider) root, x, y) + CHILD_GAP * uiScale;
+      } else if (root instanceof SessionProgressBar) {
+        y = layoutProgress((SessionProgressBar) root, x, y) + CHILD_GAP * uiScale;
       }
     }
 
@@ -375,6 +386,8 @@ final class UiSession {
         h = Math.max(h, toggleHeight());
       } else if (child instanceof SessionSlider) {
         h = Math.max(h, sliderHeight());
+      } else if (child instanceof SessionProgressBar) {
+        h = Math.max(h, progressHeight());
       } else if (child instanceof SessionVBox) {
         h = Math.max(h, measureVBoxHeight((SessionVBox) child));
       } else if (child instanceof SessionHBox) {
@@ -403,6 +416,8 @@ final class UiSession {
         height += toggleHeight();
       } else if (child instanceof SessionSlider) {
         height += sliderHeight();
+      } else if (child instanceof SessionProgressBar) {
+        height += progressHeight();
       } else if (child instanceof SessionHBox) {
         height += measureHBoxHeight((SessionHBox) child);
       } else if (child instanceof SessionVBox) {
@@ -455,6 +470,14 @@ final class UiSession {
     return Math.max(MIN_HIT, 160f * uiScale);
   }
 
+  private float progressHeight() {
+    return sliderHeight();
+  }
+
+  private float progressWidth() {
+    return sliderWidth();
+  }
+
   private float layoutVBox(SessionVBox box, float x, float y, float maxW) {
     float cursor = y;
     float gap = CHILD_GAP * uiScale;
@@ -505,6 +528,22 @@ final class UiSession {
             slider.id, slider.bounds.x, slider.bounds.y, slider.bounds.width, slider.bounds.height);
         maxChildW = Math.max(maxChildW, sw);
         cursor += sh + gap;
+      } else if (child instanceof SessionProgressBar) {
+        SessionProgressBar progress = (SessionProgressBar) child;
+        progress.validateRange();
+        float pw = Math.min(maxW, progressWidth());
+        float ph = progressHeight();
+        pw = Math.max(MIN_HIT, pw);
+        ph = Math.max(MIN_HIT, ph);
+        progress.bounds = new UiBounds(x, cursor, pw, ph);
+        recorder.onLayout(
+            progress.id,
+            progress.bounds.x,
+            progress.bounds.y,
+            progress.bounds.width,
+            progress.bounds.height);
+        maxChildW = Math.max(maxChildW, pw);
+        cursor += ph + gap;
       } else if (child instanceof SessionHBox) {
         float after = layoutHBox((SessionHBox) child, x, cursor, maxW);
         SessionHBox nested = (SessionHBox) child;
@@ -578,6 +617,20 @@ final class UiSession {
         recorder.onLayout(
             slider.id, slider.bounds.x, slider.bounds.y, slider.bounds.width, slider.bounds.height);
         cursor += sw + gap;
+      } else if (child instanceof SessionProgressBar) {
+        SessionProgressBar progress = (SessionProgressBar) child;
+        progress.validateRange();
+        float pw = progressWidth();
+        float ph = Math.max(MIN_HIT, rowH);
+        pw = Math.max(MIN_HIT, pw);
+        progress.bounds = new UiBounds(cursor, y, pw, ph);
+        recorder.onLayout(
+            progress.id,
+            progress.bounds.x,
+            progress.bounds.y,
+            progress.bounds.width,
+            progress.bounds.height);
+        cursor += pw + gap;
       } else if (child instanceof SessionVBox) {
         float nestedMaxW = Math.max(0f, maxW - (cursor - x));
         layoutVBox((SessionVBox) child, cursor, y, nestedMaxW);
@@ -640,6 +693,20 @@ final class UiSession {
     return y + sh;
   }
 
+  private float layoutProgress(SessionProgressBar progress, float x, float y) {
+    progress.validateRange();
+    float pw = progressWidth();
+    float ph = progressHeight();
+    progress.bounds = new UiBounds(x, y, pw, ph);
+    recorder.onLayout(
+        progress.id,
+        progress.bounds.x,
+        progress.bounds.y,
+        progress.bounds.width,
+        progress.bounds.height);
+    return y + ph;
+  }
+
   private float layoutScroll(
       SessionScroll scroll, float x, float y, float maxW, float remainingHeight) {
     float viewportH = scroll.requestedViewportHeight;
@@ -688,6 +755,8 @@ final class UiSession {
       layoutToggle((SessionToggle) child, x, contentTop);
     } else if (child instanceof SessionSlider) {
       layoutSlider((SessionSlider) child, x, contentTop);
+    } else if (child instanceof SessionProgressBar) {
+      layoutProgress((SessionProgressBar) child, x, contentTop);
     } else if (child instanceof SessionScroll) {
       layoutScroll((SessionScroll) child, x, contentTop, maxW, viewportH);
     }
@@ -705,6 +774,9 @@ final class UiSession {
     }
     if (node instanceof SessionSlider) {
       return sliderHeight();
+    }
+    if (node instanceof SessionProgressBar) {
+      return progressHeight();
     }
     if (node instanceof SessionVBox) {
       return measureVBoxHeight((SessionVBox) node);
@@ -748,6 +820,8 @@ final class UiSession {
       layoutToggle((SessionToggle) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionSlider) {
       layoutSlider((SessionSlider) child, scroll.bounds.x, contentTop);
+    } else if (child instanceof SessionProgressBar) {
+      layoutProgress((SessionProgressBar) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionScroll) {
       layoutScroll((SessionScroll) child, scroll.bounds.x, contentTop, maxW, scroll.bounds.height);
     }
@@ -812,6 +886,9 @@ final class UiSession {
     }
     if (node instanceof SessionSlider) {
       return ((SessionSlider) node).parentContainer;
+    }
+    if (node instanceof SessionProgressBar) {
+      return ((SessionProgressBar) node).parentContainer;
     }
     if (node instanceof SessionVBox) {
       return ((SessionVBox) node).parentContainer;
@@ -989,6 +1066,8 @@ final class UiSession {
       drawToggle(draw2d, (SessionToggle) root, flipH, isFocused(root.id));
     } else if (root instanceof SessionSlider) {
       drawSlider(draw2d, (SessionSlider) root, flipH, isFocused(root.id));
+    } else if (root instanceof SessionProgressBar) {
+      drawProgress(draw2d, (SessionProgressBar) root, flipH);
     } else if (root instanceof SessionScroll) {
       drawScroll(draw2d, font, (SessionScroll) root, flipH);
     }
@@ -1178,6 +1257,30 @@ final class UiSession {
           slider.bounds.height + 2f * pad);
       draw2d.end();
     }
+  }
+
+  private void drawProgress(Draw2D draw2d, SessionProgressBar progress, float flipH) {
+    if (progress.bounds == null) {
+      return;
+    }
+    recorder.onDraw(UiLeafType.PROGRESS, progress.id);
+    float x = progress.bounds.x;
+    float y = toDrawY(progress.bounds, flipH);
+    float trackH = Math.max(8f, progress.bounds.height * 0.35f);
+    float trackY = y + (progress.bounds.height - trackH) * 0.5f;
+    draw2d.setColor(
+        theme.progressTrackR,
+        theme.progressTrackG,
+        theme.progressTrackB,
+        theme.progressTrackA);
+    UiGlyphs.beginFilled(draw2d);
+    UiGlyphs.roundedPanel(draw2d, x, trackY, progress.bounds.width, trackH, 4f);
+    float t = progress.normalized();
+    float fillW = Math.max(0f, progress.bounds.width * t);
+    draw2d.setColor(
+        theme.progressFillR, theme.progressFillG, theme.progressFillB, theme.progressFillA);
+    UiGlyphs.roundedPanel(draw2d, x, trackY, fillW, trackH, 4f);
+    draw2d.end();
   }
 
   private static float toDrawY(UiBounds bounds, float viewportHeight) {
@@ -1581,6 +1684,94 @@ final class UiSession {
     private void requireFinite(String name, float v) {
       if (Float.isNaN(v)) {
         throw new EngineException("Slider " + name + " must not be NaN");
+      }
+    }
+  }
+
+  final class SessionProgressBar extends SessionRoot implements ProgressBar {
+    private float min = 0f;
+    private float max = 1f;
+    private float value = 0f;
+    SessionRoot parentContainer;
+
+    SessionProgressBar(String id) {
+      super(id);
+    }
+
+    void validateRange() {
+      if (!Float.isFinite(min) || !Float.isFinite(max) || !Float.isFinite(value)) {
+        throw new EngineException("ProgressBar range must be finite");
+      }
+      if (min > max) {
+        throw new EngineException("ProgressBar min must not exceed max");
+      }
+      clampValue();
+    }
+
+    float normalized() {
+      if (max <= min) {
+        return 0f;
+      }
+      return (value - min) / (max - min);
+    }
+
+    private void clampValue() {
+      if (value < min) {
+        value = min;
+      } else if (value > max) {
+        value = max;
+      }
+    }
+
+    @Override
+    public float value() {
+      return value;
+    }
+
+    @Override
+    public ProgressBar value(float value) {
+      requireFinite("value", value);
+      this.value = value;
+      clampValue();
+      // Q3B: getters + DRAW only — do not record VALUE on setter.
+      return this;
+    }
+
+    @Override
+    public float min() {
+      return min;
+    }
+
+    @Override
+    public ProgressBar min(float min) {
+      requireFinite("min", min);
+      this.min = min;
+      if (this.min > this.max) {
+        throw new EngineException("ProgressBar min must not exceed max");
+      }
+      clampValue();
+      return this;
+    }
+
+    @Override
+    public float max() {
+      return max;
+    }
+
+    @Override
+    public ProgressBar max(float max) {
+      requireFinite("max", max);
+      this.max = max;
+      if (this.min > this.max) {
+        throw new EngineException("ProgressBar min must not exceed max");
+      }
+      clampValue();
+      return this;
+    }
+
+    private void requireFinite(String name, float v) {
+      if (!Float.isFinite(v)) {
+        throw new EngineException("ProgressBar " + name + " must be finite");
       }
     }
   }

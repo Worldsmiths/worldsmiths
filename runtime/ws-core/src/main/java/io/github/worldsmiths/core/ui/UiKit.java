@@ -46,6 +46,9 @@ public interface UiKit {
   /** Interactive range control with {@link Slider#min(float)} / {@link Slider#max(float)} / step. */
   Slider slider(String id);
 
+  /** Determinate progress leaf with {@link ProgressBar#min(float)} / {@link ProgressBar#max(float)} / value. */
+  ProgressBar progress(String id);
+
   Panel panel(String id);
 
   VBox vbox(String id);

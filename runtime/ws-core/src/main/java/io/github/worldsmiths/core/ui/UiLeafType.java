@@ -11,6 +11,7 @@ enum UiLeafType {
   MODAL,
   TOGGLE,
   SLIDER,
+  PROGRESS,
   /** @deprecated jam tray; demoted from stock UiKit factories (T2). */
   @Deprecated
   TRAY_SLOT,

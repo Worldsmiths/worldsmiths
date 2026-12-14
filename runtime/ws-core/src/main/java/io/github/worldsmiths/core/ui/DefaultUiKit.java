@@ -63,6 +63,11 @@ public final class DefaultUiKit implements UiKit {
   }
 
   @Override
+  public ProgressBar progress(String id) {
+    return session.progress(id);
+  }
+
+  @Override
   public Panel panel(String id) {
     return session.panel(id);
   }

@@ -317,6 +317,70 @@ class UiKitTest {
   }
 
   @Test
+  void progressBarCreateLayoutDrawProgressAndValueGetter() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    ProgressBar load = kit.progress("shell-load").min(0f).max(1f);
+    assertTrue(containsCreate(kit.commands(), "shell-load", UiLeafType.PROGRESS));
+
+    kit.clearCommands();
+    load.value(0.4f);
+    assertFalse(
+        containsKind(kit.commands(), FakeUiKit.Command.Kind.VALUE),
+        "ProgressBar value setter must not record VALUE (DRAW + getters only)");
+
+    kit.layout();
+
+    assertEquals(0.4f, load.value(), 0.0001f);
+    assertNotNull(load.bounds());
+    assertTrue(containsLayout(kit.commands(), "shell-load"));
+
+    kit.clearCommands();
+    FakeDraw2D draw2d = new FakeDraw2D();
+    FakeUi ui = new FakeUi();
+    ui.putFont("fonts/hud.fnt");
+    Font font = ui.createFont("fonts/hud.fnt");
+    kit.draw(draw2d, font);
+
+    assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_PROGRESS));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.VALUE));
+  }
+
+  @Test
+  void progressBarRejectsMinGreaterThanMax() {
+    FakeUiKit kit = new FakeUiKit();
+    assertThrows(EngineException.class, () -> kit.progress("bad").min(1f).max(0f));
+  }
+
+  @Test
+  void progressBarRejectsNonFiniteBound() {
+    FakeUiKit kit = new FakeUiKit();
+    assertThrows(EngineException.class, () -> kit.progress("bad").min(Float.NaN));
+    assertThrows(EngineException.class, () -> kit.progress("bad-inf").max(Float.POSITIVE_INFINITY));
+  }
+
+  @Test
+  void progressBarNotFocusableButtonStillFocuses() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play");
+    ProgressBar load = kit.progress("shell-load").min(0f).max(1f).value(0.4f);
+    Button play = kit.button("play", "Play");
+    assertFalse(load instanceof Focusable, "ProgressBar must not implement Focusable");
+
+    FocusScope focus = kit.focusScope();
+    focus.add(play);
+    kit.layout();
+
+    assertEquals("play", focus.focusedId());
+    kit.clearCommands();
+    UiHit hit = focus.activateFocused();
+    assertEquals("play", hit.id());
+    assertTrue(hit.activated());
+    assertTrue(containsActivate(kit.commands(), "play"));
+  }
+
+  @Test
   void uiPointersDragSeeksSliderValueWithinRange() {
     FakeEngineServices services = new FakeEngineServices();
     FakeUiKit kit = new FakeUiKit();
