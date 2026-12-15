@@ -5,3 +5,7 @@ shell.settings,Settings,Ajustes
 shell.locale_toggle,Español,English
 shell.music,Music,Música
 shell.volume,Volume,Volumen
+shell.hints,Hints,Pistas
+shell.diff_easy,Easy,Fácil
+shell.diff_hard,Hard,Difícil
+shell.chrome_label,Load,Carga

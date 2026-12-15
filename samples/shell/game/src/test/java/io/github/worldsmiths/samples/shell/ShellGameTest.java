@@ -33,7 +33,11 @@ class ShellGameTest {
                     + "shell.settings,Settings,Ajustes\n"
                     + "shell.locale_toggle,Español,English\n"
                     + "shell.music,Music,Música\n"
-                    + "shell.volume,Volume,Volumen\n";
+                    + "shell.volume,Volume,Volumen\n"
+                    + "shell.hints,Hints,Pistas\n"
+                    + "shell.diff_easy,Easy,Fácil\n"
+                    + "shell.diff_hard,Hard,Difícil\n"
+                    + "shell.chrome_label,Load,Carga\n";
 
     private static final String MENU_JSON =
             "{\"schemaVersion\":1,\"name\":\"Menu\",\"nodes\":["
@@ -323,6 +327,61 @@ class ShellGameTest {
     }
 
     @Test
+    void settingsShowsProgressCheckBoxRadioAndBottomDock() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+
+        openSettings(services, game);
+        FakeUiKit kit = services.uiKit();
+        assertTrue(game.settingsOpen());
+
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_MUSIC_TOGGLE),
+                "Settings keeps music Toggle");
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_LOAD_PROGRESS),
+                "Settings must CREATE ProgressBar");
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_HINTS_CHECKBOX),
+                "Settings must CREATE labeled CheckBox");
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_DIFFICULTY_GROUP),
+                "Settings must CREATE RadioGroup");
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_DIFF_EASY),
+                "RadioGroup needs Easy Radio");
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_DIFF_HARD),
+                "RadioGroup needs Hard Radio");
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_BOTTOM_CHROME),
+                "Settings must CREATE bottom chrome strip");
+
+        assertNotNull(lastLayout(kit.commands(), ShellGame.ID_LOAD_PROGRESS));
+        assertNotNull(lastLayout(kit.commands(), ShellGame.ID_HINTS_CHECKBOX));
+        assertNotNull(lastLayout(kit.commands(), ShellGame.ID_DIFF_EASY));
+        assertNotNull(lastLayout(kit.commands(), ShellGame.ID_BOTTOM_CHROME));
+
+        FakeUiKit.Command chromeLayout = lastLayout(kit.commands(), ShellGame.ID_BOTTOM_CHROME);
+        assertNotNull(chromeLayout);
+        float contentBottom = services.graphics().getHeight();
+        assertEquals(
+                contentBottom,
+                chromeLayout.y + chromeLayout.height,
+                0.01f,
+                "BOTTOM dock must sit on content bottom in one layout");
+
+        kit.clearCommands();
+        kit.draw(services.draw2d(), services.ui().createFont(ShellGame.HUD_FONT));
+        assertTrue(
+                containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_PROGRESS),
+                "ProgressBar must DRAW_PROGRESS (not DRAW_BUTTON fallback)");
+        assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_CHECKBOX));
+        assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_RADIO));
+    }
+
+    @Test
     void settingsShowsToggleAndSliderRowsAndObservesInteraction() {
         FakeEngineServices services = seededServices(new HashMap<String, Object>());
         ShellGame game = new ShellGame();
@@ -471,6 +530,10 @@ class ShellGameTest {
         en.put("shell.locale_toggle", "Español");
         en.put("shell.music", "Music");
         en.put("shell.volume", "Volume");
+        en.put("shell.hints", "Hints");
+        en.put("shell.diff_easy", "Easy");
+        en.put("shell.diff_hard", "Hard");
+        en.put("shell.chrome_label", "Load");
         Map<String, String> es = new HashMap<String, String>();
         es.put("shell.title", "Caparazón");
         es.put("shell.play", "Jugar");
@@ -478,6 +541,10 @@ class ShellGameTest {
         es.put("shell.locale_toggle", "English");
         es.put("shell.music", "Música");
         es.put("shell.volume", "Volumen");
+        es.put("shell.hints", "Pistas");
+        es.put("shell.diff_easy", "Fácil");
+        es.put("shell.diff_hard", "Difícil");
+        es.put("shell.chrome_label", "Carga");
         loc.putTable("en", en);
         loc.putTable("es", es);
 
@@ -495,7 +562,15 @@ class ShellGameTest {
                 "Music",
                 "Música",
                 "Volume",
-                "Volumen");
+                "Volumen",
+                "Hints",
+                "Pistas",
+                "Easy",
+                "Fácil",
+                "Hard",
+                "Difícil",
+                "Load",
+                "Carga");
         return services;
     }
 
@@ -534,6 +609,15 @@ class ShellGameTest {
             if (cmd.kind == FakeScenes.Command.Kind.ENTER
                     && cmd.scene != null
                     && name.equals(cmd.scene.name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsKind(List<FakeUiKit.Command> commands, FakeUiKit.Command.Kind kind) {
+        for (FakeUiKit.Command command : commands) {
+            if (command.kind == kind) {
                 return true;
             }
         }
