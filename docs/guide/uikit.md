@@ -163,13 +163,13 @@ kit.layout();
 
 ### Key-bound leaves + locale
 
-`buttonKey` / `labelKey` store opaque localization keys. After `localization().setLocale(...)`:
+`buttonKey` / `labelKey` / `checkboxKey` / `radioKey` store opaque localization keys. After `localization().setLocale(...)`:
 
 1. Call `kit.refreshLocalized(loc)` — re-resolves text in place; focus id stays stable; no required `DISPOSE` / `CREATE`.
 2. Call `layout()` if bounds may change with string length — longer locales grow leaf bounds or ellipsize under the container clamp.
 3. On Fake, seed advances for the newly resolved strings before `layout()` (unseeded text still fails closed).
 
-Literal `button` / `label` are unchanged by `refreshLocalized`. Missing keys resolve to the existing `???key???` sentinel and still lay out. Key-bound text is empty until the first `refreshLocalized`. Widget **id** is what `UiHit` / Fake `ACTIVATE` report — never the localization key.
+Literal `button` / `label` / `checkbox` / `radio` are unchanged by `refreshLocalized`. Missing keys resolve to the existing `???key???` sentinel and still lay out. Key-bound text is empty until the first `refreshLocalized`. Widget **id** is what `UiHit` / Fake `ACTIVATE` report — never the localization key.
 
 `clear()` + rebuild remains valid for **scene hops** and full tree swaps, but it is **not** the only (or preferred) locale path for UiKit leaves. Author-owned `Font.drawString` HUD still re-`tr`s manually — see [Localization](localization.md).
 

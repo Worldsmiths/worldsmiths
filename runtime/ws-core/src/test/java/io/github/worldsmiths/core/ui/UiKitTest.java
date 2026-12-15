@@ -1127,11 +1127,117 @@ class UiKitTest {
   }
 
   @Test
-  void dockBottomRootSitsAgainstContentBottomInOneLayout() {
+  void vboxAlignCenterAndEndShiftChildXVersusStretchDefault() {
+    FakeUiKit stretchKit = new FakeUiKit();
+    stretchKit.setTheme(Theme.defaults());
+    stretchKit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(stretchKit, "Hi");
+    VBox stretchBox = stretchKit.vbox("stretch-box");
+    Label stretchChild = stretchKit.label("stretch-child", "Hi");
+    stretchBox.add(stretchChild);
+    // Default Align.STRETCH — no align() call
+    stretchKit.layout();
+    float stretchX = stretchChild.bounds().x;
+    float stretchW = stretchChild.bounds().width;
+
+    FakeUiKit centerKit = new FakeUiKit();
+    centerKit.setTheme(Theme.defaults());
+    centerKit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(centerKit, "Hi");
+    VBox centerBox = centerKit.vbox("center-box");
+    Label centerChild = centerKit.label("center-child", "Hi");
+    centerBox.add(centerChild);
+    centerBox.align(Align.CENTER);
+    centerKit.layout();
+
+    FakeUiKit endKit = new FakeUiKit();
+    endKit.setTheme(Theme.defaults());
+    endKit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(endKit, "Hi");
+    VBox endBox = endKit.vbox("end-box");
+    Label endChild = endKit.label("end-child", "Hi");
+    endBox.add(endChild);
+    endBox.align(Align.END);
+    endKit.layout();
+
+    FakeUiKit startKit = new FakeUiKit();
+    startKit.setTheme(Theme.defaults());
+    startKit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(startKit, "Hi");
+    VBox startBox = startKit.vbox("start-box");
+    Label startChild = startKit.label("start-child", "Hi");
+    startBox.add(startChild);
+    startBox.align(Align.START);
+    startKit.layout();
+
+    assertTrue(
+        stretchChild.bounds().width < 400f - 1f,
+        "child natural width must leave cross-axis room; w=" + stretchW);
+    assertEquals(stretchX, startChild.bounds().x, 0.01f, "START matches STRETCH cross-axis origin");
+    assertTrue(
+        centerChild.bounds().x > stretchX + 1f,
+        "CENTER must shift child X vs STRETCH; stretchX="
+            + stretchX
+            + " centerX="
+            + centerChild.bounds().x);
+    assertTrue(
+        endChild.bounds().x > centerChild.bounds().x + 1f,
+        "END must sit further right than CENTER");
+  }
+
+  @Test
+  void hboxAlignEndKeepsNaturalHeightVersusStretch() {
+    FakeUiKit stretchKit = new FakeUiKit();
+    stretchKit.setTheme(Theme.defaults());
+    stretchKit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(stretchKit, "Hi", "Go");
+    HBox stretchRow = stretchKit.hbox("stretch-row");
+    Label stretchLabel = stretchKit.label("stretch-label", "Hi");
+    Button stretchBtn = stretchKit.button("stretch-btn", "Go");
+    stretchRow.add(stretchLabel);
+    stretchRow.add(stretchBtn);
+    stretchKit.layout();
+    float stretchLabelH = stretchLabel.bounds().height;
+    float stretchLabelY = stretchLabel.bounds().y;
+    float rowH = stretchRow.bounds().height;
+
+    FakeUiKit endKit = new FakeUiKit();
+    endKit.setTheme(Theme.defaults());
+    endKit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(endKit, "Hi", "Go");
+    HBox endRow = endKit.hbox("end-row");
+    Label endLabel = endKit.label("end-label", "Hi");
+    Button endBtn = endKit.button("end-btn", "Go");
+    endRow.add(endLabel);
+    endRow.add(endBtn);
+    endRow.align(Align.END);
+    endKit.layout();
+
+    assertTrue(rowH > stretchLabelH + 1f || stretchLabelH >= UiSession.MIN_HIT - 0.01f);
+    // STRETCH grows Label to row height; END keeps natural height and pins to bottom of row.
+    assertEquals(rowH, stretchLabelH, 0.01f, "STRETCH Label height equals HBox row height");
+    assertTrue(
+        endLabel.bounds().height < stretchLabelH - 1f,
+        "END Label must keep natural height vs STRETCH");
+    assertTrue(
+        endLabel.bounds().y > stretchLabelY + 1f,
+        "END Label Y must sit below STRETCH top; stretchY="
+            + stretchLabelY
+            + " endY="
+            + endLabel.bounds().y);
+    assertEquals(
+        endRow.bounds().y + endRow.bounds().height,
+        endLabel.bounds().y + endLabel.bounds().height,
+        0.01f,
+        "END Label bottom aligns to row bottom");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"360,640", "1280,720"})
+  void dockBottomRootSitsAgainstContentBottomInOneLayout(int w, int h) {
     FakeUiKit kit = new FakeUiKit();
     kit.setTheme(Theme.defaults());
-    int viewportH = 640;
-    kit.setViewport(360, viewportH, Insets.ZERO, 1f);
+    kit.setViewport(w, h, Insets.ZERO, 1f);
     HBox chrome = kit.hbox("shell-chrome");
     ProgressBar load = kit.progress("shell-load").min(0f).max(1f).value(0.4f);
     chrome.add(load);
@@ -1141,13 +1247,14 @@ class UiKitTest {
 
     UiBounds chromeB = chrome.bounds();
     assertNotNull(chromeB);
-    float contentBottom = viewportH; // Insets.ZERO, uiScale 1
+    float contentBottom = h; // Insets.ZERO, uiScale 1
     assertEquals(
         contentBottom,
         chromeB.y + chromeB.height,
         0.01f,
         "BOTTOM dock bottom edge must equal content bottom");
     assertTrue(containsLayout(kit.commands(), "shell-chrome"));
+    assertOnScreen(chromeB, w, h);
   }
 
   @Test
@@ -1179,11 +1286,12 @@ class UiKitTest {
     assertTrue(firstB.y < secondB.y, "earlier demoted dock packs from the top");
   }
 
-  @Test
-  void hboxExpandStretchesProgressBarLeftoverWidthLabelKeepsNatural() {
+  @ParameterizedTest
+  @CsvSource({"360,640", "1280,720"})
+  void hboxExpandStretchesProgressBarLeftoverWidthLabelKeepsNatural(int w, int h) {
     FakeUiKit naturalKit = new FakeUiKit();
     naturalKit.setTheme(Theme.defaults());
-    naturalKit.setViewport(400, 600, Insets.ZERO, 1f);
+    naturalKit.setViewport(w, h, Insets.ZERO, 1f);
     seedAllText(naturalKit, "Load");
 
     HBox naturalRow = naturalKit.hbox("natural-row");
@@ -1197,7 +1305,7 @@ class UiKitTest {
 
     FakeUiKit kit = new FakeUiKit();
     kit.setTheme(Theme.defaults());
-    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    kit.setViewport(w, h, Insets.ZERO, 1f);
     seedAllText(kit, "Load");
 
     HBox row = kit.hbox("load-row");
@@ -1221,6 +1329,9 @@ class UiKitTest {
             + " expanded="
             + barB.width);
     assertNoOverlap(labelB, barB);
+    assertTrue(containsLayout(kit.commands(), "load-bar"));
+    assertOnScreen(labelB, w, h);
+    assertOnScreen(barB, w, h);
   }
 
   @ParameterizedTest

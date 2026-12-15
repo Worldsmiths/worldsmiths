@@ -86,7 +86,8 @@ public interface UiKit {
 
   /**
    * Place a root node against the content {@link Dock} edge on the next {@link #layout()}. Undocked
-   * roots keep top-pack. Nested (non-root) nodes are refused.
+   * roots keep top-pack. Nested (non-root) nodes are refused. Multi-root same-edge dock is
+   * last-wins — earlier same-edge docks fall back to top-pack.
    */
   void dock(UiNode node, Dock dock);
 

@@ -10,14 +10,14 @@ public interface FocusScope {
   void focusPrev();
 
   /**
-   * Move focus toward the previous sibling in a parent {@link VBox} child order when applicable;
-   * otherwise walks the focus ring in reverse add-order.
+   * Move focus toward the previous sibling in a parent {@link VBox} or {@link RadioGroup} child
+   * order when applicable; otherwise walks the focus ring in reverse add-order.
    */
   void focusUp();
 
   /**
-   * Move focus toward the next sibling in a parent {@link VBox} child order when applicable;
-   * otherwise walks the focus ring in add-order.
+   * Move focus toward the next sibling in a parent {@link VBox} or {@link RadioGroup} child order
+   * when applicable; otherwise walks the focus ring in add-order.
    */
   void focusDown();
 

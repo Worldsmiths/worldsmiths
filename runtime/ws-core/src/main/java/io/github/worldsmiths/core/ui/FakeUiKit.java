@@ -379,6 +379,8 @@ public final class FakeUiKit implements UiKit {
           kind = Kind.DRAW_RADIO;
           break;
         case RADIO_GROUP:
+          // Container sentinel: no dedicated DRAW_RADIO_GROUP; reuse DRAW_BUTTON for Fake layout
+          // traces (same as VBox/HBox fall-through below).
           kind = Kind.DRAW_BUTTON;
           break;
         case TRAY_SLOT:

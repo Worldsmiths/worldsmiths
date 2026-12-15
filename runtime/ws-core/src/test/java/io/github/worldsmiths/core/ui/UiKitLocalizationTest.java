@@ -136,6 +136,47 @@ class UiKitLocalizationTest {
   }
 
   @Test
+  void radioKeyRefreshInPlaceWithoutDisposeCreateAndActivateUsesWidgetId() {
+    FakeUiKit kit = new FakeUiKit();
+    FakeLocalization loc = locWithMenus();
+    Map<String, String> en = new HashMap<String, String>();
+    en.put("shell.diff_easy", "Easy");
+    Map<String, String> es = new HashMap<String, String>();
+    es.put("shell.diff_easy", "Facil");
+    loc.putTable("en", en);
+    loc.putTable("es", es);
+    loc.setLocale("en");
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "Easy", "Facil");
+
+    RadioGroup group = kit.radioGroup("shell-diff");
+    Radio easy = kit.radioKey("shell-diff-easy", "shell.diff_easy");
+    group.add(easy);
+    kit.focusScope().add(easy);
+    kit.refreshLocalized(loc);
+    kit.layout();
+    assertEquals("Easy", easy.label());
+    assertEquals("shell-diff-easy", kit.focusScope().focusedId());
+
+    kit.clearCommands();
+    loc.setLocale("es");
+    kit.refreshLocalized(loc);
+    kit.layout();
+
+    assertEquals("Facil", easy.label());
+    assertEquals("shell-diff-easy", kit.focusScope().focusedId());
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DISPOSE));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.CREATE));
+
+    kit.clearCommands();
+    UiHit hit = kit.focusScope().activateFocused();
+    assertEquals("shell-diff-easy", hit.id());
+    assertTrue(hit.activated());
+    assertFalse("shell.diff_easy".equals(hit.id()));
+  }
+
+  @Test
   void missingKeyShowsSentinelAndLayoutDoesNotThrow() {
     FakeUiKit kit = new FakeUiKit();
     FakeLocalization loc = locWithMenus();
