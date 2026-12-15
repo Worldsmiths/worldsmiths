@@ -505,6 +505,47 @@ class UiKitTest {
   }
 
   @Test
+  void radioDrawRecordsDrawRadioAndFilledDiskChrome() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Easy", "Hard");
+    RadioGroup tier = kit.radioGroup("shell-tier");
+    Radio easy = kit.radio("tier-easy", "Easy");
+    Radio hard = kit.radio("tier-hard", "Hard");
+    tier.add(easy);
+    tier.add(hard);
+    tier.selected("tier-easy");
+    kit.layout();
+    kit.clearCommands();
+
+    FakeDraw2D draw2d = new FakeDraw2D();
+    FakeUi ui = new FakeUi();
+    ui.putFont("fonts/hud.fnt");
+    Font font = ui.createFont("fonts/hud.fnt");
+    kit.draw(draw2d, font);
+
+    assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_RADIO));
+    // Half-radius roundedPanel used to emit zero-area rects; chrome must paint filled area.
+    int positiveFilledRects = 0;
+    DrawMode mode = null;
+    for (FakeDraw2D.Command cmd : draw2d.commands()) {
+      if (cmd.kind == FakeDraw2D.Command.Kind.BEGIN) {
+        mode = cmd.mode;
+      } else if (cmd.kind == FakeDraw2D.Command.Kind.END) {
+        mode = null;
+      } else if (cmd.kind == FakeDraw2D.Command.Kind.RECT
+          && mode == DrawMode.FILLED
+          && cmd.x2 > 0.5f
+          && cmd.y2 > 0.5f) {
+        positiveFilledRects++;
+      }
+    }
+    assertTrue(
+        positiveFilledRects > 0,
+        "radio outer disk / selected dot must emit filled rect geometry with positive area");
+  }
+
+  @Test
   void activatingRadioClearsSiblingAndRecordsValuePerLeaf() {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);

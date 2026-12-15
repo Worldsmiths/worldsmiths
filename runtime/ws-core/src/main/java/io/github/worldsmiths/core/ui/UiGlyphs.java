@@ -8,14 +8,50 @@ final class UiGlyphs {
 
   private UiGlyphs() {}
 
+  /**
+   * Filled (or stroked) rounded panel approximated with rects + edge lines.
+   *
+   * <p>When {@code radius} saturates at half of min(w,h), the cross-rect body would collapse to
+   * zero size; that case paints a filled disk so radio / toggle knob / slider thumb stay visible.
+   */
   static void roundedPanel(Draw2D draw2d, float x, float y, float w, float h, float radius) {
+    if (w <= 0f || h <= 0f) {
+      return;
+    }
     float r = Math.min(radius, Math.min(w, h) * 0.5f);
-    draw2d.rect(x + r, y, w - 2f * r, h);
-    draw2d.rect(x, y + r, w, h - 2f * r);
+    float crossW = w - 2f * r;
+    float crossH = h - 2f * r;
+    if (crossW <= 0f && crossH <= 0f) {
+      filledDisk(draw2d, x + w * 0.5f, y + h * 0.5f, Math.min(w, h) * 0.5f);
+      return;
+    }
+    draw2d.rect(x + r, y, crossW, h);
+    draw2d.rect(x, y + r, w, crossH);
     draw2d.line(x + r, y, x + w - r, y);
     draw2d.line(x + r, y + h, x + w - r, y + h);
     draw2d.line(x, y + r, x, y + h - r);
     draw2d.line(x + w, y + r, x + w, y + h - r);
+  }
+
+  /** Filled disk approximated with horizontal strip rects (Draw2D has no circle primitive). */
+  static void filledDisk(Draw2D draw2d, float cx, float cy, float radius) {
+    if (radius <= 0f) {
+      return;
+    }
+    int strips = Math.max(8, (int) Math.ceil(radius * 2f));
+    float diam = radius * 2f;
+    float top = cy - radius;
+    for (int i = 0; i < strips; i++) {
+      float ya = top + (diam * i) / strips;
+      float yb = top + (diam * (i + 1)) / strips;
+      float midY = (ya + yb) * 0.5f;
+      float dy = (midY - cy) / radius;
+      float halfW = radius * (float) Math.sqrt(Math.max(0.0, 1.0 - (double) (dy * dy)));
+      float stripH = yb - ya;
+      if (halfW > 0f && stripH > 0f) {
+        draw2d.rect(cx - halfW, ya, halfW * 2f, stripH);
+      }
+    }
   }
 
   static void orb(Draw2D draw2d, float cx, float cy, float radius, int strips) {
