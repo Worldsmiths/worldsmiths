@@ -407,6 +407,8 @@ final class UiSession {
     // Multi-root same-edge: last-wins — earlier same-edge docks fall back to undocked top-pack.
     SessionRoot topDocked = null;
     SessionRoot bottomDocked = null;
+    SessionRoot leftDocked = null;
+    SessionRoot rightDocked = null;
     List<SessionRoot> flowRoots = new ArrayList<SessionRoot>();
     for (SessionRoot root : bodyRoots) {
       if (root.dock == Dock.TOP) {
@@ -419,6 +421,16 @@ final class UiSession {
           flowRoots.add(bottomDocked);
         }
         bottomDocked = root;
+      } else if (root.dock == Dock.LEFT) {
+        if (leftDocked != null) {
+          flowRoots.add(leftDocked);
+        }
+        leftDocked = root;
+      } else if (root.dock == Dock.RIGHT) {
+        if (rightDocked != null) {
+          flowRoots.add(rightDocked);
+        }
+        rightDocked = root;
       } else {
         flowRoots.add(root);
       }
@@ -444,23 +456,45 @@ final class UiSession {
       yCursor += h + CHILD_GAP * uiScale;
     }
 
-    float x = left + BUTTON_PAD * uiScale;
-    float y = yCursor;
+    float insetX = left + BUTTON_PAD * uiScale;
     float bodyMaxW = contentW - BUTTON_PAD * 2f * uiScale;
-    float contentBottom = top + contentH;
+    float bandTop = yCursor;
+    float bandBottom = top + contentH;
 
     if (topDocked != null) {
-      layoutBodyRoot(topDocked, x, yCursor, bodyMaxW, contentBottom - yCursor);
-    }
-
-    for (SessionRoot root : flowRoots) {
-      y = layoutBodyRoot(root, x, y, bodyMaxW, Math.max(0f, contentBottom - y));
+      float topH = measureBodyRootHeight(topDocked, bodyMaxW);
+      layoutBodyRoot(topDocked, insetX, bandTop, bodyMaxW, topH);
+      bandTop += topH;
     }
 
     if (bottomDocked != null) {
-      float height = measureBodyRootHeight(bottomDocked, bodyMaxW);
-      float dockY = Math.max(top, contentBottom - height);
-      layoutBodyRoot(bottomDocked, x, dockY, bodyMaxW, height);
+      float bottomH = measureBodyRootHeight(bottomDocked, bodyMaxW);
+      bandBottom -= bottomH;
+      layoutBodyRoot(bottomDocked, insetX, bandBottom, bodyMaxW, bottomH);
+    }
+
+    float sideBandTop = bandTop;
+    float sideBandH = Math.max(0f, bandBottom - bandTop);
+    float flowX = insetX;
+    float flowW = bodyMaxW;
+
+    if (leftDocked != null) {
+      float leftW = measureBodyRootWidth(leftDocked, sideBandH);
+      layoutBodyRoot(leftDocked, flowX, sideBandTop, leftW, sideBandH);
+      flowX += leftW;
+      flowW -= leftW;
+    }
+
+    if (rightDocked != null) {
+      float rightW = measureBodyRootWidth(rightDocked, sideBandH);
+      layoutBodyRoot(rightDocked, flowX + flowW - rightW, sideBandTop, rightW, sideBandH);
+      flowW -= rightW;
+    }
+
+    float y = bandTop;
+    float flowH = Math.max(0f, bandBottom - bandTop);
+    for (SessionRoot root : flowRoots) {
+      y = layoutBodyRoot(root, flowX, y, flowW, flowH);
     }
 
     if (modal != null) {
@@ -588,6 +622,26 @@ final class UiSession {
       return ((SessionSpacer) root).mainPx();
     }
     return 0f;
+  }
+
+  private float measureBodyRootWidth(SessionRoot root, float maxH) {
+    if (root instanceof SessionVBox) {
+      return measureVBoxWidth((SessionVBox) root);
+    }
+    if (root instanceof SessionHBox) {
+      return measureHBoxWidth((SessionHBox) root);
+    }
+    if (root instanceof SessionScroll) {
+      SessionScroll scroll = (SessionScroll) root;
+      if (scroll.requestedViewportHeight > 0f) {
+        return Math.max(MIN_HIT, scroll.requestedViewportHeight * uiScale);
+      }
+      return MIN_HIT;
+    }
+    if (root instanceof SessionRadioGroup) {
+      return measureRadioGroupWidth((SessionRadioGroup) root);
+    }
+    return naturalMainWidth(root);
   }
 
   private float measureHBoxHeight(SessionHBox box) {

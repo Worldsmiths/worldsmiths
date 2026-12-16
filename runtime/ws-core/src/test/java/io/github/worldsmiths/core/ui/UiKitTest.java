@@ -1499,6 +1499,127 @@ class UiKitTest {
   }
 
   @Test
+  void topAndBottomDocksReserveFlowBetweenChromeBands() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "Play");
+
+    HBox topChrome = kit.hbox("top-chrome");
+    topChrome.add(kit.progress("top-bar").min(0f).max(1f).value(0.2f));
+    kit.dock(topChrome, Dock.TOP);
+
+    VBox menu = kit.vbox("menu");
+    Button play = kit.button("play", "Play");
+    menu.add(play);
+
+    HBox bottomChrome = kit.hbox("bottom-chrome");
+    bottomChrome.add(kit.progress("bottom-bar").min(0f).max(1f).value(0.8f));
+    kit.dock(bottomChrome, Dock.BOTTOM);
+
+    kit.layout();
+
+    UiBounds topB = topChrome.bounds();
+    UiBounds bottomB = bottomChrome.bounds();
+    UiBounds playB = play.bounds();
+    assertNotNull(topB);
+    assertNotNull(bottomB);
+    assertNotNull(playB);
+    assertTrue(
+        playB.y >= topB.y + topB.height - 0.01f,
+        "flow must sit below reserved TOP dock band");
+    assertTrue(
+        playB.y + playB.height <= bottomB.y + 0.01f,
+        "flow must sit above reserved BOTTOM dock band");
+  }
+
+  @Test
+  void leftDockReservesBandFlowStaysRightOfRail() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "Rail", "Play");
+
+    VBox rail = kit.vbox("left-rail");
+    rail.add(kit.label("rail-label", "Rail"));
+    kit.dock(rail, Dock.LEFT);
+
+    VBox menu = kit.vbox("menu");
+    Button play = kit.button("play", "Play");
+    menu.add(play);
+
+    kit.layout();
+
+    UiBounds railB = rail.bounds();
+    UiBounds playB = play.bounds();
+    assertNotNull(railB);
+    assertNotNull(playB);
+    assertTrue(
+        playB.x >= railB.x + railB.width - 0.01f,
+        "flow content must stay right of LEFT dock band");
+  }
+
+  @Test
+  void rightDockReservesBandFlowStaysLeftOfRail() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "Rail", "Play");
+
+    VBox rail = kit.vbox("right-rail");
+    rail.add(kit.label("rail-label", "Rail"));
+    kit.dock(rail, Dock.RIGHT);
+
+    VBox menu = kit.vbox("menu");
+    Button play = kit.button("play", "Play");
+    menu.add(play);
+
+    kit.layout();
+
+    UiBounds railB = rail.bounds();
+    UiBounds playB = play.bounds();
+    assertNotNull(railB);
+    assertNotNull(playB);
+    assertTrue(
+        playB.x + playB.width <= railB.x + 0.01f,
+        "flow content must stay left of RIGHT dock band");
+  }
+
+  @Test
+  void multiRootSameEdgeLeftDockLastWinsEarlierFallsBackToTopPack() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "First", "Second", "Flow");
+
+    VBox first = kit.vbox("first-rail");
+    first.add(kit.label("first-label", "First"));
+    VBox second = kit.vbox("second-rail");
+    second.add(kit.label("second-label", "Second"));
+    kit.dock(first, Dock.LEFT);
+    kit.dock(second, Dock.LEFT);
+
+    VBox menu = kit.vbox("menu");
+    Button flow = kit.button("flow", "Flow");
+    menu.add(flow);
+
+    kit.layout();
+
+    UiBounds firstB = first.bounds();
+    UiBounds secondB = second.bounds();
+    UiBounds flowB = flow.bounds();
+    assertNotNull(firstB);
+    assertNotNull(secondB);
+    assertNotNull(flowB);
+    assertTrue(
+        flowB.x >= secondB.x + secondB.width - 0.01f,
+        "last-wins LEFT dock pins the band; flow respects winner");
+    assertTrue(
+        firstB.x >= secondB.x + secondB.width - 0.01f,
+        "earlier same-edge LEFT dock falls back to flow, not the reserved band");
+  }
+
+  @Test
   void multiRootSameEdgeDockLastWinsEarlierFallsBackToTopPack() {
     FakeUiKit kit = new FakeUiKit();
     kit.setTheme(Theme.defaults());

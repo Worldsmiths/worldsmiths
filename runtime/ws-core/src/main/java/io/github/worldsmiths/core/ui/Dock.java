@@ -11,5 +11,7 @@ package io.github.worldsmiths.core.ui;
  */
 public enum Dock {
   TOP,
-  BOTTOM
+  BOTTOM,
+  LEFT,
+  RIGHT
 }
