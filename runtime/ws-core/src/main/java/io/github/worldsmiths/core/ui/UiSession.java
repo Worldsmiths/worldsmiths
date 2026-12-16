@@ -3,6 +3,7 @@ package io.github.worldsmiths.core.ui;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
+import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Localization;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -80,7 +81,7 @@ final class UiSession {
     }
     roots.clear();
     focusScope.reset();
-    suppressActivate = false;
+    resetPointerGesture();
     laidOut = false;
   }
 
@@ -1521,12 +1522,129 @@ final class UiSession {
   /** When true, the next hit path records the id but does not activate (pan-consumed gesture). */
   private boolean suppressActivate;
 
+  private boolean pointerTracking;
+  private boolean pointerPanning;
+  private float pointerStartX;
+  private float pointerStartY;
+  private float pointerLastY;
+  private SessionScroll pointerScroll;
+  private String pointerLatchedId;
+
   void setSuppressActivate(boolean suppress) {
     this.suppressActivate = suppress;
   }
 
   boolean suppressActivate() {
     return suppressActivate;
+  }
+
+  /**
+   * Slider drag, Scroll pan, wheel, and same-target release activate for this session. Gesture
+   * fields stay on the session so two kits do not share a drag.
+   */
+  UiHit pollPointers(Input input) {
+    float x = input.getX();
+    float y = input.getY();
+    applyWheel(input, x, y);
+
+    if (!input.isTouched()) {
+      if (pointerTracking && input.justReleased()) {
+        return finishPointerClick(x, y);
+      }
+      clearPointerGesture();
+      return UiHit.none();
+    }
+
+    if (!pointerTracking) {
+      pointerTracking = true;
+      pointerPanning = false;
+      pointerStartX = x;
+      pointerStartY = y;
+      pointerLastY = y;
+      pointerScroll = findScrollAt(x, y);
+      setSuppressActivate(false);
+      pointerLatchedId = probeId(x, y);
+      if (pointerScroll == null) {
+        handlePointer(x, y, true);
+      }
+      return UiHit.none();
+    }
+
+    float dx = x - pointerStartX;
+    float dy = y - pointerStartY;
+    if (!pointerPanning
+        && pointerScroll != null
+        && (Math.abs(dx) >= UiPointers.PAN_THRESHOLD || Math.abs(dy) >= UiPointers.PAN_THRESHOLD)) {
+      pointerPanning = true;
+      setSuppressActivate(true);
+    }
+    if (pointerPanning && pointerScroll != null) {
+      float deltaY = y - pointerLastY;
+      // Drag finger down → content follows → offset decreases (reveal upper content).
+      pointerScroll.offsetY -= deltaY;
+      applyScrollOffset(pointerScroll);
+      pointerLastY = y;
+      setSuppressActivate(true);
+      return UiHit.none();
+    }
+    pointerLastY = y;
+    handlePointer(x, y, true);
+    return UiHit.none();
+  }
+
+  private UiHit finishPointerClick(float x, float y) {
+    boolean wasPan = pointerPanning;
+    String downId = pointerLatchedId;
+    resetPointerGesture();
+
+    if (wasPan || downId == null) {
+      return UiHit.none();
+    }
+    String upId = probeId(x, y);
+    if (!downId.equals(upId)) {
+      return UiHit.none();
+    }
+    return hit(x, y);
+  }
+
+  private void clearPointerGesture() {
+    resetPointerGesture();
+  }
+
+  private void resetPointerGesture() {
+    pointerTracking = false;
+    pointerPanning = false;
+    pointerScroll = null;
+    pointerLatchedId = null;
+    pointerStartX = 0f;
+    pointerStartY = 0f;
+    pointerLastY = 0f;
+    setSuppressActivate(false);
+    handlePointer(0f, 0f, false);
+  }
+
+  private void applyWheel(Input input, float x, float y) {
+    float scrollY = input.getScrollY();
+    if (scrollY == 0f) {
+      return;
+    }
+    SessionScroll scroll = findScrollAt(x, y);
+    if (scroll == null) {
+      return;
+    }
+    scroll.offsetY += scrollY * UiPointers.WHEEL_STEP;
+    applyScrollOffset(scroll);
+  }
+
+  /** Innermost Scroll whose viewport contains the point, if any. */
+  private SessionScroll findScrollAt(float x, float y) {
+    SessionScroll found = null;
+    for (SessionScroll scroll : scrolls()) {
+      if (scroll.bounds != null && scroll.bounds.contains(x, y)) {
+        found = scroll;
+      }
+    }
+    return found;
   }
 
   List<SessionScroll> scrolls() {

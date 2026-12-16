@@ -6,9 +6,11 @@ import io.github.worldsmiths.core.Localization;
 import java.util.Objects;
 
 /** Pure-Java session kit for production bags. */
-public final class DefaultUiKit implements UiKit {
+public final class DefaultUiKit extends SessionUiKit {
 
-  final UiSession session = new UiSession(null, UiRecorder.NONE);
+  public DefaultUiKit() {
+    session = new UiSession(null, UiRecorder.NONE);
+  }
 
   @Override
   public void setTheme(Theme theme) {
@@ -145,9 +147,5 @@ public final class DefaultUiKit implements UiKit {
   @Override
   public void draw(Draw2D draw2d, Font font) {
     session.draw(draw2d, font);
-  }
-
-  boolean handlePointer(float x, float y, boolean touched) {
-    return session.handlePointer(x, y, touched);
   }
 }
