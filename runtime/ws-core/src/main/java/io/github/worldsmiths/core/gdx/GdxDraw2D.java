@@ -10,6 +10,7 @@ import com.badlogic.gdx.math.Matrix4;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.DrawMode;
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.NineSlice;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
@@ -150,6 +151,36 @@ final class GdxDraw2D implements Draw2D {
                         sprites.end();
                     }
                 });
+    }
+
+    @Override
+    public void nineSlice(
+            String internalPath,
+            float x,
+            float y,
+            float width,
+            float height,
+            float left,
+            float right,
+            float top,
+            float bottom) {
+        if (textures == null) {
+            throw new EngineException("Draw2D textures are not wired");
+        }
+        GdxTextures.LoadedTexture loaded = textures.requireLoaded(internalPath);
+        NineSlice.paint(
+                this,
+                internalPath,
+                x,
+                y,
+                width,
+                height,
+                left,
+                right,
+                top,
+                bottom,
+                loaded.width(),
+                loaded.height());
     }
 
     @Override

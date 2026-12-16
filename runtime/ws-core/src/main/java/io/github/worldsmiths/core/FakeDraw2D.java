@@ -108,6 +108,42 @@ public final class FakeDraw2D implements Draw2D {
     }
 
     @Override
+    public void nineSlice(
+            String internalPath,
+            float x,
+            float y,
+            float width,
+            float height,
+            float left,
+            float right,
+            float top,
+            float bottom) {
+        if (textures == null) {
+            throw new EngineException("Draw2D textures are not wired");
+        }
+        if (!(textures instanceof FakeTextures)) {
+            throw new EngineException("FakeDraw2D nineSlice requires FakeTextures");
+        }
+        FakeTextures fakeTextures = (FakeTextures) textures;
+        fakeTextures.resolve(internalPath);
+        float textureWidth = fakeTextures.textureWidth(internalPath);
+        float textureHeight = fakeTextures.textureHeight(internalPath);
+        NineSlice.paint(
+                this,
+                internalPath,
+                x,
+                y,
+                width,
+                height,
+                left,
+                right,
+                top,
+                bottom,
+                textureWidth,
+                textureHeight);
+    }
+
+    @Override
     public void end() {
         activeMode = null;
         commands.add(Command.end());

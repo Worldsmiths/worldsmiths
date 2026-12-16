@@ -91,6 +91,35 @@ class GdxDraw2DTexturedRectTest {
     }
 
     @Test
+    void nineSliceExpandsToAtMostNineRegionBlits() {
+        GdxTextures textures =
+                new GdxTextures(
+                        new GdxTextures.TextureOpener() {
+                            @Override
+                            public GdxTextures.LoadedTexture open(String path) {
+                                assertEquals("ui/panel.png", path);
+                                return stubTexture(32, 32);
+                            }
+                        });
+        RecordingBlitter blitter = new RecordingBlitter();
+        GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null, blitter, textures);
+
+        draw2d.nineSlice("ui/panel.png", 10f, 20f, 100f, 60f, 8f, 8f, 8f, 8f);
+
+        assertTrue(blitter.draws.size() <= 9);
+        assertEquals(9, blitter.draws.size());
+        RecordingBlitter.Draw center = blitter.draws.get(4);
+        assertEquals(18f, center.x, 0f);
+        assertEquals(28f, center.y, 0f);
+        assertEquals(84f, center.width, 0f);
+        assertEquals(44f, center.height, 0f);
+        assertEquals(8, center.srcX);
+        assertEquals(8, center.srcY);
+        assertEquals(16, center.srcWidth);
+        assertEquals(16, center.srcHeight);
+    }
+
+    @Test
     void missingTextureThrowsAndDoesNotBlit() {
         GdxTextures textures =
                 new GdxTextures(
@@ -141,10 +170,24 @@ class GdxDraw2DTexturedRectTest {
     }
 
     private static GdxTextures.LoadedTexture stubTexture() {
+        return stubTexture(1, 1);
+    }
+
+    private static GdxTextures.LoadedTexture stubTexture(final int width, final int height) {
         return new GdxTextures.LoadedTexture() {
             @Override
             public Texture gdxTexture() {
                 return null;
+            }
+
+            @Override
+            public int width() {
+                return width;
+            }
+
+            @Override
+            public int height() {
+                return height;
             }
 
             @Override

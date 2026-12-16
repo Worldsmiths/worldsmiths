@@ -56,6 +56,25 @@ public interface Draw2D {
             float srcWidth,
             float srcHeight);
 
+    /**
+     * Draws {@code internalPath} as a nine-slice frame into {@code (x,y,width,height)} in current
+     * ortho space (origin bottom-left), tinted by {@link #setColor}. Border insets {@code left},
+     * {@code right}, {@code top}, and {@code bottom} are in <strong>texels</strong> on the source
+     * texture. Expands to at most nine {@link #texturedRect} region patches (corners, edges, and
+     * center). Invalid borders (non-finite, negative, or larger than the texture) or a missing /
+     * unloadable path throw {@link EngineException} and do not count as a successful paint.
+     */
+    void nineSlice(
+            String internalPath,
+            float x,
+            float y,
+            float width,
+            float height,
+            float left,
+            float right,
+            float top,
+            float bottom);
+
     /** Ends the current {@link #begin(DrawMode)} batch. */
     void end();
 

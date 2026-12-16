@@ -213,5 +213,23 @@ final class GdxTextures implements Textures {
         Texture gdxTexture();
 
         void dispose();
+
+        /** Texel width; defaults from {@link #gdxTexture()} when present. */
+        default int width() {
+            Texture texture = gdxTexture();
+            if (texture == null) {
+                throw new EngineException("Texture size is unknown (null GL texture)");
+            }
+            return texture.getWidth();
+        }
+
+        /** Texel height; defaults from {@link #gdxTexture()} when present. */
+        default int height() {
+            Texture texture = gdxTexture();
+            if (texture == null) {
+                throw new EngineException("Texture size is unknown (null GL texture)");
+            }
+            return texture.getHeight();
+        }
     }
 }
