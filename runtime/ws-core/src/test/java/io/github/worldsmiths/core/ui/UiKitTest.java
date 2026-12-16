@@ -1467,6 +1467,40 @@ class UiKitTest {
     assertEquals("play", kit.focusScope().focusedId());
   }
 
+  @Test
+  void missingImagePathFailsClosedWithNoSuccessfulDrawImage() {
+    FakeEngineServices services = new FakeEngineServices();
+    FakeUiKit kit = services.uiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    kit.image("hud-hp-icon", "ui/missing.png").size(32f, 32f);
+
+    EngineException laidOut = assertThrows(EngineException.class, kit::layout);
+    assertTrue(laidOut.getMessage().contains("ui/missing.png"));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+
+    services.ui().putFont("fonts/hud.fnt");
+    Font font = services.ui().createFont("fonts/hud.fnt");
+    EngineException drawn =
+        assertThrows(EngineException.class, () -> kit.draw(services.draw2d(), font));
+    assertTrue(drawn.getMessage().contains("ui/missing.png"));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+    assertNoTexturedRect(services.draw2d());
+
+    FakeTextures textures = new FakeTextures();
+    DefaultUiKit production = new DefaultUiKit(textures);
+    production.setViewport(400, 600, Insets.ZERO, 1f);
+    Font productionFont = bindHudFont(production);
+    production.image("hud", "ui/missing.png").size(16f, 16f);
+    EngineException productionLayout = assertThrows(EngineException.class, production::layout);
+    assertTrue(productionLayout.getMessage().contains("ui/missing.png"));
+    FakeDraw2D draw2d = new FakeDraw2D();
+    draw2d.bindTextures(textures);
+    EngineException productionDraw =
+        assertThrows(EngineException.class, () -> production.draw(draw2d, productionFont));
+    assertTrue(productionDraw.getMessage().contains("ui/missing.png"));
+    assertNoTexturedRect(draw2d);
+  }
+
   private static FakeUiKit.Command layoutCommand(List<FakeUiKit.Command> commands, String id) {
     for (FakeUiKit.Command cmd : commands) {
       if (cmd.kind == FakeUiKit.Command.Kind.LAYOUT && id.equals(cmd.id)) {
@@ -1485,6 +1519,12 @@ class UiKitTest {
     }
     assertNotNull(blit);
     return blit;
+  }
+
+  private static void assertNoTexturedRect(FakeDraw2D draw2d) {
+    for (FakeDraw2D.Command command : draw2d.commands()) {
+      assertTrue(command.kind != FakeDraw2D.Command.Kind.TEXTURED_RECT);
+    }
   }
 
   private static boolean resolvedTexture(FakeTextures textures, String path) {

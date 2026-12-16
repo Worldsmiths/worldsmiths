@@ -4,6 +4,7 @@ import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Localization;
+import io.github.worldsmiths.core.Textures;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -156,6 +157,11 @@ public final class FakeUiKit implements UiKit {
   @Override
   public Image image(String id, String path) {
     return session.image(id, path);
+  }
+
+  /** Bag wiring: Image layout resolves paths through the same cache as {@link io.github.worldsmiths.core.Draw2D}. */
+  public void bindTextures(Textures textures) {
+    session.bindTextures(textures);
   }
 
   @Override

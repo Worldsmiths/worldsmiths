@@ -105,6 +105,7 @@ public final class FakeEngineServices implements EngineServices {
         this.save = new FakeSave(durableSave);
         this.net = net;
         draw2d.bindTextures(textures);
+        uiKit.bindTextures(textures);
         setWorldCamera(WorldSeats.defaultPerspectiveCamera(d3, graphics));
         setWorldEnvironment(WorldSeats.defaultEnvironment(d3));
     }

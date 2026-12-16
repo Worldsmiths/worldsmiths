@@ -4,6 +4,7 @@ import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Localization;
+import io.github.worldsmiths.core.Textures;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -19,6 +20,7 @@ final class UiSession {
   private static final float CHILD_GAP = 8f;
 
   private UiMeasure measure;
+  private Textures textures;
   private final UiRecorder recorder;
   private final SessionFocusScope focusScope;
 
@@ -35,6 +37,10 @@ final class UiSession {
     this.measure = measure;
     this.recorder = recorder == null ? UiRecorder.NONE : recorder;
     this.focusScope = new SessionFocusScope();
+  }
+
+  void bindTextures(Textures textures) {
+    this.textures = textures;
   }
 
   void bindMeasure(UiMeasure next) {
@@ -2279,11 +2285,24 @@ final class UiSession {
     }
 
     float widthPx() {
+      resolvePath();
       return widthLogical * uiScale;
     }
 
     float heightPx() {
+      resolvePath();
       return heightLogical * uiScale;
+    }
+
+    /** Fail closed before a blit is recorded when the path is missing or the cache is unwired. */
+    private void resolvePath() {
+      if (textures == null) {
+        throw new EngineException("UiKit textures are not wired");
+      }
+      if (path == null || path.isEmpty()) {
+        throw new EngineException("Missing or unloadable texture: " + path);
+      }
+      textures.resolve(path);
     }
 
     @Override
