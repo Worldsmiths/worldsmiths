@@ -104,6 +104,7 @@ public final class FakeEngineServices implements EngineServices {
     private FakeEngineServices(Map<String, Object> durableSave, FakeNet net) {
         this.save = new FakeSave(durableSave);
         this.net = net;
+        draw2d.bindTextures(textures);
         setWorldCamera(WorldSeats.defaultPerspectiveCamera(d3, graphics));
         setWorldEnvironment(WorldSeats.defaultEnvironment(d3));
     }

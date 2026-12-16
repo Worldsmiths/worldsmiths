@@ -149,7 +149,7 @@ public final class GdxEngineServices {
                         actionDevices,
                         new GdxClock(),
                         graphics,
-                        new GdxDraw2D(),
+                        new GdxDraw2D(textures),
                         files,
                         d3,
                         audioBoundTo(assets),

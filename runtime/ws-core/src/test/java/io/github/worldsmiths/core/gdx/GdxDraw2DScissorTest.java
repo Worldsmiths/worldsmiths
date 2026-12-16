@@ -1,10 +1,20 @@
 package io.github.worldsmiths.core.gdx;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.glutils.HdpiMode;
+import com.badlogic.gdx.graphics.glutils.HdpiUtils;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import io.github.worldsmiths.core.Draw2D;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -12,6 +22,13 @@ import org.junit.jupiter.api.Test;
  * once Scroll (T4) uses push/pop; this asserts the public {@link Draw2D} methods are implemented.
  */
 class GdxDraw2DScissorTest {
+
+    @AfterEach
+    void clearGdxStatics() {
+        Gdx.graphics = null;
+        Gdx.gl = null;
+        HdpiUtils.setMode(HdpiMode.Logical);
+    }
 
     @Test
     void implementsDraw2DScissorApi() throws Exception {
@@ -23,5 +40,105 @@ class GdxDraw2DScissorTest {
         Method pop = GdxDraw2D.class.getMethod("popScissor");
         assertNotNull(push);
         assertNotNull(pop);
+    }
+
+    @Test
+    void logicalHdpiScissorUsesBackBufferPixelsWhenScaleIsNotOne() {
+        HdpiUtils.setMode(HdpiMode.Logical);
+        Gdx.graphics = logicalGraphics(100, 80, 200, 160);
+        List<int[]> scissors = new ArrayList<int[]>();
+        Gdx.gl = recordingGl(scissors);
+
+        GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null);
+        draw2d.pushScissor(10f, 20f, 30f, 40f);
+        draw2d.pushScissor(12f, 22f, 8f, 10f);
+        draw2d.popScissor();
+
+        assertEquals(3, scissors.size());
+        assertBackBufferScissor(scissors.get(0), 10, 20, 30, 40);
+        assertBackBufferScissor(scissors.get(1), 12, 22, 8, 10);
+        assertBackBufferScissor(scissors.get(2), 10, 20, 30, 40);
+    }
+
+    private static void assertBackBufferScissor(int[] actual, int x, int y, int width, int height) {
+        assertEquals(HdpiUtils.toBackBufferX(x), actual[0]);
+        assertEquals(HdpiUtils.toBackBufferY(y), actual[1]);
+        assertEquals(HdpiUtils.toBackBufferX(width), actual[2]);
+        assertEquals(HdpiUtils.toBackBufferY(height), actual[3]);
+    }
+
+    private static com.badlogic.gdx.Graphics logicalGraphics(
+            int width, int height, int backBufferWidth, int backBufferHeight) {
+        return (com.badlogic.gdx.Graphics)
+                Proxy.newProxyInstance(
+                        com.badlogic.gdx.Graphics.class.getClassLoader(),
+                        new Class<?>[] {com.badlogic.gdx.Graphics.class},
+                        (proxy, method, args) -> {
+                            String name = method.getName();
+                            if ("getWidth".equals(name)) {
+                                return Integer.valueOf(width);
+                            }
+                            if ("getHeight".equals(name)) {
+                                return Integer.valueOf(height);
+                            }
+                            if ("getBackBufferWidth".equals(name)) {
+                                return Integer.valueOf(backBufferWidth);
+                            }
+                            if ("getBackBufferHeight".equals(name)) {
+                                return Integer.valueOf(backBufferHeight);
+                            }
+                            Class<?> type = method.getReturnType();
+                            if (type == boolean.class) {
+                                return Boolean.FALSE;
+                            }
+                            if (type == int.class) {
+                                return Integer.valueOf(0);
+                            }
+                            if (type == float.class) {
+                                return Float.valueOf(0f);
+                            }
+                            if (type == long.class) {
+                                return Long.valueOf(0L);
+                            }
+                            if (type == double.class) {
+                                return Double.valueOf(0d);
+                            }
+                            return null;
+                        });
+    }
+
+    private static GL20 recordingGl(final List<int[]> scissors) {
+        return (GL20)
+                Proxy.newProxyInstance(
+                        GL20.class.getClassLoader(),
+                        new Class<?>[] {GL20.class},
+                        (proxy, method, args) -> {
+                            if ("glScissor".equals(method.getName()) && args != null) {
+                                scissors.add(
+                                        new int[] {
+                                            ((Number) args[0]).intValue(),
+                                            ((Number) args[1]).intValue(),
+                                            ((Number) args[2]).intValue(),
+                                            ((Number) args[3]).intValue()
+                                        });
+                            }
+                            Class<?> type = method.getReturnType();
+                            if (type == boolean.class) {
+                                return Boolean.FALSE;
+                            }
+                            if (type == int.class) {
+                                return Integer.valueOf(0);
+                            }
+                            if (type == float.class) {
+                                return Float.valueOf(0f);
+                            }
+                            if (type == long.class) {
+                                return Long.valueOf(0L);
+                            }
+                            if (type == double.class) {
+                                return Double.valueOf(0d);
+                            }
+                            return null;
+                        });
     }
 }

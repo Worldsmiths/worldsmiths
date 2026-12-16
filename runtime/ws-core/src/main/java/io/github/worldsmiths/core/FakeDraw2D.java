@@ -23,6 +23,7 @@ public final class FakeDraw2D implements Draw2D {
     private boolean disposed;
     private final List<Command> commands = new ArrayList<Command>();
     private final Deque<float[]> scissorStack = new ArrayDeque<float[]>();
+    private Textures textures;
 
     @Override
     public void setOrtho2D(float x, float y, float width, float height) {
@@ -56,6 +57,22 @@ public final class FakeDraw2D implements Draw2D {
     @Override
     public void rect(float x, float y, float width, float height) {
         commands.add(Command.rect(x, y, width, height, colorR, colorG, colorB, colorA));
+    }
+
+    /** Bag wiring: {@link #texturedRect} resolves paths through this cache. */
+    public void bindTextures(Textures textures) {
+        this.textures = textures;
+    }
+
+    @Override
+    public void texturedRect(String internalPath, float x, float y, float width, float height) {
+        if (textures == null) {
+            throw new EngineException("Draw2D textures are not wired");
+        }
+        textures.resolve(internalPath);
+        commands.add(
+                Command.texturedRect(
+                        internalPath, x, y, width, height, colorR, colorG, colorB, colorA));
     }
 
     @Override
@@ -174,23 +191,26 @@ public final class FakeDraw2D implements Draw2D {
             END,
             PUSH_SCISSOR,
             POP_SCISSOR,
-            DISPOSE
+            DISPOSE,
+            TEXTURED_RECT
         }
 
         public final Kind kind;
         public final DrawMode mode;
-        /** LINE: x1; ORTHO/RECT: x. */
+        /** LINE: x1; ORTHO/RECT/TEXTURED_RECT: x. */
         public final float x1;
-        /** LINE: y1; ORTHO/RECT: y. */
+        /** LINE: y1; ORTHO/RECT/TEXTURED_RECT: y. */
         public final float y1;
-        /** LINE: x2; ORTHO/RECT: width. */
+        /** LINE: x2; ORTHO/RECT/TEXTURED_RECT: width. */
         public final float x2;
-        /** LINE: y2; ORTHO/RECT: height. */
+        /** LINE: y2; ORTHO/RECT/TEXTURED_RECT: height. */
         public final float y2;
         public final float r;
         public final float g;
         public final float b;
         public final float alpha;
+        /** TEXTURED_RECT internal path; {@code null} for other kinds. */
+        public final String path;
 
         private Command(
                 Kind kind,
@@ -202,7 +222,8 @@ public final class FakeDraw2D implements Draw2D {
                 float r,
                 float g,
                 float b,
-                float alpha) {
+                float alpha,
+                String path) {
             this.kind = kind;
             this.mode = mode;
             this.x1 = x1;
@@ -213,44 +234,58 @@ public final class FakeDraw2D implements Draw2D {
             this.g = g;
             this.b = b;
             this.alpha = alpha;
+            this.path = path;
         }
 
         static Command ortho(float x, float y, float width, float height) {
-            return new Command(Kind.ORTHO, null, x, y, width, height, 0f, 0f, 0f, 0f);
+            return new Command(Kind.ORTHO, null, x, y, width, height, 0f, 0f, 0f, 0f, null);
         }
 
         static Command color(float r, float g, float b, float a) {
-            return new Command(Kind.COLOR, null, 0f, 0f, 0f, 0f, r, g, b, a);
+            return new Command(Kind.COLOR, null, 0f, 0f, 0f, 0f, r, g, b, a, null);
         }
 
         static Command begin(DrawMode mode) {
-            return new Command(Kind.BEGIN, mode, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
+            return new Command(Kind.BEGIN, mode, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, null);
         }
 
         static Command line(float x1, float y1, float x2, float y2, float r, float g, float b, float a) {
-            return new Command(Kind.LINE, null, x1, y1, x2, y2, r, g, b, a);
+            return new Command(Kind.LINE, null, x1, y1, x2, y2, r, g, b, a, null);
         }
 
         static Command rect(
                 float x, float y, float width, float height, float r, float g, float b, float a) {
-            return new Command(Kind.RECT, null, x, y, width, height, r, g, b, a);
+            return new Command(Kind.RECT, null, x, y, width, height, r, g, b, a, null);
+        }
+
+        static Command texturedRect(
+                String path,
+                float x,
+                float y,
+                float width,
+                float height,
+                float r,
+                float g,
+                float b,
+                float a) {
+            return new Command(Kind.TEXTURED_RECT, null, x, y, width, height, r, g, b, a, path);
         }
 
         static Command end() {
-            return new Command(Kind.END, null, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
+            return new Command(Kind.END, null, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, null);
         }
 
         /** PUSH_SCISSOR: x1/y1 = origin, x2/y2 = width/height (requested rect). */
         static Command pushScissor(float x, float y, float width, float height) {
-            return new Command(Kind.PUSH_SCISSOR, null, x, y, width, height, 0f, 0f, 0f, 0f);
+            return new Command(Kind.PUSH_SCISSOR, null, x, y, width, height, 0f, 0f, 0f, 0f, null);
         }
 
         static Command popScissor() {
-            return new Command(Kind.POP_SCISSOR, null, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
+            return new Command(Kind.POP_SCISSOR, null, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, null);
         }
 
         static Command dispose() {
-            return new Command(Kind.DISPOSE, null, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
+            return new Command(Kind.DISPOSE, null, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, null);
         }
     }
 }
