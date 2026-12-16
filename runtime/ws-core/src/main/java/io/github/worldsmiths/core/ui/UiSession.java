@@ -2285,13 +2285,21 @@ final class UiSession {
     }
 
     float widthPx() {
+      requireSize();
       resolvePath();
       return widthLogical * uiScale;
     }
 
     float heightPx() {
+      requireSize();
       resolvePath();
       return heightLogical * uiScale;
+    }
+
+    private void requireSize() {
+      if (widthLogical == null || heightLogical == null) {
+        throw new EngineException("Image size unset: " + id);
+      }
     }
 
     /** Fail closed before a blit is recorded when the path is missing or the cache is unwired. */

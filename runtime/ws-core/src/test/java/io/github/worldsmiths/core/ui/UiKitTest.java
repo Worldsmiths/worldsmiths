@@ -1501,6 +1501,25 @@ class UiKitTest {
     assertNoTexturedRect(draw2d);
   }
 
+  @Test
+  void unsetImageSizeFailsClosedWithNoSuccessfulDrawImage() {
+    FakeEngineServices services = new FakeEngineServices();
+    services.textures().putTexture("ui/heart.png");
+    FakeUiKit kit = services.uiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    kit.image("hud-hp-icon", "ui/heart.png");
+
+    EngineException laidOut = assertThrows(EngineException.class, kit::layout);
+    assertTrue(laidOut.getMessage().toLowerCase().contains("size"));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+
+    services.ui().putFont("fonts/hud.fnt");
+    Font font = services.ui().createFont("fonts/hud.fnt");
+    assertThrows(EngineException.class, () -> kit.draw(services.draw2d(), font));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+    assertNoTexturedRect(services.draw2d());
+  }
+
   private static FakeUiKit.Command layoutCommand(List<FakeUiKit.Command> commands, String id) {
     for (FakeUiKit.Command cmd : commands) {
       if (cmd.kind == FakeUiKit.Command.Kind.LAYOUT && id.equals(cmd.id)) {
