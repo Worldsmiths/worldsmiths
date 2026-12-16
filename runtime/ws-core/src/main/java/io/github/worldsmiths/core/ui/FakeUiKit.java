@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Recording {@link UiKit} for headless tests. Leaf Kind recording plus sparse Draw2D/Font paint when
@@ -19,6 +20,7 @@ public final class FakeUiKit implements UiKit {
   private final List<Command> commands = new ArrayList<Command>();
   private final Map<String, Float> measureSeeds = new HashMap<String, Float>();
   private Float seededLineHeight;
+  private Font boundFont;
   private final FakeUiMeasure measure = new FakeUiMeasure();
   final UiSession session;
 
@@ -109,13 +111,14 @@ public final class FakeUiKit implements UiKit {
 
   @Override
   public void bindMeasure(Font font) {
-    // Fake layout stays seed-driven; record the production-path ritual for sample tests.
+    boundFont = Objects.requireNonNull(font, "font");
     commands.add(Command.bindMeasure());
   }
 
   @Override
   public void clear() {
     session.clear();
+    boundFont = null;
   }
 
   @Override
@@ -191,6 +194,11 @@ public final class FakeUiKit implements UiKit {
   @Override
   public HBox hbox(String id) {
     return session.hbox(id);
+  }
+
+  @Override
+  public Spacer spacer(String id) {
+    return session.spacer(id);
   }
 
   @Override
@@ -413,17 +421,31 @@ public final class FakeUiKit implements UiKit {
         return 0f;
       }
       Float seeded = measureSeeds.get(text);
-      if (seeded == null) {
-        throw new EngineException("unseeded measure for text: " + text);
+      if (seeded != null) {
+        // Seeds are logical; apply uiScale once here (same owner as FontUiMeasure).
+        return seeded * session.uiScale();
       }
-      // Seeds are logical; apply uiScale once here (same owner as FontUiMeasure).
-      return seeded * session.uiScale();
+      if (boundFont != null) {
+        return boundFont.measure(text, sizePx(role)).width;
+      }
+      throw new EngineException("unseeded measure for text: " + text);
     }
 
     @Override
     public float lineHeight(TextStyle.Role role) {
-      float base = seededLineHeight == null ? DefaultUiMeasure.LINE_HEIGHT : seededLineHeight;
+      if (seededLineHeight != null) {
+        return seededLineHeight * session.uiScale();
+      }
+      if (boundFont != null) {
+        return boundFont.measure("", sizePx(role)).lineHeight;
+      }
+      float base = DefaultUiMeasure.LINE_HEIGHT;
       return base * session.uiScale();
+    }
+
+    private float sizePx(TextStyle.Role role) {
+      TextStyle.Role safe = role == null ? TextStyle.Role.BODY : role;
+      return session.theme().styleFor(safe).size * session.uiScale();
     }
   }
 }
