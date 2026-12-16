@@ -3,15 +3,20 @@ package io.github.worldsmiths.core;
 import io.github.worldsmiths.core.ui.Insets;
 
 /**
- * Portable graphics meta: framebuffer size and a best-effort window title. {@link #setTitle(String)}
+ * Portable graphics meta: logical client size and a best-effort window title. {@link #setTitle(String)}
  * may be ignored on platforms without a window title (e.g. Android).
+ *
+ * <p>{@link #getWidth()}, {@link #getHeight()}, and {@link #safeInsets()} share one logical-pixel
+ * space. Physical backbuffer size is not this facade. LibGDX {@code Graphics.getBackBufferWidth()} /
+ * {@code getBackBufferHeight()} report it, and {@code HdpiUtils} converts a logical clip into those
+ * pixels when the backbuffer scale is not 1.
  */
 public interface Graphics {
 
-    /** Backbuffer / window width in pixels. */
+    /** Logical client width in the same pixels as {@link #safeInsets()}. */
     int getWidth();
 
-    /** Backbuffer / window height in pixels. */
+    /** Logical client height in the same pixels as {@link #safeInsets()}. */
     int getHeight();
 
     /**
@@ -21,9 +26,10 @@ public interface Graphics {
     void setTitle(String title);
 
     /**
-     * Safe-area insets in logical pixels. Always non-null. Desktop and web are {@link Insets#ZERO};
-     * Android may be non-zero when the host reports cutout clearance. Does not invent heuristic
-     * padding.
+     * Safe-area insets in the same logical pixels as {@link #getWidth()} and {@link #getHeight()}.
+     * Always non-null. Leave them unscaled by backbuffer size or {@link #density()}. Desktop and web
+     * are {@link Insets#ZERO}; Android may be non-zero when the host reports cutout clearance. Does
+     * not invent heuristic padding.
      */
     Insets safeInsets();
 

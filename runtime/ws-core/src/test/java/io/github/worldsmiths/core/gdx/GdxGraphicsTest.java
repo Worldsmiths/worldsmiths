@@ -47,14 +47,67 @@ class GdxGraphicsTest {
         assertEquals(0, insets.right);
     }
 
+    @Test
+    void safeInsetsMatchGetWidthSpaceNotBackBuffer() {
+        Gdx.graphics = logicalClient(100, 80, 200, 160, 4, 2, 6, 8);
+
+        GdxGraphics graphics = new GdxGraphics();
+
+        assertEquals(100, graphics.getWidth());
+        assertEquals(80, graphics.getHeight());
+        Insets insets = graphics.safeInsets();
+        assertEquals(4, insets.top);
+        assertEquals(2, insets.left);
+        assertEquals(6, insets.bottom);
+        assertEquals(8, insets.right);
+    }
+
+    private static Graphics logicalClient(
+            int width,
+            int height,
+            int backBufferWidth,
+            int backBufferHeight,
+            int top,
+            int left,
+            int bottom,
+            int right) {
+        return hostGraphics(
+                width, height, backBufferWidth, backBufferHeight, top, left, bottom, right, 0f);
+    }
+
     private static Graphics hostGraphics(
             int top, int left, int bottom, int right, float density) {
+        return hostGraphics(0, 0, 0, 0, top, left, bottom, right, density);
+    }
+
+    private static Graphics hostGraphics(
+            int width,
+            int height,
+            int backBufferWidth,
+            int backBufferHeight,
+            int top,
+            int left,
+            int bottom,
+            int right,
+            float density) {
         return (Graphics)
                 Proxy.newProxyInstance(
                         Graphics.class.getClassLoader(),
                         new Class<?>[] {Graphics.class},
                         (proxy, method, args) -> {
                             String name = method.getName();
+                            if ("getWidth".equals(name)) {
+                                return Integer.valueOf(width);
+                            }
+                            if ("getHeight".equals(name)) {
+                                return Integer.valueOf(height);
+                            }
+                            if ("getBackBufferWidth".equals(name)) {
+                                return Integer.valueOf(backBufferWidth);
+                            }
+                            if ("getBackBufferHeight".equals(name)) {
+                                return Integer.valueOf(backBufferHeight);
+                            }
                             if ("getSafeInsetTop".equals(name)) {
                                 return Integer.valueOf(top);
                             }

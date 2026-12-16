@@ -1,15 +1,17 @@
 # Graphics
 
-Framebuffer size and a best-effort window title via `EngineServices.graphics()`. Package: `io.github.worldsmiths.core`. This is meta only — not a draw API (see [Draw2D](draw2d.md)).
+Logical client size and a best-effort window title via `EngineServices.graphics()`. Package: `io.github.worldsmiths.core`. This is meta only — not a draw API (see [Draw2D](draw2d.md)).
 
 ## API
 
 | Method | Meaning |
 | --- | --- |
-| `getWidth()` / `getHeight()` | Backbuffer / window size in pixels |
+| `getWidth()` / `getHeight()` | Logical client size in the same pixels as `safeInsets()` |
 | `setTitle(String title)` | Best-effort window title |
-| `safeInsets()` | Safe-area insets in logical pixels. Always non-null. Does not invent padding |
+| `safeInsets()` | Safe-area insets in the same logical pixels as `getWidth()` / `getHeight()`. Always non-null. Leave them unscaled by backbuffer size or `density()`. Does not invent padding |
 | `density()` | Logical pixel density relative to mdpi (`1` = 160 dpi). Separate from `safeInsets()` and from UiKit `uiScale` |
+
+Physical backbuffer size is not this facade. LibGDX `Graphics.getBackBufferWidth()` / `getBackBufferHeight()` report it. Draw2D converts a logical scissor through `HdpiUtils` when that scale is not 1 (see [Draw2D](draw2d.md)).
 
 ## Safe insets
 
