@@ -223,6 +223,49 @@ class ScrollHonestyTest {
     assertTrue(sawContentDrawBetween, "Scroll content draw must occur between push and pop");
   }
 
+  @Test
+  void wheelOverScrollChangesOffsetFromScrollY() {
+    FakeUiKit kit = new FakeUiKit();
+    ScrollTree tree = buildTallScroll(kit);
+    UiBounds view = tree.scroll.bounds();
+    assertNotNull(view);
+    assertEquals(0f, tree.scroll.offset(), 0.01f);
+
+    FakeInput input = new FakeInput();
+    input.setPointer((int) view.centerX(), (int) view.centerY());
+    assertFalse(input.isTouched(), "wheel must apply while the pointer is hovering");
+    input.scroll(0f, 0.5f);
+
+    UiHit hit = UiPointers.poll(input, kit);
+    assertFalse(hit.activated());
+    float half = tree.scroll.offset();
+    assertTrue(half > 0.01f, "positive getScrollY must increase Scroll offset");
+
+    input.beginFrame();
+    input.scroll(0f, 0.5f);
+    UiPointers.poll(input, kit);
+    assertEquals(half * 2f, tree.scroll.offset(), 0.05f);
+
+    input.beginFrame();
+    input.scroll(0f, -1f);
+    UiPointers.poll(input, kit);
+    assertEquals(0f, tree.scroll.offset(), 0.05f);
+  }
+
+  @Test
+  void wheelOutsideScrollDoesNotChangeOffset() {
+    FakeUiKit kit = new FakeUiKit();
+    ScrollTree tree = buildTallScroll(kit);
+    UiBounds view = tree.scroll.bounds();
+    assertNotNull(view);
+
+    FakeInput input = new FakeInput();
+    input.setPointer((int) view.centerX(), (int) (view.y + view.height + 12f));
+    input.scroll(0f, 1f);
+    UiPointers.poll(input, kit);
+    assertEquals(0f, tree.scroll.offset(), 0.01f);
+  }
+
   private static boolean containsActivate(List<FakeUiKit.Command> commands) {
     for (FakeUiKit.Command cmd : commands) {
       if (cmd.kind == FakeUiKit.Command.Kind.ACTIVATE) {

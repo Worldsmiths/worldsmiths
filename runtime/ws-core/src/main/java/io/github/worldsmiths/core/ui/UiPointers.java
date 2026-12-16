@@ -13,6 +13,12 @@ public final class UiPointers {
   /** Logical-px movement that turns a press into a pan (no child activate). */
   public static final float PAN_THRESHOLD = 8f;
 
+  /**
+   * Logical px applied per unit of {@link io.github.worldsmiths.core.Input#getScrollY()} when the
+   * pointer is over a {@link Scroll}. Positive scroll increases {@link Scroll#offset()}.
+   */
+  public static final float WHEEL_STEP = 48f;
+
   private static boolean tracking;
   private static boolean panning;
   private static float startX;
@@ -38,6 +44,7 @@ public final class UiPointers {
     }
     float x = input.getX();
     float y = input.getY();
+    applyWheel(session, input, x, y);
 
     if (!input.isTouched()) {
       if (tracking && input.justReleased()) {
@@ -142,13 +149,28 @@ public final class UiPointers {
     lastY = 0f;
   }
 
+  private static void applyWheel(UiSession session, Input input, float x, float y) {
+    float scrollY = input.getScrollY();
+    if (scrollY == 0f) {
+      return;
+    }
+    UiSession.SessionScroll scroll = findScrollAt(session, x, y);
+    if (scroll == null) {
+      return;
+    }
+    scroll.offsetY += scrollY * WHEEL_STEP;
+    session.applyScrollOffset(scroll);
+  }
+
+  /** Innermost Scroll whose viewport contains the point, if any. */
   private static UiSession.SessionScroll findScrollAt(UiSession session, float x, float y) {
+    UiSession.SessionScroll found = null;
     for (UiSession.SessionScroll scroll : session.scrolls()) {
       if (scroll.bounds != null && scroll.bounds.contains(x, y)) {
-        return scroll;
+        found = scroll;
       }
     }
-    return null;
+    return found;
   }
 
   private static UiSession sessionOf(UiKit kit) {
