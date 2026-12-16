@@ -73,6 +73,7 @@ public abstract class GenerateAndroidLauncherActivity extends DefaultTask {
                 + "        gdxConfig.useGyroscope = config.isUseGyroscope();\n"
                 + "        gdxConfig.useCompass = config.isUseCompass();\n"
                 + "        gdxConfig.useWakelock = config.isUseWakelock();\n"
+                + "        gdxConfig.renderUnderCutout = config.isRenderUnderCutout();\n"
                 + "        initialize(listener, gdxConfig);\n"
                 + "    }\n"
                 + "}\n";

@@ -22,6 +22,24 @@ class AndroidConfigTest {
     }
 
     @Test
+    void renderUnderCutoutDefaultsOnSoHostCanReportInsets() {
+        assertTrue(new AndroidConfig().isRenderUnderCutout());
+        assertTrue(new AndroidConfig(640, 480).isRenderUnderCutout());
+    }
+
+    @Test
+    void renderUnderCutoutOffIsStoredSoHostInsetsStayZero() {
+        AndroidConfig config =
+                new AndroidConfig(800, 600, true, true, false, true, false, false);
+
+        assertFalse(config.isRenderUnderCutout());
+        assertEquals(800, config.getWidth());
+        assertEquals(600, config.getHeight());
+        assertTrue(config.isUseImmersiveMode());
+        assertFalse(config.isUseWakelock());
+    }
+
+    @Test
     void storesCuratedWidthAndHeight() {
         AndroidConfig config = new AndroidConfig(640, 480);
 
