@@ -1563,6 +1563,24 @@ class UiKitTest {
   }
 
   @Test
+  void spacerSizeAndAuthorGapScaleOnceWithUiScale() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 2f);
+    seedAllText(kit, "A", "B");
+    VBox col = kit.vbox("col").gap(12f);
+    Button a = kit.button("a", "A");
+    Spacer pad = kit.spacer("pad").size(30f);
+    Button b = kit.button("b", "B");
+    col.add(a);
+    col.add(pad);
+    col.add(b);
+    kit.layout();
+    assertEquals(60f, pad.bounds().height, 0.01f);
+    assertEquals(24f, pad.bounds().y - (a.bounds().y + a.bounds().height), 0.01f);
+    assertEquals(24f, b.bounds().y - (pad.bounds().y + pad.bounds().height), 0.01f);
+  }
+
+  @Test
   void fakeBindMeasureUsesFontWhenUnseededAndSeedOverrides() {
     FakeUi ui = new FakeUi();
     ui.putFont("fonts/hud.fnt");
