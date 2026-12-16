@@ -668,7 +668,7 @@ class UiKitTest {
     seedAllText(kit, "spacer", "Play", "Settings", "OK");
     VBox menu = kit.vbox("menu");
     // Push Play into the centered modal band so the hit point is under the shell.
-    // Labels no longer floor to MIN_HIT, so more spacers are needed than the old 4Ã—48 stack.
+    // Labels no longer floor to MIN_HIT, so more spacers are needed than the old 4×48 stack.
     for (int i = 0; i < 14; i++) {
       menu.add(kit.label("sp-" + i, "spacer"));
     }
@@ -705,7 +705,7 @@ class UiKitTest {
     Button a = kit.button("a", "A");
     Button b = kit.button("b", "B");
     Button c = kit.button("c", "C");
-    // Child order A, B, C â€” focus ring add order deliberately different (C, A, B)
+    // Child order A, B, C — focus ring add order deliberately different (C, A, B)
     menu.add(a);
     menu.add(b);
     menu.add(c);
@@ -716,8 +716,8 @@ class UiKitTest {
     kit.layout();
 
     // Start on B (container middle)
-    focus.focusNext(); // C â†’ A
-    focus.focusNext(); // A â†’ B
+    focus.focusNext(); // C ? A
+    focus.focusNext(); // A ? B
     assertEquals("b", focus.focusedId());
 
     focus.focusDown();
@@ -733,7 +733,7 @@ class UiKitTest {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);
     seedAllText(kit, "Solo");
-    // Single orphan root is allowed; ring still needs â‰¥2 for navigation â€” use VBox-less path by
+    // Single orphan root is allowed; ring still needs =2 for navigation — use VBox-less path by
     // placing two buttons via HBox so they are not in a VBox (up/down fall back to add-order).
     HBox row = kit.hbox("row");
     Button a = kit.button("a", "Solo");
@@ -1158,7 +1158,7 @@ class UiKitTest {
     assertTrue(thinW < wideW - 1f, "unequal seeds must produce unequal Label widths");
     assertTrue(Math.abs(thinW - 4 * 8f) > 0.5f, "thin must not be length*8 theatre");
     assertTrue(Math.abs(wideW - 4 * 8f) > 0.5f, "wide must not be length*8 theatre");
-    // Metrics + pad only â€” no MIN_HIT floor (20 advance + 16 pad = 36 < 48)
+    // Metrics + pad only — no MIN_HIT floor (20 advance + 16 pad = 36 < 48)
     assertEquals(36f, thinW, 0.01f);
     assertEquals(96f, wideW, 0.01f);
   }
@@ -1220,7 +1220,7 @@ class UiKitTest {
         }
       }
     }
-    assertTrue(sawEllipsis, "clamped FakeUi DRAW_STRING must contain â€¦ or ...");
+    assertTrue(sawEllipsis, "clamped FakeUi DRAW_STRING must contain … or ...");
   }
 
   @Test
@@ -1243,11 +1243,11 @@ class UiKitTest {
     float heightTwo = atTwo.bounds().height;
     float widthTwo = atTwo.bounds().width;
 
-    // FakeUi lineHeight == sizePx; body 14 â†’ 14 vs 28 (~2Ã—). Pad also Ã— uiScale once.
+    // FakeUi lineHeight == sizePx; body 14 ? 14 vs 28 (~2×). Pad also × uiScale once.
     assertEquals(Theme.defaults().body.size, heightOne, 0.01f);
     assertEquals(Theme.defaults().body.size * 2f, heightTwo, 0.01f);
     assertEquals(heightOne * 2f, heightTwo, 0.01f);
-    // advance stays len*8 on FakeUi; pad 16â†’32 so width grows by pad delta only â€” not 4Ã— text
+    // advance stays len*8 on FakeUi; pad 16?32 so width grows by pad delta only — not 4× text
     float padOne = 16f;
     float padTwo = 32f;
     float advance = "Scale".length() * 8f;
@@ -1267,7 +1267,7 @@ class UiKitTest {
     VBox stretchBox = stretchKit.vbox("stretch-box");
     Label stretchChild = stretchKit.label("stretch-child", "Hi");
     stretchBox.add(stretchChild);
-    // Default Align.STRETCH â€” no align() call
+    // Default Align.STRETCH — no align() call
     stretchKit.layout();
     float stretchX = stretchChild.bounds().x;
     float stretchW = stretchChild.bounds().width;
@@ -1375,7 +1375,7 @@ class UiKitTest {
     chrome.add(load);
     kit.dock(chrome, Dock.BOTTOM);
 
-    kit.layout(); // single pass â€” no inset double-layout
+    kit.layout(); // single pass — no inset double-layout
 
     UiBounds chromeB = chrome.bounds();
     assertNotNull(chromeB);
@@ -1479,7 +1479,7 @@ class UiKitTest {
     Button settings = kit.button("settings", "Settings");
     menu.add(play);
     menu.add(settings);
-    // Deliberately no dock / no expand â€” default top-pack must hold.
+    // Deliberately no dock / no expand — default top-pack must hold.
 
     kit.layout();
 
@@ -1546,7 +1546,7 @@ class UiKitTest {
     col.add(b);
     kit.layout();
     float between = b.bounds().y - (a.bounds().y + a.bounds().height);
-    assertEquals(16f, between, 0.01f, "default gap is 8 Ã— uiScale");
+    assertEquals(16f, between, 0.01f, "default gap is 8 × uiScale");
   }
 
   @Test
@@ -1775,5 +1775,166 @@ class UiKitTest {
             + view.y
             + " viewH="
             + view.height);
+  }
+
+  @Test
+  void imageCreateLayoutAndDrawImageAtLogicalSizeTimesUiScale() {
+    FakeEngineServices services = new FakeEngineServices();
+    services.textures().putTexture("ui/heart.png");
+    FakeUiKit kit = services.uiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 2f);
+    Image icon = kit.image("hud-hp-icon", "ui/heart.png").size(32f, 32f);
+
+    assertTrue(containsCreate(kit.commands(), "hud-hp-icon", UiLeafType.IMAGE));
+
+    kit.layout();
+
+    UiBounds bounds = icon.bounds();
+    assertNotNull(bounds);
+    assertEquals(64f, bounds.width, 0.01f);
+    assertEquals(64f, bounds.height, 0.01f);
+    assertTrue(containsLayout(kit.commands(), "hud-hp-icon"));
+    FakeUiKit.Command layout = layoutCommand(kit.commands(), "hud-hp-icon");
+    assertEquals(bounds.x, layout.x, 0.01f);
+    assertEquals(bounds.y, layout.y, 0.01f);
+    assertEquals(64f, layout.width, 0.01f);
+    assertEquals(64f, layout.height, 0.01f);
+
+    kit.clearCommands();
+    services.ui().putFont("fonts/hud.fnt");
+    Font font = services.ui().createFont("fonts/hud.fnt");
+    kit.draw(services.draw2d(), font);
+
+    assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+    FakeDraw2D.Command blit = texturedRect(services.draw2d());
+    assertEquals("ui/heart.png", blit.path);
+    assertEquals(bounds.x, blit.x1, 0.01f);
+    assertEquals(600f - bounds.y - bounds.height, blit.y1, 0.01f);
+    assertEquals(bounds.width, blit.x2, 0.01f);
+    assertEquals(bounds.height, blit.y2, 0.01f);
+    assertEquals(1f, blit.r, 0.01f);
+    assertEquals(1f, blit.g, 0.01f);
+    assertEquals(1f, blit.b, 0.01f);
+    assertEquals(1f, blit.alpha, 0.01f);
+    assertTrue(resolvedTexture(services.textures(), "ui/heart.png"));
+  }
+
+  @Test
+  void imageHitReturnsItsIdWithoutActivatingOrTakingFocus() {
+    FakeEngineServices services = new FakeEngineServices();
+    services.textures().putTexture("ui/heart.png");
+    FakeUiKit kit = services.uiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play");
+    Image icon = kit.image("hud-hp-icon", "ui/heart.png").size(32f, 32f);
+    Button play = kit.button("play", "Play");
+    kit.focusScope().add(play);
+    kit.layout();
+
+    assertEquals("play", kit.focusScope().focusedId());
+    assertFalse(icon instanceof Focusable);
+    UiHit hit = kit.hit(icon.bounds().centerX(), icon.bounds().centerY());
+    assertEquals("hud-hp-icon", hit.id());
+    assertFalse(hit.activated());
+    assertEquals("play", kit.focusScope().focusedId());
+  }
+
+  @Test
+  void missingImagePathFailsClosedWithNoSuccessfulDrawImage() {
+    FakeEngineServices services = new FakeEngineServices();
+    FakeUiKit kit = services.uiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    kit.image("hud-hp-icon", "ui/missing.png").size(32f, 32f);
+
+    EngineException laidOut = assertThrows(EngineException.class, kit::layout);
+    assertTrue(laidOut.getMessage().contains("ui/missing.png"));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+
+    services.ui().putFont("fonts/hud.fnt");
+    Font font = services.ui().createFont("fonts/hud.fnt");
+    EngineException drawn =
+        assertThrows(EngineException.class, () -> kit.draw(services.draw2d(), font));
+    assertTrue(drawn.getMessage().contains("ui/missing.png"));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+    assertNoTexturedRect(services.draw2d());
+
+    FakeTextures textures = new FakeTextures();
+    DefaultUiKit production = new DefaultUiKit(textures);
+    production.setViewport(400, 600, Insets.ZERO, 1f);
+    Font productionFont = bindHudFont(production);
+    production.image("hud", "ui/missing.png").size(16f, 16f);
+    EngineException productionLayout = assertThrows(EngineException.class, production::layout);
+    assertTrue(productionLayout.getMessage().contains("ui/missing.png"));
+    FakeDraw2D draw2d = new FakeDraw2D();
+    draw2d.bindTextures(textures);
+    EngineException productionDraw =
+        assertThrows(EngineException.class, () -> production.draw(draw2d, productionFont));
+    assertTrue(productionDraw.getMessage().contains("ui/missing.png"));
+    assertNoTexturedRect(draw2d);
+  }
+
+  @Test
+  void unsetImageSizeFailsClosedWithNoSuccessfulDrawImage() {
+    FakeEngineServices services = new FakeEngineServices();
+    services.textures().putTexture("ui/heart.png");
+    FakeUiKit kit = services.uiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    kit.image("hud-hp-icon", "ui/heart.png");
+
+    EngineException laidOut = assertThrows(EngineException.class, kit::layout);
+    assertTrue(laidOut.getMessage().toLowerCase().contains("size"));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+
+    services.ui().putFont("fonts/hud.fnt");
+    Font font = services.ui().createFont("fonts/hud.fnt");
+    assertThrows(EngineException.class, () -> kit.draw(services.draw2d(), font));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+    assertNoTexturedRect(services.draw2d());
+  }
+
+  @Test
+  void imageSizeRejectsNonFiniteAndNegative() {
+    FakeUiKit kit = new FakeUiKit();
+    Image icon = kit.image("hud-hp-icon", "ui/heart.png");
+    assertThrows(EngineException.class, () -> icon.size(Float.NaN, 32f));
+    assertThrows(EngineException.class, () -> icon.size(32f, Float.POSITIVE_INFINITY));
+    assertThrows(EngineException.class, () -> icon.size(32f, Float.NEGATIVE_INFINITY));
+    assertThrows(EngineException.class, () -> icon.size(-1f, 32f));
+    assertThrows(EngineException.class, () -> icon.size(32f, -0.5f));
+  }
+
+  private static FakeUiKit.Command layoutCommand(List<FakeUiKit.Command> commands, String id) {
+    for (FakeUiKit.Command cmd : commands) {
+      if (cmd.kind == FakeUiKit.Command.Kind.LAYOUT && id.equals(cmd.id)) {
+        return cmd;
+      }
+    }
+    return null;
+  }
+
+  private static FakeDraw2D.Command texturedRect(FakeDraw2D draw2d) {
+    FakeDraw2D.Command blit = null;
+    for (FakeDraw2D.Command command : draw2d.commands()) {
+      if (command.kind == FakeDraw2D.Command.Kind.TEXTURED_RECT) {
+        blit = command;
+      }
+    }
+    assertNotNull(blit);
+    return blit;
+  }
+
+  private static void assertNoTexturedRect(FakeDraw2D draw2d) {
+    for (FakeDraw2D.Command command : draw2d.commands()) {
+      assertTrue(command.kind != FakeDraw2D.Command.Kind.TEXTURED_RECT);
+    }
+  }
+
+  private static boolean resolvedTexture(FakeTextures textures, String path) {
+    for (FakeTextures.Command command : textures.commands()) {
+      if (command.kind == FakeTextures.Command.Kind.RESOLVE && path.equals(command.path)) {
+        return true;
+      }
+    }
+    return false;
   }
 }

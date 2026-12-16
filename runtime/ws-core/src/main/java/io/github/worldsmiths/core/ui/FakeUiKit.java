@@ -4,6 +4,7 @@ import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Localization;
+import io.github.worldsmiths.core.Textures;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -156,6 +157,16 @@ public final class FakeUiKit extends SessionUiKit {
   }
 
   @Override
+  public Image image(String id, String path) {
+    return session.image(id, path);
+  }
+
+  /** Bag wiring: Image layout resolves paths through the same cache as {@link io.github.worldsmiths.core.Draw2D}. */
+  public void bindTextures(Textures textures) {
+    session.bindTextures(textures);
+  }
+
+  @Override
   public CheckBox checkbox(String id, String label) {
     return session.checkbox(id, label);
   }
@@ -267,6 +278,7 @@ public final class FakeUiKit extends SessionUiKit {
       DRAW_TOGGLE,
       DRAW_SLIDER,
       DRAW_PROGRESS,
+      DRAW_IMAGE,
       DRAW_CHECKBOX,
       DRAW_RADIO,
       DRAW_TRAY_SLOT,
@@ -374,6 +386,9 @@ public final class FakeUiKit extends SessionUiKit {
           break;
         case PROGRESS:
           kind = Kind.DRAW_PROGRESS;
+          break;
+        case IMAGE:
+          kind = Kind.DRAW_IMAGE;
           break;
         case CHECKBOX:
           kind = Kind.DRAW_CHECKBOX;

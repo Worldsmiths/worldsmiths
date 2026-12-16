@@ -5,6 +5,7 @@ import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Localization;
+import io.github.worldsmiths.core.Textures;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -35,6 +36,7 @@ final class UiSession {
   }
 
   private UiMeasure measure;
+  private Textures textures;
   private final UiRecorder recorder;
   private final SessionFocusScope focusScope;
 
@@ -51,6 +53,10 @@ final class UiSession {
     this.measure = measure;
     this.recorder = recorder == null ? UiRecorder.NONE : recorder;
     this.focusScope = new SessionFocusScope();
+  }
+
+  void bindTextures(Textures textures) {
+    this.textures = textures;
   }
 
   void bindMeasure(UiMeasure next) {
@@ -173,6 +179,13 @@ final class UiSession {
     SessionProgressBar leaf = new SessionProgressBar(id);
     roots.add(leaf);
     recorder.onCreate(id, UiLeafType.PROGRESS);
+    return leaf;
+  }
+
+  SessionImage image(String id, String path) {
+    SessionImage leaf = new SessionImage(id, path);
+    roots.add(leaf);
+    recorder.onCreate(id, UiLeafType.IMAGE);
     return leaf;
   }
 
@@ -326,6 +339,8 @@ final class UiSession {
       ((SessionSlider) child).parentContainer = container;
     } else if (child instanceof SessionProgressBar) {
       ((SessionProgressBar) child).parentContainer = container;
+    } else if (child instanceof SessionImage) {
+      ((SessionImage) child).parentContainer = container;
     } else if (child instanceof SessionCheckBox) {
       ((SessionCheckBox) child).parentContainer = container;
     } else if (child instanceof SessionRadio) {
@@ -512,6 +527,11 @@ final class UiSession {
     if (root instanceof SessionProgressBar) {
       return layoutProgress((SessionProgressBar) root, x, y) + CHILD_GAP * uiScale;
     }
+    if (root instanceof SessionImage) {
+      SessionImage image = (SessionImage) root;
+      placeImage(image, x, y);
+      return y + image.bounds.height + CHILD_GAP * uiScale;
+    }
     if (root instanceof SessionCheckBox) {
       return layoutCheckBox((SessionCheckBox) root, x, y) + CHILD_GAP * uiScale;
     }
@@ -556,6 +576,9 @@ final class UiSession {
     if (root instanceof SessionProgressBar) {
       return progressHeight();
     }
+    if (root instanceof SessionImage) {
+      return ((SessionImage) root).heightPx();
+    }
     if (root instanceof SessionCheckBox) {
       return checkBoxHeight((SessionCheckBox) root);
     }
@@ -584,6 +607,8 @@ final class UiSession {
         h = Math.max(h, sliderHeight());
       } else if (child instanceof SessionProgressBar) {
         h = Math.max(h, progressHeight());
+      } else if (child instanceof SessionImage) {
+        h = Math.max(h, ((SessionImage) child).heightPx());
       } else if (child instanceof SessionCheckBox) {
         h = Math.max(h, checkBoxHeight((SessionCheckBox) child));
       } else if (child instanceof SessionRadioGroup) {
@@ -618,6 +643,8 @@ final class UiSession {
         height += sliderHeight();
       } else if (child instanceof SessionProgressBar) {
         height += progressHeight();
+      } else if (child instanceof SessionImage) {
+        height += ((SessionImage) child).heightPx();
       } else if (child instanceof SessionCheckBox) {
         height += checkBoxHeight((SessionCheckBox) child);
       } else if (child instanceof SessionRadioGroup) {
@@ -948,6 +975,15 @@ final class UiSession {
           progress.bounds.height);
       return y + ph + gap;
     }
+    if (child instanceof SessionImage) {
+      SessionImage image = (SessionImage) child;
+      float iw = image.widthPx();
+      float ih = image.heightPx();
+      Align place = align == Align.STRETCH || align == null ? Align.START : align;
+      float cx = crossAxisX(x, maxW, iw, place);
+      placeImage(image, cx, y);
+      return y + ih + gap;
+    }
     if (child instanceof SessionCheckBox) {
       SessionCheckBox checkBox = (SessionCheckBox) child;
       float natural = checkBoxWidth(checkBox);
@@ -1131,6 +1167,14 @@ final class UiSession {
           progress.bounds.height);
       return;
     }
+    if (child instanceof SessionImage) {
+      SessionImage image = (SessionImage) child;
+      float ih = image.heightPx();
+      Align place = align == Align.STRETCH || align == null ? Align.START : align;
+      float cy = crossAxisY(y, rowH, ih, place);
+      placeImage(image, x, cy);
+      return;
+    }
     if (child instanceof SessionCheckBox) {
       SessionCheckBox checkBox = (SessionCheckBox) child;
       float cw = Math.max(MIN_HIT, mainW);
@@ -1188,6 +1232,9 @@ final class UiSession {
       ((SessionProgressBar) child).validateRange();
       return Math.max(MIN_HIT, progressWidth());
     }
+    if (child instanceof SessionImage) {
+      return ((SessionImage) child).widthPx();
+    }
     if (child instanceof SessionCheckBox) {
       return Math.max(MIN_HIT, checkBoxWidth((SessionCheckBox) child));
     }
@@ -1224,6 +1271,9 @@ final class UiSession {
     }
     if (child instanceof SessionProgressBar) {
       return Math.max(MIN_HIT, progressHeight());
+    }
+    if (child instanceof SessionImage) {
+      return ((SessionImage) child).heightPx();
     }
     if (child instanceof SessionCheckBox) {
       return Math.max(MIN_HIT, checkBoxHeight((SessionCheckBox) child));
@@ -1432,6 +1482,8 @@ final class UiSession {
       layoutSlider((SessionSlider) child, x, contentTop);
     } else if (child instanceof SessionProgressBar) {
       layoutProgress((SessionProgressBar) child, x, contentTop);
+    } else if (child instanceof SessionImage) {
+      placeImage((SessionImage) child, x, contentTop);
     } else if (child instanceof SessionCheckBox) {
       layoutCheckBox((SessionCheckBox) child, x, contentTop);
     } else if (child instanceof SessionRadioGroup) {
@@ -1460,6 +1512,9 @@ final class UiSession {
     }
     if (node instanceof SessionProgressBar) {
       return progressHeight();
+    }
+    if (node instanceof SessionImage) {
+      return ((SessionImage) node).heightPx();
     }
     if (node instanceof SessionCheckBox) {
       return checkBoxHeight((SessionCheckBox) node);
@@ -1517,6 +1572,8 @@ final class UiSession {
       layoutSlider((SessionSlider) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionProgressBar) {
       layoutProgress((SessionProgressBar) child, scroll.bounds.x, contentTop);
+    } else if (child instanceof SessionImage) {
+      placeImage((SessionImage) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionCheckBox) {
       layoutCheckBox((SessionCheckBox) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionRadioGroup) {
@@ -1592,6 +1649,9 @@ final class UiSession {
     }
     if (node instanceof SessionProgressBar) {
       return ((SessionProgressBar) node).parentContainer;
+    }
+    if (node instanceof SessionImage) {
+      return ((SessionImage) node).parentContainer;
     }
     if (node instanceof SessionCheckBox) {
       return ((SessionCheckBox) node).parentContainer;
@@ -1906,6 +1966,8 @@ final class UiSession {
       drawSlider(draw2d, (SessionSlider) root, flipH, isFocused(root.id));
     } else if (root instanceof SessionProgressBar) {
       drawProgress(draw2d, (SessionProgressBar) root, flipH);
+    } else if (root instanceof SessionImage) {
+      drawImage(draw2d, (SessionImage) root, flipH);
     } else if (root instanceof SessionCheckBox) {
       drawCheckBox(draw2d, font, (SessionCheckBox) root, flipH, isFocused(root.id));
     } else if (root instanceof SessionRadioGroup) {
@@ -2114,6 +2176,25 @@ final class UiSession {
     }
   }
 
+  private void placeImage(SessionImage image, float x, float y) {
+    float w = image.widthPx();
+    float h = image.heightPx();
+    image.bounds = new UiBounds(x, y, w, h);
+    recorder.onLayout(
+        image.id, image.bounds.x, image.bounds.y, image.bounds.width, image.bounds.height);
+  }
+
+  private void drawImage(Draw2D draw2d, SessionImage image, float flipH) {
+    if (image.bounds == null) {
+      return;
+    }
+    float x = image.bounds.x;
+    float y = toDrawY(image.bounds, flipH);
+    draw2d.setColor(1f, 1f, 1f, 1f);
+    draw2d.texturedRect(image.path, x, y, image.bounds.width, image.bounds.height);
+    recorder.onDraw(UiLeafType.IMAGE, image.id);
+  }
+
   private void drawProgress(Draw2D draw2d, SessionProgressBar progress, float flipH) {
     if (progress.bounds == null) {
       return;
@@ -2311,6 +2392,11 @@ final class UiSession {
       if (radio.bounds != null) {
         out.add(HitTarget.radio(radio, clip));
       }
+    } else if (root instanceof SessionImage) {
+      SessionImage image = (SessionImage) root;
+      if (image.bounds != null) {
+        out.add(HitTarget.inert(image.id, image.bounds, clip));
+      }
     }
   }
 
@@ -2396,7 +2482,11 @@ final class UiSession {
     }
 
     static HitTarget inert(String id, UiBounds bounds) {
-      return new HitTarget(id, bounds, false, false, null, null, null, null, null, null);
+      return inert(id, bounds, null);
+    }
+
+    static HitTarget inert(String id, UiBounds bounds, UiBounds clip) {
+      return new HitTarget(id, bounds, false, false, null, null, null, null, null, clip);
     }
   }
 
@@ -2532,6 +2622,59 @@ final class UiSession {
         throw new EngineException("Spacer size must be finite and >= 0");
       }
       this.sizeLogical = logicalPx;
+      laidOut = false;
+      return this;
+    }
+  }
+
+  final class SessionImage extends SessionRoot implements Image {
+    final String path;
+    /** {@code null} until {@link #size(float, float)}. Logical px, scaled by {@code uiScale}. */
+    Float widthLogical;
+    Float heightLogical;
+    SessionRoot parentContainer;
+
+    SessionImage(String id, String path) {
+      super(id);
+      this.path = path;
+    }
+
+    float widthPx() {
+      requireSize();
+      resolvePath();
+      return widthLogical * uiScale;
+    }
+
+    float heightPx() {
+      requireSize();
+      resolvePath();
+      return heightLogical * uiScale;
+    }
+
+    private void requireSize() {
+      if (widthLogical == null || heightLogical == null) {
+        throw new EngineException("Image size unset: " + id);
+      }
+    }
+
+    /** Fail closed before a blit is recorded when the path is missing or the cache is unwired. */
+    private void resolvePath() {
+      if (textures == null) {
+        throw new EngineException("UiKit textures are not wired");
+      }
+      if (path == null || path.isEmpty()) {
+        throw new EngineException("Missing or unloadable texture: " + path);
+      }
+      textures.resolve(path);
+    }
+
+    @Override
+    public Image size(float width, float height) {
+      if (!Float.isFinite(width) || width < 0f || !Float.isFinite(height) || height < 0f) {
+        throw new EngineException("Image size must be finite and >= 0");
+      }
+      this.widthLogical = width;
+      this.heightLogical = height;
       laidOut = false;
       return this;
     }

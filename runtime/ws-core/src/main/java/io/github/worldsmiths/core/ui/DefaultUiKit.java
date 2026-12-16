@@ -3,6 +3,7 @@ package io.github.worldsmiths.core.ui;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Localization;
+import io.github.worldsmiths.core.Textures;
 import java.util.Objects;
 
 /** Pure-Java session kit for production bags. */
@@ -10,6 +11,15 @@ public final class DefaultUiKit extends SessionUiKit {
 
   public DefaultUiKit() {
     session = new UiSession(null, UiRecorder.NONE);
+  }
+
+  public DefaultUiKit() {
+    this(null);
+  }
+
+  /** Bag wiring: Image layout and draw resolve paths through this cache. */
+  public DefaultUiKit(Textures textures) {
+    session.bindTextures(textures);
   }
 
   @Override
@@ -67,6 +77,11 @@ public final class DefaultUiKit extends SessionUiKit {
   @Override
   public ProgressBar progress(String id) {
     return session.progress(id);
+  }
+
+  @Override
+  public Image image(String id, String path) {
+    return session.image(id, path);
   }
 
   @Override

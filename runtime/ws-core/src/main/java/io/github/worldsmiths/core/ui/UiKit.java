@@ -51,6 +51,13 @@ public interface UiKit {
   /** Determinate progress leaf with {@link ProgressBar#min(float)} / {@link ProgressBar#max(float)} / value. */
   ProgressBar progress(String id);
 
+  /**
+   * Textured icon. {@link Image#size(float, float)} is required before {@link #layout()}. The path
+   * is resolved through the bag {@link io.github.worldsmiths.core.Textures} cache on layout and
+   * draw.
+   */
+  Image image(String id, String path);
+
   /** Labeled boolean control; separate leaf from unlabeled {@link #toggle(String)} switch. */
   CheckBox checkbox(String id, String label);
 
