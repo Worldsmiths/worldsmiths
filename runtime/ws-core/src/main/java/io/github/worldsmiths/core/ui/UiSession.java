@@ -124,6 +124,9 @@ final class UiSession {
         recorder.onDispose(modal.dismiss.id);
       }
     }
+    if (root instanceof SessionToggle) {
+      ((SessionToggle) root).unlinkLabel();
+    }
     recorder.onDispose(root.id);
   }
 

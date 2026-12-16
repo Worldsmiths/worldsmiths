@@ -29,7 +29,7 @@ public interface UiKit {
    */
   void bindMeasure(Font font);
 
-  /** Drop all roots; idempotent. Production kits also drop the bound measure. */
+  /** Drop all roots and labelledBy links; idempotent. Production kits also drop the bound measure. */
   void clear();
 
   Button button(String id, String label);

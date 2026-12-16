@@ -301,6 +301,40 @@ class UiKitTest {
   }
 
   @Test
+  void labelHitAfterClearWithoutRelinkDoesNotFlipToggle() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Music");
+    HBox row = kit.hbox("music-row");
+    Label musicLabel = kit.label("music-lbl", "Music");
+    Toggle music = kit.toggle("music").checked(false);
+    music.labelledBy(musicLabel);
+    row.add(musicLabel);
+    row.add(music);
+    kit.layout();
+
+    kit.clear();
+    HBox rebuilt = kit.hbox("music-row-2");
+    rebuilt.add(musicLabel);
+    rebuilt.add(music);
+    kit.layout();
+    kit.clearCommands();
+
+    UiBounds labelB = musicLabel.bounds();
+    FakeInput input = new FakeInput();
+    input.tap((int) labelB.centerX(), (int) labelB.centerY());
+    UiPointers.poll(input, kit);
+    input.beginFrame();
+    input.release();
+    UiHit released = UiPointers.poll(input, kit);
+
+    assertFalse(music.checked());
+    assertFalse(released.activated());
+    assertFalse(containsActivate(kit.commands(), "music"));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.VALUE));
+  }
+
+  @Test
   void disabledToggleSkipsActivateAndValue() {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);
