@@ -35,14 +35,16 @@ Actions stays digital-only: no wheel bind and no `Actions.justReleased`.
 
 ### Platform text matrix
 
-| Platform | Committed chars (`chars()`) | Soft keyboard (OSK) | Notes |
-| --- | --- | --- | --- |
-| Desktop (LWJGL3 / GLFW) | Yes — via LibGDX `keyTyped` | N/A | Hardware keyboard; BMP `char` stream only |
-| Web (TeaVM) | When canvas has keyboard focus | N/A (not claimed) | No soft-keyboard bridge claim |
-| Android | Yes — via `keyTyped` when OSK/hardware delivers | Show/hide on text focus (host wiring) | Launcher soft-input policy must allow OSK |
-| Fake | Seeded via `type` / `typeChar` | Recorded focus request only | Cleared on `beginFrame` |
+| Platform | Committed chars (`chars()`) | Soft keyboard (OSK) | Composition preview | Notes |
+| --- | --- | --- | --- | --- |
+| Desktop (LWJGL3 / GLFW) | Yes — via LibGDX `keyTyped` | N/A | N/A (out of scope) | Hardware keyboard; BMP `char` stream only |
+| Web (TeaVM) | When canvas has keyboard focus | N/A (not claimed) | N/A (out of scope) | No soft-keyboard bridge claim |
+| Android | Yes — via `keyTyped` when OSK/hardware delivers | Show/hide on text focus (host wiring) | N/A (out of scope) | Launcher soft-input policy must allow OSK |
+| Fake | Seeded via `type` / `typeChar` | Recorded focus request only | N/A | Cleared on `beginFrame` |
 
-Ceiling: the seat is a Java `char` / BMP stream. Do **not** claim emoji or supplementary-plane input as Done — surrogate pairs and composition previews are out of scope.
+Ceiling: the seat is a Java `char` / BMP stream. Do **not** claim emoji or supplementary-plane input as Done — surrogate pairs and composition previews are out of scope. Backspace deletes via `Key.BACKSPACE` (not via filtered control char 8 in `chars()`).
+
+Wire typed text into a focused UiKit [`TextField`](uikit.md#textfield) with [`UiText.poll`](uikit.md#uitext) — call it **once per frame** (a second poll in the same frame would double-apply).
 
 ## Actions API
 
@@ -111,7 +113,9 @@ public void update(float delta) {
 }
 ```
 
-- Maps `ui_focus_next` / `ui_focus_prev` / `ui_up` / `ui_down` / `ui_left` / `ui_right` `justPressed` → `FocusScope` moves (`focusLeft` / `focusRight` step a focused Slider, else move among HBox focusable siblings). Next, previous, and spatial moves skip `enabled == false`.
+When the overlay includes a [`TextField`](uikit.md#textfield), also call [`UiText.poll`](uikit.md#uitext) **once per frame** and do **not** bare-`activateFocused` on `ui_accept` while that field is focused — Space would dual-fire as accept. `UiText` inserts Space, commits on Enter, and drains `chars()`. See the author loop on [UiKit](uikit.md#uitext).
+
+- Maps `ui_focus_next` / `ui_focus_prev` / `ui_up` / `ui_down` / `ui_left` / `ui_right` `justPressed` → `FocusScope` moves (`focusLeft` / `focusRight` step a focused Slider or move a TextField caret, else move among HBox focusable siblings). Next, previous, and spatial moves skip `enabled == false`.
 - Does **not** call `activateFocused`, does **not** consume `ui_cancel`, and does **not** `tick()` Actions.
 - When Shift+TAB edges both `ui_focus_prev` and `ui_focus_next` in the same tick, poll prefers **prev**.
 - Kit `layout` / `draw` never auto-poll — forgetting `UiActions.poll` leaves focus unchanged when edges fire.

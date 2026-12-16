@@ -3747,6 +3747,28 @@ final class UiSession {
       caret = next;
     }
 
+    /** Inserts {@code chunk} at the caret and advances the caret. Records {@code Kind.TEXT}. */
+    void insertAtCaret(String chunk) {
+      if (chunk == null || chunk.isEmpty()) {
+        return;
+      }
+      String before = text.substring(0, caret);
+      String after = text.substring(caret);
+      text = before + chunk + after;
+      caret += chunk.length();
+      recorder.onText(id, text);
+    }
+
+    /** Deletes one character before the caret when possible. Records {@code Kind.TEXT}. */
+    void deleteBeforeCaret() {
+      if (caret <= 0) {
+        return;
+      }
+      text = text.substring(0, caret - 1) + text.substring(caret);
+      caret--;
+      recorder.onText(id, text);
+    }
+
     @Override
     public TextField labelledBy(Label label) {
       unlinkLabel();
@@ -4825,6 +4847,16 @@ final class UiSession {
     public String focusedId() {
       Focusable focused = focusedLeaf();
       return focused == null ? null : focused.id();
+    }
+
+    /** Enabled focused {@link TextField}, or null when focus is elsewhere / disabled. */
+    SessionTextField focusedTextField() {
+      Focusable focused = focusedLeaf();
+      if (!(focused instanceof SessionTextField)) {
+        return null;
+      }
+      SessionTextField field = (SessionTextField) focused;
+      return field.enabled ? field : null;
     }
   }
 }

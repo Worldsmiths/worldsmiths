@@ -2,7 +2,7 @@
 
 Session widget toolkit through `EngineServices.uiKit()`. Package: `io.github.worldsmiths.core.ui`. No LibGDX types in the contract.
 
-Retained containers (`VBox` / `HBox` / `Grid` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Image` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `ProgressBar` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop, full and region `texturedRect`, and `nineSlice` (see [Draw2D](draw2d.md)). Root `dock` and box / Grid / Panel `align` / `expand` / `gap` / `pad` deepen layout without Scene2D.
+Retained containers (`VBox` / `HBox` / `Grid` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Image` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `ProgressBar` / `TextField` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop, full and region `texturedRect`, and `nineSlice` (see [Draw2D](draw2d.md)). Root `dock` and box / Grid / Panel `align` / `expand` / `gap` / `pad` deepen layout without Scene2D.
 
 Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings (music/volume in a `Grid`, Toggle and Slider `labelledBy`, labeled CheckBox, two-option RadioGroup, Image + ProgressBar in a bottom-docked strip, padded HUD `Panel` with Theme nine-slice skin, `dismissKey` locale dismiss) → menu, and Play → gameplay. Overlay passes `graphics.safeInsets()`. Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/). See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
 
@@ -18,9 +18,9 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 ## Out of scope
 
-- TextField / IME
+- IME composition preview / clipboard / keyboard insets
+- Multiline or rich text
 - Dropdown
-- Rich text
 - Pad on leaves (containers only: VBox/HBox/Grid/Panel)
 - Nested dock (dock on non-root nodes)
 - Free 2D Scroll (one axis per `Scroll`)
@@ -38,7 +38,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 | Type | Role |
 | --- | --- |
-| `Theme` | Panel / button / focus / toggle / slider / progress / checkbox / scroll-track RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography. Optional Panel nine-slice via `Theme.withPanelNine(path, left, right, top, bottom)` — borders are **texels** on the source texture (see [Panel](#panel-pad--nine-slice-skin)) |
+| `Theme` | Panel / button / focus / toggle / slider / progress / checkbox / scroll-track / TextField field RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography. Optional Panel nine-slice via `Theme.withPanelNine(path, left, right, top, bottom)` — borders are **texels** on the source texture (see [Panel](#panel-pad--nine-slice-skin)) |
 | `TextStyle` | Absolute logical px size; factories `body()` (14) and `title()` (22); leaf `role(TITLE\|BODY)` (default body) |
 | `Insets` | `top` / `left` / `bottom` / `right` logical px subtracted from the viewport. Pass [`Graphics.safeInsets()`](graphics.md); do not invent padding |
 | `uiScale` | Multiplier on content width/height inside insets and on glyph `sizePx` (`role.size × uiScale`) once — chrome pads also scale; values `<= 0` clamp to `1` |
@@ -74,6 +74,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `checkbox(id, label)` / `checkboxKey(id, key)` | Focusable **labeled** CheckBox leaf — separate type from Toggle |
 | `radioGroup(id)` / `radio(id, label)` / `radioKey(id, key)` | Exclusive RadioGroup; Radios must be `group.add(radio)` (orphan fails closed) |
 | `slider(id)` | Focusable range leaf — `min` / `max` / `step` / `value` (invalid range → `EngineException`); `labelledBy(Label)` (`Labellable`) |
+| `textField(id)` / `textFieldKey(id, key)` | Focusable single-line TextField — `text` / `caret` / `placeholder` / `enabled`; `labelledBy(Label)` (`Labellable`); min-hit ≥ 48 |
 | `progress(id)` | Non-focusable determinate ProgressBar — `min` / `max` / `value` (finite; min≤max) |
 | `image(id, path)` | Textured icon — required `size(w, h)` logical px; path resolves through `Textures` |
 | `panel(id)` | HUD band; `pad(float)`; `panel.label(childId, text)` or `panel.labelKey(childId, key)` for nested labels |
@@ -95,8 +96,8 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | Type | Key surface |
 | --- | --- |
 | `UiNode` | Nestable tree node — `id()`, `bounds()`; all containers/leaves implement this |
-| `Focusable` | Focus-ring leaf — `id()`, `enabled()`; `Button` / `Toggle` / `CheckBox` / `Radio` / `Slider` implement (`ProgressBar` does **not**) |
-| `Labellable` | `labelledBy(Label)` — shared by `Toggle` and `Slider`; `clear()` drops links |
+| `Focusable` | Focus-ring leaf — `id()`, `enabled()`; `Button` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `TextField` implement (`ProgressBar` does **not**) |
+| `Labellable` | `labelledBy(Label)` — shared by `Toggle`, `Slider`, and `TextField`; `clear()` drops links |
 | `Button` | `id()`, `label()`, `enabled(boolean)` / `enabled()`, `role(TextStyle.Role)`, `bounds()` |
 | `Label` | `id()`, `text()`, `role(TextStyle.Role)`, `wrap(boolean)`, `bounds()` |
 | `Toggle` | Unlabeled switch — `id()`, `checked()` / `checked(boolean)`, `labelledBy(Label)`, `enabled`, `bounds()` — flips on accept, edged pointer hit, or a release on the linked label. The label is not focusable |
@@ -104,6 +105,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `CheckBox` | Labeled checkbox — `id()`, `label()`, `checked()` / `checked(boolean)`, `enabled`, `bounds()` — **not** a Toggle skin |
 | `Radio` / `RadioGroup` | Exclusive set — `RadioGroup.add(Radio)`, `selected(id)` / `selectedId()`; ≥1 selected after first select (empty clear refused) |
 | `Slider` | `id()`, `value` / `min` / `max` / `step` (finite; min≤max or `EngineException`), `labelledBy(Label)`, `enabled`, `bounds()` — steps via `ui_left` / `ui_right`; drag via `UiPointers.poll`; label release focuses for drag and does **not** change value |
+| `TextField` | Single-line field — `id()`, `text` / `caret` / `placeholder`, `labelledBy(Label)`, `enabled`, `bounds()` — see [TextField](#textfield); Fake records `Kind.TEXT` and `DRAW_TEXTFIELD` |
 | `ProgressBar` | Determinate bar — `value` / `min` / `max` (finite; min≤max); not focusable; Fake records `DRAW_PROGRESS` (not `DRAW_BUTTON`) |
 | `Panel` | `id()`, `pad(float)`, `label(labelId, text)`, `labelKey(labelId, key)`, `bounds()` — root HUD band; see [Panel pad + nine-slice skin](#panel-pad--nine-slice-skin) |
 | `VBox` | `id()`, `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children top→bottom |
@@ -114,8 +116,9 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `Dock` | Root edge: `TOP` / `BOTTOM` / `LEFT` / `RIGHT`; undocked roots keep top-pack |
 | `Scroll` | `id()`, `add(UiNode)` (one child), `axis` (`VERTICAL` default), main-axis `offset` / `followFocus`, `viewportHeight` / `viewportWidth`, `bounds()` — see [Scroll honesty](#scroll-honesty) |
 | `ModalOverlay` | `id()`, `dismiss(dismissId, label)`, `dismissKey(dismissId, key)`, `bounds()` |
-| `FocusScope` | `add(Focusable)`, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` — next/prev/spatial skip `enabled == false` |
+| `FocusScope` | `add(Focusable)`, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` — next/prev/spatial skip `enabled == false`; left/right on a focused TextField move the caret (steal) |
 | `UiActions` | Pure helper — `UiActions.poll(Actions, FocusScope)` maps focus edges (incl. left/right); does **not** activate or handle `ui_cancel` |
+| `UiText` | Pure helper — `UiText.poll(Input, Actions, FocusScope)` **once per frame**; drains `chars()`, Space inserts (no activate), Enter commits, Backspace via `Key.BACKSPACE` — see [UiText](#uitext) |
 | `UiPointers` | Thin helper — `UiPointers.poll(Input, UiKit)` → `UiHit` for Slider drag, Scroll pan, axis-matched wheel (`getScrollY` or `getScrollX` per `Scroll.axis()`), and same-target release activate (pan / drag-off cancel). Gesture state is per session |
 | `UiHit` | `id()`, `activated()` — `UiHit.none()` when miss / empty focus |
 | `UiBounds` | `x`, `y`, `width`, `height`, `centerX` / `centerY`, `contains` — logical top-left space |
@@ -250,18 +253,56 @@ Literal `button` / `label` / `checkbox` / `radio` are unchanged by `refreshLocal
 
 `clear()` + rebuild remains valid for **scene hops** and full tree swaps, but it is **not** the only (or preferred) locale path for UiKit leaves. Author-owned `Font.drawString` HUD still re-`tr`s manually — see [Localization](localization.md).
 
+### TextField
+
+Single-line focusable text leaf. Factory: `kit.textField(id)` or `kit.textFieldKey(id, key)` (key resolves the placeholder via `refreshLocalized`). Min interactive hit ≥ 48 logical px. Theme roles: `fieldFill*` / `fieldCaret*` / `fieldPlaceholder*` (via `Theme.defaults()`).
+
+| Surface | Meaning |
+| --- | --- |
+| `text()` / `text(String)` | Value; Fake records `Kind.TEXT` (string payload — not float `VALUE`) |
+| `caret()` / `caret(int)` | Caret index in `[0, text.length]` |
+| `placeholder()` / `placeholder(String)` | Hint when empty |
+| `enabled(boolean)` | Disabled fields stay in the ring but skip edit / activate |
+| `labelledBy(Label)` | Label release focuses the field; label is not focusable |
+
+Focusing a TextField calls `Input.requestTextFocus()` when an Input is bound (`kit.bindInput`); leaving it calls `releaseTextFocus()`. Platform OSK / chars matrix: [Input](input.md#platform-text-matrix). Composition preview is out of scope.
+
+### UiText
+
+`io.github.worldsmiths.core.ui.UiText` is a **pure helper** (no bag ownership). Call **once per frame** while an overlay with a TextField is active — a second poll in the same frame would double-apply `chars()` and Backspace.
+
+```java
+FocusScope focus = kit.focusScope();
+UiActions.poll(services.actions(), focus);
+UiPointers.poll(services.input(), kit);
+UiText.poll(services.input(), services.actions(), focus); // once per frame
+kit.layout();
+kit.draw(services.draw2d(), hudFont);
+```
+
+When a TextField is focused:
+
+- `Input.chars()` inserts at the caret (Unicode / BMP honesty — see [Input](input.md#platform-text-matrix)).
+- Space inserts `" "` and does **not** ACTIVATE (sibling Buttons stay idle).
+- Enter records ACTIVATE/commit, inserts no newline, and **keeps focus** by default (author may blur).
+- Backspace deletes via `Key.BACKSPACE` (control char 8 is filtered from `chars()` so it does not dual-delete).
+- Left/right caret motion is `UiActions` → `FocusScope` steal (focus id unchanged).
+
+**Footgun:** skipping `UiText.poll` and bare-`activateFocused` on `ui_accept` dual-fires Space as accept. When the focused leaf is a TextField, let `UiText` own Enter/Space; only call `activateFocused` on `ui_accept` for non-text focusables (Buttons, Toggles, …).
+
 ### FocusScope + UiActions
 
 Engine-seeded actions: `ui_focus_next` (TAB), `ui_focus_prev` (Shift+TAB), `ui_accept` (Enter / Space), `ui_up` / `ui_down` (**DPAD + keyboard up/down**), `ui_left` / `ui_right` (**DPAD + keyboard left/right**), `ui_cancel` (**Escape and Android `Key.BACK`**). See [Input](input.md). Focus next/previous and spatial moves skip controls with `enabled == false`. `ui_cancel` does not dismiss; the author wires that.
 
 ```java
 // Menu / Settings mode only — do not poll after hopping to gameplay.
-UiActions.poll(services.actions(), kit.focusScope());
-if (services.actions().justPressed("ui_accept")) {
-  UiHit hit = kit.focusScope().activateFocused();
-  handle(hit);
+FocusScope focus = kit.focusScope();
+UiActions.poll(services.actions(), focus);
+UiText.poll(services.input(), services.actions(), focus); // once per frame when TextField present
+if (services.actions().justPressed("ui_accept") && !nameId.equals(focus.focusedId())) {
+  // TextField focused: UiText already owns Enter (commit) and Space (insert).
+  handle(focus.activateFocused());
 }
-// Slider drag / Scroll pan / wheel / same-target release activate
 UiHit pointer = UiPointers.poll(services.input(), kit);
 handle(pointer);
 if (services.actions().justPressed("ui_cancel")) {
@@ -269,11 +310,11 @@ if (services.actions().justPressed("ui_cancel")) {
 }
 ```
 
-- `UiActions.poll` never calls `activateFocused`, never handles `ui_cancel`, and never ticks Actions — authors own accept and dismiss.
-- Kit `layout` / `draw` do **not** auto-poll Actions or pointers.
+- `UiActions.poll` never calls `activateFocused`, never handles `ui_cancel`, and never ticks Actions — authors own accept and dismiss (except TextField Enter via `UiText`).
+- Kit `layout` / `draw` do **not** auto-poll Actions, pointers, or text.
 - Disabled focused leaf → `UiHit(id, false)` and no Fake `ACTIVATE` / `VALUE`.
 - Empty focus → `UiHit.none()`.
-- Toggle accept / release-click flips `checked` and records Fake `ACTIVATE` + `VALUE`. Slider left/right / drag records `VALUE` within min/max.
+- Toggle accept / release-click flips `checked` and records Fake `ACTIVATE` + `VALUE`. Slider left/right / drag records `VALUE` within min/max. TextField left/right moves caret without leaving focus.
 
 ### Pointer activate (same-target release)
 
