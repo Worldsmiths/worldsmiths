@@ -2964,7 +2964,7 @@ final class UiSession {
       }
       SessionSlider slider = (SessionSlider) focused;
       if (!slider.enabled) {
-        return true;
+        return false;
       }
       slider.stepBy(direction, recorder);
       return true;
@@ -3008,12 +3008,26 @@ final class UiSession {
       if (pos < 0) {
         return false;
       }
-      int next = (pos + delta + inRing.size()) % inRing.size();
-      Focusable target = inRing.get(next);
-      index = ring.indexOf(target);
-      recorder.onFocus(target.id());
-      followFocusIntoView(target);
-      return true;
+      int count = inRing.size();
+      for (int step = 1; step <= count; step++) {
+        int next = pos + delta * step;
+        next %= count;
+        if (next < 0) {
+          next += count;
+        }
+        Focusable target = inRing.get(next);
+        if (!target.enabled()) {
+          continue;
+        }
+        if (next == pos) {
+          return true;
+        }
+        index = ring.indexOf(target);
+        recorder.onFocus(target.id());
+        followFocusIntoView(target);
+        return true;
+      }
+      return false;
     }
 
     private SessionRoot findFocusBox(Focusable focusable, boolean vertical) {
