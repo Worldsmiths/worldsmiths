@@ -269,8 +269,6 @@ public final class FakeUiKit extends SessionUiKit {
       DRAW_PROGRESS,
       DRAW_CHECKBOX,
       DRAW_RADIO,
-      DRAW_TRAY_SLOT,
-      DRAW_SWATCH,
       DRAW_MODAL,
       DRAW_SCROLL
     }
@@ -385,12 +383,6 @@ public final class FakeUiKit extends SessionUiKit {
           // Container sentinel: no dedicated DRAW_RADIO_GROUP; reuse DRAW_BUTTON for Fake layout
           // traces (same as VBox/HBox fall-through below).
           kind = Kind.DRAW_BUTTON;
-          break;
-        case TRAY_SLOT:
-          kind = Kind.DRAW_TRAY_SLOT;
-          break;
-        case SWATCH:
-          kind = Kind.DRAW_SWATCH;
           break;
         case MODAL:
           kind = Kind.DRAW_MODAL;

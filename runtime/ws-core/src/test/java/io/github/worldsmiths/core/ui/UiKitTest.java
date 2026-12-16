@@ -335,6 +335,22 @@ class UiKitTest {
   }
 
   @Test
+  void stockUiKitHasNoTraySlotOrSwatch() {
+    assertThrows(
+        ClassNotFoundException.class, () -> Class.forName("io.github.worldsmiths.core.ui.TraySlot"));
+    assertThrows(
+        ClassNotFoundException.class, () -> Class.forName("io.github.worldsmiths.core.ui.Swatch"));
+    for (FakeUiKit.Command.Kind kind : FakeUiKit.Command.Kind.values()) {
+      assertFalse(kind.name().contains("TRAY"), kind.name());
+      assertFalse(kind.name().contains("SWATCH"), kind.name());
+    }
+    for (UiLeafType type : UiLeafType.values()) {
+      assertFalse(type.name().contains("TRAY"), type.name());
+      assertFalse(type.name().contains("SWATCH"), type.name());
+    }
+  }
+
+  @Test
   void disabledToggleSkipsActivateAndValue() {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);
