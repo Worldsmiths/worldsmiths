@@ -61,6 +61,20 @@ public final class Theme {
   public final TextStyle body;
   /** Absolute logical px for title leaves. */
   public final TextStyle title;
+  /**
+   * Optional internal path for Panel nine-slice chrome. Null or blank keeps procedural {@code
+   * UiGlyphs} Panel fill. When set, Panel draw paints via {@link
+   * io.github.worldsmiths.core.Draw2D#nineSlice} with texel borders below.
+   */
+  public final String panelNinePath;
+  /** Left border inset in texels when {@link #panelNinePath} is set. */
+  public final float panelNineLeft;
+  /** Right border inset in texels when {@link #panelNinePath} is set. */
+  public final float panelNineRight;
+  /** Top border inset in texels when {@link #panelNinePath} is set. */
+  public final float panelNineTop;
+  /** Bottom border inset in texels when {@link #panelNinePath} is set. */
+  public final float panelNineBottom;
 
   public static Theme defaults() {
     return new Theme(
@@ -118,6 +132,74 @@ public final class Theme {
         1f,
         TextStyle.body(),
         TextStyle.title());
+  }
+
+  /**
+   * Returns a copy of this theme with optional Panel nine-slice skin. Border units are texels.
+   * Blank or null {@code path} clears the skin (procedural chrome).
+   */
+  public Theme withPanelNine(
+      String path, float left, float right, float top, float bottom) {
+    return new Theme(
+        panelR,
+        panelG,
+        panelB,
+        panelA,
+        buttonR,
+        buttonG,
+        buttonB,
+        buttonA,
+        focusR,
+        focusG,
+        focusB,
+        focusA,
+        toggleOnR,
+        toggleOnG,
+        toggleOnB,
+        toggleOnA,
+        toggleOffR,
+        toggleOffG,
+        toggleOffB,
+        toggleOffA,
+        sliderTrackR,
+        sliderTrackG,
+        sliderTrackB,
+        sliderTrackA,
+        sliderFillR,
+        sliderFillG,
+        sliderFillB,
+        sliderFillA,
+        sliderThumbR,
+        sliderThumbG,
+        sliderThumbB,
+        sliderThumbA,
+        scrollTrackR,
+        scrollTrackG,
+        scrollTrackB,
+        scrollTrackA,
+        progressTrackR,
+        progressTrackG,
+        progressTrackB,
+        progressTrackA,
+        progressFillR,
+        progressFillG,
+        progressFillB,
+        progressFillA,
+        checkboxBoxR,
+        checkboxBoxG,
+        checkboxBoxB,
+        checkboxBoxA,
+        checkboxMarkR,
+        checkboxMarkG,
+        checkboxMarkB,
+        checkboxMarkA,
+        body,
+        title,
+        path,
+        left,
+        right,
+        top,
+        bottom);
   }
 
   /** Panel / button / focus roles; toggle, slider, scroll, progress, and typography use defaults. */
@@ -578,6 +660,7 @@ public final class Theme {
         title);
   }
 
+  /** Full color and typography roles; Panel nine-slice skin unset (procedural chrome). */
   public Theme(
       float panelR,
       float panelG,
@@ -633,6 +716,132 @@ public final class Theme {
       float checkboxMarkA,
       TextStyle body,
       TextStyle title) {
+    this(
+        panelR,
+        panelG,
+        panelB,
+        panelA,
+        buttonR,
+        buttonG,
+        buttonB,
+        buttonA,
+        focusR,
+        focusG,
+        focusB,
+        focusA,
+        toggleOnR,
+        toggleOnG,
+        toggleOnB,
+        toggleOnA,
+        toggleOffR,
+        toggleOffG,
+        toggleOffB,
+        toggleOffA,
+        sliderTrackR,
+        sliderTrackG,
+        sliderTrackB,
+        sliderTrackA,
+        sliderFillR,
+        sliderFillG,
+        sliderFillB,
+        sliderFillA,
+        sliderThumbR,
+        sliderThumbG,
+        sliderThumbB,
+        sliderThumbA,
+        scrollTrackR,
+        scrollTrackG,
+        scrollTrackB,
+        scrollTrackA,
+        progressTrackR,
+        progressTrackG,
+        progressTrackB,
+        progressTrackA,
+        progressFillR,
+        progressFillG,
+        progressFillB,
+        progressFillA,
+        checkboxBoxR,
+        checkboxBoxG,
+        checkboxBoxB,
+        checkboxBoxA,
+        checkboxMarkR,
+        checkboxMarkG,
+        checkboxMarkB,
+        checkboxMarkA,
+        body,
+        title,
+        null,
+        0f,
+        0f,
+        0f,
+        0f);
+  }
+
+  /**
+   * Full color and typography roles with optional Panel nine-slice skin. Border units are texels.
+   * Null or blank {@code panelNinePath} keeps procedural Panel chrome.
+   */
+  public Theme(
+      float panelR,
+      float panelG,
+      float panelB,
+      float panelA,
+      float buttonR,
+      float buttonG,
+      float buttonB,
+      float buttonA,
+      float focusR,
+      float focusG,
+      float focusB,
+      float focusA,
+      float toggleOnR,
+      float toggleOnG,
+      float toggleOnB,
+      float toggleOnA,
+      float toggleOffR,
+      float toggleOffG,
+      float toggleOffB,
+      float toggleOffA,
+      float sliderTrackR,
+      float sliderTrackG,
+      float sliderTrackB,
+      float sliderTrackA,
+      float sliderFillR,
+      float sliderFillG,
+      float sliderFillB,
+      float sliderFillA,
+      float sliderThumbR,
+      float sliderThumbG,
+      float sliderThumbB,
+      float sliderThumbA,
+      float scrollTrackR,
+      float scrollTrackG,
+      float scrollTrackB,
+      float scrollTrackA,
+      float progressTrackR,
+      float progressTrackG,
+      float progressTrackB,
+      float progressTrackA,
+      float progressFillR,
+      float progressFillG,
+      float progressFillB,
+      float progressFillA,
+      float checkboxBoxR,
+      float checkboxBoxG,
+      float checkboxBoxB,
+      float checkboxBoxA,
+      float checkboxMarkR,
+      float checkboxMarkG,
+      float checkboxMarkB,
+      float checkboxMarkA,
+      TextStyle body,
+      TextStyle title,
+      String panelNinePath,
+      float panelNineLeft,
+      float panelNineRight,
+      float panelNineTop,
+      float panelNineBottom) {
     this.panelR = panelR;
     this.panelG = panelG;
     this.panelB = panelB;
@@ -687,6 +896,17 @@ public final class Theme {
     this.checkboxMarkA = checkboxMarkA;
     this.body = body == null ? TextStyle.body() : body;
     this.title = title == null ? TextStyle.title() : title;
+    this.panelNinePath =
+        panelNinePath == null || panelNinePath.isEmpty() ? null : panelNinePath;
+    this.panelNineLeft = panelNineLeft;
+    this.panelNineRight = panelNineRight;
+    this.panelNineTop = panelNineTop;
+    this.panelNineBottom = panelNineBottom;
+  }
+
+  /** True when Panel draw should use nine-slice instead of procedural chrome. */
+  public boolean hasPanelNine() {
+    return panelNinePath != null && !panelNinePath.isEmpty();
   }
 
   TextStyle styleFor(TextStyle.Role role) {

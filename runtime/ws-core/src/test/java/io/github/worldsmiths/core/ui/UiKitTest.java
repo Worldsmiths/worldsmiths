@@ -15,6 +15,7 @@ import io.github.worldsmiths.core.FakeInput;
 import io.github.worldsmiths.core.FakeTextures;
 import io.github.worldsmiths.core.FakeUi;
 import io.github.worldsmiths.core.Font;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -2172,6 +2173,93 @@ class UiKitTest {
   }
 
   @Test
+  void themePanelNineSliceSkinRecordsDrawPanelAndRegionPatches() {
+    FakeEngineServices services = new FakeEngineServices();
+    services.textures().putTexture("ui/panel.png", 32, 32);
+    FakeUiKit kit = services.uiKit();
+    kit.setTheme(Theme.defaults().withPanelNine("ui/panel.png", 8f, 8f, 8f, 8f));
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Title");
+    Panel chrome = kit.panel("hud");
+    chrome.label("hud-title", "Title");
+    kit.layout();
+
+    kit.clearCommands();
+    services.draw2d().clear();
+    services.ui().putFont("fonts/hud.fnt");
+    Font font = services.ui().createFont("fonts/hud.fnt");
+    kit.draw(services.draw2d(), font);
+
+    assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_PANEL));
+    List<FakeDraw2D.Command> regions = texturedRegions(services.draw2d());
+    assertTrue(regions.size() <= 9);
+    assertTrue(regions.size() >= 1, "skinned Panel must paint nine-slice region patches");
+    for (FakeDraw2D.Command region : regions) {
+      assertEquals("ui/panel.png", region.path);
+    }
+  }
+
+  @Test
+  void themePanelWithoutNineSliceSkinPaintsProceduralChrome() {
+    FakeEngineServices services = new FakeEngineServices();
+    FakeUiKit kit = services.uiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Title");
+    Panel chrome = kit.panel("hud");
+    chrome.label("hud-title", "Title");
+    kit.layout();
+
+    kit.clearCommands();
+    services.draw2d().clear();
+    services.ui().putFont("fonts/hud.fnt");
+    Font font = services.ui().createFont("fonts/hud.fnt");
+    kit.draw(services.draw2d(), font);
+
+    assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_PANEL));
+    assertTrue(
+        texturedRegions(services.draw2d()).isEmpty(),
+        "unset Panel skin must not emit nine-slice region patches");
+    boolean sawFilledRect = false;
+    DrawMode currentMode = null;
+    for (FakeDraw2D.Command cmd : services.draw2d().commands()) {
+      if (cmd.kind == FakeDraw2D.Command.Kind.BEGIN) {
+        currentMode = cmd.mode;
+      } else if (cmd.kind == FakeDraw2D.Command.Kind.END) {
+        currentMode = null;
+      } else if (cmd.kind == FakeDraw2D.Command.Kind.RECT && currentMode == DrawMode.FILLED) {
+        sawFilledRect = true;
+      }
+    }
+    assertTrue(sawFilledRect, "unset Panel skin keeps procedural UiGlyphs chrome");
+  }
+
+  @Test
+  void missingPanelNineSliceTextureFailsClosedWithNoStretchSubstitute() {
+    FakeEngineServices services = new FakeEngineServices();
+    FakeUiKit kit = services.uiKit();
+    kit.setTheme(Theme.defaults().withPanelNine("ui/missing-panel.png", 8f, 8f, 8f, 8f));
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Title");
+    Panel chrome = kit.panel("hud");
+    chrome.label("hud-title", "Title");
+    kit.layout();
+
+    kit.clearCommands();
+    services.draw2d().clear();
+    services.ui().putFont("fonts/hud.fnt");
+    Font font = services.ui().createFont("fonts/hud.fnt");
+    EngineException thrown =
+        assertThrows(EngineException.class, () -> kit.draw(services.draw2d(), font));
+    assertTrue(thrown.getMessage().contains("ui/missing-panel.png"));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_PANEL));
+    assertNoTexturedRect(services.draw2d());
+    assertTrue(
+        texturedRegions(services.draw2d()).isEmpty(),
+        "missing skin must not emit region patches or stretch a full texture");
+  }
+
+  @Test
   void imageCreateLayoutAndDrawImageAtLogicalSizeTimesUiScale() {
     FakeEngineServices services = new FakeEngineServices();
     services.textures().putTexture("ui/heart.png");
@@ -2356,6 +2444,16 @@ class UiKitTest {
     }
     assertNotNull(blit);
     return blit;
+  }
+
+  private static List<FakeDraw2D.Command> texturedRegions(FakeDraw2D draw2d) {
+    List<FakeDraw2D.Command> regions = new ArrayList<FakeDraw2D.Command>();
+    for (FakeDraw2D.Command command : draw2d.commands()) {
+      if (command.kind == FakeDraw2D.Command.Kind.TEXTURED_REGION) {
+        regions.add(command);
+      }
+    }
+    return regions;
   }
 
   private static void assertNoTexturedRect(FakeDraw2D draw2d) {
