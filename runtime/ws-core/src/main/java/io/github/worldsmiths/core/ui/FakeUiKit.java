@@ -207,6 +207,11 @@ public final class FakeUiKit extends SessionUiKit {
   }
 
   @Override
+  public Grid grid(String id) {
+    return session.grid(id);
+  }
+
+  @Override
   public Spacer spacer(String id) {
     return session.spacer(id);
   }
@@ -407,6 +412,7 @@ public final class FakeUiKit extends SessionUiKit {
           break;
         case VBOX:
         case HBOX:
+        case GRID:
         default:
           kind = Kind.DRAW_BUTTON;
           break;

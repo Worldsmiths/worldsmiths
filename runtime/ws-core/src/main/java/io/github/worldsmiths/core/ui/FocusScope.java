@@ -10,26 +10,30 @@ public interface FocusScope {
   void focusPrev();
 
   /**
-   * Move focus toward the previous sibling in a parent {@link VBox} or {@link RadioGroup} child
-   * order when applicable; otherwise walks the focus ring in reverse add-order.
+   * Move focus toward the neighboring cell above in a parent {@link Grid}, or previous sibling in a
+   * parent {@link VBox}/{@link RadioGroup}, when applicable; otherwise walks the focus ring in
+   * reverse add-order.
    */
   void focusUp();
 
   /**
-   * Move focus toward the next sibling in a parent {@link VBox} or {@link RadioGroup} child order
-   * when applicable; otherwise walks the focus ring in add-order.
+   * Move focus toward the neighboring cell below in a parent {@link Grid}, or next sibling in a
+   * parent {@link VBox}/{@link RadioGroup}, when applicable; otherwise walks the focus ring in
+   * add-order.
    */
   void focusDown();
 
   /**
    * When the focused leaf is an enabled {@link Slider}, steps value down by one step; otherwise
-   * moves among {@link HBox} Focusable siblings when applicable; else no-op.
+   * moves to the left neighbor cell in a parent {@link Grid}, or among {@link HBox} Focusable
+   * siblings when applicable; else no-op.
    */
   void focusLeft();
 
   /**
    * When the focused leaf is an enabled {@link Slider}, steps value up by one step; otherwise moves
-   * among {@link HBox} Focusable siblings when applicable; else no-op.
+   * to the right neighbor cell in a parent {@link Grid}, or among {@link HBox} Focusable siblings
+   * when applicable; else no-op.
    */
   void focusRight();
 

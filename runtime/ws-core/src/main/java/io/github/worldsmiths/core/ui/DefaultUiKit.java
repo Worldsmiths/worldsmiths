@@ -122,6 +122,11 @@ public final class DefaultUiKit extends SessionUiKit {
   }
 
   @Override
+  public Grid grid(String id) {
+    return session.grid(id);
+  }
+
+  @Override
   public Spacer spacer(String id) {
     return session.spacer(id);
   }
