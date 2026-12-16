@@ -167,6 +167,45 @@ class GridHonestyTest {
   }
 
   @Test
+  void unsetCellSizeUsesMaxNaturalPerTrackNotEqualCells() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    // Unequal Fake advances (not length×8): short vs long labels; buttons share short seeds.
+    kit.seedMeasureAdvance("Hi", 20f);
+    kit.seedMeasureAdvance("WWWWWWWW", 160f);
+    kit.seedMeasureAdvance("A", 10f);
+    kit.seedMeasureAdvance("B", 10f);
+
+    Grid grid = kit.grid("inv").columns(2).gap(0f).pad(0f);
+    Label shortLbl = kit.label("short", "Hi");
+    Label longLbl = kit.label("long", "WWWWWWWW");
+    Button a = kit.button("a", "A");
+    Button b = kit.button("b", "B");
+    grid.add(shortLbl).add(longLbl).add(a).add(b);
+    kit.layout();
+
+    // Q3: no cellSize → column width = max natural in that column (ragged).
+    // col0: max(label "Hi"≈36, button MIN_HIT 48) = 48; col1: max(label≈176, button 48) = 176
+    assertEquals(48f, shortLbl.bounds().width, 0.01f, "col0 width is max natural");
+    assertEquals(176f, longLbl.bounds().width, 0.01f, "col1 width is max natural");
+    assertTrue(
+        longLbl.bounds().width > shortLbl.bounds().width + 1f,
+        "unequal naturals must yield unequal column widths");
+    assertEquals(shortLbl.bounds().width, a.bounds().width, 0.01f, "same column shares track width");
+    assertEquals(longLbl.bounds().width, b.bounds().width, 0.01f, "same column shares track width");
+
+    // Row heights also max-natural per track: labels (Fake line height 16) vs buttons (MIN_HIT).
+    assertEquals(16f, shortLbl.bounds().height, 0.01f, "row0 height is max label natural");
+    assertEquals(16f, longLbl.bounds().height, 0.01f, "row0 height is max label natural");
+    assertEquals(UiSession.MIN_HIT, a.bounds().height, 0.01f, "row1 height is max button natural");
+    assertEquals(UiSession.MIN_HIT, b.bounds().height, 0.01f, "row1 height is max button natural");
+    assertTrue(
+        a.bounds().height > shortLbl.bounds().height + 1f,
+        "unequal naturals must yield unequal row heights");
+  }
+
+  @Test
   void spatialFocusWalksNeighborCellsInRowMajorGrid() {
     FakeUiKit kit = new FakeUiKit();
     kit.setTheme(Theme.defaults());
