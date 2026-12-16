@@ -121,7 +121,8 @@ public final class GdxEngineServices {
                     }
                 });
         PointerEdgeAccumulator pointerEdges = new PointerEdgeAccumulator();
-        installPointerEdgeMultiplexer(pointerEdges);
+        TextEdgeAccumulator textEdges = new TextEdgeAccumulator();
+        boolean textSinkPresent = installInputEdgeMultiplexer(pointerEdges, textEdges);
         D3 d3 = new GdxD3(meshes, viewport, textures, files);
         // Pipeline is built before Bag exists; sync hook reads the bag via this holder.
         final AtomicReference<EngineServices> servicesRef = new AtomicReference<EngineServices>();
@@ -144,7 +145,7 @@ public final class GdxEngineServices {
                         });
         Bag bag =
                 new Bag(
-                        new GdxInput(devices, pointerEdges),
+                        new GdxInput(devices, pointerEdges, textEdges, textSinkPresent),
                         new DefaultActions(devices),
                         actionDevices,
                         new GdxClock(),
@@ -307,17 +308,24 @@ public final class GdxEngineServices {
     }
 
     /**
-     * Installs an {@link InputMultiplexer} with {@link PointerEdgeSink} first so wheel and primary
-     * touchUp reach the accumulator before any later processor. No-op when {@code Gdx.input} is
-     * absent (headless) — Acc stays empty → soft-zero scroll / event-path release.
+     * Installs an {@link InputMultiplexer} with {@link PointerEdgeSink} then {@link TextEdgeSink}
+     * so wheel, primary touchUp, and {@code keyTyped} reach their accumulators before any later
+     * processor. No-op when {@code Gdx.input} is absent (headless) — pointer Acc stays empty
+     * (soft-zero scroll / event-path release); text sink is reported absent so {@link
+     * GdxInput#requestTextFocus()} fails closed.
+     *
+     * @return {@code true} when both sinks were installed on a live {@code Gdx.input}
      */
-    static void installPointerEdgeMultiplexer(PointerEdgeAccumulator edges) {
+    static boolean installInputEdgeMultiplexer(
+            PointerEdgeAccumulator pointerEdges, TextEdgeAccumulator textEdges) {
         if (Gdx.input == null) {
-            return;
+            return false;
         }
         InputMultiplexer mux = new InputMultiplexer();
-        mux.addProcessor(new PointerEdgeSink(edges));
+        mux.addProcessor(new PointerEdgeSink(pointerEdges));
+        mux.addProcessor(new TextEdgeSink(textEdges));
         Gdx.input.setInputProcessor(mux);
+        return true;
     }
 
     /**

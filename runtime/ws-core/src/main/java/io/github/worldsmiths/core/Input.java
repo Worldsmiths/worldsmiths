@@ -41,4 +41,21 @@ public interface Input {
 
     /** Primary pointer Y motion since the previous frame, in screen pixels. */
     int getDeltaY();
+
+    /**
+     * Committed characters typed this author frame. Stable for the whole frame; empty after the
+     * next bag/{@code FakeInput} {@code beginFrame}. Does not include ISO control characters that
+     * would dual-fire with {@link Key} (notably backspace char 8). BMP {@code char} stream only —
+     * no supplementary-plane / emoji over-claim.
+     */
+    CharSequence chars();
+
+    /**
+     * Request host text focus (soft keyboard on Android when wired). Fail-closed with {@link
+     * EngineException} when the text sink is missing on a supported host.
+     */
+    void requestTextFocus();
+
+    /** Release host text focus (hides soft keyboard on Android when wired). */
+    void releaseTextFocus();
 }

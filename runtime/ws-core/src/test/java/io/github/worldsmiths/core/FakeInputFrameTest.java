@@ -74,6 +74,51 @@ class FakeInputFrameTest {
     }
 
     @Test
+    void typedCharsReadableWholeFrameThenEmptyAfterBeginFrame() {
+        FakeInput input = new FakeInput();
+
+        input.beginFrame();
+        input.type("café");
+        assertEquals("café", input.chars().toString());
+        assertEquals("café", input.chars().toString());
+
+        input.beginFrame();
+        assertEquals("", input.chars().toString());
+    }
+
+    @Test
+    void typeCharAppendsIntoSameFrameChars() {
+        FakeInput input = new FakeInput();
+
+        input.beginFrame();
+        input.typeChar('a');
+        input.typeChar('b');
+        assertEquals("ab", input.chars().toString());
+    }
+
+    @Test
+    void typeSkipsControlCharEightThatWouldDualDeleteWithBackspace() {
+        FakeInput input = new FakeInput();
+
+        input.beginFrame();
+        input.type("a");
+        input.typeChar((char) 8);
+        input.type("b");
+        assertEquals("ab", input.chars().toString());
+    }
+
+    @Test
+    void requestAndReleaseTextFocusAreRecorded() {
+        FakeInput input = new FakeInput();
+
+        assertFalse(input.isTextFocusRequested());
+        input.requestTextFocus();
+        assertTrue(input.isTextFocusRequested());
+        input.releaseTextFocus();
+        assertFalse(input.isTextFocusRequested());
+    }
+
+    @Test
     void tapAndReleaseDualSeedActionsPrimaryWithEscapeHatch() {
         DeviceState devices = new DeviceState();
         FakeInput input = new FakeInput(devices);

@@ -13,10 +13,12 @@ Poll keyboard and the primary pointer through `EngineServices.input()`, and name
 | `getX()` / `getY()` | Primary pointer in screen pixels (origin top-left) |
 | `getScrollX()` / `getScrollY()` | Wheel / scroll delta for this frame (backend units; `0` when soft-absent or no events) |
 | `getDeltaX()` / `getDeltaY()` | Primary pointer motion since the previous frame (screen pixels) |
+| `chars()` | Committed characters typed this frame (stable whole frame; empty next `beginFrame`) |
+| `requestTextFocus()` / `releaseTextFocus()` | Host text focus (Android soft keyboard when wired); missing sink fails closed |
 
 Keys are the engine `Key` enum (`LEFT`/`RIGHT`/`UP`/`DOWN`, letters, digits, `SPACE`, `ENTER`, modifiers, …). Backends map these to platform codes; games never import GDX input constants.
 
-One-frame edges and per-frame scroll / delta stay readable for the whole author frame and clear on the next bag/`FakeInput` `beginFrame` (not clear-on-read). Soft-absent or empty scroll polls return `0` with no throw.
+One-frame edges and per-frame scroll / delta / chars stay readable for the whole author frame and clear on the next bag/`FakeInput` `beginFrame` (not clear-on-read). Soft-absent or empty scroll polls return `0` with no throw. ISO control characters from `keyTyped` (notably char 8 / backspace) are filtered from `chars()` so they do not dual-delete with `Key.BACKSPACE`.
 
 Raw `input()` stays available forever for pointer coords and author-owned gestures (Snake swipe helpers still use `getX`/`getY` / touch). Stock menus prefer [`UiPointers.poll`](uikit.md) for same-target release activate rather than raw `justTouched` → `hit`.
 
@@ -30,6 +32,17 @@ Raw `input()` stays available forever for pointer coords and author-owned gestur
 | Fake | seeded | seeded | Cleared on `beginFrame` |
 
 Actions stays digital-only: no wheel bind and no `Actions.justReleased`.
+
+### Platform text matrix
+
+| Platform | Committed chars (`chars()`) | Soft keyboard (OSK) | Notes |
+| --- | --- | --- | --- |
+| Desktop (LWJGL3 / GLFW) | Yes — via LibGDX `keyTyped` | N/A | Hardware keyboard; BMP `char` stream only |
+| Web (TeaVM) | When canvas has keyboard focus | N/A (not claimed) | No soft-keyboard bridge claim |
+| Android | Yes — via `keyTyped` when OSK/hardware delivers | Show/hide on text focus (host wiring) | Launcher soft-input policy must allow OSK |
+| Fake | Seeded via `type` / `typeChar` | Recorded focus request only | Cleared on `beginFrame` |
+
+Ceiling: the seat is a Java `char` / BMP stream. Do **not** claim emoji or supplementary-plane input as Done — surrogate pairs and composition previews are out of scope.
 
 ## Actions API
 
@@ -145,8 +158,8 @@ Missing or soft-absent pads never throw on bind; polls stay false until a pad is
 
 GDX bags call `GdxInput.beginFrame` once per frame inside `pumpAssets` (before `game.update`), the same ownership pattern as `actions().tick()`. On Fake:
 
-- Call `input().beginFrame()` between author frames to clear `justTouched` / `justReleased` / scroll / delta (held touch and pointer position stay).
-- Prefer helpers: `tap(x, y)`, `release()`, `scroll(amountX, amountY)`, `moveBy(dx, dy)`. `tap` / `release` dual-seed Actions `PRIMARY` by default; pass `false` as the escape hatch when an Actions-only path must not dual-seed.
+- Call `input().beginFrame()` between author frames to clear `justTouched` / `justReleased` / scroll / delta / chars (held touch and pointer position stay).
+- Prefer helpers: `tap(x, y)`, `release()`, `scroll(amountX, amountY)`, `moveBy(dx, dy)`, `type(text)`, `typeChar(c)`. `tap` / `release` dual-seed Actions `PRIMARY` by default; pass `false` as the escape hatch when an Actions-only path must not dual-seed.
 - Sticky setters (`setJustTouched`, `setScroll`, …) remain for escape-hatch harnesses.
 - **Games must not call `beginFrame()`** — the bag owns it on device; Fake tests own it between frames.
 

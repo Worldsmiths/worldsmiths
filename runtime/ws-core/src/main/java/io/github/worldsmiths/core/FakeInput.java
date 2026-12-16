@@ -3,10 +3,10 @@ package io.github.worldsmiths.core;
 /**
  * Mutable {@link Input} for headless tests. Starts with no keys down and pointer at origin.
  *
- * <p>One-frame bits ({@link #justTouched()}, {@link #justReleased()}, scroll, delta) clear on
- * {@link #beginFrame()}. Prefer {@link #tap}, {@link #release}, {@link #scroll}, and {@link
- * #moveBy} for seeding; sticky setters remain as an escape hatch (including Actions-only device
- * paths that must not dual-seed PRIMARY).
+ * <p>One-frame bits ({@link #justTouched()}, {@link #justReleased()}, scroll, delta, chars) clear
+ * on {@link #beginFrame()}. Prefer {@link #tap}, {@link #release}, {@link #scroll}, {@link
+ * #moveBy}, {@link #type}, and {@link #typeChar} for seeding; sticky setters remain as an escape
+ * hatch (including Actions-only device paths that must not dual-seed PRIMARY).
  */
 public final class FakeInput implements Input {
     private final DeviceState devices;
@@ -19,6 +19,8 @@ public final class FakeInput implements Input {
     private float scrollY;
     private int deltaX;
     private int deltaY;
+    private final StringBuilder frameChars = new StringBuilder();
+    private boolean textFocusRequested;
 
     public FakeInput() {
         this(new DeviceState());
@@ -81,9 +83,29 @@ public final class FakeInput implements Input {
         return deltaY;
     }
 
+    @Override
+    public CharSequence chars() {
+        return frameChars.toString();
+    }
+
+    @Override
+    public void requestTextFocus() {
+        textFocusRequested = true;
+    }
+
+    @Override
+    public void releaseTextFocus() {
+        textFocusRequested = false;
+    }
+
+    /** Whether {@link #requestTextFocus()} is currently recorded (cleared by {@link #releaseTextFocus()}). */
+    public boolean isTextFocusRequested() {
+        return textFocusRequested;
+    }
+
     /**
-     * Clears one-frame edges and per-frame scroll/delta. Held touch and pointer position stay.
-     * Call between author frames so Fake lifetime matches bag {@code beginFrame}.
+     * Clears one-frame edges and per-frame scroll/delta/chars. Held touch and pointer position
+     * stay. Call between author frames so Fake lifetime matches bag {@code beginFrame}.
      */
     public void beginFrame() {
         justTouched = false;
@@ -92,6 +114,31 @@ public final class FakeInput implements Input {
         scrollY = 0f;
         deltaX = 0;
         deltaY = 0;
+        frameChars.setLength(0);
+    }
+
+    /**
+     * Seeds committed characters for this frame (cleared by the next {@link #beginFrame()}). ISO
+     * control characters are skipped (same policy as the GDX {@code keyTyped} filter).
+     */
+    public void type(CharSequence text) {
+        if (text == null) {
+            throw new EngineException("typed text must not be null");
+        }
+        for (int i = 0; i < text.length(); i++) {
+            typeChar(text.charAt(i));
+        }
+    }
+
+    /**
+     * Seeds one committed character for this frame. ISO control characters (notably char 8) are
+     * ignored so they do not dual-fire with {@link Key#BACKSPACE}.
+     */
+    public void typeChar(char c) {
+        if (Character.isISOControl(c)) {
+            return;
+        }
+        frameChars.append(c);
     }
 
     /**
