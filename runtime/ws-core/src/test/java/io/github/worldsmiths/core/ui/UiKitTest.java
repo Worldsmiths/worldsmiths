@@ -907,6 +907,36 @@ class UiKitTest {
   }
 
   @Test
+  void focusNextAndPrevNeverRestOnDisabledToggle() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play", "Quit");
+    VBox menu = kit.vbox("menu");
+    Button play = kit.button("play", "Play");
+    Toggle music = kit.toggle("music").enabled(false);
+    Button quit = kit.button("quit", "Quit");
+    menu.add(play);
+    menu.add(music);
+    menu.add(quit);
+    FocusScope focus = kit.focusScope();
+    focus.add(play);
+    focus.add(music);
+    focus.add(quit);
+    kit.layout();
+
+    assertEquals("play", focus.focusedId());
+    focus.focusNext();
+    assertEquals("quit", focus.focusedId());
+    assertTrue(quit.enabled());
+    focus.focusNext();
+    assertEquals("play", focus.focusedId());
+    focus.focusPrev();
+    assertEquals("quit", focus.focusedId());
+    focus.focusPrev();
+    assertEquals("play", focus.focusedId());
+  }
+
+  @Test
   void clearIsIdempotentAndDisposesLeaves() {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);

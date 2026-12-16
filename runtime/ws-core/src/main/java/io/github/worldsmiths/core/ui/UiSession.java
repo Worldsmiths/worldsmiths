@@ -2892,24 +2892,39 @@ final class UiSession {
 
     @Override
     public void focusNext() {
-      if (ring.isEmpty()) {
-        return;
-      }
-      index = (index + 1) % ring.size();
-      Focusable focused = ring.get(index);
-      recorder.onFocus(focused.id());
-      followFocusIntoView(focused);
+      moveRing(1);
     }
 
     @Override
     public void focusPrev() {
+      moveRing(-1);
+    }
+
+    /** Walk the ring by {@code delta}, landing only on {@code enabled == true}. */
+    private void moveRing(int delta) {
       if (ring.isEmpty()) {
         return;
       }
-      index = (index - 1 + ring.size()) % ring.size();
-      Focusable focused = ring.get(index);
-      recorder.onFocus(focused.id());
-      followFocusIntoView(focused);
+      int n = ring.size();
+      int start = index < 0 ? 0 : index;
+      for (int step = 1; step <= n; step++) {
+        int candidate = start + delta * step;
+        candidate %= n;
+        if (candidate < 0) {
+          candidate += n;
+        }
+        Focusable leaf = ring.get(candidate);
+        if (!leaf.enabled()) {
+          continue;
+        }
+        index = candidate;
+        recorder.onFocus(leaf.id());
+        followFocusIntoView(leaf);
+        return;
+      }
+      if (index >= 0 && index < n && !ring.get(index).enabled()) {
+        index = -1;
+      }
     }
 
     @Override
