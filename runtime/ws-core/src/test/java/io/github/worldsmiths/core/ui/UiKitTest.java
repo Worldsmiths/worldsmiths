@@ -907,6 +907,97 @@ class UiKitTest {
   }
 
   @Test
+  void focusNextAndPrevNeverRestOnDisabledToggle() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play", "Quit");
+    VBox menu = kit.vbox("menu");
+    Button play = kit.button("play", "Play");
+    Toggle music = kit.toggle("music").enabled(false);
+    Button quit = kit.button("quit", "Quit");
+    menu.add(play);
+    menu.add(music);
+    menu.add(quit);
+    FocusScope focus = kit.focusScope();
+    focus.add(play);
+    focus.add(music);
+    focus.add(quit);
+    kit.layout();
+
+    assertEquals("play", focus.focusedId());
+    focus.focusNext();
+    assertEquals("quit", focus.focusedId());
+    assertTrue(quit.enabled());
+    focus.focusNext();
+    assertEquals("play", focus.focusedId());
+    focus.focusPrev();
+    assertEquals("quit", focus.focusedId());
+    focus.focusPrev();
+    assertEquals("play", focus.focusedId());
+  }
+
+  @Test
+  void spatialNavSkipsDisabledSiblings() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play", "Quit", "Left", "Right", "OK");
+    VBox menu = kit.vbox("menu");
+    Button play = kit.button("play", "Play");
+    Toggle music = kit.toggle("music").enabled(false);
+    Button quit = kit.button("quit", "Quit");
+    menu.add(play);
+    menu.add(music);
+    menu.add(quit);
+    FocusScope focus = kit.focusScope();
+    focus.add(play);
+    focus.add(music);
+    focus.add(quit);
+    kit.layout();
+
+    focus.focusDown();
+    assertEquals("quit", focus.focusedId());
+    focus.focusUp();
+    assertEquals("play", focus.focusedId());
+
+    kit.clear();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    HBox row = kit.hbox("row");
+    Button left = kit.button("left", "Left");
+    Button mid = kit.button("mid", "Right").enabled(false);
+    Button right = kit.button("right", "OK");
+    row.add(left);
+    row.add(mid);
+    row.add(right);
+    focus = kit.focusScope();
+    focus.add(left);
+    focus.add(mid);
+    focus.add(right);
+    kit.layout();
+
+    focus.focusRight();
+    assertEquals("right", focus.focusedId());
+    focus.focusLeft();
+    assertEquals("left", focus.focusedId());
+
+    kit.clear();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    HBox sliderRow = kit.hbox("slider-row");
+    Slider volume = kit.slider("volume").min(0f).max(1f).step(0.1f).value(0.5f).enabled(false);
+    Button ok = kit.button("ok", "OK");
+    sliderRow.add(volume);
+    sliderRow.add(ok);
+    focus = kit.focusScope();
+    focus.add(volume);
+    focus.add(ok);
+    kit.layout();
+    assertEquals("volume", focus.focusedId());
+
+    focus.focusRight();
+    assertEquals("ok", focus.focusedId());
+    assertEquals(0.5f, volume.value(), 0.0001f);
+  }
+
+  @Test
   void clearIsIdempotentAndDisposesLeaves() {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);

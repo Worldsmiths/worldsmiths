@@ -1,6 +1,8 @@
 package io.github.worldsmiths.core.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.worldsmiths.core.FakeActions;
@@ -105,6 +107,95 @@ class UiActionsTest {
     actions.tick();
     UiActions.poll(actions, focus);
     assertEquals("a", focus.focusedId());
+  }
+
+  @Test
+  void keyboardArrowsSeedUiUpDownAndMoveVerticalFocus() {
+    FakeEngineServices services = new FakeEngineServices();
+    FakeActions actions = services.actions();
+    FakeUiKit kit = new FakeUiKit();
+    FocusScope focus = threeButtonRing(kit);
+    assertEquals("a", focus.focusedId());
+
+    actions.setKeyDown(Key.DOWN, true);
+    actions.tick();
+    assertTrue(actions.justPressed("ui_down"));
+    assertFalse(actions.justPressed("ui_up"));
+    assertFalse(actions.justPressed("ui_left"));
+    assertFalse(actions.justPressed("ui_right"));
+    UiActions.poll(actions, focus);
+    assertEquals("b", focus.focusedId());
+
+    actions.setKeyDown(Key.DOWN, false);
+    actions.tick();
+    actions.setKeyDown(Key.UP, true);
+    actions.tick();
+    assertTrue(actions.justPressed("ui_up"));
+    assertFalse(actions.justPressed("ui_down"));
+    UiActions.poll(actions, focus);
+    assertEquals("a", focus.focusedId());
+
+    actions.setKeyDown(Key.UP, false);
+    actions.tick();
+    actions.setKeyDown(Key.LEFT, true);
+    actions.tick();
+    assertTrue(actions.justPressed("ui_left"));
+    assertFalse(actions.justPressed("ui_up"));
+    assertFalse(actions.justPressed("ui_down"));
+    actions.setKeyDown(Key.LEFT, false);
+    actions.tick();
+    actions.setKeyDown(Key.RIGHT, true);
+    actions.tick();
+    assertTrue(actions.justPressed("ui_right"));
+    assertFalse(actions.justPressed("ui_up"));
+    assertFalse(actions.justPressed("ui_down"));
+  }
+
+  @Test
+  void escapeSeedsUiCancelAndPollDoesNotDismiss() {
+    FakeEngineServices services = new FakeEngineServices();
+    FakeActions actions = services.actions();
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play", "OK");
+    Button play = kit.button("play", "Play");
+    ModalOverlay modal = kit.modalOverlay("settings");
+    Button dismiss = modal.dismiss("dismiss", "OK");
+    FocusScope focus = kit.focusScope();
+    focus.add(play);
+    focus.add(dismiss);
+    kit.layout();
+    assertEquals("play", focus.focusedId());
+    assertNotNull(modal.bounds());
+    assertNotNull(dismiss.bounds());
+
+    actions.setKeyDown(Key.ESCAPE, true);
+    actions.tick();
+    assertTrue(actions.justPressed("ui_cancel"));
+
+    kit.clearCommands();
+    UiActions.poll(actions, focus);
+    UiPointers.poll(services.input(), kit);
+
+    assertEquals("play", focus.focusedId());
+    assertNotNull(modal.bounds());
+    assertNotNull(dismiss.bounds());
+    for (FakeUiKit.Command cmd : kit.commands()) {
+      assertFalse(
+          cmd.kind == FakeUiKit.Command.Kind.ACTIVATE, "ui_cancel must not auto-dismiss");
+    }
+  }
+
+  @Test
+  void androidBackSeedsUiCancel() {
+    FakeEngineServices services = new FakeEngineServices();
+    FakeActions actions = services.actions();
+
+    actions.setKeyDown(Key.BACK, true);
+    actions.tick();
+    assertTrue(actions.justPressed("ui_cancel"));
+    assertTrue(actions.isDown("ui_cancel"));
+    assertFalse(actions.justPressed("ui_accept"));
   }
 
   @Test

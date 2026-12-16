@@ -14,13 +14,12 @@ import java.util.Map;
  * Recording {@link UiKit} for headless tests. Leaf Kind recording plus sparse Draw2D/Font paint when
  * drawing through fakes.
  */
-public final class FakeUiKit implements UiKit {
+public final class FakeUiKit extends SessionUiKit {
 
   private final List<Command> commands = new ArrayList<Command>();
   private final Map<String, Float> measureSeeds = new HashMap<String, Float>();
   private Float seededLineHeight;
   private final FakeUiMeasure measure = new FakeUiMeasure();
-  final UiSession session;
 
   public FakeUiKit() {
     session =
@@ -231,10 +230,6 @@ public final class FakeUiKit implements UiKit {
   @Override
   public void draw(Draw2D draw2d, Font font) {
     session.draw(draw2d, font);
-  }
-
-  boolean handlePointer(float x, float y, boolean touched) {
-    return session.handlePointer(x, y, touched);
   }
 
   /** Append-only interaction log. */

@@ -50,12 +50,13 @@ Engine-seeded UI names:
 | `ui_focus_next` | TAB |
 | `ui_focus_prev` | Shift+TAB |
 | `ui_accept` | Enter / Space |
-| `ui_up` | DPAD_UP only (no keyboard / stick) |
-| `ui_down` | DPAD_DOWN only (no keyboard / stick) |
+| `ui_up` | DPAD_UP **and** keyboard `UP` (no stick) |
+| `ui_down` | DPAD_DOWN **and** keyboard `DOWN` (no stick) |
 | `ui_left` | DPAD_LEFT **and** keyboard `LEFT` |
 | `ui_right` | DPAD_RIGHT **and** keyboard `RIGHT` |
+| `ui_cancel` | keyboard `ESCAPE` **and** `BACK` (Android back; desktop/web do not report `BACK`) |
 
-Wire focus edges into UiKit with [`UiActions.poll`](#uiactions) — see [UiKit](uikit.md). Stock seeds keep `ui_up` / `ui_down` on the pad DPAD so keyboard TAB / Shift+TAB stay the primary focus ring on desktop; `ui_left` / `ui_right` also bind keyboard arrows so a focused [`Slider`](uikit.md) can step without a gamepad.
+Wire focus edges into UiKit with [`UiActions.poll`](#uiactions) — see [UiKit](uikit.md). Keyboard arrows seed `ui_up` / `ui_down` as well as the pad DPAD, so a vertical menu moves without a gamepad. `ui_left` / `ui_right` stay on the horizontal arrows so a focused [`Slider`](uikit.md) can step. `ui_cancel` is only a seeded edge: the kit does not dismiss a modal when it fires. The author polls `justPressed("ui_cancel")` and closes the overlay.
 
 ```java
 public void create(EngineServices services) {
@@ -97,8 +98,8 @@ public void update(float delta) {
 }
 ```
 
-- Maps `ui_focus_next` / `ui_focus_prev` / `ui_up` / `ui_down` / `ui_left` / `ui_right` `justPressed` → `FocusScope` moves (`focusLeft` / `focusRight` step a focused Slider, else move among HBox focusable siblings).
-- Does **not** call `activateFocused` and does **not** `tick()` Actions.
+- Maps `ui_focus_next` / `ui_focus_prev` / `ui_up` / `ui_down` / `ui_left` / `ui_right` `justPressed` → `FocusScope` moves (`focusLeft` / `focusRight` step a focused Slider, else move among HBox focusable siblings). Next, previous, and spatial moves skip `enabled == false`.
+- Does **not** call `activateFocused`, does **not** consume `ui_cancel`, and does **not** `tick()` Actions.
 - When Shift+TAB edges both `ui_focus_prev` and `ui_focus_next` in the same tick, poll prefers **prev**.
 - Kit `layout` / `draw` never auto-poll — forgetting `UiActions.poll` leaves focus unchanged when edges fire.
 
