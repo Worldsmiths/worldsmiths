@@ -38,6 +38,24 @@ public interface Draw2D {
      */
     void texturedRect(String internalPath, float x, float y, float width, float height);
 
+    /**
+     * Draws a sub-rectangle of {@code internalPath} into {@code (x,y,width,height)} in current ortho
+     * space (origin bottom-left), tinted by {@link #setColor}. Source coordinates are in texels
+     * ({@code srcX}/{@code srcY} origin top-left of the texture, matching LibGDX region draws).
+     * Resolves the path through the bag {@link Textures} cache. A missing or unloadable path throws
+     * {@link EngineException} and does not count as a successful blit.
+     */
+    void texturedRect(
+            String internalPath,
+            float x,
+            float y,
+            float width,
+            float height,
+            float srcX,
+            float srcY,
+            float srcWidth,
+            float srcHeight);
+
     /** Ends the current {@link #begin(DrawMode)} batch. */
     void end();
 
