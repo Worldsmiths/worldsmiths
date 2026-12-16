@@ -1504,8 +1504,13 @@ final class UiSession {
     return y + ch;
   }
 
+  private static final float FOCUS_RING_PAD = 2f;
+
   private float layoutScroll(
       SessionScroll scroll, float x, float y, float maxW, float remainingHeight) {
+    if (scroll.axis == Scroll.Axis.HORIZONTAL) {
+      return layoutScrollHorizontal(scroll, x, y, maxW, remainingHeight);
+    }
     float viewportH = scroll.requestedViewportHeight;
     if (viewportH <= 0f) {
       viewportH = Math.max(MIN_HIT, remainingHeight);
@@ -1519,22 +1524,65 @@ final class UiSession {
     if (child != null) {
       layoutScrollChild(scroll, x, y, maxW, viewportH, 0f);
       scroll.contentHeight = measureContentHeight(child, maxW);
-      float maxOffset = Math.max(0f, scroll.contentHeight - viewportH);
-      if (scroll.offsetY < 0f) {
-        scroll.offsetY = 0f;
-      } else if (scroll.offsetY > maxOffset) {
-        scroll.offsetY = maxOffset;
-      }
-      layoutScrollChild(scroll, x, y, maxW, viewportH, scroll.offsetY);
+      clampScrollMainOffset(scroll);
+      layoutScrollChild(scroll, x, y, maxW, viewportH, scroll.mainOffset);
     } else {
       scroll.contentHeight = 0f;
-      scroll.offsetY = 0f;
+      scroll.mainOffset = 0f;
     }
     return y + viewportH + CHILD_GAP * uiScale;
   }
 
+  private float layoutScrollHorizontal(
+      SessionScroll scroll, float x, float y, float maxW, float remainingHeight) {
+    float viewportW = scroll.requestedViewportWidth;
+    if (viewportW <= 0f) {
+      viewportW = Math.max(MIN_HIT, maxW);
+    }
+    viewportW = Math.max(MIN_HIT, viewportW);
+    float viewportH = Math.max(MIN_HIT, remainingHeight);
+    scroll.bounds = new UiBounds(x, y, viewportW, viewportH);
+    recorder.onLayout(
+        scroll.id, scroll.bounds.x, scroll.bounds.y, scroll.bounds.width, scroll.bounds.height);
+
+    SessionRoot child = scroll.child;
+    if (child != null) {
+      float layoutMaxW = Math.max(maxW, viewportW * 4f);
+      layoutScrollChildHorizontal(scroll, x, y, layoutMaxW, viewportH, 0f);
+      scroll.contentWidth = measureContentWidth(child);
+      clampScrollMainOffset(scroll);
+      layoutScrollChildHorizontal(scroll, x, y, layoutMaxW, viewportH, scroll.mainOffset);
+    } else {
+      scroll.contentWidth = 0f;
+      scroll.mainOffset = 0f;
+    }
+    scroll.contentHeight = viewportH;
+    return y + viewportH + CHILD_GAP * uiScale;
+  }
+
+  private void clampScrollMainOffset(SessionScroll scroll) {
+    if (scroll.bounds == null) {
+      return;
+    }
+    float maxOffset;
+    if (scroll.axis == Scroll.Axis.HORIZONTAL) {
+      maxOffset = Math.max(0f, scroll.contentWidth - scroll.bounds.width);
+    } else {
+      maxOffset = Math.max(0f, scroll.contentHeight - scroll.bounds.height);
+    }
+    if (scroll.mainOffset < 0f) {
+      scroll.mainOffset = 0f;
+    } else if (scroll.mainOffset > maxOffset) {
+      scroll.mainOffset = maxOffset;
+    }
+  }
+
   private void layoutScrollChild(
       SessionScroll scroll, float x, float y, float maxW, float viewportH, float offset) {
+    if (scroll.axis == Scroll.Axis.HORIZONTAL) {
+      layoutScrollChildHorizontal(scroll, x, y, maxW, viewportH, offset);
+      return;
+    }
     SessionRoot child = scroll.child;
     if (child == null) {
       return;
@@ -1566,6 +1614,42 @@ final class UiSession {
       layoutScroll((SessionScroll) child, x, contentTop, maxW, viewportH);
     } else if (child instanceof SessionSpacer) {
       placeSpacer((SessionSpacer) child, x, contentTop, true);
+    }
+  }
+
+  private void layoutScrollChildHorizontal(
+      SessionScroll scroll, float x, float y, float maxW, float viewportH, float offset) {
+    SessionRoot child = scroll.child;
+    if (child == null) {
+      return;
+    }
+    float contentLeft = x - offset;
+    if (child instanceof SessionHBox) {
+      layoutHBox((SessionHBox) child, contentLeft, y, maxW);
+    } else if (child instanceof SessionVBox) {
+      layoutVBox((SessionVBox) child, contentLeft, y, maxW);
+    } else if (child instanceof SessionButton) {
+      layoutButton((SessionButton) child, contentLeft, y);
+    } else if (child instanceof SessionLabel) {
+      layoutLabel((SessionLabel) child, contentLeft, y);
+    } else if (child instanceof SessionToggle) {
+      layoutToggle((SessionToggle) child, contentLeft, y);
+    } else if (child instanceof SessionSlider) {
+      layoutSlider((SessionSlider) child, contentLeft, y);
+    } else if (child instanceof SessionProgressBar) {
+      layoutProgress((SessionProgressBar) child, contentLeft, y);
+    } else if (child instanceof SessionImage) {
+      placeImage((SessionImage) child, contentLeft, y);
+    } else if (child instanceof SessionCheckBox) {
+      layoutCheckBox((SessionCheckBox) child, contentLeft, y);
+    } else if (child instanceof SessionRadioGroup) {
+      layoutRadioGroup((SessionRadioGroup) child, contentLeft, y, maxW);
+    } else if (child instanceof SessionRadio) {
+      throw new EngineException("Radio must be under a RadioGroup");
+    } else if (child instanceof SessionScroll) {
+      layoutScroll((SessionScroll) child, contentLeft, y, maxW, viewportH);
+    } else if (child instanceof SessionSpacer) {
+      placeSpacer((SessionSpacer) child, contentLeft, y, false);
     }
   }
 
@@ -1613,22 +1697,52 @@ final class UiSession {
     return 0f;
   }
 
+  private float measureContentWidth(SessionRoot node) {
+    if (node.bounds != null) {
+      return node.bounds.width;
+    }
+    if (node instanceof SessionHBox) {
+      return measureHBoxWidth((SessionHBox) node);
+    }
+    if (node instanceof SessionVBox) {
+      return measureVBoxWidth((SessionVBox) node);
+    }
+    if (node instanceof SessionButton) {
+      return buttonWidth((SessionButton) node);
+    }
+    if (node instanceof SessionLabel) {
+      return naturalMainWidth(node);
+    }
+    if (node instanceof SessionScroll) {
+      SessionScroll nested = (SessionScroll) node;
+      return nested.bounds != null ? nested.bounds.width : MIN_HIT;
+    }
+    return naturalMainWidth(node);
+  }
+
   /** Clamp and re-apply content positions after an offset change without full session layout. */
   void applyScrollOffset(SessionScroll scroll) {
     if (scroll.bounds == null) {
       return;
     }
-    float maxOffset = Math.max(0f, scroll.contentHeight - scroll.bounds.height);
-    if (scroll.offsetY < 0f) {
-      scroll.offsetY = 0f;
-    } else if (scroll.offsetY > maxOffset) {
-      scroll.offsetY = maxOffset;
-    }
+    clampScrollMainOffset(scroll);
     SessionRoot child = scroll.child;
     if (child == null) {
       return;
     }
-    float contentTop = scroll.bounds.y - scroll.offsetY;
+    if (scroll.axis == Scroll.Axis.HORIZONTAL) {
+      float layoutMaxW =
+          Math.max(scroll.bounds.width * 4f, scroll.contentWidth + scroll.mainOffset + 1f);
+      layoutScrollChildHorizontal(
+          scroll,
+          scroll.bounds.x,
+          scroll.bounds.y,
+          layoutMaxW,
+          scroll.bounds.height,
+          scroll.mainOffset);
+      return;
+    }
+    float contentTop = scroll.bounds.y - scroll.mainOffset;
     float maxW = scroll.bounds.width;
     if (child instanceof SessionVBox) {
       layoutVBox((SessionVBox) child, scroll.bounds.x, contentTop, maxW);
@@ -1673,18 +1787,28 @@ final class UiSession {
     }
     UiBounds view = scroll.bounds;
     UiBounds child = node.bounds;
-    float newOffset = scroll.offsetY;
-    if (child.y < view.y) {
+    float newOffset = scroll.mainOffset;
+    if (scroll.axis == Scroll.Axis.HORIZONTAL) {
+      float childLeft = child.x - FOCUS_RING_PAD;
+      float childRight = child.x + child.width + FOCUS_RING_PAD;
+      if (childLeft < view.x) {
+        newOffset -= (view.x - childLeft);
+      } else if (childRight > view.x + view.width) {
+        newOffset += childRight - (view.x + view.width);
+      } else {
+        return;
+      }
+    } else if (child.y < view.y) {
       newOffset -= (view.y - child.y);
     } else if (child.y + child.height > view.y + view.height) {
       newOffset += (child.y + child.height) - (view.y + view.height);
     } else {
       return;
     }
-    if (Math.abs(newOffset - scroll.offsetY) < 0.01f) {
+    if (Math.abs(newOffset - scroll.mainOffset) < 0.01f) {
       return;
     }
-    scroll.offsetY = newOffset;
+    scroll.mainOffset = newOffset;
     applyScrollOffset(scroll);
   }
 
@@ -1851,6 +1975,7 @@ final class UiSession {
   private float pointerStartX;
   private float pointerStartY;
   private float pointerLastY;
+  private float pointerLastX;
   private SessionScroll pointerScroll;
   private String pointerLatchedId;
 
@@ -1885,6 +2010,7 @@ final class UiSession {
       pointerStartX = x;
       pointerStartY = y;
       pointerLastY = y;
+      pointerLastX = x;
       pointerScroll = findScrollAt(x, y);
       setSuppressActivate(false);
       pointerLatchedId = probeId(x, y);
@@ -1903,15 +2029,24 @@ final class UiSession {
       setSuppressActivate(true);
     }
     if (pointerPanning && pointerScroll != null) {
-      float deltaY = y - pointerLastY;
-      // Drag finger down → content follows → offset decreases (reveal upper content).
-      pointerScroll.offsetY -= deltaY;
-      applyScrollOffset(pointerScroll);
-      pointerLastY = y;
+      if (pointerScroll.axis == Scroll.Axis.HORIZONTAL) {
+        float deltaX = x - pointerLastX;
+        // Drag finger right → content follows → offset decreases (reveal left content).
+        pointerScroll.mainOffset -= deltaX;
+        applyScrollOffset(pointerScroll);
+        pointerLastX = x;
+      } else {
+        float deltaY = y - pointerLastY;
+        // Drag finger down → content follows → offset decreases (reveal upper content).
+        pointerScroll.mainOffset -= deltaY;
+        applyScrollOffset(pointerScroll);
+        pointerLastY = y;
+      }
       setSuppressActivate(true);
       return UiHit.none();
     }
     pointerLastY = y;
+    pointerLastX = x;
     handlePointer(x, y, true);
     return UiHit.none();
   }
@@ -1943,20 +2078,30 @@ final class UiSession {
     pointerStartX = 0f;
     pointerStartY = 0f;
     pointerLastY = 0f;
+    pointerLastX = 0f;
     setSuppressActivate(false);
     handlePointer(0f, 0f, false);
   }
 
   private void applyWheel(Input input, float x, float y) {
-    float scrollY = input.getScrollY();
-    if (scrollY == 0f) {
-      return;
-    }
     SessionScroll scroll = findScrollAt(x, y);
     if (scroll == null) {
       return;
     }
-    scroll.offsetY += scrollY * UiPointers.WHEEL_STEP;
+    if (scroll.axis == Scroll.Axis.HORIZONTAL) {
+      float scrollX = input.getScrollX();
+      if (scrollX == 0f) {
+        return;
+      }
+      scroll.mainOffset += scrollX * UiPointers.WHEEL_STEP;
+      applyScrollOffset(scroll);
+      return;
+    }
+    float scrollY = input.getScrollY();
+    if (scrollY == 0f) {
+      return;
+    }
+    scroll.mainOffset += scrollY * UiPointers.WHEEL_STEP;
     applyScrollOffset(scroll);
   }
 
@@ -3416,9 +3561,12 @@ final class UiSession {
   final class SessionScroll extends SessionRoot implements Scroll {
     SessionRoot child;
     SessionRoot parentContainer;
-    float offsetY;
+    Scroll.Axis axis = Scroll.Axis.VERTICAL;
+    float mainOffset;
     float contentHeight;
+    float contentWidth;
     float requestedViewportHeight;
+    float requestedViewportWidth;
     boolean followFocus;
 
     SessionScroll(String id) {
@@ -3441,13 +3589,25 @@ final class UiSession {
     }
 
     @Override
+    public Axis axis() {
+      return axis;
+    }
+
+    @Override
+    public Scroll axis(Axis axis) {
+      this.axis = axis == null ? Axis.VERTICAL : axis;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
     public float offset() {
-      return offsetY;
+      return mainOffset;
     }
 
     @Override
     public Scroll offset(float offset) {
-      this.offsetY = offset;
+      this.mainOffset = offset;
       if (laidOut) {
         applyScrollOffset(this);
       } else {
@@ -3475,6 +3635,18 @@ final class UiSession {
     @Override
     public Scroll viewportHeight(float height) {
       this.requestedViewportHeight = height;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public float viewportWidth() {
+      return requestedViewportWidth;
+    }
+
+    @Override
+    public Scroll viewportWidth(float width) {
+      this.requestedViewportWidth = width;
       laidOut = false;
       return this;
     }

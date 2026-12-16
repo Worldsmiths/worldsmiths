@@ -47,6 +47,47 @@ class ScrollHonestyTest {
     }
   }
 
+  private static final class WideScrollTree {
+    final FakeUiKit kit;
+    final Scroll scroll;
+    final Button left;
+    final Button mid;
+    final Button right;
+    final FocusScope focus;
+
+    WideScrollTree(
+        FakeUiKit kit, Scroll scroll, Button left, Button mid, Button right, FocusScope focus) {
+      this.kit = kit;
+      this.scroll = scroll;
+      this.left = left;
+      this.mid = mid;
+      this.right = right;
+      this.focus = focus;
+    }
+  }
+
+  private static WideScrollTree buildWideScroll(FakeUiKit kit) {
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(400, 160, Insets.ZERO, 1f);
+    seedAllText(kit, "Left", "Mid", "Right");
+    Scroll scroll =
+        kit.scroll("scroll").axis(Scroll.Axis.HORIZONTAL).followFocus(true).viewportWidth(70f);
+    HBox row = kit.hbox("row");
+    Button left = kit.button("left", "Left");
+    Button mid = kit.button("mid", "Mid");
+    Button right = kit.button("right", "Right");
+    row.add(left);
+    row.add(mid);
+    row.add(right);
+    scroll.add(row);
+    FocusScope focus = kit.focusScope();
+    focus.add(left);
+    focus.add(mid);
+    focus.add(right);
+    kit.layout();
+    return new WideScrollTree(kit, scroll, left, mid, right, focus);
+  }
+
   private static ScrollTree buildTallScroll(FakeUiKit kit) {
     // Viewport height leaves room for ~one button row inside Scroll after insets/padding.
     kit.setTheme(Theme.defaults());
@@ -224,6 +265,235 @@ class ScrollHonestyTest {
   }
 
   @Test
+  void horizontalHitInsideViewportReturnsVisibleChildId() {
+    FakeUiKit kit = new FakeUiKit();
+    WideScrollTree tree = buildWideScroll(kit);
+
+    UiBounds leftB = tree.left.bounds();
+    assertNotNull(leftB);
+    assertTrue(
+        tree.scroll.bounds().contains(leftB.centerX(), leftB.centerY()),
+        "left button center must lie inside Scroll viewport for this case");
+
+    kit.clearCommands();
+    UiHit hit = kit.hit(leftB.centerX(), leftB.centerY());
+    assertEquals("left", hit.id());
+    assertTrue(hit.activated());
+  }
+
+  @Test
+  void horizontalHitOutsideViewportDoesNotActivateScrolledAwayChild() {
+    FakeUiKit kit = new FakeUiKit();
+    WideScrollTree tree = buildWideScroll(kit);
+
+    UiBounds rightB = tree.right.bounds();
+    UiBounds view = tree.scroll.bounds();
+    assertNotNull(rightB);
+    assertNotNull(view);
+    assertFalse(
+        view.contains(rightB.centerX(), rightB.centerY()),
+        "right must be scrolled out of the viewport at offset 0");
+
+    kit.clearCommands();
+    float outsideX = view.x + view.width + 4f;
+    UiHit outside = kit.hit(rightB.centerX(), outsideX);
+    assertFalse(
+        "right".equals(outside.id()) && outside.activated(),
+        "scrolled-away child must not activate outside viewport");
+    assertNull(outside.id());
+
+    UiHit overChild = kit.hit(rightB.centerX(), rightB.centerY());
+    assertFalse(
+        "right".equals(overChild.id()) && overChild.activated(),
+        "hit∩clip: child center outside viewport must not activate");
+    assertNotEquals("right", overChild.id());
+  }
+
+  @Test
+  void horizontalPanPastThresholdDoesNotActivateChildUnderFinger() {
+    FakeUiKit kit = new FakeUiKit();
+    WideScrollTree tree = buildWideScroll(kit);
+    UiPointers.reset();
+
+    UiBounds leftB = tree.left.bounds();
+    float startX = leftB.centerX();
+    float startY = leftB.centerY();
+    FakeInput input = new FakeInput();
+
+    kit.clearCommands();
+    input.tap((int) startX, (int) startY);
+    UiHit down = UiPointers.poll(input, kit);
+    assertFalse(down.activated(), "press alone must not activate");
+
+    float dragX = startX - (UiPointers.PAN_THRESHOLD + 12f);
+    input.beginFrame();
+    input.setPointer((int) dragX, (int) startY);
+    UiHit dragged = UiPointers.poll(input, kit);
+    assertFalse(dragged.activated(), "pan motion must not activate");
+    assertTrue(tree.scroll.offset() > 0.01f, "pan must change Scroll offset");
+
+    input.beginFrame();
+    input.release();
+    UiHit released = UiPointers.poll(input, kit);
+    assertFalse(
+        released.activated(), "pan past threshold then release must not activate child under finger");
+    assertFalse(containsActivate(kit.commands()));
+
+    UiPointers.reset();
+  }
+
+  @Test
+  void horizontalFollowFocusChangesOffsetWhenFocusMovesOffViewport() {
+    FakeUiKit kit = new FakeUiKit();
+    WideScrollTree tree = buildWideScroll(kit);
+
+    assertEquals("left", tree.focus.focusedId());
+    float offsetBefore = tree.scroll.offset();
+    assertEquals(0f, offsetBefore, 0.01f);
+    assertFalse(
+        tree.scroll.bounds().contains(tree.right.bounds().centerX(), tree.right.bounds().centerY()),
+        "right starts off-viewport");
+
+    tree.focus.focusDown();
+    tree.focus.focusDown();
+
+    assertEquals("right", tree.focus.focusedId());
+    assertTrue(
+        tree.scroll.offset() > offsetBefore + 0.01f,
+        "follow_focus must increase offset to bring right into view; was "
+            + offsetBefore
+            + " now "
+            + tree.scroll.offset());
+    UiBounds rightAfter = tree.right.bounds();
+    assertTrue(
+        tree.scroll.bounds().contains(rightAfter.centerX(), rightAfter.centerY())
+            || (rightAfter.x >= tree.scroll.bounds().x
+                && rightAfter.x + rightAfter.width
+                    <= tree.scroll.bounds().x + tree.scroll.bounds().width + 0.5f),
+        "focused child must lie in the Scroll viewport after follow_focus");
+  }
+
+  @Test
+  void horizontalDrawPushesAndPopsScissorAroundScrollContent() {
+    FakeUiKit kit = new FakeUiKit();
+    WideScrollTree tree = buildWideScroll(kit);
+
+    FakeDraw2D draw2d = new FakeDraw2D();
+    FakeUi ui = new FakeUi();
+    ui.putFont("fonts/hud.fnt");
+    Font font = ui.createFont("fonts/hud.fnt");
+    kit.clearCommands();
+    kit.draw(draw2d, font);
+
+    assertTrue(
+        containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_SCROLL),
+        "Fake must record DRAW_SCROLL");
+
+    boolean sawPush = false;
+    boolean sawPopAfterPush = false;
+    boolean sawContentDrawBetween = false;
+    for (FakeDraw2D.Command cmd : draw2d.commands()) {
+      if (cmd.kind == FakeDraw2D.Command.Kind.PUSH_SCISSOR) {
+        sawPush = true;
+        UiBounds view = tree.scroll.bounds();
+        float expectedY = 160f - view.y - view.height;
+        assertEquals(view.x, cmd.x1, 0.5f);
+        assertEquals(expectedY, cmd.y1, 0.5f);
+        assertEquals(view.width, cmd.x2, 0.5f);
+        assertEquals(view.height, cmd.y2, 0.5f);
+      } else if (sawPush && !sawPopAfterPush) {
+        if (cmd.kind == FakeDraw2D.Command.Kind.RECT || cmd.kind == FakeDraw2D.Command.Kind.BEGIN) {
+          sawContentDrawBetween = true;
+        }
+        if (cmd.kind == FakeDraw2D.Command.Kind.POP_SCISSOR) {
+          sawPopAfterPush = true;
+        }
+      }
+    }
+    assertTrue(sawPush, "draw must pushScissor around Scroll content");
+    assertTrue(sawPopAfterPush, "draw must popScissor after Scroll content");
+    assertTrue(sawContentDrawBetween, "Scroll content draw must occur between push and pop");
+  }
+
+  @Test
+  void wheelOverHorizontalScrollChangesOffsetFromScrollX() {
+    FakeUiKit kit = new FakeUiKit();
+    WideScrollTree tree = buildWideScroll(kit);
+    UiBounds view = tree.scroll.bounds();
+    assertNotNull(view);
+    assertEquals(0f, tree.scroll.offset(), 0.01f);
+
+    FakeInput input = new FakeInput();
+    input.setPointer((int) view.centerX(), (int) view.centerY());
+    input.scroll(0.5f, 0f);
+
+    UiHit hit = UiPointers.poll(input, kit);
+    assertFalse(hit.activated());
+    float half = tree.scroll.offset();
+    assertTrue(half > 0.01f, "positive getScrollX must increase Scroll offset");
+
+    input.beginFrame();
+    input.scroll(0.5f, 0f);
+    UiPointers.poll(input, kit);
+    assertEquals(half * 2f, tree.scroll.offset(), 0.05f);
+
+    input.beginFrame();
+    input.scroll(-1f, 0f);
+    UiPointers.poll(input, kit);
+    assertEquals(0f, tree.scroll.offset(), 0.05f);
+  }
+
+  @Test
+  void horizontalWheelOutsideScrollDoesNotChangeOffset() {
+    FakeUiKit kit = new FakeUiKit();
+    WideScrollTree tree = buildWideScroll(kit);
+    UiBounds view = tree.scroll.bounds();
+    assertNotNull(view);
+
+    FakeInput input = new FakeInput();
+    input.setPointer((int) (view.x + view.width + 12f), (int) view.centerY());
+    input.scroll(1f, 0f);
+    UiPointers.poll(input, kit);
+    assertEquals(0f, tree.scroll.offset(), 0.01f);
+  }
+
+  @Test
+  void horizontalPanGestureOnOneKitDoesNotScrollAnother() {
+    FakeUiKit kitA = new FakeUiKit();
+    WideScrollTree a = buildWideScroll(kitA);
+    FakeUiKit kitB = new FakeUiKit();
+    WideScrollTree b = buildWideScroll(kitB);
+    UiBounds view = a.scroll.bounds();
+    assertNotNull(view);
+
+    FakeInput input = new FakeInput();
+    input.tap((int) view.centerX(), (int) view.centerY());
+    UiPointers.poll(input, kitA);
+
+    input.beginFrame();
+    input.setPointer(
+        (int) (view.centerX() - (UiPointers.PAN_THRESHOLD + 20f)), (int) view.centerY());
+    UiPointers.poll(input, kitB);
+
+    assertEquals(0f, a.scroll.offset(), 0.01f, "kit A must not pan when kit B is polled");
+    assertEquals(0f, b.scroll.offset(), 0.01f, "a fresh kit does not inherit another kit's drag");
+  }
+
+  @Test
+  void wheelYOverHorizontalScrollDoesNotChangeOffset() {
+    FakeUiKit kit = new FakeUiKit();
+    WideScrollTree tree = buildWideScroll(kit);
+    UiBounds view = tree.scroll.bounds();
+    assertNotNull(view);
+
+    FakeInput input = new FakeInput();
+    input.setPointer((int) view.centerX(), (int) view.centerY());
+    input.scroll(0f, 1f);
+    UiPointers.poll(input, kit);
+    assertEquals(0f, tree.scroll.offset(), 0.01f);
+  }
+
+  @Test
   void wheelOverScrollChangesOffsetFromScrollY() {
     FakeUiKit kit = new FakeUiKit();
     ScrollTree tree = buildTallScroll(kit);
@@ -250,6 +520,20 @@ class ScrollHonestyTest {
     input.scroll(0f, -1f);
     UiPointers.poll(input, kit);
     assertEquals(0f, tree.scroll.offset(), 0.05f);
+  }
+
+  @Test
+  void wheelXOverVerticalScrollDoesNotChangeOffset() {
+    FakeUiKit kit = new FakeUiKit();
+    ScrollTree tree = buildTallScroll(kit);
+    UiBounds view = tree.scroll.bounds();
+    assertNotNull(view);
+
+    FakeInput input = new FakeInput();
+    input.setPointer((int) view.centerX(), (int) view.centerY());
+    input.scroll(1f, 0f);
+    UiPointers.poll(input, kit);
+    assertEquals(0f, tree.scroll.offset(), 0.01f);
   }
 
   @Test

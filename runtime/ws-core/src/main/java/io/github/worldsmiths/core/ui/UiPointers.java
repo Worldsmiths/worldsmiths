@@ -7,7 +7,8 @@ import io.github.worldsmiths.core.Input;
  * poll each frame. Gesture state lives on the {@link UiSession} behind the kit, so two kits do not
  * share a drag. A pan past {@link #PAN_THRESHOLD} suppresses child activate for that gesture;
  * drag-off (release on a different target than press) also cancels. Uses {@link Input} touch edges,
- * coords, and {@link Input#getScrollY()}; the kit does not auto-tick.
+ * coords, and {@link Input#getScrollY()} / {@link Input#getScrollX()} (axis-matched per
+ * {@link Scroll#axis()}); the kit does not auto-tick.
  */
 public final class UiPointers {
 
@@ -15,8 +16,8 @@ public final class UiPointers {
   public static final float PAN_THRESHOLD = 8f;
 
   /**
-   * Logical px applied per unit of {@link Input#getScrollY()} when the pointer is over a {@link
-   * Scroll}. Positive scroll increases {@link Scroll#offset()}.
+   * Logical px applied per unit of axis-matched wheel delta when the pointer is over a {@link
+   * Scroll}. Positive wheel increases {@link Scroll#offset()} on the scroll main axis.
    */
   public static final float WHEEL_STEP = 48f;
 

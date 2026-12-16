@@ -6,16 +6,26 @@ package io.github.worldsmiths.core.ui;
  */
 public interface Scroll extends UiNode {
 
+  /** Scroll axis; default {@link Axis#VERTICAL}. */
+  enum Axis {
+    VERTICAL,
+    HORIZONTAL
+  }
+
   /**
    * Sets the single content child (replaces any prior child). Content may be taller than the
    * viewport.
    */
   Scroll add(UiNode child);
 
-  /** Vertical content offset in logical px (positive reveals lower content). */
+  Axis axis();
+
+  Scroll axis(Axis axis);
+
+  /** Main-axis content offset in logical px (vertical: positive reveals lower content; horizontal: positive reveals content to the right). */
   float offset();
 
-  /** Sets vertical content offset; clamped to content range on layout. */
+  /** Sets main-axis content offset; clamped to content range on layout. */
   Scroll offset(float offset);
 
   /** When true, focus into an off-viewport descendant adjusts {@link #offset()}. Default false. */
@@ -30,4 +40,12 @@ public interface Scroll extends UiNode {
   float viewportHeight();
 
   Scroll viewportHeight(float height);
+
+  /**
+   * Fixed viewport width in logical px for {@link Axis#HORIZONTAL}. When unset ({@code <= 0}),
+   * layout uses remaining content width for root Scrolls.
+   */
+  float viewportWidth();
+
+  Scroll viewportWidth(float width);
 }
