@@ -501,6 +501,12 @@ class ShellGameTest {
                 0.01f,
                 "BOTTOM dock must sit on content bottom in one layout");
 
+        FakeUiKit.Command menuLayout = lastLayout(kit.commands(), ShellGame.ID_MENU);
+        assertNotNull(menuLayout);
+        assertTrue(
+                menuLayout.y + menuLayout.height <= chromeLayout.y + 0.01f,
+                "flow menu must stay above reserved BOTTOM chrome");
+
         kit.clearCommands();
         kit.draw(services.draw2d(), services.ui().createFont(ShellGame.HUD_FONT));
         assertTrue(

@@ -2,7 +2,7 @@
 
 Session widget toolkit through `EngineServices.uiKit()`. Package: `io.github.worldsmiths.core.ui`. No LibGDX types in the contract.
 
-Retained containers (`VBox` / `HBox` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Image` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `ProgressBar` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop and `texturedRect` (see [Draw2D](draw2d.md)). Root `dock` and box `align` / `expand` / `gap` deepen layout without Scene2D.
+Retained containers (`VBox` / `HBox` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Image` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `ProgressBar` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop and `texturedRect` (see [Draw2D](draw2d.md)). Root `dock` and box `align` / `expand` / `gap` / `pad` deepen layout without Scene2D.
 
 Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings (Toggle/Slider rows, music label via `labelledBy`, labeled CheckBox, two-option RadioGroup, Image + ProgressBar in a bottom-docked strip, `dismissKey` locale dismiss) → menu, and Play → gameplay. Overlay passes `graphics.safeInsets()`. Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/). See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
 
@@ -23,9 +23,9 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 - Grid
 - Nine-slice
 - Rich text
-- Box padding
-- `Dock` LEFT / RIGHT
-- Horizontal Scroll
+- Pad on `Panel` or leaves (VBox/HBox only)
+- Nested dock (dock on non-root nodes)
+- Free 2D Scroll (one axis per `Scroll`)
 - Scene2D, Skin, or a separate `GdxUiKit`
 - Per-leaf callbacks and `UiKit.tick`
 - Semantic accessibility roles
@@ -78,11 +78,11 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `progress(id)` | Non-focusable determinate ProgressBar — `min` / `max` / `value` (finite; min≤max) |
 | `image(id, path)` | Textured icon — required `size(w, h)` logical px; path resolves through `Textures` |
 | `panel(id)` | HUD region; `panel.label(childId, text)` or `panel.labelKey(childId, key)` for nested labels |
-| `vbox(id)` | Vertical stack — `add(UiNode)`, `gap(float)`, `align(Align)`, `expand(UiNode)` |
-| `hbox(id)` | Horizontal row — `add(UiNode)`, `gap(float)`, `align(Align)`, `expand(UiNode)` |
+| `vbox(id)` | Vertical stack — `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)` |
+| `hbox(id)` | Horizontal row — `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)` |
 | `spacer(id)` | Empty main-axis child — required `size(logicalPx)` before layout; not focusable |
-| `dock(node, Dock)` | Pin a **root** node to `Dock.TOP` or `Dock.BOTTOM` of the content area in one `layout()` |
-| `scroll(id)` | Single-child viewport — `add(UiNode)`, `offset`, `followFocus`, optional `viewportHeight` |
+| `dock(node, Dock)` | Pin a **root** node to `Dock.TOP` / `BOTTOM` / `LEFT` / `RIGHT`; reserves space for flow in one `layout()` |
+| `scroll(id)` | Single-child viewport — `add(UiNode)`, `axis`, `offset`, `followFocus`, optional `viewportHeight` / `viewportWidth` |
 | `modalOverlay(id)` | Modal shell — `dismiss(dismissId, label)` or `dismissKey(dismissId, key)` |
 | `refreshLocalized(Localization)` | Re-resolve key-bound leaf text in place (no required clear) |
 | `focusScope()` | Focus ring — see [FocusScope](#focusscope--uiactions) |
@@ -105,16 +105,16 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `Slider` | `id()`, `value` / `min` / `max` / `step` (finite; min≤max or `EngineException`), `enabled`, `bounds()` — steps via `ui_left` / `ui_right`; drag via `UiPointers.poll` |
 | `ProgressBar` | Determinate bar — `value` / `min` / `max` (finite; min≤max); not focusable; Fake records `DRAW_PROGRESS` (not `DRAW_BUTTON`) |
 | `Panel` | `id()`, `label(labelId, text)`, `labelKey(labelId, key)`, `bounds()` |
-| `VBox` | `id()`, `add(UiNode)`, `gap(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children top→bottom |
-| `HBox` | `id()`, `add(UiNode)`, `gap(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children left→right |
+| `VBox` | `id()`, `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children top→bottom |
+| `HBox` | `id()`, `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children left→right |
 | `Spacer` | `kit.spacer(id).size(logicalPx)` — empty main-axis child; not focusable |
 | `Align` | Cross-axis: `START` / `CENTER` / `END` / `STRETCH` (default `STRETCH`) |
-| `Dock` | Root edge: `TOP` / `BOTTOM`; undocked roots keep top-pack |
-| `Scroll` | `id()`, `add(UiNode)` (one child), `offset` / `followFocus` / `viewportHeight`, `bounds()` — see [Scroll honesty](#scroll-honesty) |
+| `Dock` | Root edge: `TOP` / `BOTTOM` / `LEFT` / `RIGHT`; undocked roots keep top-pack |
+| `Scroll` | `id()`, `add(UiNode)` (one child), `axis` (`VERTICAL` default), main-axis `offset` / `followFocus`, `viewportHeight` / `viewportWidth`, `bounds()` — see [Scroll honesty](#scroll-honesty) |
 | `ModalOverlay` | `id()`, `dismiss(dismissId, label)`, `dismissKey(dismissId, key)`, `bounds()` |
 | `FocusScope` | `add(Focusable)`, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` — next/prev/spatial skip `enabled == false` |
 | `UiActions` | Pure helper — `UiActions.poll(Actions, FocusScope)` maps focus edges (incl. left/right); does **not** activate or handle `ui_cancel` |
-| `UiPointers` | Thin helper — `UiPointers.poll(Input, UiKit)` → `UiHit` for Slider drag, Scroll pan, wheel (`getScrollY` over a Scroll), and same-target release activate (pan / drag-off cancel). Gesture state is per session |
+| `UiPointers` | Thin helper — `UiPointers.poll(Input, UiKit)` → `UiHit` for Slider drag, Scroll pan, axis-matched wheel (`getScrollY` or `getScrollX` per `Scroll.axis()`), and same-target release activate (pan / drag-off cancel). Gesture state is per session |
 | `UiHit` | `id()`, `activated()` — `UiHit.none()` when miss / empty focus |
 | `UiBounds` | `x`, `y`, `width`, `height`, `centerX` / `centerY`, `contains` — logical top-left space |
 
@@ -126,7 +126,11 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 
 When a `VBox` (or nested VBox under Scroll) assigns a Label/Button width narrower than the full string advance + pad, the kit marks that leaf and paint truncates with an ellipsis so chrome does not overflow — unless the label opted into wrap. Prefer `…` (U+2026) when the face has that glyph; sample `fonts/hud.fnt` does **not**, so backends fall back to ASCII `"..."`. Leaf bounds never exceed the clamped width (Buttons may still floor at 48 for hit). **HBox rarely ellipsizes** — it sizes children to their natural advance and does not width-clamp leaves today. `label.wrap(true)` grows height by whole lines inside that clamp and does not ellipsize. Default wrap is off.
 
-`vbox.gap(logicalPx)` / `hbox.gap(logicalPx)` set inter-child spacing (default 8 × `uiScale`). `0` packs flush. Negative or non-finite gap fails closed. `kit.spacer(id).size(logicalPx)` is an empty, non-focusable child: height in a VBox, width in an HBox, cross-axis extent 0, and gap still applies around it. Size is required before layout.
+`vbox.gap(logicalPx)` / `hbox.gap(logicalPx)` set inter-child spacing (default 8 × `uiScale`). `0` packs flush. Negative or non-finite gap fails closed.
+
+`vbox.pad(logicalPx)` / `hbox.pad(logicalPx)` inset **all sides** of the box content area (default `0`, × `uiScale` once at layout). Gap, `align`, and `expand` apply **inside** the padded area — children start `pad × uiScale` logical px inside the box content edge. Negative or non-finite pad fails closed like gap (`EngineException` at set time; no partial layout). **Not** the same as leaf **`BUTTON_PAD`** (16 logical px inside Button/Label measure and paint): box `pad` moves the whole child stack; `BUTTON_PAD` is per-leaf text chrome and still applies inside a padded box.
+
+`kit.spacer(id).size(logicalPx)` is an empty, non-focusable child: height in a VBox, width in an HBox, cross-axis extent 0, and gap still applies around it. Size is required before layout.
 
 ```java
 Font hud = services.ui().createFont("fonts/hud.fnt");
@@ -179,20 +183,27 @@ kit.dock(chrome, Dock.BOTTOM); // single layout(); no inset double-layout hack
 kit.layout();
 ```
 
-- `kit.dock(root, Dock.BOTTOM|TOP)` pins a **session root** against the content edge in one `layout()`. Nested children cannot be docked.
-- Undocked roots keep top-pack.
-- Multi-root same-edge dock is **last-wins**: earlier same-edge docks fall back to top-pack.
+- `kit.dock(root, Dock.TOP|BOTTOM|LEFT|RIGHT)` pins a **session root** on an edge in one `layout()`. Only session roots may be docked; nested children cannot be docked.
+- **Reserve-space (breaking vs overlay):** docked roots **subtract** a band from the content rect before undocked roots lay out. Flow and undocked roots pack only in the **remaining** rect — they do not extend under reserved chrome. (Earlier TOP/BOTTOM versions pinned chrome on the edge but still let flow use the full height; upgrade callers that relied on overlay overlap.)
+- Reserve order when multiple edges are used: **TOP → BOTTOM → LEFT → RIGHT**. Corner cells at the intersection of TOP/BOTTOM with LEFT/RIGHT belong to the vertical (TOP/BOTTOM) docks.
+- Undocked roots keep top-pack in the remaining rect.
+- Multi-root same-edge dock is **last-wins**: only the latest root pins to that edge; earlier same-edge docks fall back to undocked top-pack.
 - `VBox` / `HBox` `expand(child)` stretches leftover main-axis space; `align(Align)` sets cross-axis placement (`STRETCH` default).
 
 ### Scroll honesty
 
-`Scroll` is a single-child viewport with a vertical `offset`:
+`Scroll` is a single-child viewport with one **axis** (`Scroll.axis(Scroll.Axis.VERTICAL|HORIZONTAL)`; default **VERTICAL**). Main-axis content uses `offset()`:
+
+- **Vertical** — positive `offset` reveals **lower** content (same as before). Optional `viewportHeight` fixes the viewport height; unset roots use remaining content height.
+- **Horizontal** — positive `offset` reveals content to the **right**. Set `viewportWidth` for a fixed width; unset roots use remaining content width. Pan and followFocus move on **X** including focus ring margin.
+
+Honesty rules (both axes):
 
 - **Hit** — child hit targets are clipped to the Scroll viewport (`hit ∩ clip`). A point outside the viewport does not activate a scrolled-away child even if that child's layout bounds still cover the point.
 - **Focus** — with `followFocus(true)`, moving focus to an off-viewport focusable child adjusts `offset` so the focused leaf enters the viewport (Fake can observe `offset()`).
 - **Paint** — draw pushes a Draw2D scissor around the viewport before painting content, then pops; Fake records scissor + `DRAW_SCROLL`.
-- **Pan** — `UiPointers.poll` pans when the finger moves past `UiPointers.PAN_THRESHOLD` on a Scroll; a pan past threshold suppresses child activate on release for that gesture. Gesture state is per kit session, not process-wide.
-- **Wheel** — while the pointer is over a Scroll, `Input.getScrollY()` changes `offset` by `scrollY * UiPointers.WHEEL_STEP` (48 logical px per unit). Positive scroll reveals lower content. A wheel event outside the viewport does not move that Scroll. Horizontal `getScrollX()` is ignored.
+- **Pan** — `UiPointers.poll` pans when the finger moves past `UiPointers.PAN_THRESHOLD` on a Scroll along the active axis; a pan past threshold suppresses child activate on release for that gesture. Gesture state is per kit session, not process-wide.
+- **Wheel (axis-matched)** — while the pointer is over a Scroll, wheel deltas on the **active axis only** change `offset` by `delta * UiPointers.WHEEL_STEP` (48 logical px per unit). **Vertical** Scroll uses `Input.getScrollY()`; positive scrollY reveals lower content; **`getScrollX()` is ignored**. **Horizontal** Scroll uses `getScrollX()` only; positive scrollX reveals content to the right; **`getScrollY()` is ignored**. A wheel event outside the viewport does not move that Scroll. There is no shift-modifier horizontal wheel on a vertical Scroll.
 
 ### Key-bound leaves + locale
 
@@ -233,7 +244,7 @@ if (services.actions().justPressed("ui_cancel")) {
 
 ### Pointer activate (same-target release)
 
-Stock menus poll `UiPointers.poll(input, kit)` each frame. The helper latches the spatial id on press (non-activating probe), runs Slider drag / Scroll pan while held, applies Scroll wheel from `getScrollY` when the pointer is over a Scroll, and activates only on `input.justReleased()` when the release is still on that same id and the gesture was not pan-suppressed. Drag-off (release on a different target) and pan past `UiPointers.PAN_THRESHOLD` cancel activate. Hover / held press without release never activates.
+Stock menus poll `UiPointers.poll(input, kit)` each frame. The helper latches the spatial id on press (non-activating probe), runs Slider drag / Scroll pan while held, applies Scroll wheel from the axis-matched input delta when the pointer is over a Scroll, and activates only on `input.justReleased()` when the release is still on that same id and the gesture was not pan-suppressed. Drag-off (release on a different target) and pan past `UiPointers.PAN_THRESHOLD` cancel activate. Hover / held press without release never activates.
 
 `hit(x, y)` remains the spatial primitive: top-most target, focuses focusables, and `activated()` is true for enabled activatable leaves under the point (useful for hover tests and focus accept). Prefer `UiPointers.poll` for pointer clicks so held touch does not multi-fire. Inside a Scroll, hit is clipped to the viewport (see [Scroll honesty](#scroll-honesty)).
 
