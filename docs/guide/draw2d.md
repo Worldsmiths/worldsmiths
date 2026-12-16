@@ -15,15 +15,23 @@ The bag's `Draw2D` is **bag-owned**. The host frees it after author `Worldsmiths
 | Method | Meaning |
 | --- | --- |
 | `setOrtho2D(x, y, width, height)` | Screen-space ortho (origin bottom-left) |
-| `setColor(r, g, b, a)` | Color for subsequent `line` / `rect` / `texturedRect` |
+| `setColor(r, g, b, a)` | Color for subsequent `line` / `rect` / `texturedRect` / `nineSlice` |
 | `begin(DrawMode mode)` | Start a batch (`LINE` or `FILLED`) |
 | `line(x1, y1, x2, y2)` | Stroke a line segment |
 | `rect(x, y, width, height)` | Draw a rect in the current mode |
-| `texturedRect(path, x, y, width, height)` | Textured quad in current ortho, tinted by `setColor`. Resolves `path` through the bag `Textures` cache. A missing or unloadable path throws `EngineException` and is not a successful blit. UiKit `Image` uses this |
+| `texturedRect(path, x, y, width, height)` | Full-texture quad in current ortho, tinted by `setColor`. Resolves `path` through the bag `Textures` cache. A missing or unloadable path throws `EngineException` and is not a successful blit. UiKit `Image` uses this. Fake records `TEXTURED_RECT` |
+| `texturedRect(path, x, y, width, height, srcX, srcY, srcWidth, srcHeight)` | Region blit: destination rect in ortho, source rect in **texels** (origin top-left of the texture). Same resolve / fail-closed rules. Fake records `TEXTURED_REGION` with path, dest, and source |
+| `nineSlice(path, x, y, width, height, left, right, top, bottom)` | Nine-slice frame into the dest rect. Border insets are **texels** on the source texture (not logical UI px). Expands to at most nine region patches (corners, edges, center). Invalid borders (non-finite, negative, or larger than the texture / dest) or a missing path throw `EngineException`. UiKit Theme Panel skin uses this when set |
 | `end()` | End the current batch |
 | `pushScissor(x, y, width, height)` | Push a GL/Fake scissor clip in ortho space (origin bottom-left); nested pushes intersect. Primarily UiKit around Scroll; safe for overlay clipping |
 | `popScissor()` | Pop the top scissor; restores previous, or clears when the stack is empty |
 | `dispose()` | Release backend resources (host calls after author dispose; GDX leaf-idempotent; Fake may record multiple `DISPOSE`) |
+
+### Region and nine-slice
+
+Prefer full `texturedRect` for icons and sprites that stretch the whole texture. Use the region overload when you need a sub-rectangle (atlas cell, partial blit). Use `nineSlice` for frames that must keep corner texels unstretched while edges and center scale — border arguments are always **texels** on the packaged texture. Convert from logical design px yourself if art density differs from draw scale (`borderTexels = borderLogical × texturePxPerLogical`).
+
+Fake honesty: full blit → `TEXTURED_RECT`; region / nine-slice patches → `TEXTURED_REGION`. Seed dimensions with `FakeTextures.putTexture(path, width, height)` when proving border math.
 
 **Scissor notes:** Coordinates match `line` / `rect` / `texturedRect` (current ortho, bottom-left). GDX uses GL scissor so Font draws and textured blits after a push are clipped too. Logical HDPI converts the rect through LibGDX `HdpiUtils` so the clip matches the logical viewport when the backbuffer scale is not 1. UiKit owns push/pop around Scroll content; authors rarely call these. Fake records `PUSH_SCISSOR` / `POP_SCISSOR` and exposes `currentScissor*()`.
 
@@ -87,4 +95,4 @@ Hold the bag from `create(EngineServices)`. Pair every `begin` with `end`. Do no
 
 ## Tests
 
-`FakeEngineServices.draw2d()` returns a recording `FakeDraw2D`: inspect `lastOrthoWidth` / `lastOrthoHeight`, `commands()`, `currentScissor*()`, and `disposed()`.
+`FakeEngineServices.draw2d()` returns a recording `FakeDraw2D`: inspect `lastOrthoWidth` / `lastOrthoHeight`, `commands()`, `currentScissor*()`, and `disposed()`. Assert `TEXTURED_RECT` vs `TEXTURED_REGION` by `Command.Kind`; nine-slice proofs count ≤9 region patches and fail-closed missing/invalid cases.

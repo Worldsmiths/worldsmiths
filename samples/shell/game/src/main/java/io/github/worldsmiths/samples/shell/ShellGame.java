@@ -8,10 +8,12 @@ import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.ui.Button;
 import io.github.worldsmiths.core.ui.CheckBox;
 import io.github.worldsmiths.core.ui.Dock;
+import io.github.worldsmiths.core.ui.Grid;
 import io.github.worldsmiths.core.ui.HBox;
 import io.github.worldsmiths.core.ui.Image;
 import io.github.worldsmiths.core.ui.Label;
 import io.github.worldsmiths.core.ui.ModalOverlay;
+import io.github.worldsmiths.core.ui.Panel;
 import io.github.worldsmiths.core.ui.ProgressBar;
 import io.github.worldsmiths.core.ui.Radio;
 import io.github.worldsmiths.core.ui.RadioGroup;
@@ -26,13 +28,14 @@ import io.github.worldsmiths.core.ui.UiPointers;
 import io.github.worldsmiths.core.ui.VBox;
 
 /**
- * Product-shell sample for ticket <b>11</b> / widgets layout: menu VBox Play/Settings, Settings
- * with Toggle/Slider rows, labeled CheckBox, two-option RadioGroup, determinate ProgressBar beside
- * an Image in a bottom-docked HUD strip, modal locale dismiss via {@code dismissKey} + save +
- * {@link UiKit#refreshLocalized}, music row {@code labelledBy}. Overlay {@code setViewport} passes
- * {@code graphics.safeInsets()}. Play → {@code scenes().load} gameplay with UiKit clear on hop.
- * Polls {@link UiActions} and {@link UiPointers} only while the menu (or Settings) is current;
- * draws UiKit from {@link #renderOverlay()} using graphics width/height (not FIT logical).
+ * Product-shell sample for ticket <b>11</b> / UiKit basics chrome: menu VBox Play/Settings under a
+ * padded skinned HUD {@link Panel}, Settings with music/volume in a {@link Grid}, labeled CheckBox,
+ * two-option RadioGroup, determinate ProgressBar beside an Image in a bottom-docked HUD strip, modal
+ * locale dismiss via {@code dismissKey} + save + {@link UiKit#refreshLocalized}, music Toggle and
+ * volume Slider {@code labelledBy}. Overlay {@code setViewport} passes {@code graphics.safeInsets()}.
+ * Play → {@code scenes().load} gameplay with UiKit clear on hop. Polls {@link UiActions} and {@link
+ * UiPointers} only while the menu (or Settings) is current; draws UiKit from {@link
+ * #renderOverlay()} using graphics width/height (not FIT logical).
  */
 public final class ShellGame implements WorldsmithsGame {
 
@@ -40,6 +43,8 @@ public final class ShellGame implements WorldsmithsGame {
     public static final String HUD_FONT = "fonts/hud.fnt";
     /** Packaged icon drawn beside the HUD progress bar. */
     public static final String HUD_ICON = "ui/hud-icon.png";
+    /** Nine-slice Panel skin (texel borders {@link #PANEL_NINE_BORDER}). */
+    public static final String PANEL_SKIN = "ui/panel.png";
     public static final String MENU_PATH = "scenes/menu.json";
     public static final String GAMEPLAY_PATH = "scenes/gameplay.json";
 
@@ -50,16 +55,16 @@ public final class ShellGame implements WorldsmithsGame {
     public static final String KEY_DIFFICULTY = "difficulty";
 
     public static final String ID_MENU = "shell-menu";
+    public static final String ID_HUD_PANEL = "hud-panel";
     public static final String ID_TITLE = "shell-title";
     public static final String ID_PLAY = "play";
     public static final String ID_SETTINGS = "settings";
     public static final String ID_SETTINGS_MODAL = "settings-modal";
     public static final String ID_LOCALE_TOGGLE = "locale-toggle";
     public static final String ID_SETTINGS_ROWS = "settings-rows";
-    public static final String ID_MUSIC_ROW = "music-row";
+    public static final String ID_SETTINGS_GRID = "settings-grid";
     public static final String ID_MUSIC_LABEL = "music-label";
     public static final String ID_MUSIC_TOGGLE = "music-toggle";
-    public static final String ID_VOLUME_ROW = "volume-row";
     public static final String ID_VOLUME_LABEL = "volume-label";
     public static final String ID_VOLUME_SLIDER = "volume-slider";
     public static final String ID_HINTS_CHECKBOX = "hints-checkbox";
@@ -72,6 +77,10 @@ public final class ShellGame implements WorldsmithsGame {
     public static final String ID_LOAD_PROGRESS = "load-progress";
     /** Logical pixel size of {@link #ID_HUD_ICON}. */
     public static final float HUD_ICON_SIZE = 32f;
+    /** Uniform Panel pad (logical px) for the HUD title band. */
+    public static final float HUD_PANEL_PAD = 8f;
+    /** Nine-slice border insets in texels for {@link #PANEL_SKIN}. */
+    public static final float PANEL_NINE_BORDER = 8f;
 
     public static final String TR_TITLE = "shell.title";
     public static final String TR_PLAY = "shell.play";
@@ -269,14 +278,14 @@ public final class ShellGame implements WorldsmithsGame {
         hintsCheckBox = null;
         difficultyGroup = null;
         applyViewport(kit);
-        kit.setTheme(Theme.defaults());
+        applyTheme(kit);
         kit.bindMeasure(hudFont);
 
+        buildHudPanel(kit);
+
         VBox menu = kit.vbox(ID_MENU);
-        Label title = kit.labelKey(ID_TITLE, TR_TITLE).role(TextStyle.Role.TITLE);
         playButton = kit.buttonKey(ID_PLAY, TR_PLAY);
         Button settings = kit.buttonKey(ID_SETTINGS, TR_SETTINGS);
-        menu.add(title);
         menu.add(playButton);
         menu.add(settings);
         kit.focusScope().add(playButton);
@@ -291,12 +300,10 @@ public final class ShellGame implements WorldsmithsGame {
         kit.clear();
         playButton = null;
         applyViewport(kit);
-        kit.setTheme(Theme.defaults());
+        applyTheme(kit);
         kit.bindMeasure(hudFont);
 
-        // Keep a title under the modal so Settings still paints localized chrome.
-        VBox menu = kit.vbox(ID_MENU);
-        menu.add(kit.labelKey(ID_TITLE, TR_TITLE).role(TextStyle.Role.TITLE));
+        buildHudPanel(kit);
 
         boolean musicOn = services.save().getFloat(KEY_MUSIC, 1f) >= 0.5f;
         float volume = services.save().getFloat(KEY_VOLUME, 0.5f);
@@ -304,19 +311,15 @@ public final class ShellGame implements WorldsmithsGame {
         String difficulty = services.save().getString(KEY_DIFFICULTY, ID_DIFF_EASY);
 
         VBox rows = kit.vbox(ID_SETTINGS_ROWS);
-        HBox musicRow = kit.hbox(ID_MUSIC_ROW);
+        Grid settingsGrid = kit.grid(ID_SETTINGS_GRID).columns(2).gap(8f).pad(4f);
         Label musicLabel = kit.labelKey(ID_MUSIC_LABEL, TR_MUSIC);
         musicToggle = kit.toggle(ID_MUSIC_TOGGLE).checked(musicOn);
         musicToggle.labelledBy(musicLabel);
-        musicRow.add(musicLabel);
-        musicRow.add(musicToggle);
-
-        HBox volumeRow = kit.hbox(ID_VOLUME_ROW);
         Label volumeLabel = kit.labelKey(ID_VOLUME_LABEL, TR_VOLUME);
         volumeSlider =
                 kit.slider(ID_VOLUME_SLIDER).min(0f).max(1f).step(0.1f).value(volume);
-        volumeRow.add(volumeLabel);
-        volumeRow.add(volumeSlider);
+        volumeSlider.labelledBy(volumeLabel);
+        settingsGrid.add(musicLabel).add(musicToggle).add(volumeLabel).add(volumeSlider);
 
         hintsCheckBox = kit.checkboxKey(ID_HINTS_CHECKBOX, TR_HINTS).checked(hintsOn);
 
@@ -330,10 +333,11 @@ public final class ShellGame implements WorldsmithsGame {
             difficultyGroup.selected(ID_DIFF_EASY);
         }
 
-        rows.add(musicRow);
-        rows.add(volumeRow);
+        rows.add(settingsGrid);
         rows.add(hintsCheckBox);
         rows.add(difficultyGroup);
+
+        VBox menu = kit.vbox(ID_MENU);
         menu.add(rows);
 
         ModalOverlay modal = kit.modalOverlay(ID_SETTINGS_MODAL);
@@ -351,6 +355,23 @@ public final class ShellGame implements WorldsmithsGame {
         kit.refreshLocalized(services.localization());
         kit.layout();
         persistSettingsStub();
+    }
+
+    private void applyTheme(UiKit kit) {
+        kit.setTheme(
+                Theme.defaults()
+                        .withPanelNine(
+                                PANEL_SKIN,
+                                PANEL_NINE_BORDER,
+                                PANEL_NINE_BORDER,
+                                PANEL_NINE_BORDER,
+                                PANEL_NINE_BORDER));
+    }
+
+    /** Top HUD band: padded Panel title with Theme nine-slice skin. */
+    private void buildHudPanel(UiKit kit) {
+        Panel hud = kit.panel(ID_HUD_PANEL).pad(HUD_PANEL_PAD);
+        hud.labelKey(ID_TITLE, TR_TITLE).role(TextStyle.Role.TITLE);
     }
 
     /** Icon beside determinate progress, docked to the bottom of the content area. */

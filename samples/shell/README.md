@@ -2,7 +2,7 @@
 
 # Shell sample
 
-**Product-shell** proof for ticket **11** / **11b**: menu VBox (Play / Settings), Settings with Label+Toggle / Label+Slider rows (stub save floats) plus modal locale dismiss → `setLocale` → `save` put/flush → `refreshLocalized`, Play → `scenes().load` gameplay with UiKit clear on hop. `UiActions.poll` runs only in menu/Settings mode. UiKit draws from `renderOverlay` using graphics width/height (not FIT logical).
+**Product-shell** proof for ticket **11** / UiKit basics chrome: padded skinned HUD Panel title, menu VBox (Play / Settings), Settings with music/volume in a two-column Grid (Toggle + Slider `labelledBy`, stub save floats) plus CheckBox / RadioGroup, bottom-docked Image+ProgressBar, modal locale dismiss → `setLocale` → `save` put/flush → `refreshLocalized`, Play → `scenes().load` gameplay with UiKit clear on hop. `UiActions.poll` runs only in menu/Settings mode. UiKit draws from `renderOverlay` using graphics width/height (not FIT logical).
 
 Author guides: [`docs/guide/uikit.md`](../../docs/guide/uikit.md), [`localization.md`](../../docs/guide/localization.md), [`input.md`](../../docs/guide/input.md), [`scene-flow.md`](../../docs/guide/scene-flow.md). Game sources must not import `com.badlogic.gdx` — enforced by `ShellGameNoGdxImportTest` and the monorepo `SamplesBackendsImportGateTest`.
 
@@ -23,6 +23,8 @@ Nested Gradle project with bare `includeBuild` of the monorepo (ADR-0003). Deskt
 | `assets/scenes/menu.json` | Menu scene |
 | `assets/scenes/gameplay.json` | Gameplay scene after Play |
 | `assets/fonts/hud.fnt` (+ `hud.png`) | UiKit / HUD font |
+| `assets/ui/hud-icon.png` | Bottom chrome Image |
+| `assets/ui/panel.png` | Theme Panel nine-slice skin (32×32; 8-texel borders) |
 | `assets/ws-ship-marker.txt` | Ship/package marker |
 
 ## Headless tests
@@ -39,9 +41,9 @@ Windows:
 
 Covers Fake focus/accept → gameplay, pointer Play, locale+save restore across bags, gameplay no menu poll, clear on hop, overlay viewport hook, NoGdx gate, and packaging contract. **Fake ≠ visual AC.**
 
-## Manual validation (desktop) — M1–M3
+## Manual validation (desktop) — M1–M3 + M13 skinned Panel
 
-From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat`.
+From the monorepo / worktree root that contains `samples/shell`. On Windows use `.\gradlew.bat`.
 
 ```bash
 ./gradlew -p samples/shell :desktop:run
@@ -52,12 +54,13 @@ Preferences store: LibGDX Preferences name used by the engine Save seat (locale 
 ### M1: Menu focus, activate, Play → gameplay
 
 1. Window opens titled `Shell — ticket 11`.
-2. Tab / arrows move focus between **Play** and **Settings**.
-3. Enter/Space on **Play** loads the green gameplay scene; menu chrome is gone.
+2. Top HUD Panel shows the localized title with nine-slice chrome (corners should not look stretched).
+3. Tab / arrows move focus between **Play** and **Settings**.
+4. Enter/Space on **Play** loads the green gameplay scene; menu chrome is gone.
 
 ### M2: Settings locale persists across relaunch
 
-1. Focus **Settings**, activate — modal opens with locale toggle (**Español** when English).
+1. Focus **Settings**, activate — modal opens with locale toggle (**Español** when English); music/volume sit in a two-column Grid under the skinned HUD Panel.
 2. Activate the toggle — strings switch (e.g. **Jugar** / **Ajustes**), modal closes, locale is flushed.
 3. Quit and relaunch — menu shows the restored locale before interaction.
 
@@ -65,6 +68,11 @@ Preferences store: LibGDX Preferences name used by the engine Save seat (locale 
 
 1. Open Settings; click the modal panel (not the toggle) — Play underneath must not start gameplay.
 2. Dismiss via the locale toggle (or reopen menu), then click **Play** — gameplay becomes current.
+
+### M13: Skinned Panel visual smoke (human)
+
+1. On menu (and Settings), inspect the top HUD Panel: corners keep their texel inset; edges stretch; UI remains usable.
+2. Click the **Volume** label — Slider focuses without jumping value; drag still works.
 
 **Who runs it:** human (GPU/window) when no display is available to the agent.
 

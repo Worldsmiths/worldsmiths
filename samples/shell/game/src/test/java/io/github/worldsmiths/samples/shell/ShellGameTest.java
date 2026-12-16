@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeLocalization;
 import io.github.worldsmiths.core.FakeScenes;
@@ -339,16 +340,32 @@ class ShellGameTest {
         game.renderOverlay();
 
         FakeUiKit kit = services.uiKit();
+        FakeUiKit.Command panelAtZero = lastLayout(kit.commands(), ShellGame.ID_HUD_PANEL);
+        assertNotNull(panelAtZero);
+        assertEquals(0f, panelAtZero.y, 0.01f, "zero host insets do not pad the HUD panel");
         FakeUiKit.Command titleAtZero = lastLayout(kit.commands(), ShellGame.ID_TITLE);
         assertNotNull(titleAtZero);
-        assertEquals(0f, titleAtZero.y, 0.01f, "zero host insets do not pad the menu");
+        assertEquals(
+                ShellGame.HUD_PANEL_PAD,
+                titleAtZero.y,
+                0.01f,
+                "title sits inside Panel pad with zero host insets");
+        assertEquals(ShellGame.HUD_PANEL_PAD, titleAtZero.x, 0.01f);
 
         services.graphics().setSafeInsets(new Insets(40, 24, 12, 8));
         game.renderOverlay();
+        FakeUiKit.Command panel = lastLayout(kit.commands(), ShellGame.ID_HUD_PANEL);
+        assertNotNull(panel);
+        assertEquals(40f, panel.y, 0.01f, "top inset comes from Graphics.safeInsets");
+        assertEquals(24f, panel.x, 0.01f, "left inset comes from Graphics.safeInsets");
         FakeUiKit.Command title = lastLayout(kit.commands(), ShellGame.ID_TITLE);
         assertNotNull(title);
-        assertEquals(titleAtZero.y + 40f, title.y, 0.01f, "top inset comes from Graphics.safeInsets");
-        assertEquals(titleAtZero.x + 24f, title.x, 0.01f, "left inset comes from Graphics.safeInsets");
+        assertEquals(
+                panel.y + ShellGame.HUD_PANEL_PAD,
+                title.y,
+                0.01f,
+                "title stays inside padded Panel under safe insets");
+        assertEquals(panel.x + ShellGame.HUD_PANEL_PAD, title.x, 0.01f);
 
         FakeUiKit.Command chrome = lastLayout(kit.commands(), ShellGame.ID_BOTTOM_CHROME);
         assertNotNull(chrome);
@@ -361,9 +378,100 @@ class ShellGameTest {
         services.graphics().setSize(800, 1200);
         services.graphics().setSafeInsets(Insets.ZERO);
         game.renderOverlay();
-        FakeUiKit.Command tall = lastLayout(kit.commands(), ShellGame.ID_TITLE);
+        FakeUiKit.Command tall = lastLayout(kit.commands(), ShellGame.ID_HUD_PANEL);
         assertNotNull(tall);
         assertEquals(0f, tall.y, 0.01f, "a tall window stays at zero when the host reports zero");
+    }
+
+    @Test
+    void menuShowsSkinnedHudPanelWithPad() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        game.renderOverlay();
+
+        FakeUiKit kit = services.uiKit();
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_HUD_PANEL),
+                "menu must CREATE a HUD Panel");
+        FakeUiKit.Command panel = lastLayout(kit.commands(), ShellGame.ID_HUD_PANEL);
+        FakeUiKit.Command title = lastLayout(kit.commands(), ShellGame.ID_TITLE);
+        assertNotNull(panel);
+        assertNotNull(title);
+        assertEquals(panel.x + ShellGame.HUD_PANEL_PAD, title.x, 0.01f);
+        assertEquals(panel.y + ShellGame.HUD_PANEL_PAD, title.y, 0.01f);
+
+        kit.clearCommands();
+        services.draw2d().clear();
+        kit.draw(services.draw2d(), services.ui().createFont(ShellGame.HUD_FONT));
+        assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_PANEL));
+        int regions = 0;
+        for (FakeDraw2D.Command cmd : services.draw2d().commands()) {
+            if (cmd.kind == FakeDraw2D.Command.Kind.TEXTURED_REGION
+                    && ShellGame.PANEL_SKIN.equals(cmd.path)) {
+                regions++;
+            }
+        }
+        assertTrue(regions >= 1 && regions <= 9, "skinned Panel paints nine-slice region patches");
+    }
+
+    @Test
+    void settingsUsesGridForMusicAndVolumeRows() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        openSettings(services, game);
+
+        FakeUiKit kit = services.uiKit();
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_SETTINGS_GRID),
+                "Settings packs music/volume in a Grid");
+        FakeUiKit.Command musicLabel = lastLayout(kit.commands(), ShellGame.ID_MUSIC_LABEL);
+        FakeUiKit.Command musicToggle = lastLayout(kit.commands(), ShellGame.ID_MUSIC_TOGGLE);
+        FakeUiKit.Command volumeLabel = lastLayout(kit.commands(), ShellGame.ID_VOLUME_LABEL);
+        FakeUiKit.Command volumeSlider = lastLayout(kit.commands(), ShellGame.ID_VOLUME_SLIDER);
+        assertNotNull(musicLabel);
+        assertNotNull(musicToggle);
+        assertNotNull(volumeLabel);
+        assertNotNull(volumeSlider);
+        assertEquals(musicLabel.y, musicToggle.y, 0.01f, "music row shares y");
+        assertEquals(volumeLabel.y, volumeSlider.y, 0.01f, "volume row shares y");
+        assertTrue(musicToggle.x > musicLabel.x, "toggle sits right of music label");
+        assertTrue(volumeSlider.x > volumeLabel.x, "slider sits right of volume label");
+        assertTrue(volumeLabel.y >= musicLabel.y + musicLabel.height - 0.01f, "volume below music");
+    }
+
+    @Test
+    void volumeLabelHitFocusesSliderWithoutChangingValue() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        openSettings(services, game);
+        game.renderOverlay();
+
+        FakeUiKit kit = services.uiKit();
+        float volumeBefore = services.save().getFloat(ShellGame.KEY_VOLUME, 0.5f);
+        FakeUiKit.Command label = lastLayout(kit.commands(), ShellGame.ID_VOLUME_LABEL);
+        assertNotNull(label);
+        int x = (int) (label.x + label.width * 0.5f);
+        int y = (int) (label.y + Math.min(label.height, 16f) * 0.5f);
+
+        kit.clearCommands();
+        services.input().tap(x, y);
+        game.update(0.016f);
+        services.input().beginFrame();
+        services.input().release();
+        game.update(0.016f);
+
+        assertEquals(ShellGame.ID_VOLUME_SLIDER, kit.focusScope().focusedId());
+        assertEquals(
+                volumeBefore,
+                services.save().getFloat(ShellGame.KEY_VOLUME, -1f),
+                0.01f,
+                "volume label release must not change Slider value");
+        assertFalse(
+                containsUiKitValue(kit.commands(), ShellGame.ID_VOLUME_SLIDER, volumeBefore),
+                "label release must not record VALUE");
     }
 
     @Test
@@ -657,6 +765,7 @@ class ShellGameTest {
         services.files().putInternal(ShellGame.GAMEPLAY_PATH, GAMEPLAY_JSON);
         services.ui().putFont(ShellGame.HUD_FONT);
         services.textures().putTexture(ShellGame.HUD_ICON);
+        services.textures().putTexture(ShellGame.PANEL_SKIN, 32, 32);
 
         FakeLocalization loc = services.localization();
         Map<String, String> en = new HashMap<String, String>();

@@ -2,9 +2,9 @@
 
 Session widget toolkit through `EngineServices.uiKit()`. Package: `io.github.worldsmiths.core.ui`. No LibGDX types in the contract.
 
-Retained containers (`VBox` / `HBox` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Image` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `ProgressBar` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop and `texturedRect` (see [Draw2D](draw2d.md)). Root `dock` and box `align` / `expand` / `gap` / `pad` deepen layout without Scene2D.
+Retained containers (`VBox` / `HBox` / `Grid` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Image` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `ProgressBar` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop, full and region `texturedRect`, and `nineSlice` (see [Draw2D](draw2d.md)). Root `dock` and box / Grid / Panel `align` / `expand` / `gap` / `pad` deepen layout without Scene2D.
 
-Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings (Toggle/Slider rows, music label via `labelledBy`, labeled CheckBox, two-option RadioGroup, Image + ProgressBar in a bottom-docked strip, `dismissKey` locale dismiss) → menu, and Play → gameplay. Overlay passes `graphics.safeInsets()`. Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/). See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
+Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings (music/volume in a `Grid`, Toggle and Slider `labelledBy`, labeled CheckBox, two-option RadioGroup, Image + ProgressBar in a bottom-docked strip, padded HUD `Panel` with Theme nine-slice skin, `dismissKey` locale dismiss) → menu, and Play → gameplay. Overlay passes `graphics.safeInsets()`. Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/). See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
 
 ## Ownership / session
 
@@ -20,10 +20,8 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 - TextField / IME
 - Dropdown
-- Grid
-- Nine-slice
 - Rich text
-- Pad on `Panel` or leaves (VBox/HBox only)
+- Pad on leaves (containers only: VBox/HBox/Grid/Panel)
 - Nested dock (dock on non-root nodes)
 - Free 2D Scroll (one axis per `Scroll`)
 - Scene2D, Skin, or a separate `GdxUiKit`
@@ -32,6 +30,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 - Web CSS `safe-area` (web reports zero insets)
 - iOS as a required host
 - Theme UI sounds and custom shaders
+- Button/leaf Theme skins beyond Panel
 - Full engine parity
 - `TraySlot` / `Swatch` — removed from the stock API
 
@@ -39,7 +38,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 | Type | Role |
 | --- | --- |
-| `Theme` | Panel / button / focus / toggle / slider / progress / checkbox / scroll-track RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography |
+| `Theme` | Panel / button / focus / toggle / slider / progress / checkbox / scroll-track RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography. Optional Panel nine-slice via `Theme.withPanelNine(path, left, right, top, bottom)` — borders are **texels** on the source texture (see [Panel](#panel-pad--nine-slice-skin)) |
 | `TextStyle` | Absolute logical px size; factories `body()` (14) and `title()` (22); leaf `role(TITLE\|BODY)` (default body) |
 | `Insets` | `top` / `left` / `bottom` / `right` logical px subtracted from the viewport. Pass [`Graphics.safeInsets()`](graphics.md); do not invent padding |
 | `uiScale` | Multiplier on content width/height inside insets and on glyph `sizePx` (`role.size × uiScale`) once — chrome pads also scale; values `<= 0` clamp to `1` |
@@ -71,15 +70,16 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `buttonKey(id, key)` | Key-bound button — widget `id` ≠ opaque localization `key` |
 | `label(id, text)` | Literal read-only text leaf |
 | `labelKey(id, key)` | Key-bound label — widget `id` ≠ opaque localization `key` |
-| `toggle(id)` | Focusable unlabeled on/off **switch** — `checked()` / `checked(boolean)`; `labelledBy(Label)` |
+| `toggle(id)` | Focusable unlabeled on/off **switch** — `checked()` / `checked(boolean)`; `labelledBy(Label)` (`Labellable`) |
 | `checkbox(id, label)` / `checkboxKey(id, key)` | Focusable **labeled** CheckBox leaf — separate type from Toggle |
 | `radioGroup(id)` / `radio(id, label)` / `radioKey(id, key)` | Exclusive RadioGroup; Radios must be `group.add(radio)` (orphan fails closed) |
-| `slider(id)` | Focusable range leaf — `min` / `max` / `step` / `value` (invalid range → `EngineException`) |
+| `slider(id)` | Focusable range leaf — `min` / `max` / `step` / `value` (invalid range → `EngineException`); `labelledBy(Label)` (`Labellable`) |
 | `progress(id)` | Non-focusable determinate ProgressBar — `min` / `max` / `value` (finite; min≤max) |
 | `image(id, path)` | Textured icon — required `size(w, h)` logical px; path resolves through `Textures` |
-| `panel(id)` | HUD region; `panel.label(childId, text)` or `panel.labelKey(childId, key)` for nested labels |
+| `panel(id)` | HUD band; `pad(float)`; `panel.label(childId, text)` or `panel.labelKey(childId, key)` for nested labels |
 | `vbox(id)` | Vertical stack — `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)` |
 | `hbox(id)` | Horizontal row — `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)` |
+| `grid(id)` | Fixed-column grid — `columns(n)`, `add(UiNode)`, `gap(float)`, `pad(float)`, optional `cellSize(float)` |
 | `spacer(id)` | Empty main-axis child — required `size(logicalPx)` before layout; not focusable |
 | `dock(node, Dock)` | Pin a **root** node to `Dock.TOP` / `BOTTOM` / `LEFT` / `RIGHT`; reserves space for flow in one `layout()` |
 | `scroll(id)` | Single-child viewport — `add(UiNode)`, `axis`, `offset`, `followFocus`, optional `viewportHeight` / `viewportWidth` |
@@ -96,17 +96,19 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | --- | --- |
 | `UiNode` | Nestable tree node — `id()`, `bounds()`; all containers/leaves implement this |
 | `Focusable` | Focus-ring leaf — `id()`, `enabled()`; `Button` / `Toggle` / `CheckBox` / `Radio` / `Slider` implement (`ProgressBar` does **not**) |
+| `Labellable` | `labelledBy(Label)` — shared by `Toggle` and `Slider`; `clear()` drops links |
 | `Button` | `id()`, `label()`, `enabled(boolean)` / `enabled()`, `role(TextStyle.Role)`, `bounds()` |
 | `Label` | `id()`, `text()`, `role(TextStyle.Role)`, `wrap(boolean)`, `bounds()` |
 | `Toggle` | Unlabeled switch — `id()`, `checked()` / `checked(boolean)`, `labelledBy(Label)`, `enabled`, `bounds()` — flips on accept, edged pointer hit, or a release on the linked label. The label is not focusable |
 | `Image` | `kit.image(id, path).size(w, h)` — textured icon, not focusable; bounds stay `size × uiScale` |
 | `CheckBox` | Labeled checkbox — `id()`, `label()`, `checked()` / `checked(boolean)`, `enabled`, `bounds()` — **not** a Toggle skin |
 | `Radio` / `RadioGroup` | Exclusive set — `RadioGroup.add(Radio)`, `selected(id)` / `selectedId()`; ≥1 selected after first select (empty clear refused) |
-| `Slider` | `id()`, `value` / `min` / `max` / `step` (finite; min≤max or `EngineException`), `enabled`, `bounds()` — steps via `ui_left` / `ui_right`; drag via `UiPointers.poll` |
+| `Slider` | `id()`, `value` / `min` / `max` / `step` (finite; min≤max or `EngineException`), `labelledBy(Label)`, `enabled`, `bounds()` — steps via `ui_left` / `ui_right`; drag via `UiPointers.poll`; label release focuses for drag and does **not** change value |
 | `ProgressBar` | Determinate bar — `value` / `min` / `max` (finite; min≤max); not focusable; Fake records `DRAW_PROGRESS` (not `DRAW_BUTTON`) |
-| `Panel` | `id()`, `label(labelId, text)`, `labelKey(labelId, key)`, `bounds()` |
+| `Panel` | `id()`, `pad(float)`, `label(labelId, text)`, `labelKey(labelId, key)`, `bounds()` — root HUD band; see [Panel pad + nine-slice skin](#panel-pad--nine-slice-skin) |
 | `VBox` | `id()`, `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children top→bottom |
 | `HBox` | `id()`, `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children left→right |
+| `Grid` | `id()`, `columns(n)`, `add(UiNode)`, `gap(float)`, `pad(float)`, optional `cellSize(float)`, `bounds()` — see [Grid](#grid) |
 | `Spacer` | `kit.spacer(id).size(logicalPx)` — empty main-axis child; not focusable |
 | `Align` | Cross-axis: `START` / `CENTER` / `END` / `STRETCH` (default `STRETCH`) |
 | `Dock` | Root edge: `TOP` / `BOTTOM` / `LEFT` / `RIGHT`; undocked roots keep top-pack |
@@ -128,17 +130,19 @@ When a `VBox` (or nested VBox under Scroll) assigns a Label/Button width narrowe
 
 `vbox.gap(logicalPx)` / `hbox.gap(logicalPx)` set inter-child spacing (default 8 × `uiScale`). `0` packs flush. Negative or non-finite gap fails closed.
 
-`vbox.pad(logicalPx)` / `hbox.pad(logicalPx)` inset **all sides** of the box content area (default `0`, × `uiScale` once at layout). Gap, `align`, and `expand` apply **inside** the padded area — children start `pad × uiScale` logical px inside the box content edge. Negative or non-finite pad fails closed like gap (`EngineException` at set time; no partial layout). **Not** the same as leaf **`BUTTON_PAD`** (16 logical px inside Button/Label measure and paint): box `pad` moves the whole child stack; `BUTTON_PAD` is per-leaf text chrome and still applies inside a padded box.
+`vbox.pad(logicalPx)` / `hbox.pad(logicalPx)` inset **all sides** of the box content area (default `0`, × `uiScale` once at layout). Gap, `align`, and `expand` apply **inside** the padded area — children start `pad × uiScale` logical px inside the box content edge. Negative or non-finite pad fails closed like gap (`EngineException` at set time; no partial layout). **Not** the same as leaf **`BUTTON_PAD`** (16 logical px inside Button/Label measure and paint): box `pad` moves the whole child stack; `BUTTON_PAD` is per-leaf text chrome and still applies inside a padded box. `Panel.pad` and `Grid.pad` use the same contract (see below).
 
 `kit.spacer(id).size(logicalPx)` is an empty, non-focusable child: height in a VBox, width in an HBox, cross-axis extent 0, and gap still applies around it. Size is required before layout.
 
 ```java
 Font hud = services.ui().createFont("fonts/hud.fnt");
 UiKit kit = services.uiKit();
-kit.setTheme(Theme.defaults()); // body 14 / title 22 absolute logical px
+kit.setTheme(
+    Theme.defaults().withPanelNine("ui/panel.png", 8f, 8f, 8f, 8f)); // optional Panel skin
 kit.bindMeasure(hud);
 kit.setViewport(w, h, services.graphics().safeInsets(), 1f);
-Label title = kit.labelKey("shell-title", "shell.title").role(TextStyle.Role.TITLE);
+Panel chrome = kit.panel("hud").pad(8f);
+chrome.labelKey("shell-title", "shell.title").role(TextStyle.Role.TITLE);
 // build tree…
 kit.layout();
 kit.draw(services.draw2d(), hud); // draw uses the same role size × uiScale
@@ -146,16 +150,45 @@ kit.draw(services.draw2d(), hud); // draw uses the same role size × uiScale
 
 ### Containers and nested settings rows
 
-Place multiple actions inside a `VBox` (or `HBox`) — do **not** pile bare root buttons and expect a tray or last-wins band. Nest freely: `VBox` → `HBox(Label, Toggle)` / `HBox(Label, Slider)` / labeled `CheckBox` / `RadioGroup` is the settings-row pattern.
+Place multiple actions inside a `VBox`, `HBox`, or `Grid` — do **not** pile bare root buttons and expect a tray or last-wins band. Nest freely: `VBox` → `Grid` / `HBox(Label, Toggle)` / `HBox(Label, Slider)` / labeled `CheckBox` / `RadioGroup` is the settings-row pattern. Shell Settings packs music/volume into a two-column `Grid`.
 
 - Two or more **bare root** `button()` leaves without a container **fail closed** at `layout()` (`EngineException` mentioning container).
 - Interactive targets (Button / Toggle / CheckBox / Radio / Slider / dismiss) expand to at least **48×48** logical px; Labels, Images, and ProgressBar do not enter the focus ring.
-- `focusUp` / `focusDown` walk sibling focusables in parent `VBox` or `RadioGroup` child order when applicable (walking through `Scroll`); otherwise FocusScope add-order.
-- `focusLeft` / `focusRight` step a focused enabled `Slider` by `step`; otherwise move among `HBox` focusable siblings.
+- `focusUp` / `focusDown` walk sibling focusables in parent `VBox`, `RadioGroup`, or `Grid` cell neighbors when applicable (walking through `Scroll`); otherwise FocusScope add-order.
+- `focusLeft` / `focusRight` step a focused enabled `Slider` by `step`; otherwise move among `HBox` siblings or `Grid` cell neighbors.
+
+### Grid
+
+`kit.grid(id).columns(n)` packs children **row-major** in add order. `columns` is required before `layout()` — unset or `n < 1` fails closed (`EngineException`). `gap` (default 8) and `pad` (default 0) are logical px × `uiScale` once, same honesty as VBox/HBox.
+
+**Optional `cellSize(logicalPx)`:** when set, every cell is that equal width and height (× `uiScale`). When **unset**, each column width is the max natural width of children in that column and each row height is the max natural height in that row (ragged inventories). Negative or non-finite `cellSize` / `gap` / `pad` fail closed at set time.
+
+Fake records `CREATE` with leaf type `GRID` (no `DRAW_GRID`). Spatial focus walks neighboring cells; a focused `Slider` still steals `ui_left` / `ui_right` for value steps. With non-zero `setViewport` insets, Grid content stays inside the inset content area.
+
+```java
+Grid inv = kit.grid("inv").columns(3).gap(8f).pad(4f);
+// optional: inv.cellSize(48f); // equal cells; omit for max-natural tracks
+inv.add(a).add(b).add(c).add(d).add(e).add(f);
+```
+
+### Panel pad + nine-slice skin
+
+`panel(id)` is a **root HUD band** (not a general nestable container). Nested labels via `label` / `labelKey` sit inside the band.
+
+`panel.pad(logicalPx)` insets nested labels from the Panel content edge on all sides (default `0`, × `uiScale` once). Negative or non-finite pad fails closed like VBox (`EngineException` at set). With non-zero viewport insets, padded Panel content stays inside the inset content area.
+
+**Theme Panel skin:** `Theme.withPanelNine(path, left, right, top, bottom)` sets an optional nine-slice frame. Border units are **texels** on the source texture (not logical UI px) — convert if your art is authored at a different density than the draw scale. When set, Panel draw keeps Fake `DRAW_PANEL` and paints via [`Draw2D.nineSlice`](draw2d.md) (region patches). When unset (null/blank path), procedural `UiGlyphs` chrome is unchanged. A missing or unloadable skin path fails closed (`EngineException`) — the kit does **not** stretch the full texture as a substitute nine-slice. Shell uses `ui/panel.png` with 8-texel borders.
+
+### Labellable (Toggle + Slider)
+
+`Toggle` and `Slider` implement `Labellable`. `labelledBy(Label)` links a pointer release on that label to the control; the label stays out of the focus ring. `labelledBy(null)` clears the link. `clear()` drops all labelledBy links. A label that is not a leaf of this session fails closed.
+
+- **Toggle** — label release flips `checked` (`VALUE` / `ACTIVATE` on the toggle id), same as accept / edged hit.
+- **Slider** — label release **focuses** the Slider for drag and does **not** change `value` from that release alone.
 
 ### Toggle vs CheckBox
 
-Use **`Toggle`** for an unlabeled switch next to a separate `Label` in an `HBox` (music / mute row). `toggle.labelledBy(label)` makes a pointer release on that label flip the toggle (`VALUE` / `ACTIVATE` on the toggle id). The label stays out of the focus ring. `labelledBy(null)` clears the link. A label that is not a leaf of this session fails closed. Use **`CheckBox`** when the control carries its own label text (or `checkboxKey`) as one focusable leaf. CheckBox is a distinct leaf type — not a Toggle skin — and Fake records `CREATE` / `DRAW_CHECKBOX` separately from `TOGGLE`.
+Use **`Toggle`** for an unlabeled switch next to a separate `Label` in an `HBox` or `Grid` (music / mute row). Prefer `toggle.labelledBy(label)` so a pointer release on the label flips the toggle. Use **`CheckBox`** when the control carries its own label text (or `checkboxKey`) as one focusable leaf. CheckBox is a distinct leaf type — not a Toggle skin — and Fake records `CREATE` / `DRAW_CHECKBOX` separately from `TOGGLE`.
 
 ### Image
 
@@ -370,7 +403,7 @@ kit.layout();
 
 `FakeEngineServices.uiKit()` returns a recording `FakeUiKit`. Inspect `commands()` for leaf `Kind` values:
 
-`CREATE`, `LAYOUT`, `HIT`, `FOCUS`, `ACTIVATE`, `VALUE`, `DISPOSE`, and draw markers `DRAW_BUTTON`, `DRAW_LABEL`, `DRAW_PANEL`, `DRAW_MODAL`, `DRAW_TOGGLE`, `DRAW_SLIDER`, `DRAW_PROGRESS`, `DRAW_IMAGE`, `DRAW_CHECKBOX`, `DRAW_RADIO`, `DRAW_SCROLL` (each carries `id` and, on `CREATE`, `leafType` including `VBOX` / `HBOX` / `IMAGE` / `SPACER` / `TOGGLE` / `SLIDER` / `PROGRESS` / `CHECKBOX` / `RADIO` / `RADIO_GROUP` / `SCROLL`). ProgressBar / CheckBox / Radio / Image must not rely on a `DRAW_BUTTON` fallback. Seed Image paths with `textures().putTexture` before `layout()`.
+`CREATE`, `LAYOUT`, `HIT`, `FOCUS`, `ACTIVATE`, `VALUE`, `DISPOSE`, and draw markers `DRAW_BUTTON`, `DRAW_LABEL`, `DRAW_PANEL`, `DRAW_MODAL`, `DRAW_TOGGLE`, `DRAW_SLIDER`, `DRAW_PROGRESS`, `DRAW_IMAGE`, `DRAW_CHECKBOX`, `DRAW_RADIO`, `DRAW_SCROLL` (each carries `id` and, on `CREATE`, `leafType` including `VBOX` / `HBOX` / `GRID` / `PANEL` / `IMAGE` / `SPACER` / `TOGGLE` / `SLIDER` / `PROGRESS` / `CHECKBOX` / `RADIO` / `RADIO_GROUP` / `SCROLL`). ProgressBar / CheckBox / Radio / Image must not rely on a `DRAW_BUTTON` fallback. Seed Image and Panel skin paths with `textures().putTexture` (include width/height when proving nine-slice) before `layout()` / `draw()`. Dual-depth Panel skin: assert `DRAW_PANEL` on FakeUiKit and `TEXTURED_REGION` patches on FakeDraw2D.
 
 **Measure seed (Fake-only):** before `layout()` on Fake, call `seedMeasureAdvance(text, advance)` for every distinct label string the tree measures. Unseeded text throws `EngineException` on layout (fail-closed). Re-seeding the same `text` throws `EngineException`. Optionally call `seedMeasureLineHeight(height)` once when a proof needs a non-default Fake line height (default is 16 logical px); re-seeding line height also throws. Do **not** rely on hidden advance-map keys for line height. After `refreshLocalized`, seed the newly resolved strings if tests lay out both locales — use unequal / non-`length×8` advances when proving locale growth honesty.
 
