@@ -130,6 +130,9 @@ final class UiSession {
         recorder.onDispose(modal.dismiss.id);
       }
     }
+    if (root instanceof SessionToggle) {
+      ((SessionToggle) root).unlinkLabel();
+    }
     recorder.onDispose(root.id);
   }
 
@@ -2397,6 +2400,11 @@ final class UiSession {
       if (image.bounds != null) {
         out.add(HitTarget.inert(image.id, image.bounds, clip));
       }
+    } else if (root instanceof SessionLabel) {
+      SessionLabel label = (SessionLabel) root;
+      if (label.bounds != null && label.labellingToggle != null) {
+        out.add(HitTarget.toggle(label.labellingToggle, label.bounds, clip));
+      }
     }
   }
 
@@ -2449,8 +2457,12 @@ final class UiSession {
     }
 
     static HitTarget toggle(SessionToggle toggle, UiBounds clip) {
+      return toggle(toggle, toggle.bounds, clip);
+    }
+
+    static HitTarget toggle(SessionToggle toggle, UiBounds bounds, UiBounds clip) {
       return new HitTarget(
-          toggle.id, toggle.bounds, toggle.enabled, true, toggle, toggle, null, null, null, clip);
+          toggle.id, bounds, toggle.enabled, true, toggle, toggle, null, null, null, clip);
     }
 
     static HitTarget checkBox(SessionCheckBox checkBox, UiBounds clip) {
@@ -2567,6 +2579,8 @@ final class UiSession {
     /** True when a width clamp ellipsizes because wrap is off. */
     boolean ellipsize;
     SessionRoot parentContainer;
+    /** Toggle that treats this label as its hit target; null when unlinked. */
+    SessionToggle labellingToggle;
 
     SessionLabel(String id, String text, String localizationKey) {
       super(id);
@@ -2684,15 +2698,41 @@ final class UiSession {
     private boolean checked;
     private boolean enabled = true;
     SessionRoot parentContainer;
+    private SessionLabel labelledLabel;
 
     SessionToggle(String id) {
       super(id);
+    }
+
+    void unlinkLabel() {
+      if (labelledLabel != null) {
+        labelledLabel.labellingToggle = null;
+        labelledLabel = null;
+      }
     }
 
     void flip(UiRecorder recorder) {
       checked = !checked;
       recorder.onActivate(id);
       recorder.onValue(id, checked ? 1f : 0f);
+    }
+
+    @Override
+    public Toggle labelledBy(Label label) {
+      unlinkLabel();
+      if (label == null) {
+        return this;
+      }
+      if (!(label instanceof SessionLabel)) {
+        throw new EngineException("labelledBy requires a session Label");
+      }
+      SessionLabel next = (SessionLabel) label;
+      if (next.labellingToggle != null && next.labellingToggle != this) {
+        next.labellingToggle.labelledLabel = null;
+      }
+      next.labellingToggle = this;
+      labelledLabel = next;
+      return this;
     }
 
     @Override
@@ -3149,6 +3189,14 @@ final class UiSession {
       recorder.onCreate(labelId, UiLeafType.LABEL);
       return child;
     }
+
+    @Override
+    public Label labelKey(String labelId, String key) {
+      SessionLabel child = new SessionLabel(labelId, "", key == null ? "" : key);
+      labels.add(child);
+      recorder.onCreate(labelId, UiLeafType.LABEL);
+      return child;
+    }
   }
 
   final class SessionVBox extends SessionRoot implements VBox {
@@ -3345,6 +3393,13 @@ final class UiSession {
     @Override
     public Button dismiss(String dismissId, String label) {
       dismiss = new SessionButton(dismissId, label == null ? "" : label, null);
+      recorder.onCreate(dismissId, UiLeafType.BUTTON);
+      return dismiss;
+    }
+
+    @Override
+    public Button dismissKey(String dismissId, String key) {
+      dismiss = new SessionButton(dismissId, "", key == null ? "" : key);
       recorder.onCreate(dismissId, UiLeafType.BUTTON);
       return dismiss;
     }
