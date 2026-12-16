@@ -365,12 +365,16 @@ class ScrollHonestyTest {
             + " now "
             + tree.scroll.offset());
     UiBounds rightAfter = tree.right.bounds();
+    UiBounds view = tree.scroll.bounds();
     assertTrue(
-        tree.scroll.bounds().contains(rightAfter.centerX(), rightAfter.centerY())
-            || (rightAfter.x >= tree.scroll.bounds().x
-                && rightAfter.x + rightAfter.width
-                    <= tree.scroll.bounds().x + tree.scroll.bounds().width + 0.5f),
+        view.contains(rightAfter.centerX(), rightAfter.centerY())
+            || (rightAfter.x >= view.x
+                && rightAfter.x + rightAfter.width <= view.x + view.width + 0.5f),
         "focused child must lie in the Scroll viewport after follow_focus");
+    float focusRingPad = 2f;
+    assertTrue(
+        rightAfter.x + rightAfter.width + focusRingPad <= view.x + view.width + 0.01f,
+        "follow_focus must include FOCUS_RING_PAD on the trailing edge, not only the peer body");
   }
 
   @Test

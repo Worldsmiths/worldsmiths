@@ -103,9 +103,14 @@ public interface UiKit {
   FocusScope focusScope();
 
   /**
-   * Place a root node against the content {@link Dock} edge on the next {@link #layout()}. Undocked
-   * roots keep top-pack. Nested (non-root) nodes are refused. Multi-root same-edge dock is
-   * last-wins — earlier same-edge docks fall back to top-pack.
+   * Reserve a band on the content-area edge for a root on the next {@link #layout()}. {@link
+   * Dock#TOP}/{@link Dock#BOTTOM} reserve vertical height; {@link Dock#LEFT}/{@link Dock#RIGHT}
+   * reserve horizontal width. Bands apply in order TOP→BOTTOM→LEFT→RIGHT; undocked roots top-pack in
+   * the remaining flow rectangle (no overlay).
+   *
+   * <p>Breaking change from overlay-style TOP/BOTTOM dock: flow geometry shrinks when chrome is
+   * docked. Nested (non-root) nodes are refused. Multi-root same-edge dock is last-wins — earlier
+   * same-edge docks fall back to top-pack.
    */
   void dock(UiNode node, Dock dock);
 

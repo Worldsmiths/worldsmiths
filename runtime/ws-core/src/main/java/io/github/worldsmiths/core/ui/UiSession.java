@@ -585,11 +585,7 @@ final class UiSession {
       return measureHBoxHeight((SessionHBox) root);
     }
     if (root instanceof SessionScroll) {
-      SessionScroll scroll = (SessionScroll) root;
-      if (scroll.requestedViewportHeight > 0f) {
-        return Math.max(MIN_HIT, scroll.requestedViewportHeight * uiScale);
-      }
-      return MIN_HIT;
+      return measureDockedScrollHeight((SessionScroll) root, maxW);
     }
     if (root instanceof SessionButton) {
       return buttonHeight((SessionButton) root);
@@ -624,6 +620,38 @@ final class UiSession {
     return 0f;
   }
 
+  private float measureDockedScrollHeight(SessionScroll scroll, float maxW) {
+    if (scroll.axis == Scroll.Axis.HORIZONTAL) {
+      SessionRoot child = scroll.child;
+      if (child != null) {
+        return Math.max(MIN_HIT, measureContentHeight(child, maxW));
+      }
+      return MIN_HIT;
+    }
+    if (scroll.requestedViewportHeight > 0f) {
+      return Math.max(MIN_HIT, scroll.requestedViewportHeight * uiScale);
+    }
+    return MIN_HIT;
+  }
+
+  private float measureDockedScrollWidth(SessionScroll scroll) {
+    if (scroll.axis == Scroll.Axis.HORIZONTAL) {
+      if (scroll.requestedViewportWidth > 0f) {
+        return Math.max(MIN_HIT, scroll.requestedViewportWidth * uiScale);
+      }
+      SessionRoot child = scroll.child;
+      if (child != null) {
+        return Math.max(MIN_HIT, measureContentWidth(child));
+      }
+      return MIN_HIT;
+    }
+    SessionRoot child = scroll.child;
+    if (child != null) {
+      return Math.max(MIN_HIT, measureContentWidth(child));
+    }
+    return MIN_HIT;
+  }
+
   private float measureBodyRootWidth(SessionRoot root, float maxH) {
     if (root instanceof SessionVBox) {
       return measureVBoxWidth((SessionVBox) root);
@@ -632,11 +660,7 @@ final class UiSession {
       return measureHBoxWidth((SessionHBox) root);
     }
     if (root instanceof SessionScroll) {
-      SessionScroll scroll = (SessionScroll) root;
-      if (scroll.requestedViewportHeight > 0f) {
-        return Math.max(MIN_HIT, scroll.requestedViewportHeight * uiScale);
-      }
-      return MIN_HIT;
+      return measureDockedScrollWidth((SessionScroll) root);
     }
     if (root instanceof SessionRadioGroup) {
       return measureRadioGroupWidth((SessionRadioGroup) root);
@@ -964,11 +988,16 @@ final class UiSession {
       cursor -= gap;
     }
     float height = Math.max(0f, cursor - innerY);
+    float contentW = maxChildW + 2f * pad;
+    float boxW = contentW;
+    if (maxW > 0f && maxW < Float.POSITIVE_INFINITY) {
+      boxW = Math.max(contentW, maxW);
+    }
     box.bounds =
         new UiBounds(
             x,
             y,
-            Math.max(MIN_HIT, maxChildW + 2f * pad),
+            Math.max(MIN_HIT, boxW),
             Math.max(0f, height + 2f * pad));
     recorder.onLayout(box.id, box.bounds.x, box.bounds.y, box.bounds.width, box.bounds.height);
     return cursor + pad + gap;
@@ -1566,7 +1595,9 @@ final class UiSession {
     }
     float maxOffset;
     if (scroll.axis == Scroll.Axis.HORIZONTAL) {
-      maxOffset = Math.max(0f, scroll.contentWidth - scroll.bounds.width);
+      maxOffset =
+          Math.max(
+              0f, scroll.contentWidth - scroll.bounds.width + 2f * FOCUS_RING_PAD);
     } else {
       maxOffset = Math.max(0f, scroll.contentHeight - scroll.bounds.height);
     }

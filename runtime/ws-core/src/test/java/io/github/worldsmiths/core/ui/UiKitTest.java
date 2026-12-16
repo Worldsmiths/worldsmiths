@@ -1560,6 +1560,68 @@ class UiKitTest {
   }
 
   @Test
+  void leftDockHorizontalScrollBandWidthUsesViewportWidth() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "A", "B", "Play");
+
+    Scroll rail =
+        kit.scroll("h-rail")
+            .axis(Scroll.Axis.HORIZONTAL)
+            .viewportWidth(120f);
+    HBox row = kit.hbox("row");
+    row.add(kit.button("a", "A"));
+    row.add(kit.button("b", "B"));
+    rail.add(row);
+    kit.dock(rail, Dock.LEFT);
+
+    Button play = kit.button("play", "Play");
+    kit.layout();
+
+    UiBounds scrollB = rail.bounds();
+    UiBounds playB = play.bounds();
+    assertNotNull(scrollB);
+    assertNotNull(playB);
+    assertEquals(120f, scrollB.width, 0.01f, "LEFT dock band width must match horizontal viewportWidth");
+    assertTrue(
+        playB.x >= scrollB.x + scrollB.width - 0.01f,
+        "flow must start right of horizontal Scroll dock band");
+  }
+
+  @Test
+  void topDockHorizontalScrollReservesCrossAxisContentHeight() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "Lane", "Play");
+
+    Scroll strip =
+        kit.scroll("strip").axis(Scroll.Axis.HORIZONTAL);
+    HBox row = kit.hbox("row");
+    Button lane = kit.button("lane", "Lane");
+    row.add(lane);
+    strip.add(row);
+    kit.dock(strip, Dock.TOP);
+
+    Button play = kit.button("play", "Play");
+    kit.layout();
+
+    UiBounds stripB = strip.bounds();
+    UiBounds laneB = lane.bounds();
+    UiBounds playB = play.bounds();
+    assertNotNull(stripB);
+    assertNotNull(laneB);
+    assertNotNull(playB);
+    assertTrue(
+        stripB.height >= laneB.height - 0.01f,
+        "TOP dock band for horizontal Scroll must reserve child cross-axis height, not only MIN_HIT");
+    assertTrue(
+        playB.y >= stripB.y + stripB.height - 0.01f,
+        "flow must sit below TOP horizontal Scroll band");
+  }
+
+  @Test
   void rightDockReservesBandFlowStaysLeftOfRail() {
     FakeUiKit kit = new FakeUiKit();
     kit.setTheme(Theme.defaults());
@@ -1853,6 +1915,49 @@ class UiKitTest {
     assertEquals(col.bounds().y + 12f, a.bounds().y, 0.01f, "first child respects pad");
     float between = b.bounds().y - (a.bounds().y + a.bounds().height);
     assertEquals(20f, between, 0.01f, "gap applies inside the padded area");
+  }
+
+  @Test
+  void vboxPadAlignEndCentersChildInsidePaddedCrossAxis() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Hi");
+
+    VBox col = kit.vbox("col").pad(16f).align(Align.END);
+    Label child = kit.label("child", "Hi");
+    col.add(child);
+    kit.layout();
+
+    UiBounds colB = col.bounds();
+    UiBounds childB = child.bounds();
+    assertNotNull(colB);
+    assertNotNull(childB);
+    float pad = 16f;
+    assertTrue(
+        childB.x >= colB.x + pad - 0.01f,
+        "END align must not place child left of padded inner edge");
+    assertTrue(
+        childB.x + childB.width <= colB.x + colB.width - pad + 0.01f,
+        "END align must keep child inside right pad inset");
+
+    FakeUiKit centerKit = new FakeUiKit();
+    centerKit.setTheme(Theme.defaults());
+    centerKit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(centerKit, "Hi");
+    VBox centerCol = centerKit.vbox("center-col").pad(16f).align(Align.CENTER);
+    Label centerChild = centerKit.label("center-child", "Hi");
+    centerCol.add(centerChild);
+    centerKit.layout();
+    UiBounds centerColB = centerCol.bounds();
+    UiBounds centerChildB = centerChild.bounds();
+    float innerW = centerColB.width - 2f * pad;
+    float expectedCenterX = centerColB.x + pad + (innerW - centerChildB.width) * 0.5f;
+    assertEquals(
+        expectedCenterX,
+        centerChildB.x,
+        0.5f,
+        "CENTER align must center within padded inner width");
   }
 
   @Test

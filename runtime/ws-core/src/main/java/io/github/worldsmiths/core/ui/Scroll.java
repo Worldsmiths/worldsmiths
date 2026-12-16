@@ -13,8 +13,8 @@ public interface Scroll extends UiNode {
   }
 
   /**
-   * Sets the single content child (replaces any prior child). Content may be taller than the
-   * viewport.
+   * Sets the single content child (replaces any prior child). On {@link Axis#VERTICAL}, content may
+   * be taller than the viewport; on {@link Axis#HORIZONTAL}, wider than the viewport.
    */
   Scroll add(UiNode child);
 
