@@ -154,6 +154,11 @@ public final class FakeUiKit implements UiKit {
   }
 
   @Override
+  public Image image(String id, String path) {
+    return session.image(id, path);
+  }
+
+  @Override
   public CheckBox checkbox(String id, String label) {
     return session.checkbox(id, label);
   }
@@ -264,6 +269,7 @@ public final class FakeUiKit implements UiKit {
       DRAW_TOGGLE,
       DRAW_SLIDER,
       DRAW_PROGRESS,
+      DRAW_IMAGE,
       DRAW_CHECKBOX,
       DRAW_RADIO,
       DRAW_TRAY_SLOT,
@@ -371,6 +377,9 @@ public final class FakeUiKit implements UiKit {
           break;
         case PROGRESS:
           kind = Kind.DRAW_PROGRESS;
+          break;
+        case IMAGE:
+          kind = Kind.DRAW_IMAGE;
           break;
         case CHECKBOX:
           kind = Kind.DRAW_CHECKBOX;

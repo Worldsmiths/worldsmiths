@@ -68,6 +68,11 @@ public final class DefaultUiKit implements UiKit {
   }
 
   @Override
+  public Image image(String id, String path) {
+    return session.image(id, path);
+  }
+
+  @Override
   public CheckBox checkbox(String id, String label) {
     return session.checkbox(id, label);
   }

@@ -12,6 +12,7 @@ enum UiLeafType {
   TOGGLE,
   SLIDER,
   PROGRESS,
+  IMAGE,
   CHECKBOX,
   RADIO,
   RADIO_GROUP,

@@ -11,6 +11,7 @@ import io.github.worldsmiths.core.DrawMode;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.FakeTextures;
 import io.github.worldsmiths.core.FakeUi;
 import io.github.worldsmiths.core.Font;
 import java.util.List;
@@ -1402,5 +1403,76 @@ class UiKitTest {
     assertNoOverlap(playB, settingsB);
     assertOnScreen(playB, w, h);
     assertOnScreen(settingsB, w, h);
+  }
+
+  @Test
+  void imageCreateLayoutAndDrawImageAtLogicalSizeTimesUiScale() {
+    FakeEngineServices services = new FakeEngineServices();
+    services.textures().putTexture("ui/heart.png");
+    FakeUiKit kit = services.uiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 2f);
+    Image icon = kit.image("hud-hp-icon", "ui/heart.png").size(32f, 32f);
+
+    assertTrue(containsCreate(kit.commands(), "hud-hp-icon", UiLeafType.IMAGE));
+
+    kit.layout();
+
+    UiBounds bounds = icon.bounds();
+    assertNotNull(bounds);
+    assertEquals(64f, bounds.width, 0.01f);
+    assertEquals(64f, bounds.height, 0.01f);
+    assertTrue(containsLayout(kit.commands(), "hud-hp-icon"));
+    FakeUiKit.Command layout = layoutCommand(kit.commands(), "hud-hp-icon");
+    assertEquals(bounds.x, layout.x, 0.01f);
+    assertEquals(bounds.y, layout.y, 0.01f);
+    assertEquals(64f, layout.width, 0.01f);
+    assertEquals(64f, layout.height, 0.01f);
+
+    kit.clearCommands();
+    services.ui().putFont("fonts/hud.fnt");
+    Font font = services.ui().createFont("fonts/hud.fnt");
+    kit.draw(services.draw2d(), font);
+
+    assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+    FakeDraw2D.Command blit = texturedRect(services.draw2d());
+    assertEquals("ui/heart.png", blit.path);
+    assertEquals(bounds.x, blit.x1, 0.01f);
+    assertEquals(600f - bounds.y - bounds.height, blit.y1, 0.01f);
+    assertEquals(bounds.width, blit.x2, 0.01f);
+    assertEquals(bounds.height, blit.y2, 0.01f);
+    assertEquals(1f, blit.r, 0.01f);
+    assertEquals(1f, blit.g, 0.01f);
+    assertEquals(1f, blit.b, 0.01f);
+    assertEquals(1f, blit.alpha, 0.01f);
+    assertTrue(resolvedTexture(services.textures(), "ui/heart.png"));
+  }
+
+  private static FakeUiKit.Command layoutCommand(List<FakeUiKit.Command> commands, String id) {
+    for (FakeUiKit.Command cmd : commands) {
+      if (cmd.kind == FakeUiKit.Command.Kind.LAYOUT && id.equals(cmd.id)) {
+        return cmd;
+      }
+    }
+    return null;
+  }
+
+  private static FakeDraw2D.Command texturedRect(FakeDraw2D draw2d) {
+    FakeDraw2D.Command blit = null;
+    for (FakeDraw2D.Command command : draw2d.commands()) {
+      if (command.kind == FakeDraw2D.Command.Kind.TEXTURED_RECT) {
+        blit = command;
+      }
+    }
+    assertNotNull(blit);
+    return blit;
+  }
+
+  private static boolean resolvedTexture(FakeTextures textures, String path) {
+    for (FakeTextures.Command command : textures.commands()) {
+      if (command.kind == FakeTextures.Command.Kind.RESOLVE && path.equals(command.path)) {
+        return true;
+      }
+    }
+    return false;
   }
 }
