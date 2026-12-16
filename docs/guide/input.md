@@ -14,7 +14,7 @@ Poll keyboard and the primary pointer through `EngineServices.input()`, and name
 | `getScrollX()` / `getScrollY()` | Wheel / scroll delta for this frame (backend units; `0` when soft-absent or no events) |
 | `getDeltaX()` / `getDeltaY()` | Primary pointer motion since the previous frame (screen pixels) |
 | `chars()` | Committed characters typed this frame (stable whole frame; empty next `beginFrame`) |
-| `requestTextFocus()` / `releaseTextFocus()` | Host text focus (Android soft keyboard when wired); missing sink fails closed |
+| `requestTextFocus()` / `releaseTextFocus()` | Host text focus: Android OSK show/hide; desktop/web no-op for OSK; missing sink fails closed |
 
 Keys are the engine `Key` enum (`LEFT`/`RIGHT`/`UP`/`DOWN`, letters, digits, `SPACE`, `ENTER`, modifiers, …). Backends map these to platform codes; games never import GDX input constants.
 
@@ -37,12 +37,12 @@ Actions stays digital-only: no wheel bind and no `Actions.justReleased`.
 
 | Platform | Committed chars (`chars()`) | Soft keyboard (OSK) | Notes |
 | --- | --- | --- | --- |
-| Desktop (LWJGL3 / GLFW) | Yes — via LibGDX `keyTyped` | N/A | Hardware keyboard; BMP `char` stream only |
-| Web (TeaVM) | When canvas has keyboard focus | N/A (not claimed) | No soft-keyboard bridge claim |
-| Android | Yes — via `keyTyped` when OSK/hardware delivers | Show/hide on text focus (host wiring) | Launcher soft-input policy must allow OSK |
+| Desktop (LWJGL3 / GLFW) | Yes — via LibGDX `keyTyped` | OSK N/A | Hardware keyboard; BMP `char` stream only |
+| Web (TeaVM) | When the canvas has keyboard focus | OSK N/A | Click/focus the canvas before typing; no soft-keyboard bridge (gdx-teavm stubs OSK) |
+| Android | Yes — via `keyTyped` when OSK/hardware delivers | Show on `requestTextFocus`; hide on `releaseTextFocus` | Generated launcher does not force `SOFT_INPUT_STATE_ALWAYS_HIDDEN` |
 | Fake | Seeded via `type` / `typeChar` | Recorded focus request only | Cleared on `beginFrame` |
 
-Ceiling: the seat is a Java `char` / BMP stream. Do **not** claim emoji or supplementary-plane input as Done — surrogate pairs and composition previews are out of scope.
+Ceiling: the seat is a Java `char` / BMP stream. Do **not** claim emoji or supplementary-plane input as Done — surrogate pairs and composition previews are out of scope. Web and desktop list **OSK N/A** (documented), not soft-absent chars — characters still flow when the host keyboard delivers them.
 
 ## Actions API
 

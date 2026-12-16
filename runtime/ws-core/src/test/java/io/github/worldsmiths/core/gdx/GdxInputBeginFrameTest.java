@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.worldsmiths.core.DeviceState;
 import io.github.worldsmiths.core.EngineException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -85,5 +87,51 @@ class GdxInputBeginFrameTest {
 
         input.requestTextFocus();
         input.releaseTextFocus();
+    }
+
+    @Test
+    void requestTextFocusShowsOnscreenKeyboardWhenSinkPresent() {
+        PointerEdgeAccumulator pointer = new PointerEdgeAccumulator();
+        TextEdgeAccumulator text = new TextEdgeAccumulator();
+        AtomicBoolean visible = new AtomicBoolean();
+        GdxInput input = new GdxInput(new DeviceState(), pointer, text, true, visible::set);
+
+        input.requestTextFocus();
+
+        assertTrue(visible.get());
+    }
+
+    @Test
+    void releaseTextFocusHidesOnscreenKeyboardWhenSinkPresent() {
+        PointerEdgeAccumulator pointer = new PointerEdgeAccumulator();
+        TextEdgeAccumulator text = new TextEdgeAccumulator();
+        AtomicBoolean visible = new AtomicBoolean(true);
+        GdxInput input = new GdxInput(new DeviceState(), pointer, text, true, visible::set);
+
+        input.releaseTextFocus();
+
+        assertFalse(visible.get());
+    }
+
+    @Test
+    void requestTextFocusWithoutSinkDoesNotTouchOnscreenKeyboard() {
+        AtomicInteger calls = new AtomicInteger();
+        GdxInput input =
+                new GdxInput(
+                        new DeviceState(),
+                        new PointerEdgeAccumulator(),
+                        new TextEdgeAccumulator(),
+                        false,
+                        visible -> calls.incrementAndGet());
+
+        assertThrows(EngineException.class, () -> input.requestTextFocus());
+        assertEquals(0, calls.get());
+    }
+
+    @Test
+    void androidOnscreenKeyboardIsNoOpWhenGdxAppAbsent() {
+        // Desktop/web / headless: production keyboard seam must not throw.
+        GdxInput.androidOnscreenKeyboard().setVisible(true);
+        GdxInput.androidOnscreenKeyboard().setVisible(false);
     }
 }

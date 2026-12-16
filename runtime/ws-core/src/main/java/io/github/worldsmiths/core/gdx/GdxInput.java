@@ -1,5 +1,6 @@
 package io.github.worldsmiths.core.gdx;
 
+import com.badlogic.gdx.Application.ApplicationType;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Buttons;
 import io.github.worldsmiths.core.DeviceState;
@@ -18,6 +19,7 @@ final class GdxInput implements Input {
     private final PointerEdgeAccumulator edges;
     private final TextEdgeAccumulator textEdges;
     private final boolean textSinkPresent;
+    private final OnscreenKeyboard onscreenKeyboard;
     private boolean prevPrimaryHeld;
     private boolean justReleased;
     private float scrollX;
@@ -25,6 +27,26 @@ final class GdxInput implements Input {
     private int deltaX;
     private int deltaY;
     private CharSequence frameChars = "";
+
+    /** Headless / host soft-keyboard seam (Android OSK; no-op elsewhere). */
+    @FunctionalInterface
+    interface OnscreenKeyboard {
+        void setVisible(boolean visible);
+    }
+
+    /**
+     * Production host keyboard: {@code setOnscreenKeyboardVisible} on Android only; no-op when
+     * {@code Gdx.app}/{@code Gdx.input} absent or not Android (desktop/web stubs).
+     */
+    static OnscreenKeyboard androidOnscreenKeyboard() {
+        return visible -> {
+            if (Gdx.app != null
+                    && Gdx.app.getType() == ApplicationType.Android
+                    && Gdx.input != null) {
+                Gdx.input.setOnscreenKeyboardVisible(visible);
+            }
+        };
+    }
 
     GdxInput(DeviceState devices) {
         this(devices, new PointerEdgeAccumulator(), new TextEdgeAccumulator(), false);
@@ -39,6 +61,15 @@ final class GdxInput implements Input {
             PointerEdgeAccumulator edges,
             TextEdgeAccumulator textEdges,
             boolean textSinkPresent) {
+        this(devices, edges, textEdges, textSinkPresent, androidOnscreenKeyboard());
+    }
+
+    GdxInput(
+            DeviceState devices,
+            PointerEdgeAccumulator edges,
+            TextEdgeAccumulator textEdges,
+            boolean textSinkPresent,
+            OnscreenKeyboard onscreenKeyboard) {
         if (devices == null) {
             throw new IllegalArgumentException("DeviceState must not be null");
         }
@@ -48,10 +79,14 @@ final class GdxInput implements Input {
         if (textEdges == null) {
             throw new IllegalArgumentException("TextEdgeAccumulator must not be null");
         }
+        if (onscreenKeyboard == null) {
+            throw new IllegalArgumentException("OnscreenKeyboard must not be null");
+        }
         this.devices = devices;
         this.edges = edges;
         this.textEdges = textEdges;
         this.textSinkPresent = textSinkPresent;
+        this.onscreenKeyboard = onscreenKeyboard;
     }
 
     /**
@@ -145,10 +180,14 @@ final class GdxInput implements Input {
         if (!textSinkPresent) {
             throw new EngineException("Text input sink is not installed");
         }
+        onscreenKeyboard.setVisible(true);
     }
 
     @Override
     public void releaseTextFocus() {
-        // Host OSK hide lands in a later task; seat is a no-op when sink is present.
+        if (!textSinkPresent) {
+            return;
+        }
+        onscreenKeyboard.setVisible(false);
     }
 }

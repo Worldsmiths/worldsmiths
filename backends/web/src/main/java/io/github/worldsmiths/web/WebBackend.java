@@ -12,6 +12,11 @@ import io.github.worldsmiths.core.gdx.GdxEngineServices;
  * <p>{@link WebConfig} carries canvas width/height and {@code storagePrefix}. Page title comes from
  * gdx-teavm {@code htmlTitle} (plugin DSL {@code targets.web { title }}) and optionally {@code
  * Gdx.graphics.setTitle} in game code — not from {@link WebConfig}.
+ *
+ * <p>Text input honesty: committed characters arrive via LibGDX {@code keyTyped} only while the
+ * game canvas has keyboard focus. Soft keyboard (OSK) is <strong>N/A</strong> on web — gdx-teavm
+ * stubs {@code setOnscreenKeyboardVisible}; {@link io.github.worldsmiths.core.Input#requestTextFocus()}
+ * does not claim a soft keyboard here. See {@code docs/guide/input.md} platform text matrix.
  */
 public final class WebBackend {
 
