@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeLocalization;
+import io.github.worldsmiths.core.FakeUi;
+import io.github.worldsmiths.core.Font;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -264,6 +266,40 @@ class UiKitLocalizationTest {
 
     assertEquals("Chrome", chrome.text());
     assertEquals("Jugar", play.label());
+  }
+
+  @Test
+  void wrappedLabelKeyGrowsForLongLocaleAndShrinksAfterRefresh() {
+    FakeUi ui = new FakeUi();
+    ui.putFont("fonts/hud.fnt");
+    Font font = ui.createFont("fonts/hud.fnt");
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(100, 400, Insets.ZERO, 1f);
+    kit.bindMeasure(font);
+
+    FakeLocalization loc = new FakeEngineServices().localization();
+    Map<String, String> en = new HashMap<String, String>();
+    en.put("shell.help", "alpha beta gamma");
+    Map<String, String> es = new HashMap<String, String>();
+    es.put("shell.help", "hola");
+    loc.putTable("en", en);
+    loc.putTable("es", es);
+    loc.setLocale("en");
+
+    VBox col = kit.vbox("col");
+    Label help = kit.labelKey("help", "shell.help").wrap(true);
+    col.add(help);
+    kit.refreshLocalized(loc);
+    kit.layout();
+    assertEquals("alpha beta gamma", help.text());
+    assertEquals(Theme.defaults().body.size * 3f, help.bounds().height, 0.01f);
+
+    loc.setLocale("es");
+    kit.refreshLocalized(loc);
+    kit.layout();
+    assertEquals("hola", help.text());
+    assertEquals(Theme.defaults().body.size, help.bounds().height, 0.01f);
   }
 
   private static boolean containsKind(List<FakeUiKit.Command> commands, FakeUiKit.Command.Kind kind) {

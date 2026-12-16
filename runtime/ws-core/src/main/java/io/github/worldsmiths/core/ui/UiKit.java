@@ -24,7 +24,8 @@ public interface UiKit {
   /**
    * Bind {@code font} as the layout measure source. Required before {@link #layout()} on production
    * kits. Rebind invalidates prior layout. After {@link #clear()}, call again before the next
-   * layout. Fake kits may ignore this and keep seed-based measure.
+   * layout. Fake kits install this font for unseeded strings; {@code seedMeasureAdvance} and
+   * {@code seedMeasureLineHeight} still override it.
    */
   void bindMeasure(Font font);
 
@@ -76,6 +77,12 @@ public interface UiKit {
   VBox vbox(String id);
 
   HBox hbox(String id);
+
+  /**
+   * Empty main-axis leaf. Call {@link Spacer#size(float)} before {@link #layout()}. Gap still
+   * applies around it like any other child. Not focusable and not painted.
+   */
+  Spacer spacer(String id);
 
   /** Scroll viewport with one content child, offset, and optional follow_focus. */
   Scroll scroll(String id);
