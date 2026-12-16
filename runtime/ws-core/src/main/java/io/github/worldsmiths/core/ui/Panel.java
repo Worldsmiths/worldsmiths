@@ -10,4 +10,11 @@ public interface Panel extends UiNode {
    * {@link UiKit#refreshLocalized(Localization)} updates the text in place.
    */
   Label labelKey(String labelId, String key);
+
+  /**
+   * Uniform inset on all sides in logical px, multiplied by {@code uiScale} at layout. Default is
+   * 0. Nested labels are placed inside the padded area. Negative or non-finite values fail closed
+   * with {@code EngineException}.
+   */
+  Panel pad(float logicalPx);
 }

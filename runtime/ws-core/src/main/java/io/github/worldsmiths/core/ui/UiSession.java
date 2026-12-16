@@ -439,6 +439,7 @@ final class UiSession {
     float yCursor = top;
     if (panel != null) {
       float h = PANEL_BAND * uiScale;
+      float panelPad = padOf(panel.padLogical, uiScale);
       panel.bounds = new UiBounds(left, yCursor, contentW, h);
       recorder.onLayout(panel.id, panel.bounds.x, panel.bounds.y, panel.bounds.width, panel.bounds.height);
       for (SessionLabel child : panel.labels) {
@@ -446,8 +447,8 @@ final class UiSession {
         float ch = measure.lineHeight(child.role);
         child.bounds =
             new UiBounds(
-                panel.bounds.x + BUTTON_PAD,
-                panel.bounds.y + (h - ch) * 0.5f,
+                panel.bounds.x + panelPad,
+                panel.bounds.y + panelPad,
                 cw,
                 ch);
         recorder.onLayout(
@@ -3428,6 +3429,7 @@ final class UiSession {
 
   final class SessionPanel extends SessionRoot implements Panel {
     final List<SessionLabel> labels = new ArrayList<SessionLabel>();
+    float padLogical;
 
     SessionPanel(String id) {
       super(id);
@@ -3447,6 +3449,16 @@ final class UiSession {
       labels.add(child);
       recorder.onCreate(labelId, UiLeafType.LABEL);
       return child;
+    }
+
+    @Override
+    public Panel pad(float logicalPx) {
+      if (Float.isNaN(logicalPx) || Float.isInfinite(logicalPx) || logicalPx < 0f) {
+        throw new EngineException("Panel pad must be finite and >= 0");
+      }
+      this.padLogical = logicalPx;
+      laidOut = false;
+      return this;
     }
   }
 
