@@ -41,7 +41,7 @@ class SamplesBackendsImportGateTest {
 
     private static final String LIBGDX_CORE_PREFIX = "com.badlogic.gdx";
 
-    /** Every flat {@code samples/<name>} project with a {@code game} module (20 as of QoL tiers). */
+    /** Every flat {@code samples/<name>} project with a {@code game} module (21 as of TextField gallery). */
     private static final List<String> EXPECTED_SAMPLE_GAME_TREES =
             Arrays.asList(
                     "additive",
@@ -63,7 +63,8 @@ class SamplesBackendsImportGateTest {
                     "save",
                     "shell",
                     "snake",
-                    "sprites");
+                    "sprites",
+                    "uikit-text");
 
     /** Net sample game must not import ws-net or raw sockets (transport stays in backends). */
     private static final List<String> NET_SAMPLE_BANNED_PREFIXES =

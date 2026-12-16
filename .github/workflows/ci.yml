@@ -2,7 +2,7 @@ name: CI
 
 # Branch protection (align required checks with golden-summary needs — all are required):
 #   build — engine + golden sample tests on ubuntu/macos/windows
-#   golden-headless — ubuntu additive/physics/shell/particles :game:test
+#   golden-headless — ubuntu additive/physics/shell/particles/uikit-text :game:test
 #   snake-web — TeaVM + Playwright
 #   golden-ship-desktop-web, golden-ship-android — ship composites dogfood (snake + rollball)
 #   golden-summary — markdown table; fails if any required golden gate failed
@@ -103,6 +103,9 @@ jobs:
       - name: Test samples/particles
         id: particles
         run: ./gradlew -p samples/particles :desktop:compileJava :game:test --no-daemon
+      - name: Test samples/uikit-text
+        id: uikit_text
+        run: ./gradlew -p samples/uikit-text :desktop:compileJava :game:test --no-daemon
       - name: Golden gate summary
         if: always()
         shell: bash
@@ -118,6 +121,7 @@ jobs:
             echo "| physics | compile + :game:test | $(mark "${{ steps.physics.outcome }}") |"
             echo "| shell | compile + :game:test | $(mark "${{ steps.shell.outcome }}") |"
             echo "| particles | compile + :game:test | $(mark "${{ steps.particles.outcome }}") |"
+            echo "| uikit-text | compile + :game:test | $(mark "${{ steps.uikit_text.outcome }}") |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # Playwright + system Chrome: ubuntu only (deviation from full OS matrix; macOS/Windows
@@ -307,7 +311,7 @@ jobs:
             echo "| Job | Tier / sample | Result |"
             echo "| --- | --- | --- |"
             row "build" "engine \`./gradlew build\` (unit/functional) + golden sample compile/test (matrix OS)" "${RESULT_BUILD}"
-            row "golden-headless" "additive/physics/shell/particles :game:test" "${RESULT_HEADLESS}"
+            row "golden-headless" "additive/physics/shell/particles/uikit-text :game:test" "${RESULT_HEADLESS}"
             row "snake-web" "ship golden Playwright" "${RESULT_SNAKE_WEB}"
             row "golden-ship-desktop-web" "snake + rollball desktop+web ship" "${RESULT_SHIP_DESKTOP}"
             row "golden-ship-android" "snake + rollball Android debug ship" "${RESULT_SHIP_ANDROID}"

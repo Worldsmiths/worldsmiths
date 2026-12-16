@@ -1,0 +1,99 @@
+> **Sample status:** Golden — **headless / compile** · Required PR CI: `:game:test` (headless). See [samples/README.md](../README.md).
+
+# UiKit Text gallery
+
+Golden proof for **Input text / IME seat + UiKit TextField**: skinned HUD Panel, Scroll-hosted VBox with a name `TextField` row (`labelledBy`), and sibling Toggle / Slider / CheckBox / Radio / Progress in a Grid. Author loop polls `UiActions` → `UiPointers` → `UiText.poll` once per frame; overlay layout/draw uses graphics size + `safeInsets()`.
+
+Author guides: [`docs/guide/uikit.md`](../../docs/guide/uikit.md) (TextField / UiText), [`input.md`](../../docs/guide/input.md) (platform text matrix). Game sources must not import `com.badlogic.gdx` — enforced by `UiKitTextGameNoGdxImportTest` and the monorepo `SamplesBackendsImportGateTest`.
+
+## Requirements
+
+- JDK 21 or newer to run Gradle (same as the engine monorepo).
+- The game module compiles for **Java 8** (`options.release = 8`).
+- Browser run: a modern Chromium-based browser (Chrome recommended).
+- Android package: Android SDK (`ANDROID_HOME` or `ANDROID_SDK_ROOT`).
+
+Nested Gradle project with bare `includeBuild` of the monorepo (ADR-0003). Desktop, web, and Android share the same `:game` sources (iOS launcher optional).
+
+## Assets
+
+| Path | Role |
+| --- | --- |
+| `assets/i18n/strings.csv` | Gallery labels |
+| `assets/fonts/hud.fnt` (+ `hud.png`) | UiKit measure / paint font |
+| `assets/ui/panel.png` | Theme Panel nine-slice skin |
+| `assets/ws-ship-marker.txt` | Ship/package marker |
+
+## Headless tests
+
+```bash
+./gradlew -p samples/uikit-text :game:test
+```
+
+Windows:
+
+```bat
+.\gradlew.bat -p samples/uikit-text :game:test
+```
+
+Covers Fake focus → type → value / `Kind.TEXT` / `DRAW_TEXTFIELD` with sibling widgets present, NoGdx gate, and packaging contract. **Fake ≠ visual AC.** Packaging assemble alone is **not** Done — see human smoke below.
+
+## Manual smoke (AC9 / V9 / M1–M3) — human required
+
+From the monorepo / worktree root that contains `samples/uikit-text`. On Windows use `.\gradlew.bat`.
+
+**Done criteria:** each of M1–M3 signed by a human. `:desktop:compileJava`, `:web:gdx_teavm_web_js_build`, or `:android:assembleDebug` alone does **not** satisfy Done.
+
+### M1: Desktop Unicode typing
+
+```bash
+./gradlew -p samples/uikit-text :desktop:run
+```
+
+1. Window opens titled `UiKit Text — gallery`.
+2. Focus the **Name** TextField (starts focused; Tab / label click also work).
+3. Type `café` on the hardware keyboard.
+4. The field shows `café`. Sibling Toggle / Slider / CheckBox / Radio / Progress remain visible.
+
+**Who runs it:** human (real keyboard / desktop window).
+
+### M2: Chromium canvas typing
+
+```bash
+./gradlew -p samples/uikit-text :web:gdx_teavm_web_js_build
+# optional live server:
+./gradlew -p samples/uikit-text :web:gdx_teavm_web_js_run
+```
+
+1. Open in Chromium; **click the canvas** so it has keyboard focus.
+2. With the Name field focused, type `Hello`.
+3. The field shows `Hello`.
+4. Docs / platform matrix do **not** claim a soft keyboard (OSK N/A on web).
+
+**Who runs it:** human (Chromium).
+
+### M3: Android soft keyboard show / type / dismiss
+
+```bash
+./gradlew -p samples/uikit-text :android:assembleDebug
+# optional:
+./gradlew -p samples/uikit-text :android:installDebug
+```
+
+There is no `:android:run` task — launch from the device/emulator after install. APK: `.worldsmiths/gen/android/build/outputs/apk/debug/`.
+
+1. Focus the Name TextField — soft keyboard becomes visible.
+2. Type characters — they appear in the field.
+3. Move focus away (Tab / another control) — soft keyboard hides.
+
+**Who runs it:** human (device/emulator; no device farm in CI).
+
+## Packaging checklist (assemble ≠ Done)
+
+Settings declare `desktop`, `web`, and `android` (asserted by `UiKitTextPackagingContractTest`). Assemble proves packaging wires; it does **not** replace M1–M3.
+
+```bash
+./gradlew -p samples/uikit-text :desktop:compileJava :game:test
+./gradlew -p samples/uikit-text :web:gdx_teavm_web_js_build
+./gradlew -p samples/uikit-text :android:assembleDebug
+```

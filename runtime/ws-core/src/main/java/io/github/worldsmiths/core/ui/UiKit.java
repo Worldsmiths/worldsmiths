@@ -2,6 +2,7 @@ package io.github.worldsmiths.core.ui;
 
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.Font;
+import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Localization;
 
 /**
@@ -28,6 +29,12 @@ public interface UiKit {
    * {@code seedMeasureLineHeight} still override it.
    */
   void bindMeasure(Font font);
+
+  /**
+   * Bind bag {@link Input} so focusing a {@link TextField} calls {@link Input#requestTextFocus()}
+   * and leaving it calls {@link Input#releaseTextFocus()}. Optional until a TextField is used.
+   */
+  void bindInput(Input input);
 
   /** Drop all roots and labelledBy links; idempotent. Production kits also drop the bound measure. */
   void clear();

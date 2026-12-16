@@ -4,7 +4,7 @@ Session widget toolkit through `EngineServices.uiKit()`. Package: `io.github.wor
 
 Retained containers (`VBox` / `HBox` / `Grid` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Image` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `ProgressBar` / `TextField` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop, full and region `texturedRect`, and `nineSlice` (see [Draw2D](draw2d.md)). Root `dock` and box / Grid / Panel `align` / `expand` / `gap` / `pad` deepen layout without Scene2D.
 
-Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings (music/volume in a `Grid`, Toggle and Slider `labelledBy`, labeled CheckBox, two-option RadioGroup, Image + ProgressBar in a bottom-docked strip, padded HUD `Panel` with Theme nine-slice skin, `dismissKey` locale dismiss) → menu, and Play → gameplay. Overlay passes `graphics.safeInsets()`. Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/). See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
+Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings (music/volume in a `Grid`, Toggle and Slider `labelledBy`, labeled CheckBox, two-option RadioGroup, Image + ProgressBar in a bottom-docked strip, padded HUD `Panel` with Theme nine-slice skin, `dismissKey` locale dismiss) → menu, and Play → gameplay. Overlay passes `graphics.safeInsets()`. TextField / `UiText.poll` gallery: [`samples/uikit-text`](../../samples/uikit-text/). Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/). See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
 
 ## Ownership / session
 
@@ -472,4 +472,4 @@ kit.clearCommands();
 // ... hit / focus / UiActions.poll / activateFocused assertions on kit.commands()
 ```
 
-Composition E2E: `./gradlew -p samples/shell :game:test`.
+Composition E2E: `./gradlew -p samples/shell :game:test`. TextField gallery: `./gradlew -p samples/uikit-text :game:test`.

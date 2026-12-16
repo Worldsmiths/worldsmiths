@@ -182,6 +182,7 @@ public final class FakeUiKit extends SessionUiKit {
   }
 
   /** Bag wiring: focused TextFields request/release text focus on this {@link Input}. */
+  @Override
   public void bindInput(io.github.worldsmiths.core.Input input) {
     session.bindInput(input);
   }

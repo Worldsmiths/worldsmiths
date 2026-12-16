@@ -33,7 +33,8 @@ class ModuleCoordinateContractTest {
                     "additive",
                     "physics",
                     "shell",
-                    "particles");
+                    "particles",
+                    "uikit-text");
 
     private static final List<String> PROOF_SAMPLES =
             List.of(
