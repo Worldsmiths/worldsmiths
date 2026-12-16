@@ -187,6 +187,18 @@ class UiActionsTest {
   }
 
   @Test
+  void androidBackSeedsUiCancel() {
+    FakeEngineServices services = new FakeEngineServices();
+    FakeActions actions = services.actions();
+
+    actions.setKeyDown(Key.BACK, true);
+    actions.tick();
+    assertTrue(actions.justPressed("ui_cancel"));
+    assertTrue(actions.isDown("ui_cancel"));
+    assertFalse(actions.justPressed("ui_accept"));
+  }
+
+  @Test
   void layoutAndDrawWithoutPollLeaveFocusUnchangedWhenEdgesFire() {
     FakeEngineServices services = new FakeEngineServices();
     FakeActions actions = services.actions();

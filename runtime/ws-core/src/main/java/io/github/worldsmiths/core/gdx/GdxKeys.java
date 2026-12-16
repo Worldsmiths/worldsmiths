@@ -78,6 +78,8 @@ final class GdxKeys {
                 return Keys.ENTER;
             case ESCAPE:
                 return Keys.ESCAPE;
+            case BACK:
+                return Keys.BACK;
             case SHIFT_LEFT:
                 return Keys.SHIFT_LEFT;
             case SHIFT_RIGHT:
