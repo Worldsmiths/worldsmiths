@@ -336,6 +336,16 @@ class UiKitTest {
   }
 
   @Test
+  void labelledByRejectsLabelFromAnotherKit() {
+    FakeUiKit kitA = new FakeUiKit();
+    FakeUiKit kitB = new FakeUiKit();
+    Toggle music = kitA.toggle("music");
+    Label foreign = kitB.label("music-lbl", "Music");
+
+    assertThrows(EngineException.class, () -> music.labelledBy(foreign));
+  }
+
+  @Test
   void stockUiKitHasNoTraySlotOrSwatch() {
     assertThrows(
         ClassNotFoundException.class, () -> Class.forName("io.github.worldsmiths.core.ui.TraySlot"));
