@@ -138,93 +138,87 @@ final class UiSession {
 
   SessionButton button(String id, String label) {
     SessionButton btn = new SessionButton(id, label == null ? "" : label, null);
-    roots.add(btn);
-    recorder.onCreate(id, UiLeafType.BUTTON);
+    addRoot(btn, UiLeafType.BUTTON);
     return btn;
   }
 
   SessionButton buttonKey(String id, String key) {
     SessionButton btn = new SessionButton(id, "", key == null ? "" : key);
-    roots.add(btn);
-    recorder.onCreate(id, UiLeafType.BUTTON);
+    addRoot(btn, UiLeafType.BUTTON);
     return btn;
   }
 
   SessionLabel label(String id, String text) {
     SessionLabel leaf = new SessionLabel(id, text == null ? "" : text, null);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.LABEL);
+    addRoot(leaf, UiLeafType.LABEL);
     return leaf;
   }
 
   SessionLabel labelKey(String id, String key) {
     SessionLabel leaf = new SessionLabel(id, "", key == null ? "" : key);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.LABEL);
+    addRoot(leaf, UiLeafType.LABEL);
     return leaf;
   }
 
   SessionToggle toggle(String id) {
     SessionToggle leaf = new SessionToggle(id);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.TOGGLE);
+    addRoot(leaf, UiLeafType.TOGGLE);
     return leaf;
   }
 
   SessionSlider slider(String id) {
     SessionSlider leaf = new SessionSlider(id);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.SLIDER);
+    addRoot(leaf, UiLeafType.SLIDER);
     return leaf;
   }
 
   SessionProgressBar progress(String id) {
     SessionProgressBar leaf = new SessionProgressBar(id);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.PROGRESS);
+    addRoot(leaf, UiLeafType.PROGRESS);
     return leaf;
   }
 
   SessionImage image(String id, String path) {
     SessionImage leaf = new SessionImage(id, path);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.IMAGE);
+    addRoot(leaf, UiLeafType.IMAGE);
     return leaf;
   }
 
   SessionCheckBox checkbox(String id, String label) {
     SessionCheckBox leaf = new SessionCheckBox(id, label == null ? "" : label, null);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.CHECKBOX);
+    addRoot(leaf, UiLeafType.CHECKBOX);
     return leaf;
   }
 
   SessionCheckBox checkboxKey(String id, String key) {
     SessionCheckBox leaf = new SessionCheckBox(id, "", key == null ? "" : key);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.CHECKBOX);
+    addRoot(leaf, UiLeafType.CHECKBOX);
     return leaf;
   }
 
   SessionRadioGroup radioGroup(String id) {
     SessionRadioGroup group = new SessionRadioGroup(id);
-    roots.add(group);
-    recorder.onCreate(id, UiLeafType.RADIO_GROUP);
+    addRoot(group, UiLeafType.RADIO_GROUP);
     return group;
   }
 
   SessionRadio radio(String id, String label) {
     SessionRadio leaf = new SessionRadio(id, label == null ? "" : label, null);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.RADIO);
+    addRoot(leaf, UiLeafType.RADIO);
     return leaf;
   }
 
   SessionRadio radioKey(String id, String key) {
     SessionRadio leaf = new SessionRadio(id, "", key == null ? "" : key);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.RADIO);
+    addRoot(leaf, UiLeafType.RADIO);
     return leaf;
+  }
+
+  /** New roots are not in the last layout, so the next draw/hit must lay out again. */
+  private void addRoot(SessionRoot root, UiLeafType type) {
+    roots.add(root);
+    recorder.onCreate(root.id, type);
+    laidOut = false;
   }
 
   void refreshLocalized(Localization localization) {
@@ -275,22 +269,19 @@ final class UiSession {
 
   SessionPanel panel(String id) {
     SessionPanel panel = new SessionPanel(id);
-    roots.add(panel);
-    recorder.onCreate(id, UiLeafType.PANEL);
+    addRoot(panel, UiLeafType.PANEL);
     return panel;
   }
 
   SessionVBox vbox(String id) {
     SessionVBox box = new SessionVBox(id);
-    roots.add(box);
-    recorder.onCreate(id, UiLeafType.VBOX);
+    addRoot(box, UiLeafType.VBOX);
     return box;
   }
 
   SessionHBox hbox(String id) {
     SessionHBox box = new SessionHBox(id);
-    roots.add(box);
-    recorder.onCreate(id, UiLeafType.HBOX);
+    addRoot(box, UiLeafType.HBOX);
     return box;
   }
 
@@ -303,15 +294,13 @@ final class UiSession {
 
   SessionScroll scroll(String id) {
     SessionScroll scroll = new SessionScroll(id);
-    roots.add(scroll);
-    recorder.onCreate(id, UiLeafType.SCROLL);
+    addRoot(scroll, UiLeafType.SCROLL);
     return scroll;
   }
 
   SessionModal modalOverlay(String id) {
     SessionModal modal = new SessionModal(id);
-    roots.add(modal);
-    recorder.onCreate(id, UiLeafType.MODAL);
+    addRoot(modal, UiLeafType.MODAL);
     return modal;
   }
 
@@ -2188,6 +2177,8 @@ final class UiSession {
   }
 
   private void drawImage(Draw2D draw2d, SessionImage image, float flipH) {
+    image.requireSize();
+    image.resolvePath();
     if (image.bounds == null) {
       return;
     }

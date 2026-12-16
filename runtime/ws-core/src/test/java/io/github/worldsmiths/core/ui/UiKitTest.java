@@ -1973,6 +1973,47 @@ class UiKitTest {
   }
 
   @Test
+  void drawAfterSuccessfulLayoutFailsClosedForMissingImagePath() {
+    FakeEngineServices services = new FakeEngineServices();
+    FakeUiKit kit = services.uiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play");
+    kit.button("play", "Play");
+    kit.layout();
+
+    kit.image("hud-hp-icon", "ui/missing.png").size(32f, 32f);
+
+    services.ui().putFont("fonts/hud.fnt");
+    Font font = services.ui().createFont("fonts/hud.fnt");
+    EngineException drawn =
+        assertThrows(EngineException.class, () -> kit.draw(services.draw2d(), font));
+    assertTrue(drawn.getMessage().contains("ui/missing.png"));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+    assertNoTexturedRect(services.draw2d());
+  }
+
+  @Test
+  void drawAfterSuccessfulLayoutFailsClosedWhenImageSizeIsUnset() {
+    FakeEngineServices services = new FakeEngineServices();
+    services.textures().putTexture("ui/heart.png");
+    FakeUiKit kit = services.uiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play");
+    kit.button("play", "Play");
+    kit.layout();
+
+    kit.image("hud-hp-icon", "ui/heart.png");
+
+    services.ui().putFont("fonts/hud.fnt");
+    Font font = services.ui().createFont("fonts/hud.fnt");
+    EngineException drawn =
+        assertThrows(EngineException.class, () -> kit.draw(services.draw2d(), font));
+    assertTrue(drawn.getMessage().toLowerCase().contains("size"));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+    assertNoTexturedRect(services.draw2d());
+  }
+
+  @Test
   void unsetImageSizeFailsClosedWithNoSuccessfulDrawImage() {
     FakeEngineServices services = new FakeEngineServices();
     services.textures().putTexture("ui/heart.png");
