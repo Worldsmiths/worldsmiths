@@ -1676,6 +1676,65 @@ class UiKitTest {
   }
 
   @Test
+  void vboxPadInsetsChildBoundsByLogicalPadTimesUiScale() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "A");
+
+    VBox col = kit.vbox("col").pad(12f);
+    Button a = kit.button("a", "A");
+    col.add(a);
+    kit.layout();
+
+    assertNotNull(col.bounds());
+    assertNotNull(a.bounds());
+    assertEquals(col.bounds().x + 12f, a.bounds().x, 0.01f, "pad insets child from VBox left");
+    assertEquals(col.bounds().y + 12f, a.bounds().y, 0.01f, "pad insets child from VBox top");
+  }
+
+  @Test
+  void vboxPadRejectsNonFiniteAndNegativeLikeGap() {
+    FakeUiKit kit = new FakeUiKit();
+    VBox col = kit.vbox("col");
+    assertThrows(EngineException.class, () -> col.pad(-1f));
+    assertThrows(EngineException.class, () -> kit.hbox("row").pad(Float.NaN));
+    assertThrows(EngineException.class, () -> kit.vbox("col2").pad(Float.POSITIVE_INFINITY));
+  }
+
+  @Test
+  void vboxPadScalesInsetWithUiScale() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 2f);
+    seedAllText(kit, "A");
+
+    VBox col = kit.vbox("col").pad(12f);
+    Button a = kit.button("a", "A");
+    col.add(a);
+    kit.layout();
+
+    assertEquals(col.bounds().x + 24f, a.bounds().x, 0.01f, "pad is logical px × uiScale");
+    assertEquals(col.bounds().y + 24f, a.bounds().y, 0.01f, "pad is logical px × uiScale");
+  }
+
+  @Test
+  void vboxPadKeepsGapInsidePaddedArea() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "A", "B");
+
+    VBox col = kit.vbox("col").pad(12f).gap(20f);
+    Button a = kit.button("a", "A");
+    Button b = kit.button("b", "B");
+    col.add(a);
+    col.add(b);
+    kit.layout();
+
+    assertEquals(col.bounds().y + 12f, a.bounds().y, 0.01f, "first child respects pad");
+    float between = b.bounds().y - (a.bounds().y + a.bounds().height);
+    assertEquals(20f, between, 0.01f, "gap applies inside the padded area");
+  }
+
+  @Test
   void parentVBoxGapSpacesANestedHBox() {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);

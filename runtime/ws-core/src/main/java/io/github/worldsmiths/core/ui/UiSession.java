@@ -35,6 +35,10 @@ final class UiSession {
     return logical * uiScale;
   }
 
+  private static float padOf(float padLogical, float uiScale) {
+    return padLogical * uiScale;
+  }
+
   private UiMeasure measure;
   private Textures textures;
   private final UiRecorder recorder;
@@ -618,6 +622,8 @@ final class UiSession {
   }
 
   private float measureVBoxHeight(SessionVBox box, float maxW) {
+    float pad = padOf(box.padLogical, uiScale);
+    float innerW = Math.max(0f, maxW - 2f * pad);
     float gap = gapOf(box);
     float height = 0f;
     boolean any = false;
@@ -628,7 +634,7 @@ final class UiSession {
       if (child instanceof SessionButton) {
         height += buttonHeight((SessionButton) child);
       } else if (child instanceof SessionLabel) {
-        height += labelHeightFor((SessionLabel) child, maxW);
+        height += labelHeightFor((SessionLabel) child, innerW);
       } else if (child instanceof SessionToggle) {
         height += toggleHeight();
       } else if (child instanceof SessionSlider) {
@@ -642,9 +648,10 @@ final class UiSession {
       } else if (child instanceof SessionRadioGroup) {
         height += measureRadioGroupHeight((SessionRadioGroup) child);
       } else if (child instanceof SessionHBox) {
-        height += measureHBoxHeight((SessionHBox) child);
+        SessionHBox row = (SessionHBox) child;
+        height += measureHBoxHeight(row) + 2f * padOf(row.padLogical, uiScale);
       } else if (child instanceof SessionVBox) {
-        height += measureVBoxHeight((SessionVBox) child, maxW);
+        height += measureVBoxHeight((SessionVBox) child, innerW);
       } else if (child instanceof SessionScroll) {
         SessionScroll scroll = (SessionScroll) child;
         height += scroll.bounds != null ? scroll.bounds.height : MIN_HIT;
@@ -653,7 +660,7 @@ final class UiSession {
       }
       any = true;
     }
-    return height;
+    return height + 2f * pad;
   }
 
   private float buttonHeight(SessionButton button) {
@@ -861,6 +868,12 @@ final class UiSession {
   }
 
   private float layoutVBox(SessionVBox box, float x, float y, float maxW, float remainingH) {
+    float pad = padOf(box.padLogical, uiScale);
+    float innerX = x + pad;
+    float innerY = y + pad;
+    float innerW = Math.max(0f, maxW - 2f * pad);
+    float innerRemainingH =
+        remainingH > 0f ? Math.max(0f, remainingH - 2f * pad) : remainingH;
     float gap = gapOf(box);
     int n = box.children.size();
     float[] naturals = new float[n];
@@ -868,7 +881,7 @@ final class UiSession {
     float naturalSum = 0f;
     for (int i = 0; i < n; i++) {
       SessionRoot child = box.children.get(i);
-      float h = naturalMainHeight(child, maxW);
+      float h = naturalMainHeight(child, innerW);
       naturals[i] = h;
       naturalSum += h;
       if (box.expands(child)) {
@@ -877,17 +890,17 @@ final class UiSession {
     }
     float gaps = n > 1 ? gap * (n - 1) : 0f;
     float leftover = 0f;
-    if (expandCount > 0 && remainingH > 0f) {
-      leftover = Math.max(0f, remainingH - naturalSum - gaps);
+    if (expandCount > 0 && innerRemainingH > 0f) {
+      leftover = Math.max(0f, innerRemainingH - naturalSum - gaps);
     }
     float extra = expandCount > 0 ? leftover / expandCount : 0f;
 
-    float cursor = y;
+    float cursor = innerY;
     float maxChildW = 0f;
     for (int i = 0; i < n; i++) {
       SessionRoot child = box.children.get(i);
       float main = naturals[i] + (box.expands(child) ? extra : 0f);
-      float after = layoutVBoxChild(box, child, x, cursor, maxW, main, box.align);
+      float after = layoutVBoxChild(box, child, innerX, cursor, innerW, main, box.align);
       if (child.bounds != null) {
         maxChildW = Math.max(maxChildW, child.bounds.width);
       }
@@ -896,10 +909,15 @@ final class UiSession {
     if (n > 0) {
       cursor -= gap;
     }
-    float height = Math.max(0f, cursor - y);
-    box.bounds = new UiBounds(x, y, Math.max(MIN_HIT, maxChildW), Math.max(0f, height));
+    float height = Math.max(0f, cursor - innerY);
+    box.bounds =
+        new UiBounds(
+            x,
+            y,
+            Math.max(MIN_HIT, maxChildW + 2f * pad),
+            Math.max(0f, height + 2f * pad));
     recorder.onLayout(box.id, box.bounds.x, box.bounds.y, box.bounds.width, box.bounds.height);
-    return cursor + gap;
+    return cursor + pad + gap;
   }
 
   private float layoutVBoxChild(
@@ -1052,6 +1070,10 @@ final class UiSession {
   }
 
   private float layoutHBox(SessionHBox box, float x, float y, float maxW) {
+    float pad = padOf(box.padLogical, uiScale);
+    float innerX = x + pad;
+    float innerY = y + pad;
+    float innerW = Math.max(0f, maxW - 2f * pad);
     float gap = gapOf(box);
     float rowH = measureHBoxHeight(box);
     int n = box.children.size();
@@ -1068,25 +1090,28 @@ final class UiSession {
       }
     }
     float gaps = n > 1 ? gap * (n - 1) : 0f;
-    float leftover = expandCount > 0 ? Math.max(0f, maxW - naturalSum - gaps) : 0f;
+    float leftover = expandCount > 0 ? Math.max(0f, innerW - naturalSum - gaps) : 0f;
     float extra = expandCount > 0 ? leftover / expandCount : 0f;
 
-    float cursor = x;
+    float cursor = innerX;
     for (int i = 0; i < n; i++) {
       SessionRoot child = box.children.get(i);
       float main = naturals[i] + (box.expands(child) ? extra : 0f);
-      layoutHBoxChild(box, child, cursor, y, main, rowH, maxW - (cursor - x), box.align);
+      layoutHBoxChild(
+          box, child, cursor, innerY, main, rowH, innerW - (cursor - innerX), box.align);
       float used = child.bounds != null ? child.bounds.width : main;
       cursor += used + gap;
     }
     if (n > 0) {
       cursor -= gap;
     }
-    float width =
-        expandCount > 0 ? Math.max(maxW, Math.max(0f, cursor - x)) : Math.max(0f, cursor - x);
-    box.bounds = new UiBounds(x, y, width, rowH);
+    float innerWidth =
+        expandCount > 0
+            ? Math.max(innerW, Math.max(0f, cursor - innerX))
+            : Math.max(0f, cursor - innerX);
+    box.bounds = new UiBounds(x, y, innerWidth + 2f * pad, rowH + 2f * pad);
     recorder.onLayout(box.id, box.bounds.x, box.bounds.y, box.bounds.width, box.bounds.height);
-    return y + rowH + gap;
+    return y + rowH + 2f * pad + gap;
   }
 
   private void layoutHBoxChild(
@@ -1280,7 +1305,8 @@ final class UiSession {
       return measureVBoxHeight((SessionVBox) child, maxW);
     }
     if (child instanceof SessionHBox) {
-      return measureHBoxHeight((SessionHBox) child);
+      SessionHBox row = (SessionHBox) child;
+      return measureHBoxHeight(row) + 2f * padOf(row.padLogical, uiScale);
     }
     if (child instanceof SessionScroll) {
       SessionScroll scroll = (SessionScroll) child;
@@ -1304,7 +1330,7 @@ final class UiSession {
       }
       w += naturalMainWidth(box.children.get(i));
     }
-    return w;
+    return w + 2f * padOf(box.padLogical, uiScale);
   }
 
   private float measureVBoxWidth(SessionVBox box) {
@@ -1315,7 +1341,7 @@ final class UiSession {
       }
       w = Math.max(w, naturalMainWidth(child));
     }
-    return Math.max(MIN_HIT, w);
+    return Math.max(MIN_HIT, w + 2f * padOf(box.padLogical, uiScale));
   }
 
   private static float crossAxisSize(float rowOrCol, float natural, Align align) {
@@ -3200,6 +3226,7 @@ final class UiSession {
     Align align = Align.STRETCH;
     /** {@code null} keeps {@link #CHILD_GAP}. Logical px, scaled by {@code uiScale} at layout. */
     Float gapLogical;
+    float padLogical;
     SessionRoot parentContainer;
 
     SessionVBox(String id) {
@@ -3218,6 +3245,16 @@ final class UiSession {
         throw new EngineException("VBox gap must be finite and >= 0");
       }
       this.gapLogical = logicalPx;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public VBox pad(float logicalPx) {
+      if (Float.isNaN(logicalPx) || Float.isInfinite(logicalPx) || logicalPx < 0f) {
+        throw new EngineException("VBox pad must be finite and >= 0");
+      }
+      this.padLogical = logicalPx;
       laidOut = false;
       return this;
     }
@@ -3253,6 +3290,7 @@ final class UiSession {
     Align align = Align.STRETCH;
     /** {@code null} keeps {@link #CHILD_GAP}. Logical px, scaled by {@code uiScale} at layout. */
     Float gapLogical;
+    float padLogical;
     SessionRoot parentContainer;
 
     SessionHBox(String id) {
@@ -3271,6 +3309,16 @@ final class UiSession {
         throw new EngineException("HBox gap must be finite and >= 0");
       }
       this.gapLogical = logicalPx;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public HBox pad(float logicalPx) {
+      if (Float.isNaN(logicalPx) || Float.isInfinite(logicalPx) || logicalPx < 0f) {
+        throw new EngineException("HBox pad must be finite and >= 0");
+      }
+      this.padLogical = logicalPx;
       laidOut = false;
       return this;
     }

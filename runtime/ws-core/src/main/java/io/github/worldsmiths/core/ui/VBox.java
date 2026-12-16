@@ -12,6 +12,13 @@ public interface VBox extends UiNode {
    */
   VBox gap(float logicalPx);
 
+  /**
+   * Uniform inset on all sides in logical px, multiplied by {@code uiScale} at layout. Default is
+   * 0. Gap, align, and expand apply inside the padded area. Negative or non-finite values fail
+   * closed with {@code EngineException}.
+   */
+  VBox pad(float logicalPx);
+
   /** Stretch {@code child} across leftover main-axis (height) after natural packing. */
   VBox expand(UiNode child);
 
