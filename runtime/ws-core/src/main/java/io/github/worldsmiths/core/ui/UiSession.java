@@ -2315,6 +2315,9 @@ final class UiSession {
 
     @Override
     public Image size(float width, float height) {
+      if (!Float.isFinite(width) || width < 0f || !Float.isFinite(height) || height < 0f) {
+        throw new EngineException("Image size must be finite and >= 0");
+      }
       this.widthLogical = width;
       this.heightLogical = height;
       laidOut = false;

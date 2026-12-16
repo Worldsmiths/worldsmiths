@@ -1520,6 +1520,17 @@ class UiKitTest {
     assertNoTexturedRect(services.draw2d());
   }
 
+  @Test
+  void imageSizeRejectsNonFiniteAndNegative() {
+    FakeUiKit kit = new FakeUiKit();
+    Image icon = kit.image("hud-hp-icon", "ui/heart.png");
+    assertThrows(EngineException.class, () -> icon.size(Float.NaN, 32f));
+    assertThrows(EngineException.class, () -> icon.size(32f, Float.POSITIVE_INFINITY));
+    assertThrows(EngineException.class, () -> icon.size(32f, Float.NEGATIVE_INFINITY));
+    assertThrows(EngineException.class, () -> icon.size(-1f, 32f));
+    assertThrows(EngineException.class, () -> icon.size(32f, -0.5f));
+  }
+
   private static FakeUiKit.Command layoutCommand(List<FakeUiKit.Command> commands, String id) {
     for (FakeUiKit.Command cmd : commands) {
       if (cmd.kind == FakeUiKit.Command.Kind.LAYOUT && id.equals(cmd.id)) {
