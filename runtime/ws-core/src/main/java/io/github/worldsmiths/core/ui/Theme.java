@@ -57,6 +57,21 @@ public final class Theme {
   public final float checkboxMarkG;
   public final float checkboxMarkB;
   public final float checkboxMarkA;
+  /** TextField procedural fill chrome. */
+  public final float fieldFillR;
+  public final float fieldFillG;
+  public final float fieldFillB;
+  public final float fieldFillA;
+  /** TextField caret chrome. */
+  public final float fieldCaretR;
+  public final float fieldCaretG;
+  public final float fieldCaretB;
+  public final float fieldCaretA;
+  /** TextField placeholder text chrome. */
+  public final float fieldPlaceholderR;
+  public final float fieldPlaceholderG;
+  public final float fieldPlaceholderB;
+  public final float fieldPlaceholderA;
   /** Absolute logical px for body leaves (default role). */
   public final TextStyle body;
   /** Absolute logical px for title leaves. */
@@ -193,6 +208,18 @@ public final class Theme {
         checkboxMarkG,
         checkboxMarkB,
         checkboxMarkA,
+        fieldFillR,
+        fieldFillG,
+        fieldFillB,
+        fieldFillA,
+        fieldCaretR,
+        fieldCaretG,
+        fieldCaretB,
+        fieldCaretA,
+        fieldPlaceholderR,
+        fieldPlaceholderG,
+        fieldPlaceholderB,
+        fieldPlaceholderA,
         body,
         title,
         path,
@@ -769,6 +796,18 @@ public final class Theme {
         checkboxMarkG,
         checkboxMarkB,
         checkboxMarkA,
+        0.08f,
+        0.08f,
+        0.1f,
+        1f,
+        0.95f,
+        0.95f,
+        0.98f,
+        1f,
+        0.55f,
+        0.55f,
+        0.6f,
+        1f,
         body,
         title,
         null,
@@ -780,7 +819,7 @@ public final class Theme {
 
   /**
    * Full color and typography roles with optional Panel nine-slice skin. Border units are texels.
-   * Null or blank {@code panelNinePath} keeps procedural Panel chrome.
+   * Null or blank {@code panelNinePath} keeps procedural Panel chrome. Field roles use defaults.
    */
   public Theme(
       float panelR,
@@ -842,6 +881,156 @@ public final class Theme {
       float panelNineRight,
       float panelNineTop,
       float panelNineBottom) {
+    this(
+        panelR,
+        panelG,
+        panelB,
+        panelA,
+        buttonR,
+        buttonG,
+        buttonB,
+        buttonA,
+        focusR,
+        focusG,
+        focusB,
+        focusA,
+        toggleOnR,
+        toggleOnG,
+        toggleOnB,
+        toggleOnA,
+        toggleOffR,
+        toggleOffG,
+        toggleOffB,
+        toggleOffA,
+        sliderTrackR,
+        sliderTrackG,
+        sliderTrackB,
+        sliderTrackA,
+        sliderFillR,
+        sliderFillG,
+        sliderFillB,
+        sliderFillA,
+        sliderThumbR,
+        sliderThumbG,
+        sliderThumbB,
+        sliderThumbA,
+        scrollTrackR,
+        scrollTrackG,
+        scrollTrackB,
+        scrollTrackA,
+        progressTrackR,
+        progressTrackG,
+        progressTrackB,
+        progressTrackA,
+        progressFillR,
+        progressFillG,
+        progressFillB,
+        progressFillA,
+        checkboxBoxR,
+        checkboxBoxG,
+        checkboxBoxB,
+        checkboxBoxA,
+        checkboxMarkR,
+        checkboxMarkG,
+        checkboxMarkB,
+        checkboxMarkA,
+        0.08f,
+        0.08f,
+        0.1f,
+        1f,
+        0.95f,
+        0.95f,
+        0.98f,
+        1f,
+        0.55f,
+        0.55f,
+        0.6f,
+        1f,
+        body,
+        title,
+        panelNinePath,
+        panelNineLeft,
+        panelNineRight,
+        panelNineTop,
+        panelNineBottom);
+  }
+
+  /**
+   * Full color and typography roles including TextField field* chrome and optional Panel nine-slice
+   * skin. Border units are texels. Null or blank {@code panelNinePath} keeps procedural Panel chrome.
+   */
+  public Theme(
+      float panelR,
+      float panelG,
+      float panelB,
+      float panelA,
+      float buttonR,
+      float buttonG,
+      float buttonB,
+      float buttonA,
+      float focusR,
+      float focusG,
+      float focusB,
+      float focusA,
+      float toggleOnR,
+      float toggleOnG,
+      float toggleOnB,
+      float toggleOnA,
+      float toggleOffR,
+      float toggleOffG,
+      float toggleOffB,
+      float toggleOffA,
+      float sliderTrackR,
+      float sliderTrackG,
+      float sliderTrackB,
+      float sliderTrackA,
+      float sliderFillR,
+      float sliderFillG,
+      float sliderFillB,
+      float sliderFillA,
+      float sliderThumbR,
+      float sliderThumbG,
+      float sliderThumbB,
+      float sliderThumbA,
+      float scrollTrackR,
+      float scrollTrackG,
+      float scrollTrackB,
+      float scrollTrackA,
+      float progressTrackR,
+      float progressTrackG,
+      float progressTrackB,
+      float progressTrackA,
+      float progressFillR,
+      float progressFillG,
+      float progressFillB,
+      float progressFillA,
+      float checkboxBoxR,
+      float checkboxBoxG,
+      float checkboxBoxB,
+      float checkboxBoxA,
+      float checkboxMarkR,
+      float checkboxMarkG,
+      float checkboxMarkB,
+      float checkboxMarkA,
+      float fieldFillR,
+      float fieldFillG,
+      float fieldFillB,
+      float fieldFillA,
+      float fieldCaretR,
+      float fieldCaretG,
+      float fieldCaretB,
+      float fieldCaretA,
+      float fieldPlaceholderR,
+      float fieldPlaceholderG,
+      float fieldPlaceholderB,
+      float fieldPlaceholderA,
+      TextStyle body,
+      TextStyle title,
+      String panelNinePath,
+      float panelNineLeft,
+      float panelNineRight,
+      float panelNineTop,
+      float panelNineBottom) {
     this.panelR = panelR;
     this.panelG = panelG;
     this.panelB = panelB;
@@ -894,6 +1083,18 @@ public final class Theme {
     this.checkboxMarkG = checkboxMarkG;
     this.checkboxMarkB = checkboxMarkB;
     this.checkboxMarkA = checkboxMarkA;
+    this.fieldFillR = fieldFillR;
+    this.fieldFillG = fieldFillG;
+    this.fieldFillB = fieldFillB;
+    this.fieldFillA = fieldFillA;
+    this.fieldCaretR = fieldCaretR;
+    this.fieldCaretG = fieldCaretG;
+    this.fieldCaretB = fieldCaretB;
+    this.fieldCaretA = fieldCaretA;
+    this.fieldPlaceholderR = fieldPlaceholderR;
+    this.fieldPlaceholderG = fieldPlaceholderG;
+    this.fieldPlaceholderB = fieldPlaceholderB;
+    this.fieldPlaceholderA = fieldPlaceholderA;
     this.body = body == null ? TextStyle.body() : body;
     this.title = title == null ? TextStyle.title() : title;
     this.panelNinePath =

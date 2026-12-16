@@ -60,6 +60,11 @@ public final class FakeUiKit extends SessionUiKit {
               }
 
               @Override
+              public void onText(String id, String text) {
+                commands.add(Command.text(id, text));
+              }
+
+              @Override
               public void onDispose(String id) {
                 commands.add(Command.dispose(id));
               }
@@ -152,6 +157,16 @@ public final class FakeUiKit extends SessionUiKit {
   }
 
   @Override
+  public TextField textField(String id) {
+    return session.textField(id);
+  }
+
+  @Override
+  public TextField textFieldKey(String id, String key) {
+    return session.textFieldKey(id, key);
+  }
+
+  @Override
   public ProgressBar progress(String id) {
     return session.progress(id);
   }
@@ -164,6 +179,16 @@ public final class FakeUiKit extends SessionUiKit {
   /** Bag wiring: Image layout resolves paths through the same cache as {@link io.github.worldsmiths.core.Draw2D}. */
   public void bindTextures(Textures textures) {
     session.bindTextures(textures);
+  }
+
+  /** Bag wiring: focused TextFields request/release text focus on this {@link Input}. */
+  public void bindInput(io.github.worldsmiths.core.Input input) {
+    session.bindInput(input);
+  }
+
+  /** Optional draw-time clock for TextField caret blink. */
+  public void bindClock(io.github.worldsmiths.core.Clock clock) {
+    session.bindClock(clock);
   }
 
   @Override
@@ -276,6 +301,8 @@ public final class FakeUiKit extends SessionUiKit {
       FOCUS,
       ACTIVATE,
       VALUE,
+      /** String payload for TextField; float {@link #VALUE} stays numeric-only. */
+      TEXT,
       DISPOSE,
       DRAW_BUTTON,
       DRAW_LABEL,
@@ -287,7 +314,8 @@ public final class FakeUiKit extends SessionUiKit {
       DRAW_CHECKBOX,
       DRAW_RADIO,
       DRAW_MODAL,
-      DRAW_SCROLL
+      DRAW_SCROLL,
+      DRAW_TEXTFIELD
     }
 
     public final Kind kind;
@@ -300,6 +328,8 @@ public final class FakeUiKit extends SessionUiKit {
     public final boolean activated;
     /** Payload for {@link Kind#VALUE}; otherwise {@link Float#NaN}. */
     public final float value;
+    /** Payload for {@link Kind#TEXT}; otherwise null. */
+    public final String text;
 
     private Command(
         Kind kind,
@@ -311,6 +341,20 @@ public final class FakeUiKit extends SessionUiKit {
         float height,
         boolean activated,
         float value) {
+      this(kind, id, leafType, x, y, width, height, activated, value, null);
+    }
+
+    private Command(
+        Kind kind,
+        String id,
+        UiLeafType leafType,
+        float x,
+        float y,
+        float width,
+        float height,
+        boolean activated,
+        float value,
+        String text) {
       this.kind = kind;
       this.id = id;
       this.leafType = leafType;
@@ -320,6 +364,7 @@ public final class FakeUiKit extends SessionUiKit {
       this.height = height;
       this.activated = activated;
       this.value = value;
+      this.text = text;
     }
 
     static Command create(String id, UiLeafType type) {
@@ -362,6 +407,11 @@ public final class FakeUiKit extends SessionUiKit {
     static Command value(String id, float value) {
       return new Command(
           Kind.VALUE, id, null, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false, value);
+    }
+
+    static Command text(String id, String text) {
+      return new Command(
+          Kind.TEXT, id, null, Float.NaN, Float.NaN, Float.NaN, Float.NaN, false, Float.NaN, text);
     }
 
     static Command dispose(String id) {
@@ -409,6 +459,9 @@ public final class FakeUiKit extends SessionUiKit {
           break;
         case SCROLL:
           kind = Kind.DRAW_SCROLL;
+          break;
+        case TEXTFIELD:
+          kind = Kind.DRAW_TEXTFIELD;
           break;
         case VBOX:
         case HBOX:

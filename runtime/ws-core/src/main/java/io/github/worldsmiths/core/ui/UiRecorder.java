@@ -15,6 +15,9 @@ interface UiRecorder {
 
   void onValue(String id, float value);
 
+  /** String text payload for {@link TextField}; float {@link #onValue} stays for numeric leaves. */
+  void onText(String id, String text);
+
   void onDispose(String id);
 
   void onDraw(UiLeafType type, String id);
@@ -38,6 +41,9 @@ interface UiRecorder {
 
         @Override
         public void onValue(String id, float value) {}
+
+        @Override
+        public void onText(String id, String text) {}
 
         @Override
         public void onDispose(String id) {}
