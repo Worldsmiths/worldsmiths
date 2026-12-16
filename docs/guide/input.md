@@ -7,6 +7,7 @@ Poll keyboard and the primary pointer through `EngineServices.input()`, and name
 | Method | Meaning |
 | --- | --- |
 | `isKeyDown(Key key)` | Key currently held |
+| `isKeyJustPressed(Key key)` | Key went down this frame (edge; clears next `beginFrame`, like `justTouched`) |
 | `isTouched()` | Primary pointer currently down |
 | `justTouched()` | Primary pointer went down this frame |
 | `justReleased()` | Primary pointer (left / finger) went up this frame |
@@ -42,7 +43,7 @@ Actions stays digital-only: no wheel bind and no `Actions.justReleased`.
 | Android | Yes — via `keyTyped` when OSK/hardware delivers | Show on `requestTextFocus`; hide on `releaseTextFocus` | N/A (out of scope) | Generated launcher does not force `SOFT_INPUT_STATE_ALWAYS_HIDDEN` |
 | Fake | Seeded via `type` / `typeChar` | Recorded focus request only | N/A | Cleared on `beginFrame` |
 
-Ceiling: the seat is a Java `char` / BMP stream. Do **not** claim emoji or supplementary-plane input as Done — surrogate pairs and composition previews are out of scope. Backspace deletes via `Key.BACKSPACE` (not via filtered control char 8 in `chars()`). Web and desktop list **OSK N/A** (documented), not soft-absent chars — characters still flow when the host keyboard delivers them.
+Ceiling: the seat is a Java `char` / BMP stream. Do **not** claim emoji or supplementary-plane input as Done — surrogate pairs and composition previews are out of scope. Backspace deletes via `isKeyJustPressed(Key.BACKSPACE)` (not held `isKeyDown`, and not filtered control char 8 in `chars()`). Web and desktop list **OSK N/A** (documented), not soft-absent chars — characters still flow when the host keyboard delivers them.
 
 Wire typed text into a focused UiKit [`TextField`](uikit.md#textfield) with [`UiText.poll`](uikit.md#uitext) — call it **once per frame** (a second poll in the same frame would double-apply). Gallery proof: [`samples/uikit-text`](../../samples/uikit-text/).
 

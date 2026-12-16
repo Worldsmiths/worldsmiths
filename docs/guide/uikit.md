@@ -65,6 +65,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `setTheme(Theme theme)` | Replace color roles (null ignored) |
 | `setViewport(width, height, insets, uiScale)` | Viewport + inset + scale; invalidates layout — pass **graphics / window** size for overlay UI |
 | `bindMeasure(Font)` | Bind Font for production layout measure; required before `layout()`; cleared by `clear()`; Fake may no-op |
+| `bindInput(Input)` | Bind bag Input for TextField OSK / `requestTextFocus`; **required before focusing a TextField** — unbound focus throws `EngineException` mentioning `bindInput` (same honesty as unbound `bindMeasure`) |
 | `clear()` | Remove all roots and focus; production also unbinds measure; idempotent |
 | `button(id, label)` | Literal focusable action leaf |
 | `buttonKey(id, key)` | Key-bound button — widget `id` ≠ opaque localization `key` |
@@ -118,14 +119,14 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `ModalOverlay` | `id()`, `dismiss(dismissId, label)`, `dismissKey(dismissId, key)`, `bounds()` |
 | `FocusScope` | `add(Focusable)`, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` — next/prev/spatial skip `enabled == false`; left/right on a focused TextField move the caret (steal) |
 | `UiActions` | Pure helper — `UiActions.poll(Actions, FocusScope)` maps focus edges (incl. left/right); does **not** activate or handle `ui_cancel` |
-| `UiText` | Pure helper — `UiText.poll(Input, Actions, FocusScope)` **once per frame**; drains `chars()`, Space inserts (no activate), Enter commits, Backspace via `Key.BACKSPACE` — see [UiText](#uitext) |
+| `UiText` | Pure helper — `UiText.poll(Input, Actions, FocusScope)` **once per frame**; drains `chars()`, Space inserts (no activate), Enter commits, Backspace via `isKeyJustPressed(BACKSPACE)` — see [UiText](#uitext) |
 | `UiPointers` | Thin helper — `UiPointers.poll(Input, UiKit)` → `UiHit` for Slider drag, Scroll pan, axis-matched wheel (`getScrollY` or `getScrollX` per `Scroll.axis()`), and same-target release activate (pan / drag-off cancel). Gesture state is per session |
 | `UiHit` | `id()`, `activated()` — `UiHit.none()` when miss / empty focus |
 | `UiBounds` | `x`, `y`, `width`, `height`, `centerX` / `centerY`, `contains` — logical top-left space |
 
 ### Layout measure (production)
 
-`DefaultUiKit` lays out from a Font bound with `bindMeasure(font)` — advances and line height come from `Font.measure` at `theme.role.size × uiScale` (single glyph-scale owner; see [Ui / faceSize](ui.md)). Unbound `layout()` throws `EngineException`. Leaves default to body; call `label.role(TextStyle.Role.TITLE)` (or button) for title size. Labels size to metrics + pad only (no 48px floor); Buttons, dismiss controls, Toggle, CheckBox, Radio, and Slider keep the **≥48** min-hit floor. Fake `bindMeasure` installs that same font for strings without a seed. `seedMeasureAdvance` / `seedMeasureLineHeight` override the font (logical px, multiplied by `uiScale` once). Unbound and unseeded advances still fail closed.
+`DefaultUiKit` lays out from a Font bound with `bindMeasure(font)` — advances and line height come from `Font.measure` at `theme.role.size × uiScale` (single glyph-scale owner; see [Ui / faceSize](ui.md)). Unbound `layout()` throws `EngineException`. Leaves default to body; call `label.role(TextStyle.Role.TITLE)` (or button) for title size. Labels size to metrics + pad only (no 48px floor); Buttons, dismiss controls, Toggle, CheckBox, Radio, Slider, and TextField keep the **≥48** min-hit floor. Fake `bindMeasure` installs that same font for strings without a seed. `seedMeasureAdvance` / `seedMeasureLineHeight` override the font (logical px, multiplied by `uiScale` once). Unbound and unseeded advances still fail closed.
 
 ### Single-line ellipsis
 
@@ -156,7 +157,7 @@ kit.draw(services.draw2d(), hud); // draw uses the same role size × uiScale
 Place multiple actions inside a `VBox`, `HBox`, or `Grid` — do **not** pile bare root buttons and expect a tray or last-wins band. Nest freely: `VBox` → `Grid` / `HBox(Label, Toggle)` / `HBox(Label, Slider)` / labeled `CheckBox` / `RadioGroup` is the settings-row pattern. Shell Settings packs music/volume into a two-column `Grid`.
 
 - Two or more **bare root** `button()` leaves without a container **fail closed** at `layout()` (`EngineException` mentioning container).
-- Interactive targets (Button / Toggle / CheckBox / Radio / Slider / dismiss) expand to at least **48×48** logical px; Labels, Images, and ProgressBar do not enter the focus ring.
+- Interactive targets (Button / Toggle / CheckBox / Radio / Slider / TextField / dismiss) expand to at least **48×48** logical px; Labels, Images, and ProgressBar do not enter the focus ring.
 - `focusUp` / `focusDown` walk sibling focusables in parent `VBox`, `RadioGroup`, or `Grid` cell neighbors when applicable (walking through `Scroll`); otherwise FocusScope add-order.
 - `focusLeft` / `focusRight` step a focused enabled `Slider` by `step`; otherwise move among `HBox` siblings or `Grid` cell neighbors.
 
@@ -265,13 +266,14 @@ Single-line focusable text leaf. Factory: `kit.textField(id)` or `kit.textFieldK
 | `enabled(boolean)` | Disabled fields stay in the ring but skip edit / activate |
 | `labelledBy(Label)` | Label release focuses the field; label is not focusable |
 
-Focusing a TextField calls `Input.requestTextFocus()` when an Input is bound (`kit.bindInput`); leaving it calls `releaseTextFocus()`. Platform OSK / chars matrix: [Input](input.md#platform-text-matrix). Composition preview is out of scope.
+Focusing a TextField **requires** `kit.bindInput(services.input())` first — unbound focus throws `EngineException` mentioning `bindInput` (OSK / fail-closed must not silently no-op). With Input bound, focus calls `Input.requestTextFocus()`; leaving calls `releaseTextFocus()`. Platform OSK / chars matrix: [Input](input.md#platform-text-matrix). Composition preview is out of scope.
 
 ### UiText
 
-`io.github.worldsmiths.core.ui.UiText` is a **pure helper** (no bag ownership). Call **once per frame** while an overlay with a TextField is active — a second poll in the same frame would double-apply `chars()` and Backspace.
+`io.github.worldsmiths.core.ui.UiText` is a **pure helper** (no bag ownership). Call **once per frame** while an overlay with a TextField is active — a second poll in the same frame would double-apply `chars()` and Backspace. Authors must `kit.bindInput(services.input())` before any TextField can receive focus, or OSK / fail-closed never run.
 
 ```java
+kit.bindInput(services.input()); // required before focusing a TextField
 FocusScope focus = kit.focusScope();
 UiActions.poll(services.actions(), focus);
 UiPointers.poll(services.input(), kit);
@@ -285,7 +287,7 @@ When a TextField is focused:
 - `Input.chars()` inserts at the caret (Unicode / BMP honesty — see [Input](input.md#platform-text-matrix)).
 - Space inserts `" "` and does **not** ACTIVATE (sibling Buttons stay idle).
 - Enter records ACTIVATE/commit, inserts no newline, and **keeps focus** by default (author may blur).
-- Backspace deletes via `Key.BACKSPACE` (control char 8 is filtered from `chars()` so it does not dual-delete).
+- Backspace deletes via `Input.isKeyJustPressed(Key.BACKSPACE)` (held Backspace does not repeat every poll; control char 8 is filtered from `chars()` so it does not dual-delete).
 - Left/right caret motion is `UiActions` → `FocusScope` steal (focus id unchanged).
 
 **Footgun:** skipping `UiText.poll` and bare-`activateFocused` on `ui_accept` dual-fires Space as accept. When the focused leaf is a TextField, let `UiText` own Enter/Space; only call `activateFocused` on `ui_accept` for non-text focusables (Buttons, Toggles, …).

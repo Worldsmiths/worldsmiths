@@ -22,7 +22,7 @@ Required PR workflow (`.github/workflows/ci.yml`) exercises **goldens only**. Pr
 | **Ship** | `snake`, `rollball` | `:game:test`, desktop/web/Android ship (reusable workflows), Snake Playwright web build |
 | **Headless / compile** | `minimal` | Compile `:desktop:compileJava` only |
 | **Headless / compile** | `relay` | On `build` matrix (ubuntu/macos/windows): compile + `:game:test` |
-| **Headless / compile** | `additive`, `physics`, `shell`, `particles` | Ubuntu jobs: compile + `:game:test` |
+| **Headless / compile** | `additive`, `physics`, `shell`, `particles`, `uikit-text` | Ubuntu jobs: compile + `:game:test` |
 
 The **`golden-summary`** aggregator job writes a markdown table of golden gates to the run summary and **fails if any required golden gate failed**. Recommended branch protection checks are documented in comments at the top of `ci.yml` (`build`, snake ship subset, `golden-summary`, etc.). Deferred iOS packaging jobs are absent from required CI.
 

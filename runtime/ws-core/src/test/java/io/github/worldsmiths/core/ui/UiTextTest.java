@@ -44,6 +44,7 @@ class UiTextTest {
     FakeActions actions = services.actions();
     FakeInput input = services.input();
     FakeUiKit kit = new FakeUiKit();
+    kit.bindInput(input);
     kit.setTheme(Theme.defaults());
     kit.setViewport(400, 600, Insets.ZERO, 1f);
     seedAllText(kit, "ab", "Go");
@@ -76,6 +77,7 @@ class UiTextTest {
     FakeActions actions = services.actions();
     FakeInput input = services.input();
     FakeUiKit kit = new FakeUiKit();
+    kit.bindInput(input);
     kit.setTheme(Theme.defaults());
     kit.setViewport(400, 600, Insets.ZERO, 1f);
     seedAllText(kit, "ab", "Go");
@@ -109,6 +111,7 @@ class UiTextTest {
     FakeActions actions = services.actions();
     FakeInput input = services.input();
     FakeUiKit kit = new FakeUiKit();
+    kit.bindInput(input);
     kit.setTheme(Theme.defaults());
     kit.setViewport(400, 600, Insets.ZERO, 1f);
     seedAllText(kit, "ab", "Go");
@@ -147,6 +150,7 @@ class UiTextTest {
     FakeActions actions = services.actions();
     FakeInput input = services.input();
     FakeUiKit kit = new FakeUiKit();
+    kit.bindInput(input);
     kit.setTheme(Theme.defaults());
     kit.setViewport(400, 600, Insets.ZERO, 1f);
     seedAllText(kit, "a");
@@ -162,9 +166,39 @@ class UiTextTest {
     assertEquals(3, name.caret());
 
     input.beginFrame();
-    actions.setKeyDown(Key.BACKSPACE, true);
+    input.setKeyDown(Key.BACKSPACE, true);
     UiText.poll(input, actions, focus);
     assertEquals("ax", name.text(), "Backspace deletes via Key, not chars control-8");
     assertEquals(2, name.caret());
+  }
+
+  @Test
+  void heldBackspaceAcrossTwoPollsDeletesOnceOnly() {
+    FakeEngineServices services = new FakeEngineServices();
+    FakeActions actions = services.actions();
+    FakeInput input = services.input();
+    FakeUiKit kit = new FakeUiKit();
+    kit.bindInput(input);
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "ab");
+
+    TextField name = kit.textField("name").text("ab").caret(2);
+    FocusScope focus = kit.focusScope();
+    focus.add(name);
+    kit.layout();
+
+    input.setKeyDown(Key.BACKSPACE, true);
+    assertTrue(input.isKeyJustPressed(Key.BACKSPACE));
+    UiText.poll(input, actions, focus);
+    assertEquals("a", name.text());
+    assertEquals(1, name.caret());
+
+    input.beginFrame();
+    assertTrue(input.isKeyDown(Key.BACKSPACE), "key still held");
+    assertFalse(input.isKeyJustPressed(Key.BACKSPACE), "edge cleared by beginFrame");
+    UiText.poll(input, actions, focus);
+    assertEquals("a", name.text(), "held Backspace must not delete again without a new justPressed");
+    assertEquals(1, name.caret());
   }
 }

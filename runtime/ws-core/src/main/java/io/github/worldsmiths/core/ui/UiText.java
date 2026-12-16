@@ -11,7 +11,8 @@ import io.github.worldsmiths.core.Key;
  *
  * <p>When a TextField is focused: printable {@code chars()} (including Space) insert at the caret;
  * Space does <em>not</em> activate; Enter records ACTIVATE/commit and keeps focus by default;
- * Backspace deletes via {@link Key#BACKSPACE} (control char 8 is filtered from {@code chars()}).
+ * Backspace deletes via {@link Input#isKeyJustPressed(Key)} on {@link Key#BACKSPACE} (held
+ * Backspace does not repeat every poll; control char 8 is filtered from {@code chars()}).
  * Left/right caret motion stays on {@link UiActions} → {@link FocusScope} steal — call {@link
  * UiActions#poll} in the same update loop.
  */
@@ -38,7 +39,7 @@ public final class UiText {
       field.insertAtCaret(typed.toString());
     }
 
-    if (input.isKeyDown(Key.BACKSPACE)) {
+    if (input.isKeyJustPressed(Key.BACKSPACE)) {
       field.deleteBeforeCaret();
     }
 

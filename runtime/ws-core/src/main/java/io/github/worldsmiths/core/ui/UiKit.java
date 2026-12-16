@@ -32,7 +32,9 @@ public interface UiKit {
 
   /**
    * Bind bag {@link Input} so focusing a {@link TextField} calls {@link Input#requestTextFocus()}
-   * and leaving it calls {@link Input#releaseTextFocus()}. Optional until a TextField is used.
+   * and leaving it calls {@link Input#releaseTextFocus()}. Required before focusing a TextField —
+   * unbound focus throws {@link EngineException} mentioning {@code bindInput} (same honesty as
+   * unbound {@link #bindMeasure}).
    */
   void bindInput(Input input);
 

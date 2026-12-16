@@ -3,8 +3,10 @@ package io.github.worldsmiths.core.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeInput;
 import io.github.worldsmiths.core.FakeUi;
@@ -104,6 +106,7 @@ class TextFieldHonestyTest {
   @Test
   void focusedTextFieldStealsLeftRightForCaretWithoutLeavingFocus() {
     FakeUiKit kit = new FakeUiKit();
+    kit.bindInput(new FakeInput());
     kit.setTheme(Theme.defaults());
     kit.setViewport(400, 600, Insets.ZERO, 1f);
     seedAllText(kit, "A", "ab");
@@ -125,6 +128,21 @@ class TextFieldHonestyTest {
     focus.focusLeft();
     assertEquals("name", focus.focusedId(), "TextField steals left; focus stays");
     assertEquals(1, name.caret(), "left moves caret toward start");
+  }
+
+  @Test
+  void focusingTextFieldWithoutBoundInputThrowsMentioningBindInput() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "hi");
+
+    TextField name = kit.textField("name").text("hi");
+    EngineException thrown =
+        assertThrows(EngineException.class, () -> kit.focusScope().add(name));
+    assertTrue(
+        thrown.getMessage() != null && thrown.getMessage().contains("bindInput"),
+        "unbound TextField focus must mention bindInput");
   }
 
   @Test
@@ -159,6 +177,7 @@ class TextFieldHonestyTest {
     UiHit hit;
     if ("fake".equals(oracle)) {
       FakeUiKit kit = new FakeUiKit();
+      kit.bindInput(new FakeInput());
       kit.setTheme(Theme.defaults());
       kit.setViewport(400, 600, Insets.ZERO, 1f);
       seedAllText(kit, "hello");
@@ -174,6 +193,7 @@ class TextFieldHonestyTest {
       assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_TEXTFIELD));
     } else {
       DefaultUiKit kit = new DefaultUiKit();
+      kit.bindInput(new FakeInput());
       kit.setTheme(Theme.defaults());
       kit.setViewport(400, 600, Insets.ZERO, 1f);
       Font font = bindHudFont(kit);

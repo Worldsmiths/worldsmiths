@@ -4497,11 +4497,15 @@ final class UiSession {
     }
 
     private void syncTextFocus(Focusable previous, Focusable next) {
-      if (input == null) {
-        return;
-      }
       boolean wasText = previous instanceof SessionTextField;
       boolean isText = next instanceof SessionTextField;
+      if (input == null) {
+        if (isText) {
+          throw new EngineException(
+              "UiKit input unbound; call bindInput(Input) before focusing a TextField");
+        }
+        return;
+      }
       if (wasText && !isText) {
         input.releaseTextFocus();
       }

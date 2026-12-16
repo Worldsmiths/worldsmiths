@@ -32,6 +32,19 @@ class FakeInputFrameTest {
     }
 
     @Test
+    void keyDownTransitionIsJustPressedOneFrameThenFalseAfterBeginFrameWhileHeld() {
+        FakeInput input = new FakeInput();
+
+        input.setKeyDown(Key.BACKSPACE, true);
+        assertTrue(input.isKeyDown(Key.BACKSPACE));
+        assertTrue(input.isKeyJustPressed(Key.BACKSPACE));
+
+        input.beginFrame();
+        assertTrue(input.isKeyDown(Key.BACKSPACE));
+        assertFalse(input.isKeyJustPressed(Key.BACKSPACE));
+    }
+
+    @Test
     void seededScrollReadableThenZeroAfterBeginFrame() {
         FakeInput input = new FakeInput();
 

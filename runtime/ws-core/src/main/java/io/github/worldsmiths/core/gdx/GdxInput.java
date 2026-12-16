@@ -126,6 +126,12 @@ final class GdxInput implements Input {
     }
 
     @Override
+    public boolean isKeyJustPressed(Key key) {
+        int code = GdxKeys.code(key);
+        return code >= 0 && Gdx.input.isKeyJustPressed(code);
+    }
+
+    @Override
     public boolean isTouched() {
         return Gdx.input.isTouched();
     }

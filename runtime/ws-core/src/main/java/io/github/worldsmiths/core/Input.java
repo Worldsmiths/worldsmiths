@@ -9,6 +9,13 @@ public interface Input {
     /** Whether {@code key} is currently held down. */
     boolean isKeyDown(Key key);
 
+    /**
+     * Whether {@code key} went down this frame (edge, not level). Readable for the whole author
+     * frame; clears on the next bag/{@code FakeInput} {@code beginFrame}, mirroring {@link
+     * #justTouched()}.
+     */
+    boolean isKeyJustPressed(Key key);
+
     /** Whether the primary pointer is currently down. */
     boolean isTouched();
 

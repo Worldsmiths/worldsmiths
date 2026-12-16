@@ -1,15 +1,19 @@
 package io.github.worldsmiths.core;
 
+import java.util.EnumSet;
+
 /**
  * Mutable {@link Input} for headless tests. Starts with no keys down and pointer at origin.
  *
- * <p>One-frame bits ({@link #justTouched()}, {@link #justReleased()}, scroll, delta, chars) clear
- * on {@link #beginFrame()}. Prefer {@link #tap}, {@link #release}, {@link #scroll}, {@link
- * #moveBy}, {@link #type}, and {@link #typeChar} for seeding; sticky setters remain as an escape
- * hatch (including Actions-only device paths that must not dual-seed PRIMARY).
+ * <p>One-frame bits ({@link #justTouched()}, {@link #isKeyJustPressed(Key)}, {@link
+ * #justReleased()}, scroll, delta, chars) clear on {@link #beginFrame()}. Prefer {@link #tap},
+ * {@link #release}, {@link #scroll}, {@link #moveBy}, {@link #type}, and {@link #typeChar} for
+ * seeding; sticky setters remain as an escape hatch (including Actions-only device paths that must
+ * not dual-seed PRIMARY).
  */
 public final class FakeInput implements Input {
     private final DeviceState devices;
+    private final EnumSet<Key> justPressedKeys = EnumSet.noneOf(Key.class);
     private boolean touched;
     private boolean justTouched;
     private boolean justReleased;
@@ -36,6 +40,11 @@ public final class FakeInput implements Input {
     @Override
     public boolean isKeyDown(Key key) {
         return devices.isKeyDown(key);
+    }
+
+    @Override
+    public boolean isKeyJustPressed(Key key) {
+        return key != null && justPressedKeys.contains(key);
     }
 
     @Override
@@ -109,6 +118,7 @@ public final class FakeInput implements Input {
      */
     public void beginFrame() {
         justTouched = false;
+        justPressedKeys.clear();
         justReleased = false;
         scrollX = 0f;
         scrollY = 0f;
@@ -203,7 +213,14 @@ public final class FakeInput implements Input {
     }
 
     public void setKeyDown(Key key, boolean isDown) {
+        if (key == null) {
+            return;
+        }
+        boolean wasDown = devices.isKeyDown(key);
         devices.setKeyDown(key, isDown);
+        if (isDown && !wasDown) {
+            justPressedKeys.add(key);
+        }
     }
 
     public void setTouched(boolean touched) {
