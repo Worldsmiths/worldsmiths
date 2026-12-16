@@ -346,6 +346,97 @@ class UiKitTest {
   }
 
   @Test
+  void pointerReleaseOnLabelFocusesSliderWithoutChangingValue() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play", "Volume");
+    VBox settings = kit.vbox("settings");
+    Button play = kit.button("play", "Play");
+    HBox row = kit.hbox("volume-row");
+    Label volumeLabel = kit.label("volume-lbl", "Volume");
+    Slider volume = kit.slider("volume").min(0f).max(1f).step(0.1f).value(0.5f);
+    volume.labelledBy(volumeLabel);
+    row.add(volumeLabel);
+    row.add(volume);
+    settings.add(play);
+    settings.add(row);
+    FocusScope focus = kit.focusScope();
+    focus.add(play);
+    focus.add(volume);
+    kit.layout();
+    kit.clearCommands();
+
+    assertFalse(volumeLabel instanceof Focusable);
+    assertEquals("play", focus.focusedId());
+    assertEquals(0.5f, volume.value(), 0.0001f);
+
+    UiBounds labelB = volumeLabel.bounds();
+    FakeInput input = new FakeInput();
+    input.tap((int) labelB.centerX(), (int) labelB.centerY());
+    UiHit pressed = UiPointers.poll(input, kit);
+    assertFalse(pressed.activated());
+    assertEquals(0.5f, volume.value(), 0.0001f);
+
+    input.beginFrame();
+    input.release();
+    UiHit released = UiPointers.poll(input, kit);
+
+    assertEquals("volume", released.id());
+    assertFalse(released.activated());
+    assertEquals(0.5f, volume.value(), 0.0001f);
+    assertEquals("volume", focus.focusedId());
+    assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.FOCUS));
+    assertTrue(containsFocus(kit.commands(), "volume"));
+    assertFalse(containsActivate(kit.commands(), "volume"));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.VALUE));
+  }
+
+  @Test
+  void labelHitAfterClearWithoutRelinkDoesNotFocusSlider() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play", "Volume");
+    Button play = kit.button("play", "Play");
+    HBox row = kit.hbox("volume-row");
+    Label volumeLabel = kit.label("volume-lbl", "Volume");
+    Slider volume = kit.slider("volume").min(0f).max(1f).step(0.1f).value(0.5f);
+    volume.labelledBy(volumeLabel);
+    row.add(volumeLabel);
+    row.add(volume);
+    FocusScope focus = kit.focusScope();
+    focus.add(play);
+    focus.add(volume);
+    kit.layout();
+
+    kit.clear();
+    Button play2 = kit.button("play", "Play");
+    HBox rebuilt = kit.hbox("volume-row-2");
+    rebuilt.add(volumeLabel);
+    rebuilt.add(volume);
+    FocusScope focus2 = kit.focusScope();
+    focus2.add(play2);
+    focus2.add(volume);
+    kit.layout();
+    kit.clearCommands();
+
+    assertEquals("play", focus2.focusedId());
+    UiBounds labelB = volumeLabel.bounds();
+    FakeInput input = new FakeInput();
+    input.tap((int) labelB.centerX(), (int) labelB.centerY());
+    UiPointers.poll(input, kit);
+    input.beginFrame();
+    input.release();
+    UiHit released = UiPointers.poll(input, kit);
+
+    assertEquals(0.5f, volume.value(), 0.0001f);
+    assertFalse(released.activated());
+    assertEquals("play", focus2.focusedId());
+    assertFalse(containsFocus(kit.commands(), "volume"));
+    assertFalse(containsActivate(kit.commands(), "volume"));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.VALUE));
+  }
+
+  @Test
   void stockUiKitHasNoTraySlotOrSwatch() {
     assertThrows(
         ClassNotFoundException.class, () -> Class.forName("io.github.worldsmiths.core.ui.TraySlot"));
@@ -1177,6 +1268,15 @@ class UiKitTest {
   private static boolean containsActivate(List<FakeUiKit.Command> commands, String id) {
     for (FakeUiKit.Command cmd : commands) {
       if (cmd.kind == FakeUiKit.Command.Kind.ACTIVATE && id.equals(cmd.id)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean containsFocus(List<FakeUiKit.Command> commands, String id) {
+    for (FakeUiKit.Command cmd : commands) {
+      if (cmd.kind == FakeUiKit.Command.Kind.FOCUS && id.equals(cmd.id)) {
         return true;
       }
     }

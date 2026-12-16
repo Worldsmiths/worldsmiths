@@ -49,7 +49,11 @@ public interface UiKit {
    */
   Toggle toggle(String id);
 
-  /** Interactive range control with {@link Slider#min(float)} / {@link Slider#max(float)} / step. */
+  /**
+   * Interactive range control with {@link Slider#min(float)} / {@link Slider#max(float)} / step.
+   * {@link Slider#labelledBy(Label)} focuses the slider on label release without changing value from
+   * that release alone.
+   */
   Slider slider(String id);
 
   /** Determinate progress leaf with {@link ProgressBar#min(float)} / {@link ProgressBar#max(float)} / value. */

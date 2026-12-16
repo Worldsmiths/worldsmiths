@@ -1,7 +1,7 @@
 package io.github.worldsmiths.core.ui;
 
 /** Focusable range leaf. Invalid min&gt;max or NaN fails closed with {@code EngineException}. */
-public interface Slider extends Focusable {
+public interface Slider extends Focusable, Labellable {
 
   float value();
 
@@ -20,4 +20,11 @@ public interface Slider extends Focusable {
   Slider step(float step);
 
   Slider enabled(boolean enabled);
+
+  /**
+   * Pointer release on {@code label} focuses this slider for drag and does not change value from that
+   * release alone. The label stays out of the focus ring. {@link UiKit#clear()} drops the link.
+   */
+  @Override
+  Slider labelledBy(Label label);
 }

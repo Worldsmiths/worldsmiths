@@ -137,6 +137,9 @@ final class UiSession {
     if (root instanceof SessionToggle) {
       ((SessionToggle) root).unlinkLabel();
     }
+    if (root instanceof SessionSlider) {
+      ((SessionSlider) root).unlinkLabel();
+    }
     recorder.onDispose(root.id);
   }
 
@@ -2651,6 +2654,10 @@ final class UiSession {
       SessionLabel label = (SessionLabel) root;
       if (label.bounds != null && label.labellingToggle != null) {
         out.add(HitTarget.toggle(label.labellingToggle, label.bounds, clip));
+      } else if (label.bounds != null && label.labellingSlider != null) {
+        // Focus only: no seek/VALUE from label release (activatable=false; slider field null so
+        // handlePointer does not begin drag on press over the label).
+        out.add(HitTarget.sliderLabelFocus(label.labellingSlider, label.bounds, clip));
       }
     }
   }
@@ -2738,6 +2745,12 @@ final class UiSession {
     static HitTarget slider(SessionSlider slider, UiBounds clip) {
       return new HitTarget(
           slider.id, slider.bounds, slider.enabled, true, slider, null, null, null, slider, clip);
+    }
+
+    /** Label proxy for a Slider: focuses on hit, never seeks or starts drag from the label bounds. */
+    static HitTarget sliderLabelFocus(SessionSlider slider, UiBounds bounds, UiBounds clip) {
+      return new HitTarget(
+          slider.id, bounds, slider.enabled, false, slider, null, null, null, null, clip);
     }
 
     static HitTarget inert(String id, UiBounds bounds) {
@@ -2828,6 +2841,8 @@ final class UiSession {
     SessionRoot parentContainer;
     /** Toggle that treats this label as its hit target; null when unlinked. */
     SessionToggle labellingToggle;
+    /** Slider that treats this label as a focus-only hit proxy; null when unlinked. */
+    SessionSlider labellingSlider;
 
     SessionLabel(String id, String text, String localizationKey) {
       super(id);
@@ -2837,6 +2852,18 @@ final class UiSession {
 
     boolean belongsTo(UiSession session) {
       return UiSession.this == session;
+    }
+
+    /** Drop any Toggle/Slider that currently owns this label as labelledBy. */
+    void clearLabellingOwner() {
+      if (labellingToggle != null) {
+        labellingToggle.labelledLabel = null;
+        labellingToggle = null;
+      }
+      if (labellingSlider != null) {
+        labellingSlider.labelledLabel = null;
+        labellingSlider = null;
+      }
     }
 
     void refreshLocalized(Localization localization) {
@@ -2978,9 +3005,7 @@ final class UiSession {
         throw new EngineException("labelledBy requires a session Label");
       }
       SessionLabel next = (SessionLabel) label;
-      if (next.labellingToggle != null && next.labellingToggle != this) {
-        next.labellingToggle.labelledLabel = null;
-      }
+      next.clearLabellingOwner();
       next.labellingToggle = this;
       labelledLabel = next;
       return this;
@@ -3016,9 +3041,33 @@ final class UiSession {
     private float value = 0f;
     private boolean enabled = true;
     SessionRoot parentContainer;
+    private SessionLabel labelledLabel;
 
     SessionSlider(String id) {
       super(id);
+    }
+
+    void unlinkLabel() {
+      if (labelledLabel != null) {
+        labelledLabel.labellingSlider = null;
+        labelledLabel = null;
+      }
+    }
+
+    @Override
+    public Slider labelledBy(Label label) {
+      unlinkLabel();
+      if (label == null) {
+        return this;
+      }
+      if (!(label instanceof SessionLabel) || !((SessionLabel) label).belongsTo(UiSession.this)) {
+        throw new EngineException("labelledBy requires a session Label");
+      }
+      SessionLabel next = (SessionLabel) label;
+      next.clearLabellingOwner();
+      next.labellingSlider = this;
+      labelledLabel = next;
+      return this;
     }
 
     void validateRange() {

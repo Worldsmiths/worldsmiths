@@ -1,7 +1,7 @@
 package io.github.worldsmiths.core.ui;
 
 /** Focusable boolean leaf. */
-public interface Toggle extends Focusable {
+public interface Toggle extends Focusable, Labellable {
 
   boolean checked();
 
@@ -13,5 +13,6 @@ public interface Toggle extends Focusable {
    * Pointer release on {@code label} flips this toggle and moves focus here. The label stays out of
    * the focus ring. {@link UiKit#clear()} drops the link.
    */
+  @Override
   Toggle labelledBy(Label label);
 }
