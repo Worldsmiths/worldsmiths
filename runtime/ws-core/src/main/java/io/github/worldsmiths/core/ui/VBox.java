@@ -5,6 +5,13 @@ public interface VBox extends UiNode {
 
   VBox add(UiNode child);
 
+  /**
+   * Inter-child spacing in logical px, multiplied by {@code uiScale} at layout. Default is 8.
+   * {@code 0} packs children flush. Negative or non-finite values fail closed with {@code
+   * EngineException}. Does not change the gap after this box when it is a root.
+   */
+  VBox gap(float logicalPx);
+
   /** Stretch {@code child} across leftover main-axis (height) after natural packing. */
   VBox expand(UiNode child);
 

@@ -5,7 +5,7 @@ package io.github.worldsmiths.core;
  * the contract. Retained sprites still go through {@link SceneWalk} / backend scene renderers.
  *
  * <p>Typical frame: {@link #setOrtho2D} → {@link #begin} → {@link #setColor} / {@link #line} /
- * {@link #rect} → {@link #end}.
+ * {@link #rect} / {@link #texturedRect} → {@link #end}.
  *
  * <p><b>Ownership:</b> the bag's {@code Draw2D} is bag-owned. The host frees it after author {@code
  * WorldsmithsGame.dispose()} (GDX-backed bags own a ShapeRenderer). Authors must <strong>not</strong>
@@ -20,7 +20,7 @@ public interface Draw2D {
      */
     void setOrtho2D(float x, float y, float width, float height);
 
-    /** Current draw color for subsequent {@link #line} / {@link #rect} calls. */
+    /** Current draw color for subsequent {@link #line} / {@link #rect} / {@link #texturedRect} calls. */
     void setColor(float r, float g, float b, float a);
 
     /** Starts a draw batch in {@code mode}. Must be paired with {@link #end()}. */
@@ -29,6 +29,14 @@ public interface Draw2D {
     void line(float x1, float y1, float x2, float y2);
 
     void rect(float x, float y, float width, float height);
+
+    /**
+     * Draws {@code internalPath} as a textured quad in current ortho space (origin bottom-left),
+     * tinted by {@link #setColor}. Resolves the path through the bag {@link Textures} cache.
+     * A missing or unloadable path throws {@link EngineException} and does not count as a successful
+     * blit.
+     */
+    void texturedRect(String internalPath, float x, float y, float width, float height);
 
     /** Ends the current {@link #begin(DrawMode)} batch. */
     void end();

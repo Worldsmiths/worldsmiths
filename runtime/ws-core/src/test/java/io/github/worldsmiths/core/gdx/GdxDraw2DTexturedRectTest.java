@@ -1,0 +1,182 @@
+package io.github.worldsmiths.core.gdx;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.worldsmiths.core.EngineException;
+
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Matrix4;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+
+class GdxDraw2DTexturedRectTest {
+
+    @Test
+    void texturedRectBlitsResolvedTextureAtTheRequestedRectAndTint() {
+        final AtomicInteger opens = new AtomicInteger();
+        GdxTextures textures =
+                new GdxTextures(
+                        new GdxTextures.TextureOpener() {
+                            @Override
+                            public GdxTextures.LoadedTexture open(String path) {
+                                opens.incrementAndGet();
+                                assertEquals("ui/heart.png", path);
+                                return stubTexture();
+                            }
+                        });
+        RecordingBlitter blitter = new RecordingBlitter();
+        GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null, blitter, textures);
+
+        draw2d.setColor(0.1f, 0.2f, 0.3f, 0.4f);
+        draw2d.texturedRect("ui/heart.png", 10f, 20f, 32f, 48f);
+
+        assertEquals(1, opens.get());
+        assertEquals(1, blitter.draws.size());
+        RecordingBlitter.Draw draw = blitter.draws.get(0);
+        assertEquals(10f, draw.x, 0f);
+        assertEquals(20f, draw.y, 0f);
+        assertEquals(32f, draw.width, 0f);
+        assertEquals(48f, draw.height, 0f);
+        assertEquals(0.1f, draw.r, 0f);
+        assertEquals(0.2f, draw.g, 0f);
+        assertEquals(0.3f, draw.b, 0f);
+        assertEquals(0.4f, draw.a, 0f);
+        assertTrue(blitter.calls.contains("begin"));
+        assertTrue(blitter.calls.contains("end"));
+    }
+
+    @Test
+    void missingTextureThrowsAndDoesNotBlit() {
+        GdxTextures textures =
+                new GdxTextures(
+                        new GdxTextures.TextureOpener() {
+                            @Override
+                            public GdxTextures.LoadedTexture open(String path) {
+                                return null;
+                            }
+                        });
+        RecordingBlitter blitter = new RecordingBlitter();
+        GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null, blitter, textures);
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () -> draw2d.texturedRect("ui/missing.png", 1f, 2f, 3f, 4f));
+
+        assertTrue(thrown.getMessage().contains("ui/missing.png"));
+        assertTrue(blitter.draws.isEmpty());
+        assertTrue(blitter.calls.isEmpty());
+    }
+
+    @Test
+    void bagWiresDraw2DToItsGdxTextures() throws IOException {
+        String source =
+                new String(
+                        Files.readAllBytes(
+                                repoRoot()
+                                        .resolve(
+                                                "runtime/ws-core/src/main/java/io/github/worldsmiths/core/gdx/GdxEngineServices.java")),
+                        StandardCharsets.UTF_8);
+        assertTrue(
+                source.contains("new GdxDraw2D(textures)"),
+                "GdxDraw2D must resolve through the bag GdxTextures");
+    }
+
+    private static Path repoRoot() {
+        Path dir = Paths.get("").toAbsolutePath().normalize();
+        while (dir != null) {
+            if (Files.isRegularFile(dir.resolve("settings.gradle.kts"))
+                    && Files.isDirectory(dir.resolve("samples"))
+                    && Files.isDirectory(dir.resolve("runtime"))) {
+                return dir;
+            }
+            dir = dir.getParent();
+        }
+        throw new IllegalStateException("could not locate worldsmiths repo root from " + Paths.get(""));
+    }
+
+    private static GdxTextures.LoadedTexture stubTexture() {
+        return new GdxTextures.LoadedTexture() {
+            @Override
+            public Texture gdxTexture() {
+                return null;
+            }
+
+            @Override
+            public void dispose() {}
+        };
+    }
+
+    private static final class RecordingBlitter implements GdxDraw2D.SpriteBlitter {
+        final List<String> calls = new ArrayList<String>();
+        final List<Draw> draws = new ArrayList<Draw>();
+        private float r = 1f;
+        private float g = 1f;
+        private float b = 1f;
+        private float a = 1f;
+
+        @Override
+        public void setProjectionMatrix(Matrix4 matrix) {
+            calls.add("projection");
+        }
+
+        @Override
+        public void begin() {
+            calls.add("begin");
+        }
+
+        @Override
+        public void setColor(float r, float g, float b, float a) {
+            this.r = r;
+            this.g = g;
+            this.b = b;
+            this.a = a;
+            calls.add("color");
+        }
+
+        @Override
+        public void draw(Texture texture, float x, float y, float width, float height) {
+            Draw recorded = new Draw();
+            recorded.x = x;
+            recorded.y = y;
+            recorded.width = width;
+            recorded.height = height;
+            recorded.r = r;
+            recorded.g = g;
+            recorded.b = b;
+            recorded.a = a;
+            draws.add(recorded);
+        }
+
+        @Override
+        public void end() {
+            calls.add("end");
+        }
+
+        @Override
+        public void dispose() {
+            calls.add("dispose");
+        }
+
+        static final class Draw {
+            float x;
+            float y;
+            float width;
+            float height;
+            float r;
+            float g;
+            float b;
+            float a;
+        }
+    }
+}

@@ -4,23 +4,25 @@ import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Localization;
+import io.github.worldsmiths.core.Textures;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Recording {@link UiKit} for headless tests. Leaf Kind recording plus sparse Draw2D/Font paint when
  * drawing through fakes.
  */
-public final class FakeUiKit implements UiKit {
+public final class FakeUiKit extends SessionUiKit {
 
   private final List<Command> commands = new ArrayList<Command>();
   private final Map<String, Float> measureSeeds = new HashMap<String, Float>();
   private Float seededLineHeight;
+  private Font boundFont;
   private final FakeUiMeasure measure = new FakeUiMeasure();
-  final UiSession session;
 
   public FakeUiKit() {
     session =
@@ -109,13 +111,14 @@ public final class FakeUiKit implements UiKit {
 
   @Override
   public void bindMeasure(Font font) {
-    // Fake layout stays seed-driven; record the production-path ritual for sample tests.
+    boundFont = Objects.requireNonNull(font, "font");
     commands.add(Command.bindMeasure());
   }
 
   @Override
   public void clear() {
     session.clear();
+    boundFont = null;
   }
 
   @Override
@@ -151,6 +154,16 @@ public final class FakeUiKit implements UiKit {
   @Override
   public ProgressBar progress(String id) {
     return session.progress(id);
+  }
+
+  @Override
+  public Image image(String id, String path) {
+    return session.image(id, path);
+  }
+
+  /** Bag wiring: Image layout resolves paths through the same cache as {@link io.github.worldsmiths.core.Draw2D}. */
+  public void bindTextures(Textures textures) {
+    session.bindTextures(textures);
   }
 
   @Override
@@ -194,6 +207,11 @@ public final class FakeUiKit implements UiKit {
   }
 
   @Override
+  public Spacer spacer(String id) {
+    return session.spacer(id);
+  }
+
+  @Override
   public Scroll scroll(String id) {
     return session.scroll(id);
   }
@@ -233,10 +251,6 @@ public final class FakeUiKit implements UiKit {
     session.draw(draw2d, font);
   }
 
-  boolean handlePointer(float x, float y, boolean touched) {
-    return session.handlePointer(x, y, touched);
-  }
-
   /** Append-only interaction log. */
   public List<Command> commands() {
     return Collections.unmodifiableList(commands);
@@ -264,10 +278,9 @@ public final class FakeUiKit implements UiKit {
       DRAW_TOGGLE,
       DRAW_SLIDER,
       DRAW_PROGRESS,
+      DRAW_IMAGE,
       DRAW_CHECKBOX,
       DRAW_RADIO,
-      DRAW_TRAY_SLOT,
-      DRAW_SWATCH,
       DRAW_MODAL,
       DRAW_SCROLL
     }
@@ -372,6 +385,9 @@ public final class FakeUiKit implements UiKit {
         case PROGRESS:
           kind = Kind.DRAW_PROGRESS;
           break;
+        case IMAGE:
+          kind = Kind.DRAW_IMAGE;
+          break;
         case CHECKBOX:
           kind = Kind.DRAW_CHECKBOX;
           break;
@@ -382,12 +398,6 @@ public final class FakeUiKit implements UiKit {
           // Container sentinel: no dedicated DRAW_RADIO_GROUP; reuse DRAW_BUTTON for Fake layout
           // traces (same as VBox/HBox fall-through below).
           kind = Kind.DRAW_BUTTON;
-          break;
-        case TRAY_SLOT:
-          kind = Kind.DRAW_TRAY_SLOT;
-          break;
-        case SWATCH:
-          kind = Kind.DRAW_SWATCH;
           break;
         case MODAL:
           kind = Kind.DRAW_MODAL;
@@ -413,17 +423,31 @@ public final class FakeUiKit implements UiKit {
         return 0f;
       }
       Float seeded = measureSeeds.get(text);
-      if (seeded == null) {
-        throw new EngineException("unseeded measure for text: " + text);
+      if (seeded != null) {
+        // Seeds are logical; apply uiScale once here (same owner as FontUiMeasure).
+        return seeded * session.uiScale();
       }
-      // Seeds are logical; apply uiScale once here (same owner as FontUiMeasure).
-      return seeded * session.uiScale();
+      if (boundFont != null) {
+        return boundFont.measure(text, sizePx(role)).width;
+      }
+      throw new EngineException("unseeded measure for text: " + text);
     }
 
     @Override
     public float lineHeight(TextStyle.Role role) {
-      float base = seededLineHeight == null ? DefaultUiMeasure.LINE_HEIGHT : seededLineHeight;
+      if (seededLineHeight != null) {
+        return seededLineHeight * session.uiScale();
+      }
+      if (boundFont != null) {
+        return boundFont.measure("", sizePx(role)).lineHeight;
+      }
+      float base = DefaultUiMeasure.LINE_HEIGHT;
       return base * session.uiScale();
+    }
+
+    private float sizePx(TextStyle.Role role) {
+      TextStyle.Role safe = role == null ? TextStyle.Role.BODY : role;
+      return session.theme().styleFor(safe).size * session.uiScale();
     }
   }
 }

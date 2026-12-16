@@ -3,7 +3,9 @@ package io.github.worldsmiths.core.ui;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
+import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Localization;
+import io.github.worldsmiths.core.Textures;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -18,7 +20,23 @@ final class UiSession {
   private static final float BUTTON_PAD = 16f;
   private static final float CHILD_GAP = 8f;
 
+  /** Default rhythm between roots and inside boxes that have not called {@code gap}. */
+  private float flowGap() {
+    return CHILD_GAP * uiScale;
+  }
+
+  private float gapOf(SessionVBox box) {
+    float logical = box.gapLogical == null ? CHILD_GAP : box.gapLogical;
+    return logical * uiScale;
+  }
+
+  private float gapOf(SessionHBox box) {
+    float logical = box.gapLogical == null ? CHILD_GAP : box.gapLogical;
+    return logical * uiScale;
+  }
+
   private UiMeasure measure;
+  private Textures textures;
   private final UiRecorder recorder;
   private final SessionFocusScope focusScope;
 
@@ -35,6 +53,10 @@ final class UiSession {
     this.measure = measure;
     this.recorder = recorder == null ? UiRecorder.NONE : recorder;
     this.focusScope = new SessionFocusScope();
+  }
+
+  void bindTextures(Textures textures) {
+    this.textures = textures;
   }
 
   void bindMeasure(UiMeasure next) {
@@ -80,7 +102,7 @@ final class UiSession {
     }
     roots.clear();
     focusScope.reset();
-    suppressActivate = false;
+    resetPointerGesture();
     laidOut = false;
   }
 
@@ -108,91 +130,95 @@ final class UiSession {
         recorder.onDispose(modal.dismiss.id);
       }
     }
+    if (root instanceof SessionToggle) {
+      ((SessionToggle) root).unlinkLabel();
+    }
     recorder.onDispose(root.id);
   }
 
   SessionButton button(String id, String label) {
     SessionButton btn = new SessionButton(id, label == null ? "" : label, null);
-    roots.add(btn);
-    recorder.onCreate(id, UiLeafType.BUTTON);
+    addRoot(btn, UiLeafType.BUTTON);
     return btn;
   }
 
   SessionButton buttonKey(String id, String key) {
     SessionButton btn = new SessionButton(id, "", key == null ? "" : key);
-    roots.add(btn);
-    recorder.onCreate(id, UiLeafType.BUTTON);
+    addRoot(btn, UiLeafType.BUTTON);
     return btn;
   }
 
   SessionLabel label(String id, String text) {
     SessionLabel leaf = new SessionLabel(id, text == null ? "" : text, null);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.LABEL);
+    addRoot(leaf, UiLeafType.LABEL);
     return leaf;
   }
 
   SessionLabel labelKey(String id, String key) {
     SessionLabel leaf = new SessionLabel(id, "", key == null ? "" : key);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.LABEL);
+    addRoot(leaf, UiLeafType.LABEL);
     return leaf;
   }
 
   SessionToggle toggle(String id) {
     SessionToggle leaf = new SessionToggle(id);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.TOGGLE);
+    addRoot(leaf, UiLeafType.TOGGLE);
     return leaf;
   }
 
   SessionSlider slider(String id) {
     SessionSlider leaf = new SessionSlider(id);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.SLIDER);
+    addRoot(leaf, UiLeafType.SLIDER);
     return leaf;
   }
 
   SessionProgressBar progress(String id) {
     SessionProgressBar leaf = new SessionProgressBar(id);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.PROGRESS);
+    addRoot(leaf, UiLeafType.PROGRESS);
+    return leaf;
+  }
+
+  SessionImage image(String id, String path) {
+    SessionImage leaf = new SessionImage(id, path);
+    addRoot(leaf, UiLeafType.IMAGE);
     return leaf;
   }
 
   SessionCheckBox checkbox(String id, String label) {
     SessionCheckBox leaf = new SessionCheckBox(id, label == null ? "" : label, null);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.CHECKBOX);
+    addRoot(leaf, UiLeafType.CHECKBOX);
     return leaf;
   }
 
   SessionCheckBox checkboxKey(String id, String key) {
     SessionCheckBox leaf = new SessionCheckBox(id, "", key == null ? "" : key);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.CHECKBOX);
+    addRoot(leaf, UiLeafType.CHECKBOX);
     return leaf;
   }
 
   SessionRadioGroup radioGroup(String id) {
     SessionRadioGroup group = new SessionRadioGroup(id);
-    roots.add(group);
-    recorder.onCreate(id, UiLeafType.RADIO_GROUP);
+    addRoot(group, UiLeafType.RADIO_GROUP);
     return group;
   }
 
   SessionRadio radio(String id, String label) {
     SessionRadio leaf = new SessionRadio(id, label == null ? "" : label, null);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.RADIO);
+    addRoot(leaf, UiLeafType.RADIO);
     return leaf;
   }
 
   SessionRadio radioKey(String id, String key) {
     SessionRadio leaf = new SessionRadio(id, "", key == null ? "" : key);
-    roots.add(leaf);
-    recorder.onCreate(id, UiLeafType.RADIO);
+    addRoot(leaf, UiLeafType.RADIO);
     return leaf;
+  }
+
+  /** New roots are not in the last layout, so the next draw/hit must lay out again. */
+  private void addRoot(SessionRoot root, UiLeafType type) {
+    roots.add(root);
+    recorder.onCreate(root.id, type);
+    laidOut = false;
   }
 
   void refreshLocalized(Localization localization) {
@@ -243,36 +269,38 @@ final class UiSession {
 
   SessionPanel panel(String id) {
     SessionPanel panel = new SessionPanel(id);
-    roots.add(panel);
-    recorder.onCreate(id, UiLeafType.PANEL);
+    addRoot(panel, UiLeafType.PANEL);
     return panel;
   }
 
   SessionVBox vbox(String id) {
     SessionVBox box = new SessionVBox(id);
-    roots.add(box);
-    recorder.onCreate(id, UiLeafType.VBOX);
+    addRoot(box, UiLeafType.VBOX);
     return box;
   }
 
   SessionHBox hbox(String id) {
     SessionHBox box = new SessionHBox(id);
-    roots.add(box);
-    recorder.onCreate(id, UiLeafType.HBOX);
+    addRoot(box, UiLeafType.HBOX);
     return box;
+  }
+
+  SessionSpacer spacer(String id) {
+    SessionSpacer leaf = new SessionSpacer(id);
+    roots.add(leaf);
+    recorder.onCreate(id, UiLeafType.SPACER);
+    return leaf;
   }
 
   SessionScroll scroll(String id) {
     SessionScroll scroll = new SessionScroll(id);
-    roots.add(scroll);
-    recorder.onCreate(id, UiLeafType.SCROLL);
+    addRoot(scroll, UiLeafType.SCROLL);
     return scroll;
   }
 
   SessionModal modalOverlay(String id) {
     SessionModal modal = new SessionModal(id);
-    roots.add(modal);
-    recorder.onCreate(id, UiLeafType.MODAL);
+    addRoot(modal, UiLeafType.MODAL);
     return modal;
   }
 
@@ -303,6 +331,8 @@ final class UiSession {
       ((SessionSlider) child).parentContainer = container;
     } else if (child instanceof SessionProgressBar) {
       ((SessionProgressBar) child).parentContainer = container;
+    } else if (child instanceof SessionImage) {
+      ((SessionImage) child).parentContainer = container;
     } else if (child instanceof SessionCheckBox) {
       ((SessionCheckBox) child).parentContainer = container;
     } else if (child instanceof SessionRadio) {
@@ -315,6 +345,8 @@ final class UiSession {
       ((SessionHBox) child).parentContainer = container;
     } else if (child instanceof SessionScroll) {
       ((SessionScroll) child).parentContainer = container;
+    } else if (child instanceof SessionSpacer) {
+      ((SessionSpacer) child).parentContainer = container;
     }
   }
 
@@ -462,10 +494,12 @@ final class UiSession {
   /** Layout one body root at {@code (x,y)}; returns next flow y (after gap). */
   private float layoutBodyRoot(SessionRoot root, float x, float y, float maxW, float remainingH) {
     if (root instanceof SessionVBox) {
-      return layoutVBox((SessionVBox) root, x, y, maxW, remainingH);
+      SessionVBox box = (SessionVBox) root;
+      return layoutVBox(box, x, y, maxW, remainingH) - gapOf(box) + flowGap();
     }
     if (root instanceof SessionHBox) {
-      return layoutHBox((SessionHBox) root, x, y, maxW);
+      SessionHBox box = (SessionHBox) root;
+      return layoutHBox(box, x, y, maxW) - gapOf(box) + flowGap();
     }
     if (root instanceof SessionScroll) {
       return layoutScroll((SessionScroll) root, x, y, maxW, remainingH);
@@ -485,6 +519,11 @@ final class UiSession {
     if (root instanceof SessionProgressBar) {
       return layoutProgress((SessionProgressBar) root, x, y) + CHILD_GAP * uiScale;
     }
+    if (root instanceof SessionImage) {
+      SessionImage image = (SessionImage) root;
+      placeImage(image, x, y);
+      return y + image.bounds.height + CHILD_GAP * uiScale;
+    }
     if (root instanceof SessionCheckBox) {
       return layoutCheckBox((SessionCheckBox) root, x, y) + CHILD_GAP * uiScale;
     }
@@ -494,12 +533,15 @@ final class UiSession {
     if (root instanceof SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     }
+    if (root instanceof SessionSpacer) {
+      return placeSpacer((SessionSpacer) root, x, y, true) + flowGap();
+    }
     return y;
   }
 
   private float measureBodyRootHeight(SessionRoot root, float maxW) {
     if (root instanceof SessionVBox) {
-      return measureVBoxHeight((SessionVBox) root);
+      return measureVBoxHeight((SessionVBox) root, maxW);
     }
     if (root instanceof SessionHBox) {
       return measureHBoxHeight((SessionHBox) root);
@@ -526,6 +568,9 @@ final class UiSession {
     if (root instanceof SessionProgressBar) {
       return progressHeight();
     }
+    if (root instanceof SessionImage) {
+      return ((SessionImage) root).heightPx();
+    }
     if (root instanceof SessionCheckBox) {
       return checkBoxHeight((SessionCheckBox) root);
     }
@@ -534,6 +579,9 @@ final class UiSession {
     }
     if (root instanceof SessionRadio) {
       return radioHeight((SessionRadio) root);
+    }
+    if (root instanceof SessionSpacer) {
+      return ((SessionSpacer) root).mainPx();
     }
     return 0f;
   }
@@ -551,12 +599,14 @@ final class UiSession {
         h = Math.max(h, sliderHeight());
       } else if (child instanceof SessionProgressBar) {
         h = Math.max(h, progressHeight());
+      } else if (child instanceof SessionImage) {
+        h = Math.max(h, ((SessionImage) child).heightPx());
       } else if (child instanceof SessionCheckBox) {
         h = Math.max(h, checkBoxHeight((SessionCheckBox) child));
       } else if (child instanceof SessionRadioGroup) {
         h = Math.max(h, measureRadioGroupHeight((SessionRadioGroup) child));
       } else if (child instanceof SessionVBox) {
-        h = Math.max(h, measureVBoxHeight((SessionVBox) child));
+        h = Math.max(h, measureVBoxHeight((SessionVBox) child, Float.POSITIVE_INFINITY));
       } else if (child instanceof SessionHBox) {
         h = Math.max(h, measureHBoxHeight((SessionHBox) child));
       } else if (child instanceof SessionScroll) {
@@ -567,8 +617,8 @@ final class UiSession {
     return h;
   }
 
-  private float measureVBoxHeight(SessionVBox box) {
-    float gap = CHILD_GAP * uiScale;
+  private float measureVBoxHeight(SessionVBox box, float maxW) {
+    float gap = gapOf(box);
     float height = 0f;
     boolean any = false;
     for (SessionRoot child : box.children) {
@@ -578,13 +628,15 @@ final class UiSession {
       if (child instanceof SessionButton) {
         height += buttonHeight((SessionButton) child);
       } else if (child instanceof SessionLabel) {
-        height += labelHeight((SessionLabel) child);
+        height += labelHeightFor((SessionLabel) child, maxW);
       } else if (child instanceof SessionToggle) {
         height += toggleHeight();
       } else if (child instanceof SessionSlider) {
         height += sliderHeight();
       } else if (child instanceof SessionProgressBar) {
         height += progressHeight();
+      } else if (child instanceof SessionImage) {
+        height += ((SessionImage) child).heightPx();
       } else if (child instanceof SessionCheckBox) {
         height += checkBoxHeight((SessionCheckBox) child);
       } else if (child instanceof SessionRadioGroup) {
@@ -592,10 +644,12 @@ final class UiSession {
       } else if (child instanceof SessionHBox) {
         height += measureHBoxHeight((SessionHBox) child);
       } else if (child instanceof SessionVBox) {
-        height += measureVBoxHeight((SessionVBox) child);
+        height += measureVBoxHeight((SessionVBox) child, maxW);
       } else if (child instanceof SessionScroll) {
         SessionScroll scroll = (SessionScroll) child;
         height += scroll.bounds != null ? scroll.bounds.height : MIN_HIT;
+      } else if (child instanceof SessionSpacer) {
+        height += ((SessionSpacer) child).mainPx();
       }
       any = true;
     }
@@ -614,6 +668,115 @@ final class UiSession {
 
   private float labelHeight(SessionLabel label) {
     return measure.lineHeight(label.role);
+  }
+
+  /**
+   * Single-line height, or wrapped line count times line height when {@code wrap} is on and {@code
+   * maxW} is narrower than the natural advance plus pad.
+   */
+  private float labelHeightFor(SessionLabel label, float maxW) {
+    float line = measure.lineHeight(label.role);
+    if (!label.wrap) {
+      return line;
+    }
+    float natural = labelWidth(label);
+    float assigned = Math.min(maxW, natural);
+    if (!(assigned + 0.01f < natural)) {
+      return line;
+    }
+    float contentW = Math.max(0f, assigned - BUTTON_PAD * uiScale);
+    return line * Math.max(1, wrapLines(label.text, label.role, contentW).size());
+  }
+
+  private List<String> wrapLines(String text, TextStyle.Role role, float maxWidth) {
+    List<String> lines = new ArrayList<String>();
+    if (text == null || text.isEmpty()) {
+      lines.add("");
+      return lines;
+    }
+    if (!(maxWidth > 0f)) {
+      lines.add(text);
+      return lines;
+    }
+    String[] paragraphs = text.split("\n", -1);
+    for (int p = 0; p < paragraphs.length; p++) {
+      wrapParagraph(paragraphs[p], role, maxWidth, lines);
+    }
+    if (lines.isEmpty()) {
+      lines.add("");
+    }
+    return lines;
+  }
+
+  private void wrapParagraph(String paragraph, TextStyle.Role role, float maxWidth, List<String> lines) {
+    if (paragraph.isEmpty()) {
+      lines.add("");
+      return;
+    }
+    String[] words = paragraph.split(" ", -1);
+    StringBuilder current = new StringBuilder();
+    for (int i = 0; i < words.length; i++) {
+      String word = words[i];
+      if (word.isEmpty()) {
+        continue;
+      }
+      String candidate = current.length() == 0 ? word : current.toString() + " " + word;
+      if (measure.advance(candidate, role) <= maxWidth + 0.01f) {
+        current.setLength(0);
+        current.append(candidate);
+        continue;
+      }
+      if (current.length() > 0) {
+        lines.add(current.toString());
+        current.setLength(0);
+      }
+      if (measure.advance(word, role) <= maxWidth + 0.01f) {
+        current.append(word);
+        continue;
+      }
+      String rest = word;
+      while (!rest.isEmpty()) {
+        int fit = longestPrefix(rest, role, maxWidth);
+        if (fit <= 0) {
+          lines.add(rest);
+          break;
+        }
+        if (fit >= rest.length()) {
+          current.append(rest);
+          break;
+        }
+        lines.add(rest.substring(0, fit));
+        rest = rest.substring(fit);
+      }
+    }
+    if (current.length() > 0) {
+      lines.add(current.toString());
+    }
+  }
+
+  private int longestPrefix(String text, TextStyle.Role role, float maxWidth) {
+    int lo = 0;
+    int hi = text.length();
+    while (lo < hi) {
+      int mid = (lo + hi + 1) / 2;
+      if (measure.advance(text.substring(0, mid), role) <= maxWidth + 0.01f) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return lo;
+  }
+
+  private static String joinLines(List<String> lines) {
+    StringBuilder joined = new StringBuilder();
+    for (int i = 0; i < lines.size(); i++) {
+      if (i > 0) {
+        joined.append('\n');
+      }
+      joined.append(lines.get(i));
+    }
+    return joined.toString();
   }
 
   private float labelWidth(SessionLabel label) {
@@ -698,14 +861,14 @@ final class UiSession {
   }
 
   private float layoutVBox(SessionVBox box, float x, float y, float maxW, float remainingH) {
-    float gap = CHILD_GAP * uiScale;
+    float gap = gapOf(box);
     int n = box.children.size();
     float[] naturals = new float[n];
     int expandCount = 0;
     float naturalSum = 0f;
     for (int i = 0; i < n; i++) {
       SessionRoot child = box.children.get(i);
-      float h = naturalMainHeight(child);
+      float h = naturalMainHeight(child, maxW);
       naturals[i] = h;
       naturalSum += h;
       if (box.expands(child)) {
@@ -741,7 +904,7 @@ final class UiSession {
 
   private float layoutVBoxChild(
       SessionVBox box, SessionRoot child, float x, float y, float maxW, float mainH, Align align) {
-    float gap = CHILD_GAP * uiScale;
+    float gap = gapOf(box);
     if (child instanceof SessionButton) {
       SessionButton btn = (SessionButton) child;
       float natural = buttonWidth(btn);
@@ -758,8 +921,8 @@ final class UiSession {
       SessionLabel lbl = (SessionLabel) child;
       float natural = labelWidth(lbl);
       float lw = Math.min(maxW, natural);
-      float lh = box.expands(child) ? mainH : labelHeight(lbl);
-      lbl.ellipsize = lw + 0.01f < natural;
+      float lh = box.expands(child) ? mainH : labelHeightFor(lbl, maxW);
+      lbl.ellipsize = !lbl.wrap && lw + 0.01f < natural;
       float cx = crossAxisX(x, maxW, lw, align);
       lbl.bounds = new UiBounds(cx, y, lw, lh);
       recorder.onLayout(lbl.id, lbl.bounds.x, lbl.bounds.y, lbl.bounds.width, lbl.bounds.height);
@@ -804,6 +967,15 @@ final class UiSession {
           progress.bounds.height);
       return y + ph + gap;
     }
+    if (child instanceof SessionImage) {
+      SessionImage image = (SessionImage) child;
+      float iw = image.widthPx();
+      float ih = image.heightPx();
+      Align place = align == Align.STRETCH || align == null ? Align.START : align;
+      float cx = crossAxisX(x, maxW, iw, place);
+      placeImage(image, cx, y);
+      return y + ih + gap;
+    }
     if (child instanceof SessionCheckBox) {
       SessionCheckBox checkBox = (SessionCheckBox) child;
       float natural = checkBoxWidth(checkBox);
@@ -821,21 +993,34 @@ final class UiSession {
       return y + ch + gap;
     }
     if (child instanceof SessionRadioGroup) {
-      return layoutRadioGroup((SessionRadioGroup) child, x, y, maxW);
+      float after = layoutRadioGroup((SessionRadioGroup) child, x, y, maxW);
+      return after - flowGap() + gap;
     }
     if (child instanceof SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     }
     if (child instanceof SessionHBox) {
-      float after = layoutHBox((SessionHBox) child, x, y, maxW);
-      return after;
+      SessionHBox nested = (SessionHBox) child;
+      float after = layoutHBox(nested, x, y, maxW);
+      return after - gapOf(nested) + gap;
     }
     if (child instanceof SessionVBox) {
-      return layoutVBox((SessionVBox) child, x, y, maxW);
+      SessionVBox nested = (SessionVBox) child;
+      float after = layoutVBox(nested, x, y, maxW);
+      return after - gapOf(nested) + gap;
     }
     if (child instanceof SessionScroll) {
       float viewportH = box.expands(child) ? Math.max(MIN_HIT, mainH) : Math.max(MIN_HIT, maxW);
-      return layoutScroll((SessionScroll) child, x, y, maxW, viewportH);
+      float after = layoutScroll((SessionScroll) child, x, y, maxW, viewportH);
+      return after - flowGap() + gap;
+    }
+    if (child instanceof SessionSpacer) {
+      SessionSpacer spacer = (SessionSpacer) child;
+      float h = mainH;
+      spacer.bounds = new UiBounds(x, y, 0f, h);
+      recorder.onLayout(
+          spacer.id, spacer.bounds.x, spacer.bounds.y, spacer.bounds.width, spacer.bounds.height);
+      return y + h + gap;
     }
     return y + gap;
   }
@@ -867,7 +1052,7 @@ final class UiSession {
   }
 
   private float layoutHBox(SessionHBox box, float x, float y, float maxW) {
-    float gap = CHILD_GAP * uiScale;
+    float gap = gapOf(box);
     float rowH = measureHBoxHeight(box);
     int n = box.children.size();
     float[] naturals = new float[n];
@@ -974,6 +1159,14 @@ final class UiSession {
           progress.bounds.height);
       return;
     }
+    if (child instanceof SessionImage) {
+      SessionImage image = (SessionImage) child;
+      float ih = image.heightPx();
+      Align place = align == Align.STRETCH || align == null ? Align.START : align;
+      float cy = crossAxisY(y, rowH, ih, place);
+      placeImage(image, x, cy);
+      return;
+    }
     if (child instanceof SessionCheckBox) {
       SessionCheckBox checkBox = (SessionCheckBox) child;
       float cw = Math.max(MIN_HIT, mainW);
@@ -1003,6 +1196,13 @@ final class UiSession {
     }
     if (child instanceof SessionHBox) {
       layoutHBox((SessionHBox) child, x, y, Math.max(0f, Math.min(nestedMaxW, mainW)));
+      return;
+    }
+    if (child instanceof SessionSpacer) {
+      SessionSpacer spacer = (SessionSpacer) child;
+      spacer.bounds = new UiBounds(x, y, mainW, 0f);
+      recorder.onLayout(
+          spacer.id, spacer.bounds.x, spacer.bounds.y, spacer.bounds.width, spacer.bounds.height);
     }
   }
 
@@ -1024,6 +1224,9 @@ final class UiSession {
       ((SessionProgressBar) child).validateRange();
       return Math.max(MIN_HIT, progressWidth());
     }
+    if (child instanceof SessionImage) {
+      return ((SessionImage) child).widthPx();
+    }
     if (child instanceof SessionCheckBox) {
       return Math.max(MIN_HIT, checkBoxWidth((SessionCheckBox) child));
     }
@@ -1039,15 +1242,18 @@ final class UiSession {
     if (child instanceof SessionHBox) {
       return measureHBoxWidth((SessionHBox) child);
     }
+    if (child instanceof SessionSpacer) {
+      return ((SessionSpacer) child).mainPx();
+    }
     return MIN_HIT;
   }
 
-  private float naturalMainHeight(SessionRoot child) {
+  private float naturalMainHeight(SessionRoot child, float maxW) {
     if (child instanceof SessionButton) {
       return Math.max(MIN_HIT, buttonHeight((SessionButton) child));
     }
     if (child instanceof SessionLabel) {
-      return labelHeight((SessionLabel) child);
+      return labelHeightFor((SessionLabel) child, maxW);
     }
     if (child instanceof SessionToggle) {
       return Math.max(MIN_HIT, toggleHeight());
@@ -1057,6 +1263,9 @@ final class UiSession {
     }
     if (child instanceof SessionProgressBar) {
       return Math.max(MIN_HIT, progressHeight());
+    }
+    if (child instanceof SessionImage) {
+      return ((SessionImage) child).heightPx();
     }
     if (child instanceof SessionCheckBox) {
       return Math.max(MIN_HIT, checkBoxHeight((SessionCheckBox) child));
@@ -1068,7 +1277,7 @@ final class UiSession {
       return Math.max(MIN_HIT, radioHeight((SessionRadio) child));
     }
     if (child instanceof SessionVBox) {
-      return measureVBoxHeight((SessionVBox) child);
+      return measureVBoxHeight((SessionVBox) child, maxW);
     }
     if (child instanceof SessionHBox) {
       return measureHBoxHeight((SessionHBox) child);
@@ -1080,11 +1289,14 @@ final class UiSession {
       }
       return MIN_HIT;
     }
+    if (child instanceof SessionSpacer) {
+      return ((SessionSpacer) child).mainPx();
+    }
     return MIN_HIT;
   }
 
   private float measureHBoxWidth(SessionHBox box) {
-    float gap = CHILD_GAP * uiScale;
+    float gap = gapOf(box);
     float w = 0f;
     for (int i = 0; i < box.children.size(); i++) {
       if (i > 0) {
@@ -1098,6 +1310,9 @@ final class UiSession {
   private float measureVBoxWidth(SessionVBox box) {
     float w = 0f;
     for (SessionRoot child : box.children) {
+      if (child instanceof SessionSpacer) {
+        continue;
+      }
       w = Math.max(w, naturalMainWidth(child));
     }
     return Math.max(MIN_HIT, w);
@@ -1131,6 +1346,16 @@ final class UiSession {
       return colX + Math.max(0f, colW - childW);
     }
     return colX;
+  }
+
+  private float placeSpacer(SessionSpacer spacer, float x, float y, boolean vertical) {
+    float main = spacer.mainPx();
+    float w = vertical ? 0f : main;
+    float h = vertical ? main : 0f;
+    spacer.bounds = new UiBounds(x, y, w, h);
+    recorder.onLayout(
+        spacer.id, spacer.bounds.x, spacer.bounds.y, spacer.bounds.width, spacer.bounds.height);
+    return y + h;
   }
 
   private float layoutButton(SessionButton button, float x, float y) {
@@ -1213,7 +1438,7 @@ final class UiSession {
     SessionRoot child = scroll.child;
     if (child != null) {
       layoutScrollChild(scroll, x, y, maxW, viewportH, 0f);
-      scroll.contentHeight = measureContentHeight(child);
+      scroll.contentHeight = measureContentHeight(child, maxW);
       float maxOffset = Math.max(0f, scroll.contentHeight - viewportH);
       if (scroll.offsetY < 0f) {
         scroll.offsetY = 0f;
@@ -1249,6 +1474,8 @@ final class UiSession {
       layoutSlider((SessionSlider) child, x, contentTop);
     } else if (child instanceof SessionProgressBar) {
       layoutProgress((SessionProgressBar) child, x, contentTop);
+    } else if (child instanceof SessionImage) {
+      placeImage((SessionImage) child, x, contentTop);
     } else if (child instanceof SessionCheckBox) {
       layoutCheckBox((SessionCheckBox) child, x, contentTop);
     } else if (child instanceof SessionRadioGroup) {
@@ -1257,10 +1484,12 @@ final class UiSession {
       throw new EngineException("Radio must be under a RadioGroup");
     } else if (child instanceof SessionScroll) {
       layoutScroll((SessionScroll) child, x, contentTop, maxW, viewportH);
+    } else if (child instanceof SessionSpacer) {
+      placeSpacer((SessionSpacer) child, x, contentTop, true);
     }
   }
 
-  private float measureContentHeight(SessionRoot node) {
+  private float measureContentHeight(SessionRoot node, float maxW) {
     if (node instanceof SessionButton) {
       return buttonHeight((SessionButton) node);
     }
@@ -1276,6 +1505,9 @@ final class UiSession {
     if (node instanceof SessionProgressBar) {
       return progressHeight();
     }
+    if (node instanceof SessionImage) {
+      return ((SessionImage) node).heightPx();
+    }
     if (node instanceof SessionCheckBox) {
       return checkBoxHeight((SessionCheckBox) node);
     }
@@ -1286,7 +1518,7 @@ final class UiSession {
       return radioHeight((SessionRadio) node);
     }
     if (node instanceof SessionVBox) {
-      return measureVBoxHeight((SessionVBox) node);
+      return measureVBoxHeight((SessionVBox) node, maxW);
     }
     if (node instanceof SessionHBox) {
       return measureHBoxHeight((SessionHBox) node);
@@ -1294,6 +1526,9 @@ final class UiSession {
     if (node instanceof SessionScroll) {
       SessionScroll nested = (SessionScroll) node;
       return nested.bounds != null ? nested.bounds.height : MIN_HIT;
+    }
+    if (node instanceof SessionSpacer) {
+      return ((SessionSpacer) node).mainPx();
     }
     return 0f;
   }
@@ -1329,6 +1564,8 @@ final class UiSession {
       layoutSlider((SessionSlider) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionProgressBar) {
       layoutProgress((SessionProgressBar) child, scroll.bounds.x, contentTop);
+    } else if (child instanceof SessionImage) {
+      placeImage((SessionImage) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionCheckBox) {
       layoutCheckBox((SessionCheckBox) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionRadioGroup) {
@@ -1337,6 +1574,8 @@ final class UiSession {
       throw new EngineException("Radio must be under a RadioGroup");
     } else if (child instanceof SessionScroll) {
       layoutScroll((SessionScroll) child, scroll.bounds.x, contentTop, maxW, scroll.bounds.height);
+    } else if (child instanceof SessionSpacer) {
+      placeSpacer((SessionSpacer) child, scroll.bounds.x, contentTop, true);
     }
   }
 
@@ -1403,6 +1642,9 @@ final class UiSession {
     if (node instanceof SessionProgressBar) {
       return ((SessionProgressBar) node).parentContainer;
     }
+    if (node instanceof SessionImage) {
+      return ((SessionImage) node).parentContainer;
+    }
     if (node instanceof SessionCheckBox) {
       return ((SessionCheckBox) node).parentContainer;
     }
@@ -1420,6 +1662,9 @@ final class UiSession {
     }
     if (node instanceof SessionScroll) {
       return ((SessionScroll) node).parentContainer;
+    }
+    if (node instanceof SessionSpacer) {
+      return ((SessionSpacer) node).parentContainer;
     }
     return null;
   }
@@ -1521,12 +1766,129 @@ final class UiSession {
   /** When true, the next hit path records the id but does not activate (pan-consumed gesture). */
   private boolean suppressActivate;
 
+  private boolean pointerTracking;
+  private boolean pointerPanning;
+  private float pointerStartX;
+  private float pointerStartY;
+  private float pointerLastY;
+  private SessionScroll pointerScroll;
+  private String pointerLatchedId;
+
   void setSuppressActivate(boolean suppress) {
     this.suppressActivate = suppress;
   }
 
   boolean suppressActivate() {
     return suppressActivate;
+  }
+
+  /**
+   * Slider drag, Scroll pan, wheel, and same-target release activate for this session. Gesture
+   * fields stay on the session so two kits do not share a drag.
+   */
+  UiHit pollPointers(Input input) {
+    float x = input.getX();
+    float y = input.getY();
+    applyWheel(input, x, y);
+
+    if (!input.isTouched()) {
+      if (pointerTracking && input.justReleased()) {
+        return finishPointerClick(x, y);
+      }
+      clearPointerGesture();
+      return UiHit.none();
+    }
+
+    if (!pointerTracking) {
+      pointerTracking = true;
+      pointerPanning = false;
+      pointerStartX = x;
+      pointerStartY = y;
+      pointerLastY = y;
+      pointerScroll = findScrollAt(x, y);
+      setSuppressActivate(false);
+      pointerLatchedId = probeId(x, y);
+      if (pointerScroll == null) {
+        handlePointer(x, y, true);
+      }
+      return UiHit.none();
+    }
+
+    float dx = x - pointerStartX;
+    float dy = y - pointerStartY;
+    if (!pointerPanning
+        && pointerScroll != null
+        && (Math.abs(dx) >= UiPointers.PAN_THRESHOLD || Math.abs(dy) >= UiPointers.PAN_THRESHOLD)) {
+      pointerPanning = true;
+      setSuppressActivate(true);
+    }
+    if (pointerPanning && pointerScroll != null) {
+      float deltaY = y - pointerLastY;
+      // Drag finger down → content follows → offset decreases (reveal upper content).
+      pointerScroll.offsetY -= deltaY;
+      applyScrollOffset(pointerScroll);
+      pointerLastY = y;
+      setSuppressActivate(true);
+      return UiHit.none();
+    }
+    pointerLastY = y;
+    handlePointer(x, y, true);
+    return UiHit.none();
+  }
+
+  private UiHit finishPointerClick(float x, float y) {
+    boolean wasPan = pointerPanning;
+    String downId = pointerLatchedId;
+    resetPointerGesture();
+
+    if (wasPan || downId == null) {
+      return UiHit.none();
+    }
+    String upId = probeId(x, y);
+    if (!downId.equals(upId)) {
+      return UiHit.none();
+    }
+    return hit(x, y);
+  }
+
+  private void clearPointerGesture() {
+    resetPointerGesture();
+  }
+
+  private void resetPointerGesture() {
+    pointerTracking = false;
+    pointerPanning = false;
+    pointerScroll = null;
+    pointerLatchedId = null;
+    pointerStartX = 0f;
+    pointerStartY = 0f;
+    pointerLastY = 0f;
+    setSuppressActivate(false);
+    handlePointer(0f, 0f, false);
+  }
+
+  private void applyWheel(Input input, float x, float y) {
+    float scrollY = input.getScrollY();
+    if (scrollY == 0f) {
+      return;
+    }
+    SessionScroll scroll = findScrollAt(x, y);
+    if (scroll == null) {
+      return;
+    }
+    scroll.offsetY += scrollY * UiPointers.WHEEL_STEP;
+    applyScrollOffset(scroll);
+  }
+
+  /** Innermost Scroll whose viewport contains the point, if any. */
+  private SessionScroll findScrollAt(float x, float y) {
+    SessionScroll found = null;
+    for (SessionScroll scroll : scrolls()) {
+      if (scroll.bounds != null && scroll.bounds.contains(x, y)) {
+        found = scroll;
+      }
+    }
+    return found;
   }
 
   List<SessionScroll> scrolls() {
@@ -1596,6 +1958,8 @@ final class UiSession {
       drawSlider(draw2d, (SessionSlider) root, flipH, isFocused(root.id));
     } else if (root instanceof SessionProgressBar) {
       drawProgress(draw2d, (SessionProgressBar) root, flipH);
+    } else if (root instanceof SessionImage) {
+      drawImage(draw2d, (SessionImage) root, flipH);
     } else if (root instanceof SessionCheckBox) {
       drawCheckBox(draw2d, font, (SessionCheckBox) root, flipH, isFocused(root.id));
     } else if (root instanceof SessionRadioGroup) {
@@ -1708,6 +2072,15 @@ final class UiSession {
     float x = label.bounds.x;
     float y = toDrawY(label.bounds, flipH);
     float sizePx = textSizePx(label.role);
+    if (label.wrap) {
+      float contentW = Math.max(0f, label.bounds.width - BUTTON_PAD * uiScale);
+      List<String> lines = wrapLines(label.text, label.role, contentW);
+      String painted = joinLines(lines);
+      float lineH = measure.lineHeight(label.role);
+      float baseline = y + label.bounds.height - lineH;
+      font.drawString(painted, x, baseline, sizePx);
+      return;
+    }
     float drawY = y + label.bounds.height * 0.2f;
     if (label.ellipsize) {
       float contentW = Math.max(0f, label.bounds.width - BUTTON_PAD * uiScale);
@@ -1793,6 +2166,27 @@ final class UiSession {
           slider.bounds.height + 2f * pad);
       draw2d.end();
     }
+  }
+
+  private void placeImage(SessionImage image, float x, float y) {
+    float w = image.widthPx();
+    float h = image.heightPx();
+    image.bounds = new UiBounds(x, y, w, h);
+    recorder.onLayout(
+        image.id, image.bounds.x, image.bounds.y, image.bounds.width, image.bounds.height);
+  }
+
+  private void drawImage(Draw2D draw2d, SessionImage image, float flipH) {
+    image.requireSize();
+    image.resolvePath();
+    if (image.bounds == null) {
+      return;
+    }
+    float x = image.bounds.x;
+    float y = toDrawY(image.bounds, flipH);
+    draw2d.setColor(1f, 1f, 1f, 1f);
+    draw2d.texturedRect(image.path, x, y, image.bounds.width, image.bounds.height);
+    recorder.onDraw(UiLeafType.IMAGE, image.id);
   }
 
   private void drawProgress(Draw2D draw2d, SessionProgressBar progress, float flipH) {
@@ -1992,6 +2386,16 @@ final class UiSession {
       if (radio.bounds != null) {
         out.add(HitTarget.radio(radio, clip));
       }
+    } else if (root instanceof SessionImage) {
+      SessionImage image = (SessionImage) root;
+      if (image.bounds != null) {
+        out.add(HitTarget.inert(image.id, image.bounds, clip));
+      }
+    } else if (root instanceof SessionLabel) {
+      SessionLabel label = (SessionLabel) root;
+      if (label.bounds != null && label.labellingToggle != null) {
+        out.add(HitTarget.toggle(label.labellingToggle, label.bounds, clip));
+      }
     }
   }
 
@@ -2044,8 +2448,12 @@ final class UiSession {
     }
 
     static HitTarget toggle(SessionToggle toggle, UiBounds clip) {
+      return toggle(toggle, toggle.bounds, clip);
+    }
+
+    static HitTarget toggle(SessionToggle toggle, UiBounds bounds, UiBounds clip) {
       return new HitTarget(
-          toggle.id, toggle.bounds, toggle.enabled, true, toggle, toggle, null, null, null, clip);
+          toggle.id, bounds, toggle.enabled, true, toggle, toggle, null, null, null, clip);
     }
 
     static HitTarget checkBox(SessionCheckBox checkBox, UiBounds clip) {
@@ -2077,7 +2485,11 @@ final class UiSession {
     }
 
     static HitTarget inert(String id, UiBounds bounds) {
-      return new HitTarget(id, bounds, false, false, null, null, null, null, null, null);
+      return inert(id, bounds, null);
+    }
+
+    static HitTarget inert(String id, UiBounds bounds, UiBounds clip) {
+      return new HitTarget(id, bounds, false, false, null, null, null, null, null, clip);
     }
   }
 
@@ -2153,14 +2565,22 @@ final class UiSession {
     /** Opaque localization key when key-bound; {@code null} for literal factories. */
     private final String localizationKey;
     TextStyle.Role role = TextStyle.Role.BODY;
-    /** True when VBox (or similar) assigned width &lt; natural advance + pad. */
+    /** When true, a width clamp grows height and paint does not ellipsize. */
+    boolean wrap;
+    /** True when a width clamp ellipsizes because wrap is off. */
     boolean ellipsize;
     SessionRoot parentContainer;
+    /** Toggle that treats this label as its hit target; null when unlinked. */
+    SessionToggle labellingToggle;
 
     SessionLabel(String id, String text, String localizationKey) {
       super(id);
       this.text = text;
       this.localizationKey = localizationKey;
+    }
+
+    boolean belongsTo(UiSession session) {
+      return UiSession.this == session;
     }
 
     void refreshLocalized(Localization localization) {
@@ -2180,21 +2600,134 @@ final class UiSession {
       laidOut = false;
       return this;
     }
+
+    @Override
+    public Label wrap(boolean enabled) {
+      this.wrap = enabled;
+      laidOut = false;
+      return this;
+    }
+  }
+
+  final class SessionSpacer extends SessionRoot implements Spacer {
+    /** {@code null} until {@link #size(float)}. Logical px, scaled by {@code uiScale}. */
+    Float sizeLogical;
+    SessionRoot parentContainer;
+
+    SessionSpacer(String id) {
+      super(id);
+    }
+
+    float mainPx() {
+      if (sizeLogical == null) {
+        throw new EngineException("Spacer size unset: " + id);
+      }
+      return sizeLogical * uiScale;
+    }
+
+    @Override
+    public Spacer size(float logicalPx) {
+      if (Float.isNaN(logicalPx) || Float.isInfinite(logicalPx) || logicalPx < 0f) {
+        throw new EngineException("Spacer size must be finite and >= 0");
+      }
+      this.sizeLogical = logicalPx;
+      laidOut = false;
+      return this;
+    }
+  }
+
+  final class SessionImage extends SessionRoot implements Image {
+    final String path;
+    /** {@code null} until {@link #size(float, float)}. Logical px, scaled by {@code uiScale}. */
+    Float widthLogical;
+    Float heightLogical;
+    SessionRoot parentContainer;
+
+    SessionImage(String id, String path) {
+      super(id);
+      this.path = path;
+    }
+
+    float widthPx() {
+      requireSize();
+      resolvePath();
+      return widthLogical * uiScale;
+    }
+
+    float heightPx() {
+      requireSize();
+      resolvePath();
+      return heightLogical * uiScale;
+    }
+
+    private void requireSize() {
+      if (widthLogical == null || heightLogical == null) {
+        throw new EngineException("Image size unset: " + id);
+      }
+    }
+
+    /** Fail closed before a blit is recorded when the path is missing or the cache is unwired. */
+    private void resolvePath() {
+      if (textures == null) {
+        throw new EngineException("UiKit textures are not wired");
+      }
+      if (path == null || path.isEmpty()) {
+        throw new EngineException("Missing or unloadable texture: " + path);
+      }
+      textures.resolve(path);
+    }
+
+    @Override
+    public Image size(float width, float height) {
+      if (!Float.isFinite(width) || width < 0f || !Float.isFinite(height) || height < 0f) {
+        throw new EngineException("Image size must be finite and >= 0");
+      }
+      this.widthLogical = width;
+      this.heightLogical = height;
+      laidOut = false;
+      return this;
+    }
   }
 
   final class SessionToggle extends SessionRoot implements Toggle {
     private boolean checked;
     private boolean enabled = true;
     SessionRoot parentContainer;
+    private SessionLabel labelledLabel;
 
     SessionToggle(String id) {
       super(id);
+    }
+
+    void unlinkLabel() {
+      if (labelledLabel != null) {
+        labelledLabel.labellingToggle = null;
+        labelledLabel = null;
+      }
     }
 
     void flip(UiRecorder recorder) {
       checked = !checked;
       recorder.onActivate(id);
       recorder.onValue(id, checked ? 1f : 0f);
+    }
+
+    @Override
+    public Toggle labelledBy(Label label) {
+      unlinkLabel();
+      if (label == null) {
+        return this;
+      }
+      if (!(label instanceof SessionLabel) || !((SessionLabel) label).belongsTo(UiSession.this)) {
+        throw new EngineException("labelledBy requires a session Label");
+      }
+      SessionLabel next = (SessionLabel) label;
+      if (next.labellingToggle != null && next.labellingToggle != this) {
+        next.labellingToggle.labelledLabel = null;
+      }
+      next.labellingToggle = this;
+      labelledLabel = next;
+      return this;
     }
 
     @Override
@@ -2651,12 +3184,22 @@ final class UiSession {
       recorder.onCreate(labelId, UiLeafType.LABEL);
       return child;
     }
+
+    @Override
+    public Label labelKey(String labelId, String key) {
+      SessionLabel child = new SessionLabel(labelId, "", key == null ? "" : key);
+      labels.add(child);
+      recorder.onCreate(labelId, UiLeafType.LABEL);
+      return child;
+    }
   }
 
   final class SessionVBox extends SessionRoot implements VBox {
     final List<SessionRoot> children = new ArrayList<SessionRoot>();
     final Map<SessionRoot, Boolean> expandChildren = new IdentityHashMap<SessionRoot, Boolean>();
     Align align = Align.STRETCH;
+    /** {@code null} keeps {@link #CHILD_GAP}. Logical px, scaled by {@code uiScale} at layout. */
+    Float gapLogical;
     SessionRoot parentContainer;
 
     SessionVBox(String id) {
@@ -2666,6 +3209,16 @@ final class UiSession {
     @Override
     public VBox add(UiNode child) {
       addChild(this, children, child);
+      return this;
+    }
+
+    @Override
+    public VBox gap(float logicalPx) {
+      if (Float.isNaN(logicalPx) || Float.isInfinite(logicalPx) || logicalPx < 0f) {
+        throw new EngineException("VBox gap must be finite and >= 0");
+      }
+      this.gapLogical = logicalPx;
+      laidOut = false;
       return this;
     }
 
@@ -2698,6 +3251,8 @@ final class UiSession {
     final List<SessionRoot> children = new ArrayList<SessionRoot>();
     final Map<SessionRoot, Boolean> expandChildren = new IdentityHashMap<SessionRoot, Boolean>();
     Align align = Align.STRETCH;
+    /** {@code null} keeps {@link #CHILD_GAP}. Logical px, scaled by {@code uiScale} at layout. */
+    Float gapLogical;
     SessionRoot parentContainer;
 
     SessionHBox(String id) {
@@ -2707,6 +3262,16 @@ final class UiSession {
     @Override
     public HBox add(UiNode child) {
       addChild(this, children, child);
+      return this;
+    }
+
+    @Override
+    public HBox gap(float logicalPx) {
+      if (Float.isNaN(logicalPx) || Float.isInfinite(logicalPx) || logicalPx < 0f) {
+        throw new EngineException("HBox gap must be finite and >= 0");
+      }
+      this.gapLogical = logicalPx;
+      laidOut = false;
       return this;
     }
 
@@ -2826,6 +3391,13 @@ final class UiSession {
       recorder.onCreate(dismissId, UiLeafType.BUTTON);
       return dismiss;
     }
+
+    @Override
+    public Button dismissKey(String dismissId, String key) {
+      dismiss = new SessionButton(dismissId, "", key == null ? "" : key);
+      recorder.onCreate(dismissId, UiLeafType.BUTTON);
+      return dismiss;
+    }
   }
 
   final class SessionFocusScope implements FocusScope {
@@ -2892,24 +3464,39 @@ final class UiSession {
 
     @Override
     public void focusNext() {
-      if (ring.isEmpty()) {
-        return;
-      }
-      index = (index + 1) % ring.size();
-      Focusable focused = ring.get(index);
-      recorder.onFocus(focused.id());
-      followFocusIntoView(focused);
+      moveRing(1);
     }
 
     @Override
     public void focusPrev() {
+      moveRing(-1);
+    }
+
+    /** Walk the ring by {@code delta}, landing only on {@code enabled == true}. */
+    private void moveRing(int delta) {
       if (ring.isEmpty()) {
         return;
       }
-      index = (index - 1 + ring.size()) % ring.size();
-      Focusable focused = ring.get(index);
-      recorder.onFocus(focused.id());
-      followFocusIntoView(focused);
+      int n = ring.size();
+      int start = index < 0 ? 0 : index;
+      for (int step = 1; step <= n; step++) {
+        int candidate = start + delta * step;
+        candidate %= n;
+        if (candidate < 0) {
+          candidate += n;
+        }
+        Focusable leaf = ring.get(candidate);
+        if (!leaf.enabled()) {
+          continue;
+        }
+        index = candidate;
+        recorder.onFocus(leaf.id());
+        followFocusIntoView(leaf);
+        return;
+      }
+      if (index >= 0 && index < n && !ring.get(index).enabled()) {
+        index = -1;
+      }
     }
 
     @Override
@@ -2949,7 +3536,7 @@ final class UiSession {
       }
       SessionSlider slider = (SessionSlider) focused;
       if (!slider.enabled) {
-        return true;
+        return false;
       }
       slider.stepBy(direction, recorder);
       return true;
@@ -2993,12 +3580,26 @@ final class UiSession {
       if (pos < 0) {
         return false;
       }
-      int next = (pos + delta + inRing.size()) % inRing.size();
-      Focusable target = inRing.get(next);
-      index = ring.indexOf(target);
-      recorder.onFocus(target.id());
-      followFocusIntoView(target);
-      return true;
+      int count = inRing.size();
+      for (int step = 1; step <= count; step++) {
+        int next = pos + delta * step;
+        next %= count;
+        if (next < 0) {
+          next += count;
+        }
+        Focusable target = inRing.get(next);
+        if (!target.enabled()) {
+          continue;
+        }
+        if (next == pos) {
+          return true;
+        }
+        index = ring.indexOf(target);
+        recorder.onFocus(target.id());
+        followFocusIntoView(target);
+        return true;
+      }
+      return false;
     }
 
     private SessionRoot findFocusBox(Focusable focusable, boolean vertical) {

@@ -15,16 +15,17 @@ The bag's `Draw2D` is **bag-owned**. The host frees it after author `Worldsmiths
 | Method | Meaning |
 | --- | --- |
 | `setOrtho2D(x, y, width, height)` | Screen-space ortho (origin bottom-left) |
-| `setColor(r, g, b, a)` | Color for subsequent `line` / `rect` |
+| `setColor(r, g, b, a)` | Color for subsequent `line` / `rect` / `texturedRect` |
 | `begin(DrawMode mode)` | Start a batch (`LINE` or `FILLED`) |
 | `line(x1, y1, x2, y2)` | Stroke a line segment |
 | `rect(x, y, width, height)` | Draw a rect in the current mode |
+| `texturedRect(path, x, y, width, height)` | Textured quad in current ortho, tinted by `setColor`. Resolves `path` through the bag `Textures` cache. A missing or unloadable path throws `EngineException` and is not a successful blit. UiKit `Image` uses this |
 | `end()` | End the current batch |
 | `pushScissor(x, y, width, height)` | Push a GL/Fake scissor clip in ortho space (origin bottom-left); nested pushes intersect. Primarily UiKit around Scroll; safe for overlay clipping |
 | `popScissor()` | Pop the top scissor; restores previous, or clears when the stack is empty |
 | `dispose()` | Release backend resources (host calls after author dispose; GDX leaf-idempotent; Fake may record multiple `DISPOSE`) |
 
-**Scissor notes:** Coordinates match `line` / `rect` (current ortho, bottom-left). GDX uses GL scissor so Font draws after a push are clipped too. UiKit owns push/pop around Scroll content; authors rarely call these. Fake records `PUSH_SCISSOR` / `POP_SCISSOR` and exposes `currentScissor*()`. Platform quirks (web/Android) may need a follow-up note after desktop smoke.
+**Scissor notes:** Coordinates match `line` / `rect` / `texturedRect` (current ortho, bottom-left). GDX uses GL scissor so Font draws and textured blits after a push are clipped too. Logical HDPI converts the rect through LibGDX `HdpiUtils` so the clip matches the logical viewport when the backbuffer scale is not 1. UiKit owns push/pop around Scroll content; authors rarely call these. Fake records `PUSH_SCISSOR` / `POP_SCISSOR` and exposes `currentScissor*()`.
 
 ## Ortho under scale modes
 

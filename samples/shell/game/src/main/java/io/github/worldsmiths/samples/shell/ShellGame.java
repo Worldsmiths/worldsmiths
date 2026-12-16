@@ -9,7 +9,7 @@ import io.github.worldsmiths.core.ui.Button;
 import io.github.worldsmiths.core.ui.CheckBox;
 import io.github.worldsmiths.core.ui.Dock;
 import io.github.worldsmiths.core.ui.HBox;
-import io.github.worldsmiths.core.ui.Insets;
+import io.github.worldsmiths.core.ui.Image;
 import io.github.worldsmiths.core.ui.Label;
 import io.github.worldsmiths.core.ui.ModalOverlay;
 import io.github.worldsmiths.core.ui.ProgressBar;
@@ -27,16 +27,19 @@ import io.github.worldsmiths.core.ui.VBox;
 
 /**
  * Product-shell sample for ticket <b>11</b> / widgets layout: menu VBox Play/Settings, Settings
- * with Toggle/Slider rows, labeled CheckBox, two-option RadioGroup, determinate ProgressBar in a
- * bottom-docked chrome strip, modal locale dismiss via save + {@link UiKit#refreshLocalized}, Play
- * → {@code scenes().load} gameplay with UiKit clear on hop. Polls {@link UiActions} and {@link
- * UiPointers} only while the menu (or Settings) is current; draws UiKit from {@link
- * #renderOverlay()} using graphics width/height (not FIT logical).
+ * with Toggle/Slider rows, labeled CheckBox, two-option RadioGroup, determinate ProgressBar beside
+ * an Image in a bottom-docked HUD strip, modal locale dismiss via {@code dismissKey} + save +
+ * {@link UiKit#refreshLocalized}, music row {@code labelledBy}. Overlay {@code setViewport} passes
+ * {@code graphics.safeInsets()}. Play → {@code scenes().load} gameplay with UiKit clear on hop.
+ * Polls {@link UiActions} and {@link UiPointers} only while the menu (or Settings) is current;
+ * draws UiKit from {@link #renderOverlay()} using graphics width/height (not FIT logical).
  */
 public final class ShellGame implements WorldsmithsGame {
 
     public static final String STRINGS_PATH = "i18n/strings.csv";
     public static final String HUD_FONT = "fonts/hud.fnt";
+    /** Packaged icon drawn beside the HUD progress bar. */
+    public static final String HUD_ICON = "ui/hud-icon.png";
     public static final String MENU_PATH = "scenes/menu.json";
     public static final String GAMEPLAY_PATH = "scenes/gameplay.json";
 
@@ -64,8 +67,11 @@ public final class ShellGame implements WorldsmithsGame {
     public static final String ID_DIFF_EASY = "diff-easy";
     public static final String ID_DIFF_HARD = "diff-hard";
     public static final String ID_BOTTOM_CHROME = "bottom-chrome";
+    public static final String ID_HUD_ICON = "hud-icon";
     public static final String ID_CHROME_LABEL = "chrome-label";
     public static final String ID_LOAD_PROGRESS = "load-progress";
+    /** Logical pixel size of {@link #ID_HUD_ICON}. */
+    public static final float HUD_ICON_SIZE = 32f;
 
     public static final String TR_TITLE = "shell.title";
     public static final String TR_PLAY = "shell.play";
@@ -154,7 +160,8 @@ public final class ShellGame implements WorldsmithsGame {
         lastOverlayW = (int) w;
         lastOverlayH = (int) h;
         UiKit kit = services.uiKit();
-        kit.setViewport(lastOverlayW, lastOverlayH, Insets.ZERO, 1f);
+        kit.setViewport(
+                lastOverlayW, lastOverlayH, services.graphics().safeInsets(), 1f);
         kit.layout();
         kit.draw(services.draw2d(), hudFont);
     }
@@ -274,6 +281,7 @@ public final class ShellGame implements WorldsmithsGame {
         menu.add(settings);
         kit.focusScope().add(playButton);
         kit.focusScope().add(settings);
+        dockHudStrip(kit);
         kit.refreshLocalized(services.localization());
         kit.layout();
     }
@@ -299,6 +307,7 @@ public final class ShellGame implements WorldsmithsGame {
         HBox musicRow = kit.hbox(ID_MUSIC_ROW);
         Label musicLabel = kit.labelKey(ID_MUSIC_LABEL, TR_MUSIC);
         musicToggle = kit.toggle(ID_MUSIC_TOGGLE).checked(musicOn);
+        musicToggle.labelledBy(musicLabel);
         musicRow.add(musicLabel);
         musicRow.add(musicToggle);
 
@@ -328,19 +337,9 @@ public final class ShellGame implements WorldsmithsGame {
         menu.add(rows);
 
         ModalOverlay modal = kit.modalOverlay(ID_SETTINGS_MODAL);
-        // Modal dismiss API is literal-only; resolve the toggle label from the active locale.
-        Button localeToggle =
-                modal.dismiss(ID_LOCALE_TOGGLE, services.localization().tr(TR_LOCALE_TOGGLE));
+        Button localeToggle = modal.dismissKey(ID_LOCALE_TOGGLE, TR_LOCALE_TOGGLE);
 
-        // Bottom chrome: single kit.dock — no inset double-layout hack.
-        HBox chrome = kit.hbox(ID_BOTTOM_CHROME);
-        Label chromeLabel = kit.labelKey(ID_CHROME_LABEL, TR_CHROME_LABEL);
-        ProgressBar loadProgress =
-                kit.progress(ID_LOAD_PROGRESS).min(0f).max(1f).value(0.4f);
-        chrome.add(chromeLabel);
-        chrome.expand(loadProgress);
-        chrome.add(loadProgress);
-        kit.dock(chrome, Dock.BOTTOM);
+        dockHudStrip(kit);
 
         // Focus: settings controls first, locale dismiss last.
         kit.focusScope().add(musicToggle);
@@ -352,6 +351,19 @@ public final class ShellGame implements WorldsmithsGame {
         kit.refreshLocalized(services.localization());
         kit.layout();
         persistSettingsStub();
+    }
+
+    /** Icon beside determinate progress, docked to the bottom of the content area. */
+    private void dockHudStrip(UiKit kit) {
+        HBox chrome = kit.hbox(ID_BOTTOM_CHROME);
+        Image icon = kit.image(ID_HUD_ICON, HUD_ICON).size(HUD_ICON_SIZE, HUD_ICON_SIZE);
+        Label chromeLabel = kit.labelKey(ID_CHROME_LABEL, TR_CHROME_LABEL);
+        ProgressBar loadProgress = kit.progress(ID_LOAD_PROGRESS).min(0f).max(1f).value(0.4f);
+        chrome.add(icon);
+        chrome.add(chromeLabel);
+        chrome.expand(loadProgress);
+        chrome.add(loadProgress);
+        kit.dock(chrome, Dock.BOTTOM);
     }
 
     /** Stub persist for music Toggle, volume Slider, hints CheckBox, difficulty Radio. */
@@ -383,6 +395,6 @@ public final class ShellGame implements WorldsmithsGame {
         if (h <= 0f) {
             h = 600f;
         }
-        kit.setViewport((int) w, (int) h, Insets.ZERO, 1f);
+        kit.setViewport((int) w, (int) h, services.graphics().safeInsets(), 1f);
     }
 }

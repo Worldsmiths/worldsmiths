@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeLocalization;
+import io.github.worldsmiths.core.FakeUi;
+import io.github.worldsmiths.core.Font;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -264,6 +266,104 @@ class UiKitLocalizationTest {
 
     assertEquals("Chrome", chrome.text());
     assertEquals("Jugar", play.label());
+  }
+
+  @Test
+  void wrappedLabelKeyGrowsForLongLocaleAndShrinksAfterRefresh() {
+    FakeUi ui = new FakeUi();
+    ui.putFont("fonts/hud.fnt");
+    Font font = ui.createFont("fonts/hud.fnt");
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(100, 400, Insets.ZERO, 1f);
+    kit.bindMeasure(font);
+
+    FakeLocalization loc = new FakeEngineServices().localization();
+    Map<String, String> en = new HashMap<String, String>();
+    en.put("shell.help", "alpha beta gamma");
+    Map<String, String> es = new HashMap<String, String>();
+    es.put("shell.help", "hola");
+    loc.putTable("en", en);
+    loc.putTable("es", es);
+    loc.setLocale("en");
+
+    VBox col = kit.vbox("col");
+    Label help = kit.labelKey("help", "shell.help").wrap(true);
+    col.add(help);
+    kit.refreshLocalized(loc);
+    kit.layout();
+    assertEquals("alpha beta gamma", help.text());
+    assertEquals(Theme.defaults().body.size * 3f, help.bounds().height, 0.01f);
+
+    loc.setLocale("es");
+    kit.refreshLocalized(loc);
+    kit.layout();
+    assertEquals("hola", help.text());
+    assertEquals(Theme.defaults().body.size, help.bounds().height, 0.01f);
+  }
+
+  @Test
+  void dismissKeyRefreshUpdatesTextInPlaceWithoutDisposeCreate() {
+    FakeUiKit kit = new FakeUiKit();
+    FakeLocalization loc = locWithMenus();
+    Map<String, String> en = new HashMap<String, String>();
+    en.put("shell.back", "Back");
+    Map<String, String> es = new HashMap<String, String>();
+    es.put("shell.back", "Atras");
+    loc.putTable("en", en);
+    loc.putTable("es", es);
+    loc.setLocale("en");
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "Back", "Atras");
+
+    ModalOverlay modal = kit.modalOverlay("settings-modal");
+    Button dismiss = modal.dismissKey("settings-dismiss", "shell.back");
+    kit.focusScope().add(dismiss);
+    kit.refreshLocalized(loc);
+    kit.layout();
+    assertEquals("Back", dismiss.label());
+    assertEquals("settings-dismiss", kit.focusScope().focusedId());
+
+    kit.clearCommands();
+    loc.setLocale("es");
+    kit.refreshLocalized(loc);
+    kit.layout();
+
+    assertEquals("Atras", dismiss.label());
+    assertEquals("settings-dismiss", kit.focusScope().focusedId());
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DISPOSE));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.CREATE));
+
+    kit.clearCommands();
+    UiHit hit = kit.focusScope().activateFocused();
+    assertEquals("settings-dismiss", hit.id());
+    assertTrue(hit.activated());
+    assertFalse("shell.back".equals(hit.id()));
+  }
+
+  @Test
+  void panelLabelKeyRefreshUpdatesTextInPlaceWithoutDisposeCreate() {
+    FakeUiKit kit = new FakeUiKit();
+    FakeLocalization loc = locWithMenus();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "Title", "Titulo");
+
+    Panel chrome = kit.panel("chrome");
+    Label title = chrome.labelKey("chrome-title", "shell.title");
+    kit.refreshLocalized(loc);
+    kit.layout();
+    assertEquals("Title", title.text());
+
+    kit.clearCommands();
+    loc.setLocale("es");
+    kit.refreshLocalized(loc);
+    kit.layout();
+
+    assertEquals("Titulo", title.text());
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DISPOSE));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.CREATE));
   }
 
   private static boolean containsKind(List<FakeUiKit.Command> commands, FakeUiKit.Command.Kind kind) {

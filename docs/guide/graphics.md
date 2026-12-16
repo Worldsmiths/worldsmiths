@@ -1,13 +1,28 @@
 # Graphics
 
-Framebuffer size and a best-effort window title via `EngineServices.graphics()`. Package: `io.github.worldsmiths.core`. This is meta only — not a draw API (see [Draw2D](draw2d.md)).
+Logical client size and a best-effort window title via `EngineServices.graphics()`. Package: `io.github.worldsmiths.core`. This is meta only — not a draw API (see [Draw2D](draw2d.md)).
 
 ## API
 
 | Method | Meaning |
 | --- | --- |
-| `getWidth()` / `getHeight()` | Backbuffer / window size in pixels |
+| `getWidth()` / `getHeight()` | Logical client size in the same pixels as `safeInsets()` |
 | `setTitle(String title)` | Best-effort window title |
+| `safeInsets()` | Safe-area insets in the same logical pixels as `getWidth()` / `getHeight()`. Always non-null. Leave them unscaled by backbuffer size or `density()`. Does not invent padding |
+| `density()` | Logical pixel density relative to mdpi (`1` = 160 dpi). Separate from `safeInsets()` and from UiKit `uiScale` |
+
+Physical backbuffer size is not this facade. LibGDX `Graphics.getBackBufferWidth()` / `getBackBufferHeight()` report it. Draw2D converts a logical scissor through `HdpiUtils` when that scale is not 1 (see [Draw2D](draw2d.md)).
+
+## Safe insets
+
+Pass `graphics.safeInsets()` into [`UiKit.setViewport`](uikit.md). Do not replace them with a height-based notch or status-bar heuristic. [`samples/net`](../../samples/net/) and [`samples/shell`](../../samples/shell/) both do this.
+
+| Platform | `safeInsets()` |
+| --- | --- |
+| Desktop (LWJGL3) | `Insets.ZERO` |
+| Web (TeaVM) | `Insets.ZERO` (CSS `safe-area` is not read) |
+| Android | Host cutout insets when generated `AndroidConfig.renderUnderCutout` is on (the default) and the device reports a cutout. Turning cutout drawing off keeps host zeros. This facade adds no padding of its own |
+| Fake | `FakeGraphics.setSafeInsets`; default `Insets.ZERO` |
 
 ## Honesty
 
@@ -32,4 +47,4 @@ public void update(float delta) {
 
 ## Tests
 
-`FakeEngineServices.graphics()` returns a mutable `FakeGraphics`: `setSize`, plus `lastTitle()` for the most recent `setTitle` argument.
+`FakeEngineServices.graphics()` returns a mutable `FakeGraphics`: `setSize`, `setSafeInsets`, `setDensity`, plus `lastTitle()` for the most recent `setTitle` argument.

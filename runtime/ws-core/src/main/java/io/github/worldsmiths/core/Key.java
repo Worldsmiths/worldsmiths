@@ -38,6 +38,8 @@ public enum Key {
     SPACE,
     ENTER,
     ESCAPE,
+    /** Android back button. Desktop and web do not report this key. */
+    BACK,
     SHIFT_LEFT,
     SHIFT_RIGHT,
     CONTROL_LEFT,

@@ -2,6 +2,7 @@ package io.github.worldsmiths.core.gdx;
 
 import com.badlogic.gdx.Gdx;
 import io.github.worldsmiths.core.Graphics;
+import io.github.worldsmiths.core.ui.Insets;
 
 /**
  * GDX-backed {@link Graphics}. {@link #setTitle(String)} is best-effort — some backends ignore it.
@@ -17,6 +18,20 @@ final class GdxGraphics implements Graphics {
     @Override
     public int getHeight() {
         return Gdx.graphics.getHeight();
+    }
+
+    @Override
+    public Insets safeInsets() {
+        return new Insets(
+                Gdx.graphics.getSafeInsetTop(),
+                Gdx.graphics.getSafeInsetLeft(),
+                Gdx.graphics.getSafeInsetBottom(),
+                Gdx.graphics.getSafeInsetRight());
+    }
+
+    @Override
+    public float density() {
+        return Gdx.graphics.getDensity();
     }
 
     @Override

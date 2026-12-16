@@ -2,46 +2,78 @@ package io.github.worldsmiths.core.gdx;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Matrix4;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.DrawMode;
+import io.github.worldsmiths.core.EngineException;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
 /**
- * GDX-backed {@link Draw2D} owning a {@link ShapeRenderer}. Not part of the author-facing API.
+ * GDX-backed {@link Draw2D} owning a {@link ShapeRenderer} and a {@link SpriteBatch} for textured
+ * rects. Not part of the author-facing API.
  * Games obtain this via {@link io.github.worldsmiths.core.EngineServices#draw2d()}; the host calls
  * {@link #dispose()} after author dispose. Authors must not free the bag instance themselves
  * ({@link #dispose()} is leaf-idempotent if a leftover author call still runs).
  *
- * <p>Scissor uses GL scissor test so subsequent Font / SpriteBatch draws are clipped too. Nested
+ * <p>Scissor uses GL scissor test so subsequent Font / SpriteBatch draws are clipped too.
+ * Logical HDPI converts the rect through {@link HdpiUtils} so the clip matches the logical
+ * viewport when the backbuffer scale is not 1. Nested
  * {@link #pushScissor} intersects with the active rect. Mid-batch ShapeRenderer is flushed around
- * scissor state changes.
+ * scissor state changes. Textured rects resolve through the bag {@link GdxTextures} cache and
+ * flush an open ShapeRenderer batch around the sprite blit.
  */
 final class GdxDraw2D implements Draw2D {
     private final ShapeRenderer shapes;
+    private final SpriteBlitter sprites;
+    private final GdxTextures textures;
+    private final Matrix4 projection = new Matrix4();
+    private float colorR = 1f;
+    private float colorG = 1f;
+    private float colorB = 1f;
+    private float colorA = 1f;
     private boolean disposed;
     private DrawMode activeMode;
     private final Deque<int[]> scissorStack = new ArrayDeque<int[]>();
 
-    GdxDraw2D() {
-        this(new ShapeRenderer());
+    /** Production path: owns ShapeRenderer + SpriteBatch and resolves via {@code textures}. */
+    GdxDraw2D(GdxTextures textures) {
+        this(new ShapeRenderer(), new GdxSpriteBlitter(new SpriteBatch()), textures);
     }
 
     /** Package-visible for tests that inject a fake or already-constructed renderer. */
     GdxDraw2D(ShapeRenderer shapes) {
+        this(shapes, null, null);
+    }
+
+    /** Package-visible for headless tests that inject a recording sprite blit. */
+    GdxDraw2D(ShapeRenderer shapes, SpriteBlitter sprites, GdxTextures textures) {
         this.shapes = shapes;
+        this.sprites = sprites;
+        this.textures = textures;
     }
 
     @Override
     public void setOrtho2D(float x, float y, float width, float height) {
-        shapes.setProjectionMatrix(new Matrix4().setToOrtho2D(x, y, width, height));
+        projection.setToOrtho2D(x, y, width, height);
+        if (shapes != null) {
+            shapes.setProjectionMatrix(projection);
+        }
     }
 
     @Override
     public void setColor(float r, float g, float b, float a) {
-        shapes.setColor(r, g, b, a);
+        colorR = r;
+        colorG = g;
+        colorB = b;
+        colorA = a;
+        if (shapes != null) {
+            shapes.setColor(r, g, b, a);
+        }
     }
 
     @Override
@@ -61,6 +93,25 @@ final class GdxDraw2D implements Draw2D {
     }
 
     @Override
+    public void texturedRect(String internalPath, float x, float y, float width, float height) {
+        if (textures == null) {
+            throw new EngineException("Draw2D textures are not wired");
+        }
+        final Texture texture = textures.require(internalPath);
+        withFlushedShapes(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        sprites.setProjectionMatrix(projection);
+                        sprites.begin();
+                        sprites.setColor(colorR, colorG, colorB, colorA);
+                        sprites.draw(texture, x, y, width, height);
+                        sprites.end();
+                    }
+                });
+    }
+
+    @Override
     public void end() {
         shapes.end();
         activeMode = null;
@@ -68,7 +119,7 @@ final class GdxDraw2D implements Draw2D {
 
     @Override
     public void pushScissor(float x, float y, float width, float height) {
-        withScissorChange(
+        withFlushedShapes(
                 new Runnable() {
                     @Override
                     public void run() {
@@ -84,14 +135,14 @@ final class GdxDraw2D implements Draw2D {
                         }
                         scissorStack.push(rect);
                         Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);
-                        Gdx.gl.glScissor(rect[0], rect[1], rect[2], rect[3]);
+                        HdpiUtils.glScissor(rect[0], rect[1], rect[2], rect[3]);
                     }
                 });
     }
 
     @Override
     public void popScissor() {
-        withScissorChange(
+        withFlushedShapes(
                 new Runnable() {
                     @Override
                     public void run() {
@@ -102,7 +153,7 @@ final class GdxDraw2D implements Draw2D {
                             Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
                         } else {
                             int[] rect = scissorStack.peek();
-                            Gdx.gl.glScissor(rect[0], rect[1], rect[2], rect[3]);
+                            HdpiUtils.glScissor(rect[0], rect[1], rect[2], rect[3]);
                         }
                     }
                 });
@@ -114,16 +165,21 @@ final class GdxDraw2D implements Draw2D {
             return;
         }
         disposed = true;
-        shapes.dispose();
+        if (shapes != null) {
+            shapes.dispose();
+        }
+        if (sprites != null) {
+            sprites.dispose();
+        }
     }
 
-    private void withScissorChange(Runnable change) {
+    private void withFlushedShapes(Runnable change) {
         DrawMode mode = activeMode;
-        if (mode != null && shapes.isDrawing()) {
+        if (mode != null && shapes != null && shapes.isDrawing()) {
             shapes.end();
         }
         change.run();
-        if (mode != null) {
+        if (mode != null && shapes != null) {
             shapes.begin(toShapeType(mode));
         }
     }
@@ -143,5 +199,58 @@ final class GdxDraw2D implements Draw2D {
             return ShapeRenderer.ShapeType.Filled;
         }
         return ShapeRenderer.ShapeType.Line;
+    }
+
+    /** Narrow SpriteBatch surface so tests avoid constructing a live GL SpriteBatch. */
+    interface SpriteBlitter {
+        void setProjectionMatrix(Matrix4 matrix);
+
+        void begin();
+
+        void setColor(float r, float g, float b, float a);
+
+        void draw(Texture texture, float x, float y, float width, float height);
+
+        void end();
+
+        void dispose();
+    }
+
+    private static final class GdxSpriteBlitter implements SpriteBlitter {
+        private final SpriteBatch batch;
+
+        GdxSpriteBlitter(SpriteBatch batch) {
+            this.batch = batch;
+        }
+
+        @Override
+        public void setProjectionMatrix(Matrix4 matrix) {
+            batch.setProjectionMatrix(matrix);
+        }
+
+        @Override
+        public void begin() {
+            batch.begin();
+        }
+
+        @Override
+        public void setColor(float r, float g, float b, float a) {
+            batch.setColor(r, g, b, a);
+        }
+
+        @Override
+        public void draw(Texture texture, float x, float y, float width, float height) {
+            batch.draw(texture, x, y, width, height);
+        }
+
+        @Override
+        public void end() {
+            batch.end();
+        }
+
+        @Override
+        public void dispose() {
+            batch.dispose();
+        }
     }
 }
