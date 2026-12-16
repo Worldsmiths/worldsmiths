@@ -72,6 +72,16 @@ public final class DefaultUiKit extends SessionUiKit {
   }
 
   @Override
+  public TextField textField(String id) {
+    return session.textField(id);
+  }
+
+  @Override
+  public TextField textFieldKey(String id, String key) {
+    return session.textFieldKey(id, key);
+  }
+
+  @Override
   public ProgressBar progress(String id) {
     return session.progress(id);
   }
@@ -79,6 +89,16 @@ public final class DefaultUiKit extends SessionUiKit {
   @Override
   public Image image(String id, String path) {
     return session.image(id, path);
+  }
+
+  /** Bag wiring: focused TextFields request/release text focus on this {@link Input}. */
+  public void bindInput(io.github.worldsmiths.core.Input input) {
+    session.bindInput(input);
+  }
+
+  /** Optional draw-time clock for TextField caret blink. */
+  public void bindClock(io.github.worldsmiths.core.Clock clock) {
+    session.bindClock(clock);
   }
 
   @Override

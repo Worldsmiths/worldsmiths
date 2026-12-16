@@ -1,5 +1,6 @@
 package io.github.worldsmiths.core.ui;
 
+import io.github.worldsmiths.core.Clock;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
@@ -46,6 +47,8 @@ final class UiSession {
 
   private UiMeasure measure;
   private Textures textures;
+  private Input input;
+  private Clock clock;
   private final UiRecorder recorder;
   private final SessionFocusScope focusScope;
 
@@ -66,6 +69,16 @@ final class UiSession {
 
   void bindTextures(Textures textures) {
     this.textures = textures;
+  }
+
+  /** Wire the bag {@link Input} so focused TextFields can request/release text focus. */
+  void bindInput(Input input) {
+    this.input = input;
+  }
+
+  /** Optional draw-time clock for TextField caret blink; falls back to wall millis when null. */
+  void bindClock(Clock clock) {
+    this.clock = clock;
   }
 
   void bindMeasure(UiMeasure next) {
@@ -149,6 +162,9 @@ final class UiSession {
     if (root instanceof SessionSlider) {
       ((SessionSlider) root).unlinkLabel();
     }
+    if (root instanceof SessionTextField) {
+      ((SessionTextField) root).unlinkLabel();
+    }
     recorder.onDispose(root.id);
   }
 
@@ -185,6 +201,18 @@ final class UiSession {
   SessionSlider slider(String id) {
     SessionSlider leaf = new SessionSlider(id);
     addRoot(leaf, UiLeafType.SLIDER);
+    return leaf;
+  }
+
+  SessionTextField textField(String id) {
+    SessionTextField leaf = new SessionTextField(id, null);
+    addRoot(leaf, UiLeafType.TEXTFIELD);
+    return leaf;
+  }
+
+  SessionTextField textFieldKey(String id, String key) {
+    SessionTextField leaf = new SessionTextField(id, key == null ? "" : key);
+    addRoot(leaf, UiLeafType.TEXTFIELD);
     return leaf;
   }
 
@@ -250,6 +278,8 @@ final class UiSession {
       ((SessionButton) root).refreshLocalized(localization);
     } else if (root instanceof SessionLabel) {
       ((SessionLabel) root).refreshLocalized(localization);
+    } else if (root instanceof SessionTextField) {
+      ((SessionTextField) root).refreshLocalized(localization);
     } else if (root instanceof SessionCheckBox) {
       ((SessionCheckBox) root).refreshLocalized(localization);
     } else if (root instanceof SessionRadio) {
@@ -355,6 +385,8 @@ final class UiSession {
       ((SessionToggle) child).parentContainer = container;
     } else if (child instanceof SessionSlider) {
       ((SessionSlider) child).parentContainer = container;
+    } else if (child instanceof SessionTextField) {
+      ((SessionTextField) child).parentContainer = container;
     } else if (child instanceof SessionProgressBar) {
       ((SessionProgressBar) child).parentContainer = container;
     } else if (child instanceof SessionImage) {
@@ -583,6 +615,9 @@ final class UiSession {
     if (root instanceof SessionSlider) {
       return layoutSlider((SessionSlider) root, x, y) + CHILD_GAP * uiScale;
     }
+    if (root instanceof SessionTextField) {
+      return layoutTextField((SessionTextField) root, x, y) + CHILD_GAP * uiScale;
+    }
     if (root instanceof SessionProgressBar) {
       return layoutProgress((SessionProgressBar) root, x, y) + CHILD_GAP * uiScale;
     }
@@ -630,6 +665,9 @@ final class UiSession {
     }
     if (root instanceof SessionSlider) {
       return sliderHeight();
+    }
+    if (root instanceof SessionTextField) {
+      return textFieldHeight();
     }
     if (root instanceof SessionProgressBar) {
       return progressHeight();
@@ -714,6 +752,8 @@ final class UiSession {
         h = Math.max(h, toggleHeight());
       } else if (child instanceof SessionSlider) {
         h = Math.max(h, sliderHeight());
+      } else if (child instanceof SessionTextField) {
+        h = Math.max(h, textFieldHeight());
       } else if (child instanceof SessionProgressBar) {
         h = Math.max(h, progressHeight());
       } else if (child instanceof SessionImage) {
@@ -754,6 +794,8 @@ final class UiSession {
         height += toggleHeight();
       } else if (child instanceof SessionSlider) {
         height += sliderHeight();
+      } else if (child instanceof SessionTextField) {
+        height += textFieldHeight();
       } else if (child instanceof SessionProgressBar) {
         height += progressHeight();
       } else if (child instanceof SessionImage) {
@@ -928,6 +970,14 @@ final class UiSession {
     return Math.max(MIN_HIT, 160f * uiScale);
   }
 
+  private float textFieldHeight() {
+    return MIN_HIT * uiScale;
+  }
+
+  private float textFieldWidth() {
+    return Math.max(MIN_HIT, 200f * uiScale);
+  }
+
   private float progressHeight() {
     return sliderHeight();
   }
@@ -1090,6 +1140,17 @@ final class UiSession {
       recorder.onLayout(
           slider.id, slider.bounds.x, slider.bounds.y, slider.bounds.width, slider.bounds.height);
       return y + sh + gap;
+    }
+    if (child instanceof SessionTextField) {
+      SessionTextField field = (SessionTextField) child;
+      float fw = Math.min(maxW, textFieldWidth());
+      float fh = Math.max(MIN_HIT, box.expands(child) ? mainH : textFieldHeight());
+      fw = Math.max(MIN_HIT, fw);
+      float cx = crossAxisX(x, maxW, fw, align);
+      field.bounds = new UiBounds(cx, y, fw, fh);
+      recorder.onLayout(
+          field.id, field.bounds.x, field.bounds.y, field.bounds.width, field.bounds.height);
+      return y + fh + gap;
     }
     if (child instanceof SessionProgressBar) {
       SessionProgressBar progress = (SessionProgressBar) child;
@@ -1295,6 +1356,17 @@ final class UiSession {
           slider.id, slider.bounds.x, slider.bounds.y, slider.bounds.width, slider.bounds.height);
       return;
     }
+    if (child instanceof SessionTextField) {
+      SessionTextField field = (SessionTextField) child;
+      float fw = Math.max(MIN_HIT, mainW);
+      float naturalH = textFieldHeight();
+      float fh = crossAxisSize(rowH, naturalH, align);
+      float cy = crossAxisY(y, rowH, fh, align);
+      field.bounds = new UiBounds(x, cy, fw, fh);
+      recorder.onLayout(
+          field.id, field.bounds.x, field.bounds.y, field.bounds.width, field.bounds.height);
+      return;
+    }
     if (child instanceof SessionProgressBar) {
       SessionProgressBar progress = (SessionProgressBar) child;
       progress.validateRange();
@@ -1376,6 +1448,9 @@ final class UiSession {
       ((SessionSlider) child).validateRange();
       return Math.max(MIN_HIT, sliderWidth());
     }
+    if (child instanceof SessionTextField) {
+      return Math.max(MIN_HIT, textFieldWidth());
+    }
     if (child instanceof SessionProgressBar) {
       ((SessionProgressBar) child).validateRange();
       return Math.max(MIN_HIT, progressWidth());
@@ -1419,6 +1494,9 @@ final class UiSession {
     }
     if (child instanceof SessionSlider) {
       return Math.max(MIN_HIT, sliderHeight());
+    }
+    if (child instanceof SessionTextField) {
+      return Math.max(MIN_HIT, textFieldHeight());
     }
     if (child instanceof SessionProgressBar) {
       return Math.max(MIN_HIT, progressHeight());
@@ -1639,6 +1717,13 @@ final class UiSession {
           slider.id, slider.bounds.x, slider.bounds.y, slider.bounds.width, slider.bounds.height);
       return;
     }
+    if (child instanceof SessionTextField) {
+      SessionTextField field = (SessionTextField) child;
+      field.bounds = new UiBounds(x, y, cellW, cellH);
+      recorder.onLayout(
+          field.id, field.bounds.x, field.bounds.y, field.bounds.width, field.bounds.height);
+      return;
+    }
     if (child instanceof SessionProgressBar) {
       SessionProgressBar progress = (SessionProgressBar) child;
       progress.validateRange();
@@ -1776,6 +1861,15 @@ final class UiSession {
     return y + sh;
   }
 
+  private float layoutTextField(SessionTextField field, float x, float y) {
+    float fw = textFieldWidth();
+    float fh = textFieldHeight();
+    field.bounds = new UiBounds(x, y, fw, fh);
+    recorder.onLayout(
+        field.id, field.bounds.x, field.bounds.y, field.bounds.width, field.bounds.height);
+    return y + fh;
+  }
+
   private float layoutProgress(SessionProgressBar progress, float x, float y) {
     progress.validateRange();
     float pw = progressWidth();
@@ -1903,6 +1997,8 @@ final class UiSession {
       layoutToggle((SessionToggle) child, x, contentTop);
     } else if (child instanceof SessionSlider) {
       layoutSlider((SessionSlider) child, x, contentTop);
+    } else if (child instanceof SessionTextField) {
+      layoutTextField((SessionTextField) child, x, contentTop);
     } else if (child instanceof SessionProgressBar) {
       layoutProgress((SessionProgressBar) child, x, contentTop);
     } else if (child instanceof SessionImage) {
@@ -1941,6 +2037,8 @@ final class UiSession {
       layoutToggle((SessionToggle) child, contentLeft, y);
     } else if (child instanceof SessionSlider) {
       layoutSlider((SessionSlider) child, contentLeft, y);
+    } else if (child instanceof SessionTextField) {
+      layoutTextField((SessionTextField) child, contentLeft, y);
     } else if (child instanceof SessionProgressBar) {
       layoutProgress((SessionProgressBar) child, contentLeft, y);
     } else if (child instanceof SessionImage) {
@@ -2069,6 +2167,8 @@ final class UiSession {
       layoutToggle((SessionToggle) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionSlider) {
       layoutSlider((SessionSlider) child, scroll.bounds.x, contentTop);
+    } else if (child instanceof SessionTextField) {
+      layoutTextField((SessionTextField) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionProgressBar) {
       layoutProgress((SessionProgressBar) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionImage) {
@@ -2155,6 +2255,9 @@ final class UiSession {
     }
     if (node instanceof SessionSlider) {
       return ((SessionSlider) node).parentContainer;
+    }
+    if (node instanceof SessionTextField) {
+      return ((SessionTextField) node).parentContainer;
     }
     if (node instanceof SessionProgressBar) {
       return ((SessionProgressBar) node).parentContainer;
@@ -2308,6 +2411,7 @@ final class UiSession {
    * fields stay on the session so two kits do not share a drag.
    */
   UiHit pollPointers(Input input) {
+    this.input = input;
     float x = input.getX();
     float y = input.getY();
     applyWheel(input, x, y);
@@ -2503,6 +2607,8 @@ final class UiSession {
       drawToggle(draw2d, (SessionToggle) root, flipH, isFocused(root.id));
     } else if (root instanceof SessionSlider) {
       drawSlider(draw2d, (SessionSlider) root, flipH, isFocused(root.id));
+    } else if (root instanceof SessionTextField) {
+      drawTextField(draw2d, font, (SessionTextField) root, flipH, isFocused(root.id));
     } else if (root instanceof SessionProgressBar) {
       drawProgress(draw2d, (SessionProgressBar) root, flipH);
     } else if (root instanceof SessionImage) {
@@ -2690,6 +2796,72 @@ final class UiSession {
           toggle.bounds.height + 2f * pad);
       draw2d.end();
     }
+  }
+
+  private void drawTextField(
+      Draw2D draw2d, Font font, SessionTextField field, float flipH, boolean focused) {
+    if (field.bounds == null) {
+      return;
+    }
+    recorder.onDraw(UiLeafType.TEXTFIELD, field.id);
+    float x = field.bounds.x;
+    float y = toDrawY(field.bounds, flipH);
+    float alpha = field.enabled ? 1f : 0.4f;
+    draw2d.setColor(
+        theme.fieldFillR, theme.fieldFillG, theme.fieldFillB, theme.fieldFillA * alpha);
+    UiGlyphs.beginFilled(draw2d);
+    UiGlyphs.roundedPanel(draw2d, x, y, field.bounds.width, field.bounds.height, 6f);
+    draw2d.end();
+    float pad = BUTTON_PAD * 0.5f * uiScale;
+    float tx = x + pad;
+    float ty = y + field.bounds.height * 0.35f;
+    float sizePx = textSizePx(TextStyle.Role.BODY);
+    boolean empty = field.text == null || field.text.isEmpty();
+    String painted = empty ? field.placeholder : field.text;
+    if (painted != null && !painted.isEmpty()) {
+      if (empty) {
+        draw2d.setColor(
+            theme.fieldPlaceholderR,
+            theme.fieldPlaceholderG,
+            theme.fieldPlaceholderB,
+            theme.fieldPlaceholderA * alpha);
+      }
+      float contentW = Math.max(0f, field.bounds.width - pad * 2f);
+      font.drawString(painted, tx, ty, sizePx, contentW);
+    }
+    if (focused && field.enabled && caretBlinkVisible()) {
+      String before = field.text.substring(0, Math.min(field.caret, field.text.length()));
+      float caretX = tx + measure.advance(before, TextStyle.Role.BODY);
+      float caretH = Math.max(12f, field.bounds.height * 0.6f);
+      float caretY = y + (field.bounds.height - caretH) * 0.5f;
+      draw2d.setColor(
+          theme.fieldCaretR, theme.fieldCaretG, theme.fieldCaretB, theme.fieldCaretA * alpha);
+      UiGlyphs.beginFilled(draw2d);
+      UiGlyphs.roundedPanel(draw2d, caretX, caretY, Math.max(2f, 2f * uiScale), caretH, 1f);
+      draw2d.end();
+    }
+    if (focused) {
+      draw2d.setColor(theme.focusR, theme.focusG, theme.focusB, theme.focusA);
+      UiGlyphs.beginLine(draw2d);
+      float focusPad = 2f;
+      draw2d.rect(
+          x - focusPad,
+          y - focusPad,
+          field.bounds.width + 2f * focusPad,
+          field.bounds.height + 2f * focusPad);
+      draw2d.end();
+    }
+  }
+
+  /** Caret blink from draw-time clock (no {@code UiKit.tick}). */
+  private boolean caretBlinkVisible() {
+    double seconds;
+    if (clock != null) {
+      seconds = clock.total();
+    } else {
+      seconds = System.currentTimeMillis() / 1000.0;
+    }
+    return ((long) (seconds * 2.0) & 1L) == 0L;
   }
 
   private void drawSlider(Draw2D draw2d, SessionSlider slider, float flipH, boolean focused) {
@@ -2943,6 +3115,11 @@ final class UiSession {
       if (slider.bounds != null) {
         out.add(HitTarget.slider(slider, clip));
       }
+    } else if (root instanceof SessionTextField) {
+      SessionTextField field = (SessionTextField) root;
+      if (field.bounds != null) {
+        out.add(HitTarget.textField(field, clip));
+      }
     } else if (root instanceof SessionCheckBox) {
       SessionCheckBox checkBox = (SessionCheckBox) root;
       if (checkBox.bounds != null) {
@@ -2966,6 +3143,8 @@ final class UiSession {
         // Focus only: no seek/VALUE from label release (activatable=false; slider field null so
         // handlePointer does not begin drag on press over the label).
         out.add(HitTarget.sliderLabelFocus(label.labellingSlider, label.bounds, clip));
+      } else if (label.bounds != null && label.labellingTextField != null) {
+        out.add(HitTarget.textFieldLabelFocus(label.labellingTextField, label.bounds, clip));
       }
     }
   }
@@ -3061,6 +3240,17 @@ final class UiSession {
           slider.id, bounds, slider.enabled, false, slider, null, null, null, null, clip);
     }
 
+    static HitTarget textField(SessionTextField field, UiBounds clip) {
+      return new HitTarget(
+          field.id, field.bounds, field.enabled, false, field, null, null, null, null, clip);
+    }
+
+    /** Label proxy for a TextField: focuses on hit, does not mutate text from that release. */
+    static HitTarget textFieldLabelFocus(SessionTextField field, UiBounds bounds, UiBounds clip) {
+      return new HitTarget(
+          field.id, bounds, field.enabled, false, field, null, null, null, null, clip);
+    }
+
     static HitTarget inert(String id, UiBounds bounds) {
       return inert(id, bounds, null);
     }
@@ -3151,6 +3341,8 @@ final class UiSession {
     SessionToggle labellingToggle;
     /** Slider that treats this label as a focus-only hit proxy; null when unlinked. */
     SessionSlider labellingSlider;
+    /** TextField that treats this label as a focus-only hit proxy; null when unlinked. */
+    SessionTextField labellingTextField;
 
     SessionLabel(String id, String text, String localizationKey) {
       super(id);
@@ -3162,7 +3354,7 @@ final class UiSession {
       return UiSession.this == session;
     }
 
-    /** Drop any Toggle/Slider that currently owns this label as labelledBy. */
+    /** Drop any Toggle/Slider/TextField that currently owns this label as labelledBy. */
     void clearLabellingOwner() {
       if (labellingToggle != null) {
         labellingToggle.labelledLabel = null;
@@ -3171,6 +3363,10 @@ final class UiSession {
       if (labellingSlider != null) {
         labellingSlider.labelledLabel = null;
         labellingSlider = null;
+      }
+      if (labellingTextField != null) {
+        labellingTextField.labelledLabel = null;
+        labellingTextField = null;
       }
     }
 
@@ -3510,6 +3706,115 @@ final class UiSession {
       if (Float.isNaN(v)) {
         throw new EngineException("Slider " + name + " must not be NaN");
       }
+    }
+  }
+
+  final class SessionTextField extends SessionRoot implements TextField {
+    private String text = "";
+    private String placeholder = "";
+    private final String localizationKey;
+    private int caret;
+    private boolean enabled = true;
+    SessionRoot parentContainer;
+    private SessionLabel labelledLabel;
+
+    SessionTextField(String id, String localizationKey) {
+      super(id);
+      this.localizationKey = localizationKey;
+    }
+
+    void unlinkLabel() {
+      if (labelledLabel != null) {
+        labelledLabel.labellingTextField = null;
+        labelledLabel = null;
+      }
+    }
+
+    void refreshLocalized(Localization localization) {
+      if (localizationKey != null) {
+        placeholder = localization.tr(localizationKey);
+      }
+    }
+
+    void moveCaret(int delta) {
+      int next = caret + delta;
+      if (next < 0) {
+        next = 0;
+      }
+      if (next > text.length()) {
+        next = text.length();
+      }
+      caret = next;
+    }
+
+    @Override
+    public TextField labelledBy(Label label) {
+      unlinkLabel();
+      if (label == null) {
+        return this;
+      }
+      if (!(label instanceof SessionLabel) || !((SessionLabel) label).belongsTo(UiSession.this)) {
+        throw new EngineException("labelledBy requires a session Label");
+      }
+      SessionLabel next = (SessionLabel) label;
+      next.clearLabellingOwner();
+      next.labellingTextField = this;
+      labelledLabel = next;
+      return this;
+    }
+
+    @Override
+    public String text() {
+      return text;
+    }
+
+    @Override
+    public TextField text(String value) {
+      this.text = value == null ? "" : value;
+      if (caret > this.text.length()) {
+        caret = this.text.length();
+      }
+      recorder.onText(id, this.text);
+      return this;
+    }
+
+    @Override
+    public int caret() {
+      return caret;
+    }
+
+    @Override
+    public TextField caret(int index) {
+      if (index < 0) {
+        caret = 0;
+      } else if (index > text.length()) {
+        caret = text.length();
+      } else {
+        caret = index;
+      }
+      return this;
+    }
+
+    @Override
+    public String placeholder() {
+      return placeholder;
+    }
+
+    @Override
+    public TextField placeholder(String value) {
+      this.placeholder = value == null ? "" : value;
+      return this;
+    }
+
+    @Override
+    public TextField enabled(boolean value) {
+      this.enabled = value;
+      return this;
+    }
+
+    @Override
+    public boolean enabled() {
+      return enabled;
     }
   }
 
@@ -4141,15 +4446,18 @@ final class UiSession {
     private SessionSlider pointerDragSlider;
 
     void reset() {
+      Focusable previous = focusedLeaf();
       ring.clear();
       index = -1;
       pointerDragSlider = null;
+      syncTextFocus(previous, null);
     }
 
     void focusLeaf(Focusable leaf) {
       if (leaf == null) {
         return;
       }
+      Focusable previous = focusedLeaf();
       int at = ring.indexOf(leaf);
       if (at < 0) {
         ring.add(leaf);
@@ -4158,9 +4466,25 @@ final class UiSession {
       if (index != at) {
         index = at;
         recorder.onFocus(leaf.id());
+        syncTextFocus(previous, leaf);
       } else if (index < 0) {
         index = at;
         recorder.onFocus(leaf.id());
+        syncTextFocus(previous, leaf);
+      }
+    }
+
+    private void syncTextFocus(Focusable previous, Focusable next) {
+      if (input == null) {
+        return;
+      }
+      boolean wasText = previous instanceof SessionTextField;
+      boolean isText = next instanceof SessionTextField;
+      if (wasText && !isText) {
+        input.releaseTextFocus();
+      }
+      if (isText && (!wasText || previous != next)) {
+        input.requestTextFocus();
       }
     }
 
@@ -4184,15 +4508,18 @@ final class UiSession {
       if (!(focusable instanceof SessionButton)
           && !(focusable instanceof SessionToggle)
           && !(focusable instanceof SessionSlider)
+          && !(focusable instanceof SessionTextField)
           && !(focusable instanceof SessionCheckBox)
           && !(focusable instanceof SessionRadio)) {
         return;
       }
       if (!ring.contains(focusable)) {
+        Focusable previous = focusedLeaf();
         ring.add(focusable);
         if (index < 0) {
           index = 0;
           recorder.onFocus(focusable.id());
+          syncTextFocus(previous, focusable);
         }
       }
     }
@@ -4214,6 +4541,7 @@ final class UiSession {
       }
       int n = ring.size();
       int start = index < 0 ? 0 : index;
+      Focusable previous = focusedLeaf();
       for (int step = 1; step <= n; step++) {
         int candidate = start + delta * step;
         candidate %= n;
@@ -4226,11 +4554,13 @@ final class UiSession {
         }
         index = candidate;
         recorder.onFocus(leaf.id());
+        syncTextFocus(previous, leaf);
         followFocusIntoView(leaf);
         return;
       }
       if (index >= 0 && index < n && !ring.get(index).enabled()) {
         index = -1;
+        syncTextFocus(previous, null);
       }
     }
 
@@ -4250,7 +4580,7 @@ final class UiSession {
 
     @Override
     public void focusLeft() {
-      if (stepFocusedSlider(-1)) {
+      if (stepFocusedSlider(-1) || stepFocusedTextField(-1)) {
         return;
       }
       if (!moveInGrid(-1, 0)) {
@@ -4260,7 +4590,7 @@ final class UiSession {
 
     @Override
     public void focusRight() {
-      if (stepFocusedSlider(1)) {
+      if (stepFocusedSlider(1) || stepFocusedTextField(1)) {
         return;
       }
       if (!moveInGrid(1, 0)) {
@@ -4278,6 +4608,19 @@ final class UiSession {
         return false;
       }
       slider.stepBy(direction, recorder);
+      return true;
+    }
+
+    private boolean stepFocusedTextField(int direction) {
+      Focusable focused = focusedLeaf();
+      if (!(focused instanceof SessionTextField)) {
+        return false;
+      }
+      SessionTextField field = (SessionTextField) focused;
+      if (!field.enabled) {
+        return false;
+      }
+      field.moveCaret(direction);
       return true;
     }
 
@@ -4331,8 +4674,10 @@ final class UiSession {
       if (!ring.contains(target) || !target.enabled()) {
         return false;
       }
+      Focusable previous = focused;
       index = ring.indexOf(target);
       recorder.onFocus(target.id());
+      syncTextFocus(previous, target);
       followFocusIntoView(target);
       return true;
     }
@@ -4383,6 +4728,7 @@ final class UiSession {
         }
         index = ring.indexOf(target);
         recorder.onFocus(target.id());
+        syncTextFocus(focused, target);
         followFocusIntoView(target);
         return true;
       }
@@ -4423,6 +4769,9 @@ final class UiSession {
       if (focusable instanceof SessionSlider) {
         return ((SessionSlider) focusable).parentContainer;
       }
+      if (focusable instanceof SessionTextField) {
+        return ((SessionTextField) focusable).parentContainer;
+      }
       if (focusable instanceof SessionCheckBox) {
         return ((SessionCheckBox) focusable).parentContainer;
       }
@@ -4461,6 +4810,10 @@ final class UiSession {
         return new UiHit(focused.id(), true);
       }
       if (focused instanceof SessionSlider) {
+        recorder.onActivate(focused.id());
+        return new UiHit(focused.id(), true);
+      }
+      if (focused instanceof SessionTextField) {
         recorder.onActivate(focused.id());
         return new UiHit(focused.id(), true);
       }

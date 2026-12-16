@@ -17,5 +17,6 @@ enum UiLeafType {
   CHECKBOX,
   RADIO,
   RADIO_GROUP,
-  SPACER
+  SPACER,
+  TEXTFIELD
 }

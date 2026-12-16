@@ -24,16 +24,16 @@ public interface FocusScope {
   void focusDown();
 
   /**
-   * When the focused leaf is an enabled {@link Slider}, steps value down by one step; otherwise
-   * moves to the left neighbor cell in a parent {@link Grid}, or among {@link HBox} Focusable
-   * siblings when applicable; else no-op.
+   * When the focused leaf is an enabled {@link Slider}, steps value down by one step; when an
+   * enabled {@link TextField}, moves the caret left; otherwise moves to the left neighbor cell in a
+   * parent {@link Grid}, or among {@link HBox} Focusable siblings when applicable; else no-op.
    */
   void focusLeft();
 
   /**
-   * When the focused leaf is an enabled {@link Slider}, steps value up by one step; otherwise moves
-   * to the right neighbor cell in a parent {@link Grid}, or among {@link HBox} Focusable siblings
-   * when applicable; else no-op.
+   * When the focused leaf is an enabled {@link Slider}, steps value up by one step; when an enabled
+   * {@link TextField}, moves the caret right; otherwise moves to the right neighbor cell in a parent
+   * {@link Grid}, or among {@link HBox} Focusable siblings when applicable; else no-op.
    */
   void focusRight();
 

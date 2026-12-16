@@ -56,6 +56,20 @@ public interface UiKit {
    */
   Slider slider(String id);
 
+  /**
+   * Single-line text entry. {@link TextField#labelledBy(Label)} focuses the field on label release
+   * without changing text from that release alone. Optional {@link TextField#placeholder(String)};
+   * key-bound placeholder via {@link #textFieldKey(String, String)} (widget {@code id} ≠ key).
+   */
+  TextField textField(String id);
+
+  /**
+   * Key-bound text field placeholder: widget {@code id} is distinct from opaque localization {@code
+   * key}. Call {@link #refreshLocalized(Localization)} after {@code setLocale} to re-resolve the
+   * placeholder in place.
+   */
+  TextField textFieldKey(String id, String key);
+
   /** Determinate progress leaf with {@link ProgressBar#min(float)} / {@link ProgressBar#max(float)} / value. */
   ProgressBar progress(String id);
 
