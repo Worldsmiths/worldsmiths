@@ -2061,6 +2061,83 @@ class UiKitTest {
   }
 
   @Test
+  void panelPadInsetsChildBoundsByLogicalPadTimesUiScale() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "A");
+
+    Panel panel = kit.panel("hud").pad(12f);
+    Label title = panel.label("title", "A");
+    kit.layout();
+
+    assertNotNull(panel.bounds());
+    assertNotNull(title.bounds());
+    assertEquals(panel.bounds().x + 12f, title.bounds().x, 0.01f, "pad insets label from Panel left");
+    assertEquals(panel.bounds().y + 12f, title.bounds().y, 0.01f, "pad insets label from Panel top");
+  }
+
+  @Test
+  void panelPadRejectsNonFiniteAndNegativeLikeVBox() {
+    FakeUiKit kit = new FakeUiKit();
+    Panel panel = kit.panel("hud");
+    assertThrows(EngineException.class, () -> panel.pad(-1f));
+    assertThrows(EngineException.class, () -> kit.panel("hud2").pad(Float.NaN));
+    assertThrows(EngineException.class, () -> kit.panel("hud3").pad(Float.POSITIVE_INFINITY));
+  }
+
+  @Test
+  void panelPadScalesInsetWithUiScale() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 2f);
+    seedAllText(kit, "A");
+
+    Panel panel = kit.panel("hud").pad(10f);
+    Label title = panel.label("title", "A");
+    kit.layout();
+
+    assertEquals(panel.bounds().x + 20f, title.bounds().x, 0.01f, "pad is logical px × uiScale");
+    assertEquals(panel.bounds().y + 20f, title.bounds().y, 0.01f, "pad is logical px × uiScale");
+  }
+
+  @Test
+  void panelPadKeepsContentInsideNonZeroViewportInsets() {
+    FakeUiKit kit = new FakeUiKit();
+    Insets safe = new Insets(40, 24, 12, 8);
+    kit.setViewport(400, 600, safe, 1f);
+    seedAllText(kit, "A");
+
+    Panel panel = kit.panel("hud").pad(12f);
+    Label title = panel.label("title", "A");
+    kit.layout();
+
+    float contentLeft = safe.left;
+    float contentTop = safe.top;
+    float contentRight = 400f - safe.right;
+    float contentBottom = 600f - safe.bottom;
+
+    assertNotNull(panel.bounds());
+    assertNotNull(title.bounds());
+    assertTrue(panel.bounds().x >= contentLeft - 0.01f, "Panel left stays inside inset content");
+    assertTrue(panel.bounds().y >= contentTop - 0.01f, "Panel top stays inside inset content");
+    assertTrue(
+        panel.bounds().x + panel.bounds().width <= contentRight + 0.01f,
+        "Panel right stays inside inset content");
+    assertTrue(
+        panel.bounds().y + panel.bounds().height <= contentBottom + 0.01f,
+        "Panel bottom stays inside inset content");
+    assertEquals(panel.bounds().x + 12f, title.bounds().x, 0.01f, "pad insets label from Panel left");
+    assertEquals(panel.bounds().y + 12f, title.bounds().y, 0.01f, "pad insets label from Panel top");
+    assertTrue(title.bounds().x >= contentLeft - 0.01f, "padded label stays inside inset content");
+    assertTrue(title.bounds().y >= contentTop - 0.01f, "padded label stays inside inset content");
+    assertTrue(
+        title.bounds().x + title.bounds().width <= contentRight + 0.01f,
+        "padded label stays inside inset content");
+    assertTrue(
+        title.bounds().y + title.bounds().height <= contentBottom + 0.01f,
+        "padded label stays inside inset content");
+  }
+
+  @Test
   void parentVBoxGapSpacesANestedHBox() {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);

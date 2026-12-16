@@ -35,6 +35,11 @@ final class UiSession {
     return logical * uiScale;
   }
 
+  private float gapOf(SessionGrid box) {
+    float logical = box.gapLogical == null ? CHILD_GAP : box.gapLogical;
+    return logical * uiScale;
+  }
+
   private static float padOf(float padLogical, float uiScale) {
     return padLogical * uiScale;
   }
@@ -117,6 +122,10 @@ final class UiSession {
       }
     } else if (root instanceof SessionHBox) {
       for (SessionRoot child : ((SessionHBox) root).children) {
+        disposeTree(child);
+      }
+    } else if (root instanceof SessionGrid) {
+      for (SessionRoot child : ((SessionGrid) root).children) {
         disposeTree(child);
       }
     } else if (root instanceof SessionScroll) {
@@ -257,6 +266,10 @@ final class UiSession {
       for (SessionRoot child : ((SessionHBox) root).children) {
         refreshLocalizedNode(child, localization);
       }
+    } else if (root instanceof SessionGrid) {
+      for (SessionRoot child : ((SessionGrid) root).children) {
+        refreshLocalizedNode(child, localization);
+      }
     } else if (root instanceof SessionScroll) {
       SessionRoot child = ((SessionScroll) root).child;
       if (child != null) {
@@ -290,6 +303,12 @@ final class UiSession {
     SessionHBox box = new SessionHBox(id);
     addRoot(box, UiLeafType.HBOX);
     return box;
+  }
+
+  SessionGrid grid(String id) {
+    SessionGrid grid = new SessionGrid(id);
+    addRoot(grid, UiLeafType.GRID);
+    return grid;
   }
 
   SessionSpacer spacer(String id) {
@@ -350,6 +369,8 @@ final class UiSession {
       ((SessionVBox) child).parentContainer = container;
     } else if (child instanceof SessionHBox) {
       ((SessionHBox) child).parentContainer = container;
+    } else if (child instanceof SessionGrid) {
+      ((SessionGrid) child).parentContainer = container;
     } else if (child instanceof SessionScroll) {
       ((SessionScroll) child).parentContainer = container;
     } else if (child instanceof SessionSpacer) {
@@ -442,6 +463,7 @@ final class UiSession {
     float yCursor = top;
     if (panel != null) {
       float h = PANEL_BAND * uiScale;
+      float panelPad = padOf(panel.padLogical, uiScale);
       panel.bounds = new UiBounds(left, yCursor, contentW, h);
       recorder.onLayout(panel.id, panel.bounds.x, panel.bounds.y, panel.bounds.width, panel.bounds.height);
       for (SessionLabel child : panel.labels) {
@@ -449,8 +471,8 @@ final class UiSession {
         float ch = measure.lineHeight(child.role);
         child.bounds =
             new UiBounds(
-                panel.bounds.x + BUTTON_PAD,
-                panel.bounds.y + (h - ch) * 0.5f,
+                panel.bounds.x + panelPad,
+                panel.bounds.y + panelPad,
                 cw,
                 ch);
         recorder.onLayout(
@@ -542,6 +564,10 @@ final class UiSession {
       SessionHBox box = (SessionHBox) root;
       return layoutHBox(box, x, y, maxW) - gapOf(box) + flowGap();
     }
+    if (root instanceof SessionGrid) {
+      SessionGrid grid = (SessionGrid) root;
+      return layoutGrid(grid, x, y, maxW) - gapOf(grid) + flowGap();
+    }
     if (root instanceof SessionScroll) {
       return layoutScroll((SessionScroll) root, x, y, maxW, remainingH);
     }
@@ -586,6 +612,9 @@ final class UiSession {
     }
     if (root instanceof SessionHBox) {
       return measureHBoxHeight((SessionHBox) root);
+    }
+    if (root instanceof SessionGrid) {
+      return measureGridHeight((SessionGrid) root);
     }
     if (root instanceof SessionScroll) {
       return measureDockedScrollHeight((SessionScroll) root, maxW);
@@ -662,6 +691,9 @@ final class UiSession {
     if (root instanceof SessionHBox) {
       return measureHBoxWidth((SessionHBox) root);
     }
+    if (root instanceof SessionGrid) {
+      return measureGridWidth((SessionGrid) root);
+    }
     if (root instanceof SessionScroll) {
       return measureDockedScrollWidth((SessionScroll) root);
     }
@@ -694,6 +726,8 @@ final class UiSession {
         h = Math.max(h, measureVBoxHeight((SessionVBox) child, Float.POSITIVE_INFINITY));
       } else if (child instanceof SessionHBox) {
         h = Math.max(h, measureHBoxHeight((SessionHBox) child));
+      } else if (child instanceof SessionGrid) {
+        h = Math.max(h, measureGridHeight((SessionGrid) child));
       } else if (child instanceof SessionScroll) {
         SessionScroll scroll = (SessionScroll) child;
         h = Math.max(h, scroll.bounds != null ? scroll.bounds.height : MIN_HIT);
@@ -733,6 +767,8 @@ final class UiSession {
         height += measureHBoxHeight(row) + 2f * padOf(row.padLogical, uiScale);
       } else if (child instanceof SessionVBox) {
         height += measureVBoxHeight((SessionVBox) child, innerW);
+      } else if (child instanceof SessionGrid) {
+        height += measureGridHeight((SessionGrid) child);
       } else if (child instanceof SessionScroll) {
         SessionScroll scroll = (SessionScroll) child;
         height += scroll.bounds != null ? scroll.bounds.height : MIN_HIT;
@@ -1113,6 +1149,11 @@ final class UiSession {
       float after = layoutVBox(nested, x, y, maxW);
       return after - gapOf(nested) + gap;
     }
+    if (child instanceof SessionGrid) {
+      SessionGrid nested = (SessionGrid) child;
+      float after = layoutGrid(nested, x, y, maxW);
+      return after - gapOf(nested) + gap;
+    }
     if (child instanceof SessionScroll) {
       float viewportH = box.expands(child) ? Math.max(MIN_HIT, mainH) : Math.max(MIN_HIT, maxW);
       float after = layoutScroll((SessionScroll) child, x, y, maxW, viewportH);
@@ -1309,6 +1350,10 @@ final class UiSession {
       layoutHBox((SessionHBox) child, x, y, Math.max(0f, Math.min(nestedMaxW, mainW)));
       return;
     }
+    if (child instanceof SessionGrid) {
+      layoutGrid((SessionGrid) child, x, y, Math.max(0f, Math.min(nestedMaxW, mainW)));
+      return;
+    }
     if (child instanceof SessionSpacer) {
       SessionSpacer spacer = (SessionSpacer) child;
       spacer.bounds = new UiBounds(x, y, mainW, 0f);
@@ -1353,6 +1398,9 @@ final class UiSession {
     if (child instanceof SessionHBox) {
       return measureHBoxWidth((SessionHBox) child);
     }
+    if (child instanceof SessionGrid) {
+      return measureGridWidth((SessionGrid) child);
+    }
     if (child instanceof SessionSpacer) {
       return ((SessionSpacer) child).mainPx();
     }
@@ -1394,6 +1442,9 @@ final class UiSession {
       SessionHBox row = (SessionHBox) child;
       return measureHBoxHeight(row) + 2f * padOf(row.padLogical, uiScale);
     }
+    if (child instanceof SessionGrid) {
+      return measureGridHeight((SessionGrid) child);
+    }
     if (child instanceof SessionScroll) {
       SessionScroll scroll = (SessionScroll) child;
       if (scroll.requestedViewportHeight > 0f) {
@@ -1405,6 +1456,222 @@ final class UiSession {
       return ((SessionSpacer) child).mainPx();
     }
     return MIN_HIT;
+  }
+
+  private void requireGridColumns(SessionGrid grid) {
+    if (grid.columns == null || grid.columns.intValue() < 1) {
+      throw new EngineException("Grid columns must be set to >= 1 before layout");
+    }
+  }
+
+  private float measureGridWidth(SessionGrid grid) {
+    requireGridColumns(grid);
+    int cols = grid.columns.intValue();
+    float pad = padOf(grid.padLogical, uiScale);
+    float gap = gapOf(grid);
+    int n = grid.children.size();
+    if (n == 0) {
+      return 2f * pad;
+    }
+    float[] colW = computeGridColumnWidths(grid, cols, n);
+    float w = 0f;
+    for (int c = 0; c < cols; c++) {
+      if (c > 0) {
+        w += gap;
+      }
+      w += colW[c];
+    }
+    return w + 2f * pad;
+  }
+
+  private float measureGridHeight(SessionGrid grid) {
+    requireGridColumns(grid);
+    int cols = grid.columns.intValue();
+    float pad = padOf(grid.padLogical, uiScale);
+    float gap = gapOf(grid);
+    int n = grid.children.size();
+    if (n == 0) {
+      return 2f * pad;
+    }
+    int rows = (n + cols - 1) / cols;
+    float[] colW = computeGridColumnWidths(grid, cols, n);
+    float[] rowH = computeGridRowHeights(grid, cols, n, rows, colW);
+    float h = 0f;
+    for (int r = 0; r < rows; r++) {
+      if (r > 0) {
+        h += gap;
+      }
+      h += rowH[r];
+    }
+    return h + 2f * pad;
+  }
+
+  private float[] computeGridColumnWidths(SessionGrid grid, int cols, int n) {
+    float[] colW = new float[cols];
+    if (grid.cellSizeLogical != null) {
+      float cell = grid.cellSizeLogical * uiScale;
+      for (int c = 0; c < cols; c++) {
+        colW[c] = cell;
+      }
+      return colW;
+    }
+    for (int i = 0; i < n; i++) {
+      int c = i % cols;
+      colW[c] = Math.max(colW[c], naturalMainWidth(grid.children.get(i)));
+    }
+    return colW;
+  }
+
+  private float[] computeGridRowHeights(
+      SessionGrid grid, int cols, int n, int rows, float[] colW) {
+    float[] rowH = new float[rows];
+    if (grid.cellSizeLogical != null) {
+      float cell = grid.cellSizeLogical * uiScale;
+      for (int r = 0; r < rows; r++) {
+        rowH[r] = cell;
+      }
+      return rowH;
+    }
+    for (int i = 0; i < n; i++) {
+      int c = i % cols;
+      int r = i / cols;
+      rowH[r] = Math.max(rowH[r], naturalMainHeight(grid.children.get(i), colW[c]));
+    }
+    return rowH;
+  }
+
+  private float layoutGrid(SessionGrid grid, float x, float y, float maxW) {
+    requireGridColumns(grid);
+    int cols = grid.columns.intValue();
+    float pad = padOf(grid.padLogical, uiScale);
+    float gap = gapOf(grid);
+    float innerX = x + pad;
+    float innerY = y + pad;
+    int n = grid.children.size();
+    int rows = n == 0 ? 0 : (n + cols - 1) / cols;
+    float[] colW = computeGridColumnWidths(grid, cols, n);
+    float[] rowH = n == 0 ? new float[0] : computeGridRowHeights(grid, cols, n, rows, colW);
+
+    float cursorY = innerY;
+    for (int r = 0; r < rows; r++) {
+      float cursorX = innerX;
+      for (int c = 0; c < cols; c++) {
+        int i = r * cols + c;
+        if (i >= n) {
+          break;
+        }
+        placeGridChild(grid.children.get(i), cursorX, cursorY, colW[c], rowH[r]);
+        cursorX += colW[c] + gap;
+      }
+      cursorY += rowH[r] + gap;
+    }
+    if (rows > 0) {
+      cursorY -= gap;
+    }
+
+    float contentW = 0f;
+    for (int c = 0; c < cols; c++) {
+      if (c > 0) {
+        contentW += gap;
+      }
+      contentW += colW[c];
+    }
+    float contentH = Math.max(0f, cursorY - innerY);
+    float boxW = contentW + 2f * pad;
+    if (maxW > 0f && maxW < Float.POSITIVE_INFINITY) {
+      boxW = Math.max(boxW, maxW);
+    }
+    grid.bounds = new UiBounds(x, y, Math.max(0f, boxW), contentH + 2f * pad);
+    recorder.onLayout(grid.id, grid.bounds.x, grid.bounds.y, grid.bounds.width, grid.bounds.height);
+    return y + grid.bounds.height + gap;
+  }
+
+  private void placeGridChild(SessionRoot child, float x, float y, float cellW, float cellH) {
+    if (child instanceof SessionVBox) {
+      layoutVBox((SessionVBox) child, x, y, cellW);
+      return;
+    }
+    if (child instanceof SessionHBox) {
+      layoutHBox((SessionHBox) child, x, y, cellW);
+      return;
+    }
+    if (child instanceof SessionGrid) {
+      layoutGrid((SessionGrid) child, x, y, cellW);
+      return;
+    }
+    if (child instanceof SessionScroll) {
+      layoutScroll((SessionScroll) child, x, y, cellW, cellH);
+      return;
+    }
+    if (child instanceof SessionRadioGroup) {
+      layoutRadioGroup((SessionRadioGroup) child, x, y, cellW);
+      return;
+    }
+    if (child instanceof SessionRadio) {
+      throw new EngineException("Radio must be under a RadioGroup");
+    }
+    if (child instanceof SessionButton) {
+      SessionButton btn = (SessionButton) child;
+      btn.ellipsize = buttonWidth(btn) > cellW + 0.01f;
+      btn.bounds = new UiBounds(x, y, cellW, cellH);
+      recorder.onLayout(btn.id, btn.bounds.x, btn.bounds.y, btn.bounds.width, btn.bounds.height);
+      return;
+    }
+    if (child instanceof SessionLabel) {
+      SessionLabel lbl = (SessionLabel) child;
+      lbl.ellipsize = !lbl.wrap && labelWidth(lbl) > cellW + 0.01f;
+      lbl.bounds = new UiBounds(x, y, cellW, cellH);
+      recorder.onLayout(lbl.id, lbl.bounds.x, lbl.bounds.y, lbl.bounds.width, lbl.bounds.height);
+      return;
+    }
+    if (child instanceof SessionToggle) {
+      SessionToggle toggle = (SessionToggle) child;
+      toggle.bounds = new UiBounds(x, y, cellW, cellH);
+      recorder.onLayout(
+          toggle.id, toggle.bounds.x, toggle.bounds.y, toggle.bounds.width, toggle.bounds.height);
+      return;
+    }
+    if (child instanceof SessionSlider) {
+      SessionSlider slider = (SessionSlider) child;
+      slider.validateRange();
+      slider.bounds = new UiBounds(x, y, cellW, cellH);
+      recorder.onLayout(
+          slider.id, slider.bounds.x, slider.bounds.y, slider.bounds.width, slider.bounds.height);
+      return;
+    }
+    if (child instanceof SessionProgressBar) {
+      SessionProgressBar progress = (SessionProgressBar) child;
+      progress.validateRange();
+      progress.bounds = new UiBounds(x, y, cellW, cellH);
+      recorder.onLayout(
+          progress.id,
+          progress.bounds.x,
+          progress.bounds.y,
+          progress.bounds.width,
+          progress.bounds.height);
+      return;
+    }
+    if (child instanceof SessionImage) {
+      placeImage((SessionImage) child, x, y);
+      return;
+    }
+    if (child instanceof SessionCheckBox) {
+      SessionCheckBox checkBox = (SessionCheckBox) child;
+      checkBox.bounds = new UiBounds(x, y, cellW, cellH);
+      recorder.onLayout(
+          checkBox.id,
+          checkBox.bounds.x,
+          checkBox.bounds.y,
+          checkBox.bounds.width,
+          checkBox.bounds.height);
+      return;
+    }
+    if (child instanceof SessionSpacer) {
+      SessionSpacer spacer = (SessionSpacer) child;
+      spacer.bounds = new UiBounds(x, y, cellW, cellH);
+      recorder.onLayout(
+          spacer.id, spacer.bounds.x, spacer.bounds.y, spacer.bounds.width, spacer.bounds.height);
+    }
   }
 
   private float measureHBoxWidth(SessionHBox box) {
@@ -1626,6 +1893,8 @@ final class UiSession {
       layoutVBox((SessionVBox) child, x, contentTop, maxW);
     } else if (child instanceof SessionHBox) {
       layoutHBox((SessionHBox) child, x, contentTop, maxW);
+    } else if (child instanceof SessionGrid) {
+      layoutGrid((SessionGrid) child, x, contentTop, maxW);
     } else if (child instanceof SessionButton) {
       layoutButton((SessionButton) child, x, contentTop);
     } else if (child instanceof SessionLabel) {
@@ -1662,6 +1931,8 @@ final class UiSession {
       layoutHBox((SessionHBox) child, contentLeft, y, maxW);
     } else if (child instanceof SessionVBox) {
       layoutVBox((SessionVBox) child, contentLeft, y, maxW);
+    } else if (child instanceof SessionGrid) {
+      layoutGrid((SessionGrid) child, contentLeft, y, maxW);
     } else if (child instanceof SessionButton) {
       layoutButton((SessionButton) child, contentLeft, y);
     } else if (child instanceof SessionLabel) {
@@ -1721,6 +1992,9 @@ final class UiSession {
     if (node instanceof SessionHBox) {
       return measureHBoxHeight((SessionHBox) node);
     }
+    if (node instanceof SessionGrid) {
+      return measureGridHeight((SessionGrid) node);
+    }
     if (node instanceof SessionScroll) {
       SessionScroll nested = (SessionScroll) node;
       return nested.bounds != null ? nested.bounds.height : MIN_HIT;
@@ -1740,6 +2014,9 @@ final class UiSession {
     }
     if (node instanceof SessionVBox) {
       return measureVBoxWidth((SessionVBox) node);
+    }
+    if (node instanceof SessionGrid) {
+      return measureGridWidth((SessionGrid) node);
     }
     if (node instanceof SessionButton) {
       return buttonWidth((SessionButton) node);
@@ -1782,6 +2059,8 @@ final class UiSession {
       layoutVBox((SessionVBox) child, scroll.bounds.x, contentTop, maxW);
     } else if (child instanceof SessionHBox) {
       layoutHBox((SessionHBox) child, scroll.bounds.x, contentTop, maxW);
+    } else if (child instanceof SessionGrid) {
+      layoutGrid((SessionGrid) child, scroll.bounds.x, contentTop, maxW);
     } else if (child instanceof SessionButton) {
       layoutButton((SessionButton) child, scroll.bounds.x, contentTop);
     } else if (child instanceof SessionLabel) {
@@ -1897,6 +2176,9 @@ final class UiSession {
     }
     if (node instanceof SessionHBox) {
       return ((SessionHBox) node).parentContainer;
+    }
+    if (node instanceof SessionGrid) {
+      return ((SessionGrid) node).parentContainer;
     }
     if (node instanceof SessionScroll) {
       return ((SessionScroll) node).parentContainer;
@@ -2168,6 +2450,8 @@ final class UiSession {
         collectScrolls(((SessionVBox) root).children, out);
       } else if (root instanceof SessionHBox) {
         collectScrolls(((SessionHBox) root).children, out);
+      } else if (root instanceof SessionGrid) {
+        collectScrolls(((SessionGrid) root).children, out);
       } else if (root instanceof SessionRadioGroup) {
         // RadioGroup holds only radios; no nested scrolls.
       }
@@ -2205,6 +2489,10 @@ final class UiSession {
       }
     } else if (root instanceof SessionHBox) {
       for (SessionRoot child : ((SessionHBox) root).children) {
+        drawNode(draw2d, font, child, flipH);
+      }
+    } else if (root instanceof SessionGrid) {
+      for (SessionRoot child : ((SessionGrid) root).children) {
         drawNode(draw2d, font, child, flipH);
       }
     } else if (root instanceof SessionButton) {
@@ -2614,6 +2902,10 @@ final class UiSession {
       }
     } else if (root instanceof SessionHBox) {
       for (SessionRoot child : ((SessionHBox) root).children) {
+        collectHitTargets(child, out, clip);
+      }
+    } else if (root instanceof SessionGrid) {
+      for (SessionRoot child : ((SessionGrid) root).children) {
         collectHitTargets(child, out, clip);
       }
     } else if (root instanceof SessionRadioGroup) {
@@ -3477,6 +3769,7 @@ final class UiSession {
 
   final class SessionPanel extends SessionRoot implements Panel {
     final List<SessionLabel> labels = new ArrayList<SessionLabel>();
+    float padLogical;
 
     SessionPanel(String id) {
       super(id);
@@ -3496,6 +3789,16 @@ final class UiSession {
       labels.add(child);
       recorder.onCreate(labelId, UiLeafType.LABEL);
       return child;
+    }
+
+    @Override
+    public Panel pad(float logicalPx) {
+      if (Float.isNaN(logicalPx) || Float.isInfinite(logicalPx) || logicalPx < 0f) {
+        throw new EngineException("Panel pad must be finite and >= 0");
+      }
+      this.padLogical = logicalPx;
+      laidOut = false;
+      return this;
     }
   }
 
@@ -3624,6 +3927,68 @@ final class UiSession {
 
     List<Focusable> focusablesInChildOrder() {
       return focusablesIn(children);
+    }
+  }
+
+  final class SessionGrid extends SessionRoot implements Grid {
+    final List<SessionRoot> children = new ArrayList<SessionRoot>();
+    /** {@code null} until {@link #columns(int)}; required before layout. */
+    Integer columns;
+    /** {@code null} keeps {@link #CHILD_GAP}. Logical px, scaled by {@code uiScale} at layout. */
+    Float gapLogical;
+    float padLogical;
+    /** {@code null} uses max-natural per track; otherwise equal cell size. */
+    Float cellSizeLogical;
+    SessionRoot parentContainer;
+
+    SessionGrid(String id) {
+      super(id);
+    }
+
+    @Override
+    public Grid add(UiNode child) {
+      addChild(this, children, child);
+      return this;
+    }
+
+    @Override
+    public Grid columns(int n) {
+      if (n < 1) {
+        throw new EngineException("Grid columns must be >= 1");
+      }
+      this.columns = Integer.valueOf(n);
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public Grid gap(float logicalPx) {
+      if (Float.isNaN(logicalPx) || Float.isInfinite(logicalPx) || logicalPx < 0f) {
+        throw new EngineException("Grid gap must be finite and >= 0");
+      }
+      this.gapLogical = logicalPx;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public Grid pad(float logicalPx) {
+      if (Float.isNaN(logicalPx) || Float.isInfinite(logicalPx) || logicalPx < 0f) {
+        throw new EngineException("Grid pad must be finite and >= 0");
+      }
+      this.padLogical = logicalPx;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public Grid cellSize(float logicalPx) {
+      if (Float.isNaN(logicalPx) || Float.isInfinite(logicalPx) || logicalPx < 0f) {
+        throw new EngineException("Grid cellSize must be finite and >= 0");
+      }
+      this.cellSizeLogical = logicalPx;
+      laidOut = false;
+      return this;
     }
   }
 
@@ -3855,14 +4220,14 @@ final class UiSession {
 
     @Override
     public void focusUp() {
-      if (!moveInVBox(-1)) {
+      if (!moveInGrid(0, -1) && !moveInVBox(-1)) {
         focusPrev();
       }
     }
 
     @Override
     public void focusDown() {
-      if (!moveInVBox(1)) {
+      if (!moveInGrid(0, 1) && !moveInVBox(1)) {
         focusNext();
       }
     }
@@ -3872,7 +4237,9 @@ final class UiSession {
       if (stepFocusedSlider(-1)) {
         return;
       }
-      moveInHBox(-1);
+      if (!moveInGrid(-1, 0)) {
+        moveInHBox(-1);
+      }
     }
 
     @Override
@@ -3880,7 +4247,9 @@ final class UiSession {
       if (stepFocusedSlider(1)) {
         return;
       }
-      moveInHBox(1);
+      if (!moveInGrid(1, 0)) {
+        moveInHBox(1);
+      }
     }
 
     private boolean stepFocusedSlider(int direction) {
@@ -3902,6 +4271,54 @@ final class UiSession {
 
     private boolean moveInHBox(int delta) {
       return moveInBox(delta, false);
+    }
+
+    /**
+     * Move focus to the neighboring Grid cell by {@code dCol}/{@code dRow} when the focused leaf
+     * sits directly under a {@link SessionGrid}. No wrap; returns false when no neighbor cell with
+     * an enabled ring member exists.
+     */
+    private boolean moveInGrid(int dCol, int dRow) {
+      if (ring.isEmpty() || index < 0) {
+        return false;
+      }
+      Focusable focused = ring.get(index);
+      SessionRoot parent = parentOf(focused);
+      if (!(parent instanceof SessionGrid)) {
+        return false;
+      }
+      SessionGrid grid = (SessionGrid) parent;
+      if (grid.columns == null || grid.columns.intValue() < 1) {
+        return false;
+      }
+      int cols = grid.columns.intValue();
+      int cellIndex = grid.children.indexOf((SessionRoot) focused);
+      if (cellIndex < 0) {
+        return false;
+      }
+      int row = cellIndex / cols;
+      int col = cellIndex % cols;
+      int nextCol = col + dCol;
+      int nextRow = row + dRow;
+      if (nextCol < 0 || nextCol >= cols || nextRow < 0) {
+        return false;
+      }
+      int nextIndex = nextRow * cols + nextCol;
+      if (nextIndex < 0 || nextIndex >= grid.children.size()) {
+        return false;
+      }
+      SessionRoot neighbor = grid.children.get(nextIndex);
+      if (!(neighbor instanceof Focusable)) {
+        return false;
+      }
+      Focusable target = (Focusable) neighbor;
+      if (!ring.contains(target) || !target.enabled()) {
+        return false;
+      }
+      index = ring.indexOf(target);
+      recorder.onFocus(target.id());
+      followFocusIntoView(target);
+      return true;
     }
 
     private boolean moveInBox(int delta, boolean vertical) {
@@ -3959,6 +4376,12 @@ final class UiSession {
     private SessionRoot findFocusBox(Focusable focusable, boolean vertical) {
       SessionRoot cursor = parentOf(focusable);
       while (cursor != null) {
+        // Grid spatial walk is handled by moveInGrid; skip so VBox/HBox under Grid still work
+        // for nested layouts that are not direct Grid children.
+        if (cursor instanceof SessionGrid) {
+          cursor = parentOfRoot(cursor);
+          continue;
+        }
         if (vertical && (cursor instanceof SessionVBox || cursor instanceof SessionRadioGroup)) {
           return cursor;
         }

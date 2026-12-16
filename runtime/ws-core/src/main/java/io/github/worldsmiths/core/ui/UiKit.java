@@ -94,6 +94,12 @@ public interface UiKit {
   HBox hbox(String id);
 
   /**
+   * Fixed-column grid; set {@link Grid#columns(int)} then {@link Grid#add(UiNode)} children in
+   * row-major order. Optional {@link Grid#gap}/{@link Grid#pad}/{@link Grid#cellSize}.
+   */
+  Grid grid(String id);
+
+  /**
    * Empty main-axis leaf. Call {@link Spacer#size(float)} before {@link #layout()}. Gap still
    * applies around it like any other child. Not focusable and not painted.
    */
