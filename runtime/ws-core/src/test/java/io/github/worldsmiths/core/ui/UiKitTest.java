@@ -12,6 +12,7 @@ import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeInput;
+import io.github.worldsmiths.core.FakeTextures;
 import io.github.worldsmiths.core.FakeUi;
 import io.github.worldsmiths.core.Font;
 import java.util.List;
@@ -766,7 +767,7 @@ class UiKitTest {
     seedAllText(kit, "spacer", "Play", "Settings", "OK");
     VBox menu = kit.vbox("menu");
     // Push Play into the centered modal band so the hit point is under the shell.
-    // Labels no longer floor to MIN_HIT, so more spacers are needed than the old 4×48 stack.
+    // Labels no longer floor to MIN_HIT, so more spacers are needed than the old 4Ã—48 stack.
     for (int i = 0; i < 14; i++) {
       menu.add(kit.label("sp-" + i, "spacer"));
     }
@@ -803,7 +804,7 @@ class UiKitTest {
     Button a = kit.button("a", "A");
     Button b = kit.button("b", "B");
     Button c = kit.button("c", "C");
-    // Child order A, B, C — focus ring add order deliberately different (C, A, B)
+    // Child order A, B, C â€” focus ring add order deliberately different (C, A, B)
     menu.add(a);
     menu.add(b);
     menu.add(c);
@@ -831,7 +832,7 @@ class UiKitTest {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);
     seedAllText(kit, "Solo");
-    // Single orphan root is allowed; ring still needs =2 for navigation — use VBox-less path by
+    // Single orphan root is allowed; ring still needs =2 for navigation â€” use VBox-less path by
     // placing two buttons via HBox so they are not in a VBox (up/down fall back to add-order).
     HBox row = kit.hbox("row");
     Button a = kit.button("a", "Solo");
@@ -1256,7 +1257,7 @@ class UiKitTest {
     assertTrue(thinW < wideW - 1f, "unequal seeds must produce unequal Label widths");
     assertTrue(Math.abs(thinW - 4 * 8f) > 0.5f, "thin must not be length*8 theatre");
     assertTrue(Math.abs(wideW - 4 * 8f) > 0.5f, "wide must not be length*8 theatre");
-    // Metrics + pad only — no MIN_HIT floor (20 advance + 16 pad = 36 < 48)
+    // Metrics + pad only â€” no MIN_HIT floor (20 advance + 16 pad = 36 < 48)
     assertEquals(36f, thinW, 0.01f);
     assertEquals(96f, wideW, 0.01f);
   }
@@ -1318,7 +1319,7 @@ class UiKitTest {
         }
       }
     }
-    assertTrue(sawEllipsis, "clamped FakeUi DRAW_STRING must contain … or ...");
+    assertTrue(sawEllipsis, "clamped FakeUi DRAW_STRING must contain â€¦ or ...");
   }
 
   @Test
@@ -1341,11 +1342,11 @@ class UiKitTest {
     float heightTwo = atTwo.bounds().height;
     float widthTwo = atTwo.bounds().width;
 
-    // FakeUi lineHeight == sizePx; body 14 ? 14 vs 28 (~2×). Pad also × uiScale once.
+    // FakeUi lineHeight == sizePx; body 14 ? 14 vs 28 (~2Ã—). Pad also Ã— uiScale once.
     assertEquals(Theme.defaults().body.size, heightOne, 0.01f);
     assertEquals(Theme.defaults().body.size * 2f, heightTwo, 0.01f);
     assertEquals(heightOne * 2f, heightTwo, 0.01f);
-    // advance stays len*8 on FakeUi; pad 16?32 so width grows by pad delta only — not 4× text
+    // advance stays len*8 on FakeUi; pad 16?32 so width grows by pad delta only â€” not 4Ã— text
     float padOne = 16f;
     float padTwo = 32f;
     float advance = "Scale".length() * 8f;
@@ -1365,7 +1366,7 @@ class UiKitTest {
     VBox stretchBox = stretchKit.vbox("stretch-box");
     Label stretchChild = stretchKit.label("stretch-child", "Hi");
     stretchBox.add(stretchChild);
-    // Default Align.STRETCH — no align() call
+    // Default Align.STRETCH â€” no align() call
     stretchKit.layout();
     float stretchX = stretchChild.bounds().x;
     float stretchW = stretchChild.bounds().width;
@@ -1473,7 +1474,7 @@ class UiKitTest {
     chrome.add(load);
     kit.dock(chrome, Dock.BOTTOM);
 
-    kit.layout(); // single pass — no inset double-layout
+    kit.layout(); // single pass â€” no inset double-layout
 
     UiBounds chromeB = chrome.bounds();
     assertNotNull(chromeB);
@@ -1577,7 +1578,7 @@ class UiKitTest {
     Button settings = kit.button("settings", "Settings");
     menu.add(play);
     menu.add(settings);
-    // Deliberately no dock / no expand — default top-pack must hold.
+    // Deliberately no dock / no expand â€” default top-pack must hold.
 
     kit.layout();
 
@@ -1644,7 +1645,7 @@ class UiKitTest {
     col.add(b);
     kit.layout();
     float between = b.bounds().y - (a.bounds().y + a.bounds().height);
-    assertEquals(16f, between, 0.01f, "default gap is 8 × uiScale");
+    assertEquals(16f, between, 0.01f, "default gap is 8 Ã— uiScale");
   }
 
   @Test

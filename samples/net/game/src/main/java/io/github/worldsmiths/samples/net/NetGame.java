@@ -32,8 +32,10 @@ import java.util.List;
  * {@code score} int channel in HUD/title, disconnect once. Touch-first UiKit; keyboard H/J/P/X on
  * desktop. Game depends only on {@code ws-core}.
  *
- * <p>UiKit lays out in <strong>graphics pixels</strong>. Desktop window (~400px) looks fine at
- * {@code uiScale≈1}; phones (~1080px+) need {@code uiScale ≈ width/360} so text/hits match density.
+ * <p>UiKit lays out in <strong>graphics pixels</strong> and passes {@code graphics.safeInsets()}
+ * through. Desktop and web report zero; Android reports cutout clearance when drawing under the
+ * cutout is on. {@code uiScale ≈ width/360} keeps text and hits readable on wide phones. The sample
+ * does not invent notch padding.
  *
  * <p>Join defaults to {@code 127.0.0.1}. For phone↔PC: host HUD shows LAN IP; joiner taps
  * <strong>LAN</strong>, nudges last octet to match, then <strong>Join</strong>. Override start with
@@ -394,14 +396,6 @@ public final class NetGame implements WorldsmithsGame {
                 new TextStyle(34f));
     }
 
-    private Insets safeInsets(float w, float h, float scale) {
-        // Scale with density so notch / status / gesture clearance stays meaningful on phones.
-        int edge = Math.round(14f * scale);
-        int top = Math.round((h >= 1000f ? 52f : 36f) * scale);
-        int bottom = Math.round((h >= 1000f ? 28f : 20f) * scale);
-        return new Insets(top, edge, bottom, edge);
-    }
-
     private float hudBandPx(float w, float h) {
         float sizePx = Math.max(22f * phoneUiScale(w), Math.min(w, h) / 18f);
         return 4f * (sizePx + 8f) + 36f;
@@ -417,7 +411,7 @@ public final class NetGame implements WorldsmithsGame {
             h = DESIGN_H;
         }
         float scale = phoneUiScale(w);
-        Insets insets = safeInsets(w, h, scale);
+        Insets insets = services.graphics().safeInsets();
         kit.setViewport((int) w, (int) h, insets, scale);
         if (menuScroll != null) {
             float scrollH = Math.max(160f * scale, h - insets.top - insets.bottom - hudBandPx(w, h));

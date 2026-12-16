@@ -10,15 +10,12 @@ import java.util.Objects;
 public final class DefaultUiKit extends SessionUiKit {
 
   public DefaultUiKit() {
-    session = new UiSession(null, UiRecorder.NONE);
-  }
-
-  public DefaultUiKit() {
     this(null);
   }
 
   /** Bag wiring: Image layout and draw resolve paths through this cache. */
   public DefaultUiKit(Textures textures) {
+    session = new UiSession(null, UiRecorder.NONE);
     session.bindTextures(textures);
   }
 

@@ -2,6 +2,7 @@ package io.github.worldsmiths.samples.net;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.worldsmiths.core.FakeEngineServices;
@@ -9,6 +10,7 @@ import io.github.worldsmiths.core.FakeLocalization;
 import io.github.worldsmiths.core.FakeNet;
 import io.github.worldsmiths.core.net.NetSessionState;
 import io.github.worldsmiths.core.ui.FakeUiKit;
+import io.github.worldsmiths.core.ui.Insets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -143,6 +145,36 @@ class NetGameTest {
         assertEquals(1f, NetGame.phoneUiScale(200f), 0.01f);
         assertEquals(3f, NetGame.phoneUiScale(1080f), 0.01f);
         assertEquals(3.5f, NetGame.phoneUiScale(2000f), 0.01f);
+    }
+
+    @Test
+    void uiViewportUsesGraphicsSafeInsetsWithoutHeuristicPadding() {
+        FakeEngineServices services = seededServices(FakeNet.sharedBus(), FakeNet.Role.JOINER);
+        services.graphics().setSize(360, 1200);
+        services.graphics().setSafeInsets(Insets.ZERO);
+        NetGame game = new NetGame();
+        game.create(services);
+
+        FakeUiKit.Command titleAtZero = lastLayout(services.uiKit().commands(), NetGame.KIT_TITLE_ID);
+        assertNotNull(titleAtZero);
+        assertEquals(0f, titleAtZero.y, 0.01f, "zero host insets must not add notch padding");
+
+        services.graphics().setSafeInsets(new Insets(17, 9, 5, 3));
+        game.renderOverlay();
+        FakeUiKit.Command title = lastLayout(services.uiKit().commands(), NetGame.KIT_TITLE_ID);
+        assertNotNull(title);
+        assertEquals(17f, title.y, 0.01f, "top inset comes from Graphics.safeInsets");
+        assertEquals(titleAtZero.x + 9f, title.x, 0.01f, "left inset comes from Graphics.safeInsets");
+    }
+
+    private static FakeUiKit.Command lastLayout(List<FakeUiKit.Command> commands, String id) {
+        FakeUiKit.Command last = null;
+        for (FakeUiKit.Command command : commands) {
+            if (command.kind == FakeUiKit.Command.Kind.LAYOUT && id.equals(command.id)) {
+                last = command;
+            }
+        }
+        return last;
     }
 
     private static void pumpBoth(NetGame hostGame, NetGame joinGame) {

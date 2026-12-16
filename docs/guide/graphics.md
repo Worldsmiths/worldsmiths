@@ -8,6 +8,19 @@ Framebuffer size and a best-effort window title via `EngineServices.graphics()`.
 | --- | --- |
 | `getWidth()` / `getHeight()` | Backbuffer / window size in pixels |
 | `setTitle(String title)` | Best-effort window title |
+| `safeInsets()` | Safe-area insets in logical pixels. Always non-null. Does not invent padding |
+| `density()` | Logical pixel density relative to mdpi (`1` = 160 dpi). Separate from `safeInsets()` and from UiKit `uiScale` |
+
+## Safe insets
+
+Pass `graphics.safeInsets()` into [`UiKit.setViewport`](uikit.md). Do not replace them with a height-based notch or status-bar heuristic. [`samples/net`](../../samples/net/) and [`samples/shell`](../../samples/shell/) both do this.
+
+| Platform | `safeInsets()` |
+| --- | --- |
+| Desktop (LWJGL3) | `Insets.ZERO` |
+| Web (TeaVM) | `Insets.ZERO` (CSS `safe-area` is not read) |
+| Android | Host cutout insets when generated `AndroidConfig.renderUnderCutout` is on (the default) and the device reports a cutout. Turning cutout drawing off keeps host zeros. This facade adds no padding of its own |
+| Fake | `FakeGraphics.setSafeInsets`; default `Insets.ZERO` |
 
 ## Honesty
 
@@ -32,4 +45,4 @@ public void update(float delta) {
 
 ## Tests
 
-`FakeEngineServices.graphics()` returns a mutable `FakeGraphics`: `setSize`, plus `lastTitle()` for the most recent `setTitle` argument.
+`FakeEngineServices.graphics()` returns a mutable `FakeGraphics`: `setSize`, `setSafeInsets`, `setDensity`, plus `lastTitle()` for the most recent `setTitle` argument.

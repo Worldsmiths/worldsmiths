@@ -12,6 +12,7 @@ import io.github.worldsmiths.core.FakeScenes;
 import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.FakeUi;
 import io.github.worldsmiths.core.ui.FakeUiKit;
+import io.github.worldsmiths.core.ui.Insets;
 import io.github.worldsmiths.core.ui.UiHit;
 import io.github.worldsmiths.core.viewport.ScaleMode;
 import java.util.HashMap;
@@ -305,6 +306,134 @@ class ShellGameTest {
     }
 
     @Test
+    void menuShowsHudImageStripBesideProgress() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        services.textures().putTexture("ui/hud-icon.png");
+        ShellGame game = new ShellGame();
+        game.create(services);
+        game.renderOverlay();
+
+        FakeUiKit kit = services.uiKit();
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_HUD_ICON),
+                "menu HUD strip must CREATE an Image icon");
+        FakeUiKit.Command icon = lastLayout(kit.commands(), ShellGame.ID_HUD_ICON);
+        assertNotNull(icon);
+        assertEquals(32f, icon.width, 0.01f, "HUD icon uses its logical size");
+        assertEquals(32f, icon.height, 0.01f, "HUD icon uses its logical size");
+        FakeUiKit.Command progress = lastLayout(kit.commands(), ShellGame.ID_LOAD_PROGRESS);
+        assertNotNull(progress, "HUD strip keeps a progress bar beside the icon");
+        assertTrue(icon.x < progress.x, "icon sits to the left of progress");
+
+        kit.clearCommands();
+        kit.draw(services.draw2d(), services.ui().createFont(ShellGame.HUD_FONT));
+        assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+        assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_PROGRESS));
+    }
+
+    @Test
+    void overlayViewportUsesGraphicsSafeInsets() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        game.renderOverlay();
+
+        FakeUiKit kit = services.uiKit();
+        FakeUiKit.Command titleAtZero = lastLayout(kit.commands(), ShellGame.ID_TITLE);
+        assertNotNull(titleAtZero);
+        assertEquals(0f, titleAtZero.y, 0.01f, "zero host insets do not pad the menu");
+
+        services.graphics().setSafeInsets(new Insets(40, 24, 12, 8));
+        game.renderOverlay();
+        FakeUiKit.Command title = lastLayout(kit.commands(), ShellGame.ID_TITLE);
+        assertNotNull(title);
+        assertEquals(titleAtZero.y + 40f, title.y, 0.01f, "top inset comes from Graphics.safeInsets");
+        assertEquals(titleAtZero.x + 24f, title.x, 0.01f, "left inset comes from Graphics.safeInsets");
+
+        FakeUiKit.Command chrome = lastLayout(kit.commands(), ShellGame.ID_BOTTOM_CHROME);
+        assertNotNull(chrome);
+        assertEquals(
+                services.graphics().getHeight() - 12f,
+                chrome.y + chrome.height,
+                0.01f,
+                "bottom dock sits above Graphics.safeInsets bottom");
+
+        services.graphics().setSize(800, 1200);
+        services.graphics().setSafeInsets(Insets.ZERO);
+        game.renderOverlay();
+        FakeUiKit.Command tall = lastLayout(kit.commands(), ShellGame.ID_TITLE);
+        assertNotNull(tall);
+        assertEquals(0f, tall.y, 0.01f, "a tall window stays at zero when the host reports zero");
+    }
+
+    @Test
+    void musicLabelHitFlipsToggleAndStaysOutOfFocusRing() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        openSettings(services, game);
+        game.renderOverlay();
+
+        FakeUiKit kit = services.uiKit();
+        assertEquals(ShellGame.ID_MUSIC_TOGGLE, kit.focusScope().focusedId());
+        FakeUiKit.Command label = lastLayout(kit.commands(), ShellGame.ID_MUSIC_LABEL);
+        assertNotNull(label);
+        int x = (int) (label.x + label.width * 0.5f);
+        int y = (int) (label.y + Math.min(label.height, 16f) * 0.5f);
+
+        kit.clearCommands();
+        services.input().tap(x, y);
+        game.update(0.016f);
+        services.input().beginFrame();
+        services.input().release();
+        game.update(0.016f);
+
+        assertTrue(
+                containsUiKitValue(kit.commands(), ShellGame.ID_MUSIC_TOGGLE, 0f),
+                "music label hit must flip the labelled toggle");
+        assertNotEquals(ShellGame.ID_MUSIC_LABEL, kit.focusScope().focusedId());
+        assertEquals(0f, services.save().getFloat(ShellGame.KEY_MUSIC, 1f), 0.01f);
+    }
+
+    @Test
+    void settingsRoundTripKeepsHudStripAndLocaleDismissCopy() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+
+        openSettings(services, game);
+        assertTrue(game.settingsOpen());
+        services.ui().clear();
+        game.renderOverlay();
+        assertTrue(
+                containsDrawnText(services.ui().commands(), "Español"),
+                "dismissKey must paint the active locale string");
+        assertTrue(
+                containsUiKitCreate(services.uiKit().commands(), ShellGame.ID_HUD_ICON),
+                "settings keeps the HUD image strip");
+
+        while (!ShellGame.ID_LOCALE_TOGGLE.equals(services.uiKit().focusScope().focusedId())) {
+            services.actions().setKeyDown(Key.TAB, true);
+            services.actions().tick();
+            game.update(0.016f);
+            services.actions().setKeyDown(Key.TAB, false);
+            services.actions().tick();
+        }
+        pressAccept(services, game);
+        assertFalse(game.settingsOpen());
+        assertTrue(game.menuMode());
+        assertEquals("es", services.localization().locale());
+
+        game.renderOverlay();
+        FakeUiKit.Command icon = lastLayout(services.uiKit().commands(), ShellGame.ID_HUD_ICON);
+        FakeUiKit.Command progress =
+                lastLayout(services.uiKit().commands(), ShellGame.ID_LOAD_PROGRESS);
+        assertNotNull(icon, "menu after Settings still lays out the HUD image");
+        assertNotNull(progress);
+        assertTrue(icon.x < progress.x);
+    }
+
+    @Test
     void overlayViewportUsesGraphicsNotFitLogical() {
         FakeEngineServices services = seededServices(new HashMap<String, Object>());
         // FIT logical is deliberately smaller than the window/graphics size.
@@ -521,6 +650,7 @@ class ShellGameTest {
         services.files().putInternal(ShellGame.MENU_PATH, MENU_JSON);
         services.files().putInternal(ShellGame.GAMEPLAY_PATH, GAMEPLAY_JSON);
         services.ui().putFont(ShellGame.HUD_FONT);
+        services.textures().putTexture(ShellGame.HUD_ICON);
 
         FakeLocalization loc = services.localization();
         Map<String, String> en = new HashMap<String, String>();

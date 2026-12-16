@@ -56,7 +56,7 @@ Engine-seeded UI names:
 | `ui_right` | DPAD_RIGHT **and** keyboard `RIGHT` |
 | `ui_cancel` | keyboard `ESCAPE` **and** `BACK` (Android back; desktop/web do not report `BACK`) |
 
-Wire focus edges into UiKit with [`UiActions.poll`](#uiactions) — see [UiKit](uikit.md). Keyboard arrows seed `ui_up` / `ui_down` as well as the pad DPAD, so a vertical menu moves without a gamepad. `ui_left` / `ui_right` stay on the horizontal arrows so a focused [`Slider`](uikit.md) can step. `ui_cancel` is only a seeded edge: the kit does not dismiss a modal when it fires. The author polls `justPressed("ui_cancel")` and closes the overlay.
+Wire focus edges into UiKit with [`UiActions.poll`](#uiactions) — see [UiKit](uikit.md). Keyboard arrows seed `ui_up` / `ui_down` as well as the pad DPAD, so a vertical menu moves without a gamepad. `ui_left` / `ui_right` stay on the horizontal arrows so a focused [`Slider`](uikit.md) can step. `ui_cancel` is only a seeded edge: the kit does not dismiss a modal when it fires. The author polls `justPressed("ui_cancel")` and closes the overlay. Modal dismiss copy is [`ModalOverlay.dismissKey`](uikit.md); that key updates the label via `refreshLocalized` and does not subscribe to `ui_cancel`. A label that flips a toggle is [`Toggle.labelledBy`](uikit.md) on pointer release, not an action binding. Wheel over a Scroll is [`UiPointers`](uikit.md) reading `getScrollY` (48 logical px per unit), not an Actions bind.
 
 ```java
 public void create(EngineServices services) {
