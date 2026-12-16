@@ -3245,6 +3245,13 @@ final class UiSession {
       recorder.onCreate(dismissId, UiLeafType.BUTTON);
       return dismiss;
     }
+
+    @Override
+    public Button dismissKey(String dismissId, String key) {
+      dismiss = new SessionButton(dismissId, "", key == null ? "" : key);
+      recorder.onCreate(dismissId, UiLeafType.BUTTON);
+      return dismiss;
+    }
   }
 
   final class SessionFocusScope implements FocusScope {

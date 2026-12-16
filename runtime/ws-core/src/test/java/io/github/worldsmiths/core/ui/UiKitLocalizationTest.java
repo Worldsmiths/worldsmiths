@@ -302,6 +302,46 @@ class UiKitLocalizationTest {
     assertEquals(Theme.defaults().body.size, help.bounds().height, 0.01f);
   }
 
+  @Test
+  void dismissKeyRefreshUpdatesTextInPlaceWithoutDisposeCreate() {
+    FakeUiKit kit = new FakeUiKit();
+    FakeLocalization loc = locWithMenus();
+    Map<String, String> en = new HashMap<String, String>();
+    en.put("shell.back", "Back");
+    Map<String, String> es = new HashMap<String, String>();
+    es.put("shell.back", "Atras");
+    loc.putTable("en", en);
+    loc.putTable("es", es);
+    loc.setLocale("en");
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "Back", "Atras");
+
+    ModalOverlay modal = kit.modalOverlay("settings-modal");
+    Button dismiss = modal.dismissKey("settings-dismiss", "shell.back");
+    kit.focusScope().add(dismiss);
+    kit.refreshLocalized(loc);
+    kit.layout();
+    assertEquals("Back", dismiss.label());
+    assertEquals("settings-dismiss", kit.focusScope().focusedId());
+
+    kit.clearCommands();
+    loc.setLocale("es");
+    kit.refreshLocalized(loc);
+    kit.layout();
+
+    assertEquals("Atras", dismiss.label());
+    assertEquals("settings-dismiss", kit.focusScope().focusedId());
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DISPOSE));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.CREATE));
+
+    kit.clearCommands();
+    UiHit hit = kit.focusScope().activateFocused();
+    assertEquals("settings-dismiss", hit.id());
+    assertTrue(hit.activated());
+    assertFalse("shell.back".equals(hit.id()));
+  }
+
   private static boolean containsKind(List<FakeUiKit.Command> commands, FakeUiKit.Command.Kind kind) {
     for (FakeUiKit.Command cmd : commands) {
       if (cmd.kind == kind) {

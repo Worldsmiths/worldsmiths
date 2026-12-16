@@ -105,7 +105,7 @@ public interface UiKit {
   /**
    * Re-resolve text on key-bound leaves via {@link Localization#tr(String)}. Literal {@link
    * #button}/{@link #label}/{@link #checkbox}/{@link #radio} leaves are unchanged. Does not clear
-   * or recreate widgets.
+   * or recreate widgets. {@link ModalOverlay#dismissKey} is included.
    */
   void refreshLocalized(Localization localization);
 
