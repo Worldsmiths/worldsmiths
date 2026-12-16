@@ -1447,6 +1447,26 @@ class UiKitTest {
     assertTrue(resolvedTexture(services.textures(), "ui/heart.png"));
   }
 
+  @Test
+  void imageHitReturnsItsIdWithoutActivatingOrTakingFocus() {
+    FakeEngineServices services = new FakeEngineServices();
+    services.textures().putTexture("ui/heart.png");
+    FakeUiKit kit = services.uiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play");
+    Image icon = kit.image("hud-hp-icon", "ui/heart.png").size(32f, 32f);
+    Button play = kit.button("play", "Play");
+    kit.focusScope().add(play);
+    kit.layout();
+
+    assertEquals("play", kit.focusScope().focusedId());
+    assertFalse(icon instanceof Focusable);
+    UiHit hit = kit.hit(icon.bounds().centerX(), icon.bounds().centerY());
+    assertEquals("hud-hp-icon", hit.id());
+    assertFalse(hit.activated());
+    assertEquals("play", kit.focusScope().focusedId());
+  }
+
   private static FakeUiKit.Command layoutCommand(List<FakeUiKit.Command> commands, String id) {
     for (FakeUiKit.Command cmd : commands) {
       if (cmd.kind == FakeUiKit.Command.Kind.LAYOUT && id.equals(cmd.id)) {

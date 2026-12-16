@@ -2067,6 +2067,11 @@ final class UiSession {
       if (radio.bounds != null) {
         out.add(HitTarget.radio(radio, clip));
       }
+    } else if (root instanceof SessionImage) {
+      SessionImage image = (SessionImage) root;
+      if (image.bounds != null) {
+        out.add(HitTarget.inert(image.id, image.bounds, clip));
+      }
     }
   }
 
@@ -2152,7 +2157,11 @@ final class UiSession {
     }
 
     static HitTarget inert(String id, UiBounds bounds) {
-      return new HitTarget(id, bounds, false, false, null, null, null, null, null, null);
+      return inert(id, bounds, null);
+    }
+
+    static HitTarget inert(String id, UiBounds bounds, UiBounds clip) {
+      return new HitTarget(id, bounds, false, false, null, null, null, null, null, clip);
     }
   }
 
