@@ -2498,6 +2498,10 @@ final class UiSession {
       this.localizationKey = localizationKey;
     }
 
+    boolean belongsTo(UiSession session) {
+      return UiSession.this == session;
+    }
+
     void refreshLocalized(Localization localization) {
       if (localizationKey != null) {
         text = localization.tr(localizationKey);
@@ -2580,7 +2584,7 @@ final class UiSession {
       if (label == null) {
         return this;
       }
-      if (!(label instanceof SessionLabel)) {
+      if (!(label instanceof SessionLabel) || !((SessionLabel) label).belongsTo(UiSession.this)) {
         throw new EngineException("labelledBy requires a session Label");
       }
       SessionLabel next = (SessionLabel) label;
