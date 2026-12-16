@@ -88,9 +88,9 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 | `Dock` | Root edge: `TOP` / `BOTTOM`; undocked roots keep top-pack |
 | `Scroll` | `id()`, `add(UiNode)` (one child), `offset` / `followFocus` / `viewportHeight`, `bounds()` — see [Scroll honesty](#scroll-honesty) |
 | `ModalOverlay` | `id()`, `dismiss(dismissId, label)`, `bounds()` |
-| `FocusScope` | `add(Focusable)`, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` |
-| `UiActions` | Pure helper — `UiActions.poll(Actions, FocusScope)` maps focus edges (incl. left/right); does **not** activate |
-| `UiPointers` | Thin helper — `UiPointers.poll(Input, UiKit)` → `UiHit` for Slider drag, Scroll pan, and same-target release activate (pan / drag-off cancel) |
+| `FocusScope` | `add(Focusable)`, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` — next/prev/spatial skip `enabled == false` |
+| `UiActions` | Pure helper — `UiActions.poll(Actions, FocusScope)` maps focus edges (incl. left/right); does **not** activate or handle `ui_cancel` |
+| `UiPointers` | Thin helper — `UiPointers.poll(Input, UiKit)` → `UiHit` for Slider drag, Scroll pan, wheel (`getScrollY` over a Scroll), and same-target release activate (pan / drag-off cancel). Gesture state is per session |
 | `UiHit` | `id()`, `activated()` — `UiHit.none()` when miss / empty focus |
 | `UiBounds` | `x`, `y`, `width`, `height`, `centerX` / `centerY`, `contains` — logical top-left space |
 
@@ -159,7 +159,8 @@ kit.layout();
 - **Hit** — child hit targets are clipped to the Scroll viewport (`hit ∩ clip`). A point outside the viewport does not activate a scrolled-away child even if that child's layout bounds still cover the point.
 - **Focus** — with `followFocus(true)`, moving focus to an off-viewport focusable child adjusts `offset` so the focused leaf enters the viewport (Fake can observe `offset()`).
 - **Paint** — draw pushes a Draw2D scissor around the viewport before painting content, then pops; Fake records scissor + `DRAW_SCROLL`.
-- **Pan** — `UiPointers.poll` pans when the finger moves past `UiPointers.PAN_THRESHOLD` on a Scroll; a pan past threshold suppresses child activate on release for that gesture.
+- **Pan** — `UiPointers.poll` pans when the finger moves past `UiPointers.PAN_THRESHOLD` on a Scroll; a pan past threshold suppresses child activate on release for that gesture. Gesture state is per kit session, not process-wide.
+- **Wheel** — while the pointer is over a Scroll, `Input.getScrollY()` changes `offset` by `scrollY * UiPointers.WHEEL_STEP` (48 logical px per unit). Positive scroll reveals lower content. A wheel event outside the viewport does not move that Scroll. Horizontal `getScrollX()` is ignored.
 
 ### Key-bound leaves + locale
 
@@ -175,7 +176,7 @@ Literal `button` / `label` / `checkbox` / `radio` are unchanged by `refreshLocal
 
 ### FocusScope + UiActions
 
-Engine-seeded actions: `ui_focus_next` (TAB), `ui_focus_prev` (Shift+TAB), `ui_accept` (Enter / Space), `ui_up` / `ui_down` (**DPAD only**), `ui_left` / `ui_right` (**DPAD + keyboard arrows**). See [Input](input.md).
+Engine-seeded actions: `ui_focus_next` (TAB), `ui_focus_prev` (Shift+TAB), `ui_accept` (Enter / Space), `ui_up` / `ui_down` (**DPAD + keyboard up/down**), `ui_left` / `ui_right` (**DPAD + keyboard left/right**), `ui_cancel` (**Escape and Android `Key.BACK`**). See [Input](input.md). Focus next/previous and spatial moves skip controls with `enabled == false`. `ui_cancel` does not dismiss; the author wires that.
 
 ```java
 // Menu / Settings mode only — do not poll after hopping to gameplay.
@@ -184,12 +185,15 @@ if (services.actions().justPressed("ui_accept")) {
   UiHit hit = kit.focusScope().activateFocused();
   handle(hit);
 }
-// Slider drag / Scroll pan / same-target release activate
+// Slider drag / Scroll pan / wheel / same-target release activate
 UiHit pointer = UiPointers.poll(services.input(), kit);
 handle(pointer);
+if (services.actions().justPressed("ui_cancel")) {
+  // Author dismiss. The kit does not close the modal for you.
+}
 ```
 
-- `UiActions.poll` never calls `activateFocused` and never ticks Actions — authors own accept.
+- `UiActions.poll` never calls `activateFocused`, never handles `ui_cancel`, and never ticks Actions — authors own accept and dismiss.
 - Kit `layout` / `draw` do **not** auto-poll Actions or pointers.
 - Disabled focused leaf → `UiHit(id, false)` and no Fake `ACTIVATE` / `VALUE`.
 - Empty focus → `UiHit.none()`.
@@ -197,7 +201,7 @@ handle(pointer);
 
 ### Pointer activate (same-target release)
 
-Stock menus poll `UiPointers.poll(input, kit)` each frame. The helper latches the spatial id on press (non-activating probe), runs Slider drag / Scroll pan while held, and activates only on `input.justReleased()` when the release is still on that same id and the gesture was not pan-suppressed. Drag-off (release on a different target) and pan past `UiPointers.PAN_THRESHOLD` cancel activate. Hover / held press without release never activates.
+Stock menus poll `UiPointers.poll(input, kit)` each frame. The helper latches the spatial id on press (non-activating probe), runs Slider drag / Scroll pan while held, applies Scroll wheel from `getScrollY` when the pointer is over a Scroll, and activates only on `input.justReleased()` when the release is still on that same id and the gesture was not pan-suppressed. Drag-off (release on a different target) and pan past `UiPointers.PAN_THRESHOLD` cancel activate. Hover / held press without release never activates.
 
 `hit(x, y)` remains the spatial primitive: top-most target, focuses focusables, and `activated()` is true for enabled activatable leaves under the point (useful for hover tests and focus accept). Prefer `UiPointers.poll` for pointer clicks so held touch does not multi-fire. Inside a Scroll, hit is clipped to the viewport (see [Scroll honesty](#scroll-honesty)).
 
