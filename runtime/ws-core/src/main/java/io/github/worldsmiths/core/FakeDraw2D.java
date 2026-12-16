@@ -76,6 +76,74 @@ public final class FakeDraw2D implements Draw2D {
     }
 
     @Override
+    public void texturedRect(
+            String internalPath,
+            float x,
+            float y,
+            float width,
+            float height,
+            float srcX,
+            float srcY,
+            float srcWidth,
+            float srcHeight) {
+        if (textures == null) {
+            throw new EngineException("Draw2D textures are not wired");
+        }
+        textures.resolve(internalPath);
+        commands.add(
+                Command.texturedRegion(
+                        internalPath,
+                        x,
+                        y,
+                        width,
+                        height,
+                        srcX,
+                        srcY,
+                        srcWidth,
+                        srcHeight,
+                        colorR,
+                        colorG,
+                        colorB,
+                        colorA));
+    }
+
+    @Override
+    public void nineSlice(
+            String internalPath,
+            float x,
+            float y,
+            float width,
+            float height,
+            float left,
+            float right,
+            float top,
+            float bottom) {
+        if (textures == null) {
+            throw new EngineException("Draw2D textures are not wired");
+        }
+        if (!(textures instanceof FakeTextures)) {
+            throw new EngineException("FakeDraw2D nineSlice requires FakeTextures");
+        }
+        FakeTextures fakeTextures = (FakeTextures) textures;
+        fakeTextures.resolve(internalPath);
+        float textureWidth = fakeTextures.textureWidth(internalPath);
+        float textureHeight = fakeTextures.textureHeight(internalPath);
+        NineSlice.paint(
+                this,
+                internalPath,
+                x,
+                y,
+                width,
+                height,
+                left,
+                right,
+                top,
+                bottom,
+                textureWidth,
+                textureHeight);
+    }
+
+    @Override
     public void end() {
         activeMode = null;
         commands.add(Command.end());
@@ -192,25 +260,34 @@ public final class FakeDraw2D implements Draw2D {
             PUSH_SCISSOR,
             POP_SCISSOR,
             DISPOSE,
-            TEXTURED_RECT
+            TEXTURED_RECT,
+            TEXTURED_REGION
         }
 
         public final Kind kind;
         public final DrawMode mode;
-        /** LINE: x1; ORTHO/RECT/TEXTURED_RECT: x. */
+        /** LINE: x1; ORTHO/RECT/TEXTURED_RECT/TEXTURED_REGION: x. */
         public final float x1;
-        /** LINE: y1; ORTHO/RECT/TEXTURED_RECT: y. */
+        /** LINE: y1; ORTHO/RECT/TEXTURED_RECT/TEXTURED_REGION: y. */
         public final float y1;
-        /** LINE: x2; ORTHO/RECT/TEXTURED_RECT: width. */
+        /** LINE: x2; ORTHO/RECT/TEXTURED_RECT/TEXTURED_REGION: width. */
         public final float x2;
-        /** LINE: y2; ORTHO/RECT/TEXTURED_RECT: height. */
+        /** LINE: y2; ORTHO/RECT/TEXTURED_RECT/TEXTURED_REGION: height. */
         public final float y2;
         public final float r;
         public final float g;
         public final float b;
         public final float alpha;
-        /** TEXTURED_RECT internal path; {@code null} for other kinds. */
+        /** TEXTURED_RECT / TEXTURED_REGION internal path; {@code null} for other kinds. */
         public final String path;
+        /** TEXTURED_REGION source texel X; {@code 0} for other kinds. */
+        public final float srcX;
+        /** TEXTURED_REGION source texel Y; {@code 0} for other kinds. */
+        public final float srcY;
+        /** TEXTURED_REGION source texel width; {@code 0} for other kinds. */
+        public final float srcWidth;
+        /** TEXTURED_REGION source texel height; {@code 0} for other kinds. */
+        public final float srcHeight;
 
         private Command(
                 Kind kind,
@@ -224,6 +301,25 @@ public final class FakeDraw2D implements Draw2D {
                 float b,
                 float alpha,
                 String path) {
+            this(kind, mode, x1, y1, x2, y2, r, g, b, alpha, path, 0f, 0f, 0f, 0f);
+        }
+
+        private Command(
+                Kind kind,
+                DrawMode mode,
+                float x1,
+                float y1,
+                float x2,
+                float y2,
+                float r,
+                float g,
+                float b,
+                float alpha,
+                String path,
+                float srcX,
+                float srcY,
+                float srcWidth,
+                float srcHeight) {
             this.kind = kind;
             this.mode = mode;
             this.x1 = x1;
@@ -235,6 +331,10 @@ public final class FakeDraw2D implements Draw2D {
             this.b = b;
             this.alpha = alpha;
             this.path = path;
+            this.srcX = srcX;
+            this.srcY = srcY;
+            this.srcWidth = srcWidth;
+            this.srcHeight = srcHeight;
         }
 
         static Command ortho(float x, float y, float width, float height) {
@@ -269,6 +369,38 @@ public final class FakeDraw2D implements Draw2D {
                 float b,
                 float a) {
             return new Command(Kind.TEXTURED_RECT, null, x, y, width, height, r, g, b, a, path);
+        }
+
+        static Command texturedRegion(
+                String path,
+                float x,
+                float y,
+                float width,
+                float height,
+                float srcX,
+                float srcY,
+                float srcWidth,
+                float srcHeight,
+                float r,
+                float g,
+                float b,
+                float a) {
+            return new Command(
+                    Kind.TEXTURED_REGION,
+                    null,
+                    x,
+                    y,
+                    width,
+                    height,
+                    r,
+                    g,
+                    b,
+                    a,
+                    path,
+                    srcX,
+                    srcY,
+                    srcWidth,
+                    srcHeight);
         }
 
         static Command end() {

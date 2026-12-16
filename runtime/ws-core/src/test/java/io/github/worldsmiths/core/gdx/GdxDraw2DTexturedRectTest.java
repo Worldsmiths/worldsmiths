@@ -56,6 +56,70 @@ class GdxDraw2DTexturedRectTest {
     }
 
     @Test
+    void regionTexturedRectBlitsResolvedTextureWithSourceRect() {
+        GdxTextures textures =
+                new GdxTextures(
+                        new GdxTextures.TextureOpener() {
+                            @Override
+                            public GdxTextures.LoadedTexture open(String path) {
+                                assertEquals("ui/panel.png", path);
+                                return stubTexture();
+                            }
+                        });
+        RecordingBlitter blitter = new RecordingBlitter();
+        GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null, blitter, textures);
+
+        draw2d.setColor(0.5f, 0.6f, 0.7f, 0.8f);
+        draw2d.texturedRect("ui/panel.png", 10f, 20f, 100f, 40f, 2f, 4f, 16f, 8f);
+
+        assertEquals(1, blitter.draws.size());
+        RecordingBlitter.Draw draw = blitter.draws.get(0);
+        assertEquals(10f, draw.x, 0f);
+        assertEquals(20f, draw.y, 0f);
+        assertEquals(100f, draw.width, 0f);
+        assertEquals(40f, draw.height, 0f);
+        assertEquals(2, draw.srcX);
+        assertEquals(4, draw.srcY);
+        assertEquals(16, draw.srcWidth);
+        assertEquals(8, draw.srcHeight);
+        assertEquals(0.5f, draw.r, 0f);
+        assertEquals(0.6f, draw.g, 0f);
+        assertEquals(0.7f, draw.b, 0f);
+        assertEquals(0.8f, draw.a, 0f);
+        assertTrue(blitter.calls.contains("begin"));
+        assertTrue(blitter.calls.contains("end"));
+    }
+
+    @Test
+    void nineSliceExpandsToAtMostNineRegionBlits() {
+        GdxTextures textures =
+                new GdxTextures(
+                        new GdxTextures.TextureOpener() {
+                            @Override
+                            public GdxTextures.LoadedTexture open(String path) {
+                                assertEquals("ui/panel.png", path);
+                                return stubTexture(32, 32);
+                            }
+                        });
+        RecordingBlitter blitter = new RecordingBlitter();
+        GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null, blitter, textures);
+
+        draw2d.nineSlice("ui/panel.png", 10f, 20f, 100f, 60f, 8f, 8f, 8f, 8f);
+
+        assertTrue(blitter.draws.size() <= 9);
+        assertEquals(9, blitter.draws.size());
+        RecordingBlitter.Draw center = blitter.draws.get(4);
+        assertEquals(18f, center.x, 0f);
+        assertEquals(28f, center.y, 0f);
+        assertEquals(84f, center.width, 0f);
+        assertEquals(44f, center.height, 0f);
+        assertEquals(8, center.srcX);
+        assertEquals(8, center.srcY);
+        assertEquals(16, center.srcWidth);
+        assertEquals(16, center.srcHeight);
+    }
+
+    @Test
     void missingTextureThrowsAndDoesNotBlit() {
         GdxTextures textures =
                 new GdxTextures(
@@ -106,10 +170,24 @@ class GdxDraw2DTexturedRectTest {
     }
 
     private static GdxTextures.LoadedTexture stubTexture() {
+        return stubTexture(1, 1);
+    }
+
+    private static GdxTextures.LoadedTexture stubTexture(final int width, final int height) {
         return new GdxTextures.LoadedTexture() {
             @Override
             public Texture gdxTexture() {
                 return null;
+            }
+
+            @Override
+            public int width() {
+                return width;
+            }
+
+            @Override
+            public int height() {
+                return height;
             }
 
             @Override
@@ -159,6 +237,33 @@ class GdxDraw2DTexturedRectTest {
         }
 
         @Override
+        public void draw(
+                Texture texture,
+                float x,
+                float y,
+                float width,
+                float height,
+                int srcX,
+                int srcY,
+                int srcWidth,
+                int srcHeight) {
+            Draw recorded = new Draw();
+            recorded.x = x;
+            recorded.y = y;
+            recorded.width = width;
+            recorded.height = height;
+            recorded.srcX = srcX;
+            recorded.srcY = srcY;
+            recorded.srcWidth = srcWidth;
+            recorded.srcHeight = srcHeight;
+            recorded.r = r;
+            recorded.g = g;
+            recorded.b = b;
+            recorded.a = a;
+            draws.add(recorded);
+        }
+
+        @Override
         public void end() {
             calls.add("end");
         }
@@ -173,6 +278,10 @@ class GdxDraw2DTexturedRectTest {
             float y;
             float width;
             float height;
+            int srcX = -1;
+            int srcY = -1;
+            int srcWidth = -1;
+            int srcHeight = -1;
             float r;
             float g;
             float b;

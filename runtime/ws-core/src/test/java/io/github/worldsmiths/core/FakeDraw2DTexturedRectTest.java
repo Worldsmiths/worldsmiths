@@ -60,4 +60,30 @@ class FakeDraw2DTexturedRectTest {
             assertTrue(command.kind != FakeDraw2D.Command.Kind.TEXTURED_RECT);
         }
     }
+
+    @Test
+    void regionTexturedRectRecordsPathDestAndSourceAsTexturedRegion() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.textures().putTexture("ui/panel.png");
+        FakeDraw2D draw2d = services.draw2d();
+
+        draw2d.texturedRect("ui/panel.png", 10f, 20f, 100f, 40f, 2f, 4f, 16f, 8f);
+
+        FakeDraw2D.Command blit = null;
+        for (FakeDraw2D.Command command : draw2d.commands()) {
+            if (command.kind == FakeDraw2D.Command.Kind.TEXTURED_REGION) {
+                blit = command;
+            }
+        }
+        assertNotNull(blit);
+        assertEquals("ui/panel.png", blit.path);
+        assertEquals(10f, blit.x1, 0f);
+        assertEquals(20f, blit.y1, 0f);
+        assertEquals(100f, blit.x2, 0f);
+        assertEquals(40f, blit.y2, 0f);
+        assertEquals(2f, blit.srcX, 0f);
+        assertEquals(4f, blit.srcY, 0f);
+        assertEquals(16f, blit.srcWidth, 0f);
+        assertEquals(8f, blit.srcHeight, 0f);
+    }
 }

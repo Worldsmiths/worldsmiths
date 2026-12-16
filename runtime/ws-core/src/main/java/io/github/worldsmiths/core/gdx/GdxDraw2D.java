@@ -10,6 +10,7 @@ import com.badlogic.gdx.math.Matrix4;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.DrawMode;
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.NineSlice;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
@@ -112,6 +113,77 @@ final class GdxDraw2D implements Draw2D {
     }
 
     @Override
+    public void texturedRect(
+            String internalPath,
+            float x,
+            float y,
+            float width,
+            float height,
+            float srcX,
+            float srcY,
+            float srcWidth,
+            float srcHeight) {
+        if (textures == null) {
+            throw new EngineException("Draw2D textures are not wired");
+        }
+        final Texture texture = textures.require(internalPath);
+        final int regionX = Math.round(srcX);
+        final int regionY = Math.round(srcY);
+        final int regionWidth = Math.round(srcWidth);
+        final int regionHeight = Math.round(srcHeight);
+        withFlushedShapes(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        sprites.setProjectionMatrix(projection);
+                        sprites.begin();
+                        sprites.setColor(colorR, colorG, colorB, colorA);
+                        sprites.draw(
+                                texture,
+                                x,
+                                y,
+                                width,
+                                height,
+                                regionX,
+                                regionY,
+                                regionWidth,
+                                regionHeight);
+                        sprites.end();
+                    }
+                });
+    }
+
+    @Override
+    public void nineSlice(
+            String internalPath,
+            float x,
+            float y,
+            float width,
+            float height,
+            float left,
+            float right,
+            float top,
+            float bottom) {
+        if (textures == null) {
+            throw new EngineException("Draw2D textures are not wired");
+        }
+        GdxTextures.LoadedTexture loaded = textures.requireLoaded(internalPath);
+        NineSlice.paint(
+                this,
+                internalPath,
+                x,
+                y,
+                width,
+                height,
+                left,
+                right,
+                top,
+                bottom,
+                loaded.width(),
+                loaded.height());
+    }
+
+    @Override
     public void end() {
         shapes.end();
         activeMode = null;
@@ -211,6 +283,17 @@ final class GdxDraw2D implements Draw2D {
 
         void draw(Texture texture, float x, float y, float width, float height);
 
+        void draw(
+                Texture texture,
+                float x,
+                float y,
+                float width,
+                float height,
+                int srcX,
+                int srcY,
+                int srcWidth,
+                int srcHeight);
+
         void end();
 
         void dispose();
@@ -241,6 +324,20 @@ final class GdxDraw2D implements Draw2D {
         @Override
         public void draw(Texture texture, float x, float y, float width, float height) {
             batch.draw(texture, x, y, width, height);
+        }
+
+        @Override
+        public void draw(
+                Texture texture,
+                float x,
+                float y,
+                float width,
+                float height,
+                int srcX,
+                int srcY,
+                int srcWidth,
+                int srcHeight) {
+            batch.draw(texture, x, y, width, height, srcX, srcY, srcWidth, srcHeight, false, false);
         }
 
         @Override

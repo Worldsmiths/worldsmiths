@@ -2,8 +2,10 @@ package io.github.worldsmiths.core;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -15,10 +17,40 @@ public final class FakeTextures implements Textures {
     private final Set<String> cached = new HashSet<String>();
     private final Set<String> asyncInFlight = new HashSet<String>();
     private final List<Command> commands = new ArrayList<Command>();
+    private final Map<String, int[]> sizes = new HashMap<String, int[]>();
 
     /** Marks an internal path as loadable for later {@link #preload} / {@link #resolve} calls. */
     public void putTexture(String internalPath) {
         available.add(internalPath);
+    }
+
+    /**
+     * Marks an internal path as loadable with known texel size for nine-slice border validation.
+     *
+     * @throws EngineException if {@code width} or {@code height} is less than 1
+     */
+    public void putTexture(String internalPath, int width, int height) {
+        if (width < 1 || height < 1) {
+            throw new EngineException("Fake texture size must be at least 1x1: " + internalPath);
+        }
+        available.add(internalPath);
+        sizes.put(internalPath, new int[] {width, height});
+    }
+
+    /**
+     * Seeded texel width for {@code internalPath}, or {@code -1} when size was not provided.
+     */
+    public int textureWidth(String internalPath) {
+        int[] size = sizes.get(internalPath);
+        return size == null ? -1 : size[0];
+    }
+
+    /**
+     * Seeded texel height for {@code internalPath}, or {@code -1} when size was not provided.
+     */
+    public int textureHeight(String internalPath) {
+        int[] size = sizes.get(internalPath);
+        return size == null ? -1 : size[1];
     }
 
     /**

@@ -2564,13 +2564,29 @@ final class UiSession {
     if (panel.bounds == null) {
       return;
     }
-    recorder.onDraw(UiLeafType.PANEL, panel.id);
     float x = panel.bounds.x;
     float y = toDrawY(panel.bounds, flipH);
-    draw2d.setColor(theme.panelR, theme.panelG, theme.panelB, theme.panelA * 0.6f);
-    UiGlyphs.beginFilled(draw2d);
-    UiGlyphs.roundedPanel(draw2d, x, y, panel.bounds.width, panel.bounds.height, 6f);
-    draw2d.end();
+    if (theme.hasPanelNine()) {
+      // Resolve/paint before DRAW_PANEL so a missing skin fails closed with no successful draw.
+      draw2d.setColor(1f, 1f, 1f, 1f);
+      draw2d.nineSlice(
+          theme.panelNinePath,
+          x,
+          y,
+          panel.bounds.width,
+          panel.bounds.height,
+          theme.panelNineLeft,
+          theme.panelNineRight,
+          theme.panelNineTop,
+          theme.panelNineBottom);
+      recorder.onDraw(UiLeafType.PANEL, panel.id);
+    } else {
+      recorder.onDraw(UiLeafType.PANEL, panel.id);
+      draw2d.setColor(theme.panelR, theme.panelG, theme.panelB, theme.panelA * 0.6f);
+      UiGlyphs.beginFilled(draw2d);
+      UiGlyphs.roundedPanel(draw2d, x, y, panel.bounds.width, panel.bounds.height, 6f);
+      draw2d.end();
+    }
     for (SessionLabel child : panel.labels) {
       drawLabel(draw2d, font, child, flipH);
     }
