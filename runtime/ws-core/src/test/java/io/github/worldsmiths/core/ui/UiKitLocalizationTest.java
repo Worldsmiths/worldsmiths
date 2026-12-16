@@ -342,6 +342,30 @@ class UiKitLocalizationTest {
     assertFalse("shell.back".equals(hit.id()));
   }
 
+  @Test
+  void panelLabelKeyRefreshUpdatesTextInPlaceWithoutDisposeCreate() {
+    FakeUiKit kit = new FakeUiKit();
+    FakeLocalization loc = locWithMenus();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(360, 640, Insets.ZERO, 1f);
+    seedAllText(kit, "Title", "Titulo");
+
+    Panel chrome = kit.panel("chrome");
+    Label title = chrome.labelKey("chrome-title", "shell.title");
+    kit.refreshLocalized(loc);
+    kit.layout();
+    assertEquals("Title", title.text());
+
+    kit.clearCommands();
+    loc.setLocale("es");
+    kit.refreshLocalized(loc);
+    kit.layout();
+
+    assertEquals("Titulo", title.text());
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.DISPOSE));
+    assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.CREATE));
+  }
+
   private static boolean containsKind(List<FakeUiKit.Command> commands, FakeUiKit.Command.Kind kind) {
     for (FakeUiKit.Command cmd : commands) {
       if (cmd.kind == kind) {

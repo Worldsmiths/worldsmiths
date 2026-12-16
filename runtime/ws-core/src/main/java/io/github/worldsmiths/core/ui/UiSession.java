@@ -3046,6 +3046,14 @@ final class UiSession {
       recorder.onCreate(labelId, UiLeafType.LABEL);
       return child;
     }
+
+    @Override
+    public Label labelKey(String labelId, String key) {
+      SessionLabel child = new SessionLabel(labelId, "", key == null ? "" : key);
+      labels.add(child);
+      recorder.onCreate(labelId, UiLeafType.LABEL);
+      return child;
+    }
   }
 
   final class SessionVBox extends SessionRoot implements VBox {
