@@ -110,6 +110,11 @@ public final class DefaultUiKit extends SessionUiKit {
   }
 
   @Override
+  public Spacer spacer(String id) {
+    return session.spacer(id);
+  }
+
+  @Override
   public Scroll scroll(String id) {
     return session.scroll(id);
   }

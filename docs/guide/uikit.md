@@ -75,15 +75,16 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 | `UiNode` | Nestable tree node — `id()`, `bounds()`; all containers/leaves implement this |
 | `Focusable` | Focus-ring leaf — `id()`, `enabled()`; `Button` / `Toggle` / `CheckBox` / `Radio` / `Slider` implement (`ProgressBar` does **not**) |
 | `Button` | `id()`, `label()`, `enabled(boolean)` / `enabled()`, `role(TextStyle.Role)`, `bounds()` |
-| `Label` | `id()`, `text()`, `role(TextStyle.Role)`, `bounds()` |
+| `Label` | `id()`, `text()`, `role(TextStyle.Role)`, `wrap(boolean)`, `bounds()` |
 | `Toggle` | Unlabeled switch — `id()`, `checked()` / `checked(boolean)`, `enabled`, `bounds()` — flips on accept or edged pointer hit |
 | `CheckBox` | Labeled checkbox — `id()`, `label()`, `checked()` / `checked(boolean)`, `enabled`, `bounds()` — **not** a Toggle skin |
 | `Radio` / `RadioGroup` | Exclusive set — `RadioGroup.add(Radio)`, `selected(id)` / `selectedId()`; ≥1 selected after first select (empty clear refused) |
 | `Slider` | `id()`, `value` / `min` / `max` / `step` (finite; min≤max or `EngineException`), `enabled`, `bounds()` — steps via `ui_left` / `ui_right`; drag via `UiPointers.poll` |
 | `ProgressBar` | Determinate bar — `value` / `min` / `max` (finite; min≤max); not focusable; Fake records `DRAW_PROGRESS` (not `DRAW_BUTTON`) |
 | `Panel` | `id()`, `label(labelId, text)`, `bounds()` |
-| `VBox` | `id()`, `add(UiNode)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children top→bottom |
-| `HBox` | `id()`, `add(UiNode)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children left→right |
+| `VBox` | `id()`, `add(UiNode)`, `gap(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children top→bottom |
+| `HBox` | `id()`, `add(UiNode)`, `gap(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children left→right |
+| `Spacer` | `kit.spacer(id).size(logicalPx)` — empty main-axis child; not focusable |
 | `Align` | Cross-axis: `START` / `CENTER` / `END` / `STRETCH` (default `STRETCH`) |
 | `Dock` | Root edge: `TOP` / `BOTTOM`; undocked roots keep top-pack |
 | `Scroll` | `id()`, `add(UiNode)` (one child), `offset` / `followFocus` / `viewportHeight`, `bounds()` — see [Scroll honesty](#scroll-honesty) |
@@ -96,11 +97,13 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 ### Layout measure (production)
 
-`DefaultUiKit` lays out from a Font bound with `bindMeasure(font)` — advances and line height come from `Font.measure` at `theme.role.size × uiScale` (single glyph-scale owner; see [Ui / faceSize](ui.md)). Unbound `layout()` throws `EngineException`. Leaves default to body; call `label.role(TextStyle.Role.TITLE)` (or button) for title size. Labels size to metrics + pad only (no 48px floor); Buttons, dismiss controls, Toggle, CheckBox, Radio, and Slider keep the **≥48** min-hit floor. Fake kits ignore bind and require `seedMeasureAdvance` / optional `seedMeasureLineHeight` (fail-closed when advances are unseeded; seeds are logical and multiplied by `uiScale` once).
+`DefaultUiKit` lays out from a Font bound with `bindMeasure(font)` — advances and line height come from `Font.measure` at `theme.role.size × uiScale` (single glyph-scale owner; see [Ui / faceSize](ui.md)). Unbound `layout()` throws `EngineException`. Leaves default to body; call `label.role(TextStyle.Role.TITLE)` (or button) for title size. Labels size to metrics + pad only (no 48px floor); Buttons, dismiss controls, Toggle, CheckBox, Radio, and Slider keep the **≥48** min-hit floor. Fake `bindMeasure` installs that same font for strings without a seed. `seedMeasureAdvance` / `seedMeasureLineHeight` override the font (logical px, multiplied by `uiScale` once). Unbound and unseeded advances still fail closed.
 
 ### Single-line ellipsis
 
-When a `VBox` (or nested VBox under Scroll) assigns a Label/Button width narrower than the full string advance + pad, the kit marks that leaf and paint truncates with an ellipsis so chrome does not overflow. Prefer `…` (U+2026) when the face has that glyph; sample `fonts/hud.fnt` does **not**, so backends fall back to ASCII `"..."`. Leaf bounds never exceed the clamped width (Buttons may still floor at 48 for hit). **HBox rarely ellipsizes** — it sizes children to their natural advance and does not width-clamp leaves today; revisit with wrap (`11f`). There is no leaf-level ellipsis opt-out. Multi-line wrap stays out of this slice.
+When a `VBox` (or nested VBox under Scroll) assigns a Label/Button width narrower than the full string advance + pad, the kit marks that leaf and paint truncates with an ellipsis so chrome does not overflow — unless the label opted into wrap. Prefer `…` (U+2026) when the face has that glyph; sample `fonts/hud.fnt` does **not**, so backends fall back to ASCII `"..."`. Leaf bounds never exceed the clamped width (Buttons may still floor at 48 for hit). **HBox rarely ellipsizes** — it sizes children to their natural advance and does not width-clamp leaves today. `label.wrap(true)` grows height by whole lines inside that clamp and does not ellipsize. Default wrap is off.
+
+`vbox.gap(logicalPx)` / `hbox.gap(logicalPx)` set inter-child spacing (default 8 × `uiScale`). `0` packs flush. Negative or non-finite gap fails closed. `kit.spacer(id).size(logicalPx)` is an empty, non-focusable child: height in a VBox, width in an HBox, cross-axis extent 0, and gap still applies around it. Size is required before layout.
 
 ```java
 Font hud = services.ui().createFont("fonts/hud.fnt");
