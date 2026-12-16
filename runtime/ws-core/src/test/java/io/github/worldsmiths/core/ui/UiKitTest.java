@@ -11,6 +11,7 @@ import io.github.worldsmiths.core.DrawMode;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.FakeInput;
 import io.github.worldsmiths.core.FakeUi;
 import io.github.worldsmiths.core.Font;
 import java.util.List;
@@ -250,6 +251,53 @@ class UiKitTest {
     assertTrue(mute.checked());
     assertTrue(containsActivate(kit.commands(), "mute"));
     assertTrue(containsValue(kit.commands(), "mute", 1f));
+  }
+
+  @Test
+  void pointerReleaseOnLabelFlipsToggleAndLeavesLabelOutOfFocusRing() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play", "Music");
+    VBox settings = kit.vbox("settings");
+    Button play = kit.button("play", "Play");
+    HBox row = kit.hbox("music-row");
+    Label musicLabel = kit.label("music-lbl", "Music");
+    Toggle music = kit.toggle("music").checked(false);
+    music.labelledBy(musicLabel);
+    row.add(musicLabel);
+    row.add(music);
+    settings.add(play);
+    settings.add(row);
+    FocusScope focus = kit.focusScope();
+    focus.add(play);
+    focus.add(music);
+    kit.layout();
+    kit.clearCommands();
+
+    assertFalse(musicLabel instanceof Focusable);
+    assertEquals("play", focus.focusedId());
+
+    UiBounds labelB = musicLabel.bounds();
+    FakeInput input = new FakeInput();
+    input.tap((int) labelB.centerX(), (int) labelB.centerY());
+    UiHit pressed = UiPointers.poll(input, kit);
+    assertFalse(pressed.activated());
+    assertFalse(music.checked());
+
+    input.beginFrame();
+    input.release();
+    UiHit released = UiPointers.poll(input, kit);
+
+    assertEquals("music", released.id());
+    assertTrue(released.activated());
+    assertTrue(music.checked());
+    assertTrue(containsActivate(kit.commands(), "music"));
+    assertTrue(containsValue(kit.commands(), "music", 1f));
+    assertEquals("music", focus.focusedId());
+    focus.focusNext();
+    assertEquals("play", focus.focusedId());
+    focus.focusNext();
+    assertEquals("music", focus.focusedId());
   }
 
   @Test

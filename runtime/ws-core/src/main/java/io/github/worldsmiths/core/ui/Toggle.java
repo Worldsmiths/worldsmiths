@@ -8,4 +8,10 @@ public interface Toggle extends Focusable {
   Toggle checked(boolean checked);
 
   Toggle enabled(boolean enabled);
+
+  /**
+   * Pointer release on {@code label} flips this toggle and moves focus here. The label stays out of
+   * the focus ring.
+   */
+  Toggle labelledBy(Label label);
 }

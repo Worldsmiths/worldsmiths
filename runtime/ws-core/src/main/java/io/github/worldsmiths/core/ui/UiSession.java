@@ -2311,6 +2311,11 @@ final class UiSession {
       if (radio.bounds != null) {
         out.add(HitTarget.radio(radio, clip));
       }
+    } else if (root instanceof SessionLabel) {
+      SessionLabel label = (SessionLabel) root;
+      if (label.bounds != null && label.labellingToggle != null) {
+        out.add(HitTarget.toggle(label.labellingToggle, label.bounds, clip));
+      }
     }
   }
 
@@ -2363,8 +2368,12 @@ final class UiSession {
     }
 
     static HitTarget toggle(SessionToggle toggle, UiBounds clip) {
+      return toggle(toggle, toggle.bounds, clip);
+    }
+
+    static HitTarget toggle(SessionToggle toggle, UiBounds bounds, UiBounds clip) {
       return new HitTarget(
-          toggle.id, toggle.bounds, toggle.enabled, true, toggle, toggle, null, null, null, clip);
+          toggle.id, bounds, toggle.enabled, true, toggle, toggle, null, null, null, clip);
     }
 
     static HitTarget checkBox(SessionCheckBox checkBox, UiBounds clip) {
@@ -2477,6 +2486,8 @@ final class UiSession {
     /** True when a width clamp ellipsizes because wrap is off. */
     boolean ellipsize;
     SessionRoot parentContainer;
+    /** Toggle that treats this label as its hit target; null when unlinked. */
+    SessionToggle labellingToggle;
 
     SessionLabel(String id, String text, String localizationKey) {
       super(id);
@@ -2541,15 +2552,41 @@ final class UiSession {
     private boolean checked;
     private boolean enabled = true;
     SessionRoot parentContainer;
+    private SessionLabel labelledLabel;
 
     SessionToggle(String id) {
       super(id);
+    }
+
+    void unlinkLabel() {
+      if (labelledLabel != null) {
+        labelledLabel.labellingToggle = null;
+        labelledLabel = null;
+      }
     }
 
     void flip(UiRecorder recorder) {
       checked = !checked;
       recorder.onActivate(id);
       recorder.onValue(id, checked ? 1f : 0f);
+    }
+
+    @Override
+    public Toggle labelledBy(Label label) {
+      unlinkLabel();
+      if (label == null) {
+        return this;
+      }
+      if (!(label instanceof SessionLabel)) {
+        throw new EngineException("labelledBy requires a session Label");
+      }
+      SessionLabel next = (SessionLabel) label;
+      if (next.labellingToggle != null && next.labellingToggle != this) {
+        next.labellingToggle.labelledLabel = null;
+      }
+      next.labellingToggle = this;
+      labelledLabel = next;
+      return this;
     }
 
     @Override

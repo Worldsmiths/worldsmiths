@@ -42,7 +42,11 @@ public interface UiKit {
   /** Key-bound label: widget {@code id} is distinct from opaque localization {@code key}. */
   Label labelKey(String id, String key);
 
-  /** Unlabeled boolean control; pair with a {@link Label} in an {@link HBox} for settings rows. */
+  /**
+   * Unlabeled boolean control; pair with a {@link Label} in an {@link HBox} for settings rows.
+   * {@link Toggle#labelledBy(Label)} makes a pointer release on that label flip the toggle. The
+   * label stays out of the focus ring.
+   */
   Toggle toggle(String id);
 
   /** Interactive range control with {@link Slider#min(float)} / {@link Slider#max(float)} / step. */
