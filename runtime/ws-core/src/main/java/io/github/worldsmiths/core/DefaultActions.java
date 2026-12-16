@@ -21,6 +21,7 @@ public final class DefaultActions implements Actions {
     static final String UI_DOWN = "ui_down";
     static final String UI_LEFT = "ui_left";
     static final String UI_RIGHT = "ui_right";
+    static final String UI_CANCEL = "ui_cancel";
 
     private final DeviceState devices;
     private final Map<String, List<Control>> bindings = new HashMap<String, List<Control>>();
@@ -47,6 +48,8 @@ public final class DefaultActions implements Actions {
                 Controls.keys(Key.SHIFT_LEFT, Key.TAB),
                 Controls.keys(Key.SHIFT_RIGHT, Key.TAB));
         bind(UI_ACCEPT, Controls.key(Key.ENTER), Controls.key(Key.SPACE));
+        // Author polls ui_cancel and wires dismiss. The kit does not auto-dismiss.
+        bind(UI_CANCEL, Controls.key(Key.ESCAPE));
         // DPAD + keyboard arrows for vertical focus. No stick thresholds.
         bind(UI_UP, Controls.gamepadButton(PadButton.DPAD_UP), Controls.key(Key.UP));
         bind(UI_DOWN, Controls.gamepadButton(PadButton.DPAD_DOWN), Controls.key(Key.DOWN));
