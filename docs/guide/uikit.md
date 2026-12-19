@@ -25,7 +25,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 - Free 2D Scroll (one axis per `Scroll`)
 - Scene2D, Skin, or a separate `GdxUiKit`
 - Per-leaf callbacks and `UiKit.tick`
-- Semantic accessibility roles
+- Semantic accessibility roles and OS accessibility bridges (TalkBack, ARIA, desktop AT). Nodes can publish an accessible name string for tests and a later bridge
 - iOS as a required host
 - Theme UI sounds and custom shaders
 - Button/leaf Theme skins beyond Panel
@@ -68,7 +68,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `clear()` | Remove all roots and focus; production also unbinds measure; idempotent |
 | `button(id, label)` | Literal focusable action leaf |
 | `buttonKey(id, key)` | Key-bound button — widget `id` ≠ opaque localization `key` |
-| `label(id, text)` | Literal read-only text leaf |
+| `label(id, text)` | Literal text leaf. `Label.text(String)` updates the string later |
 | `labelKey(id, key)` | Key-bound label — widget `id` ≠ opaque localization `key` |
 | `toggle(id)` | Focusable unlabeled on/off **switch** — `checked()` / `checked(boolean)`; `labelledBy(Label)` (`Labellable`) |
 | `checkbox(id, label)` / `checkboxKey(id, key)` | Focusable **labeled** CheckBox leaf — separate type from Toggle |
@@ -88,7 +88,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `dropdown(id)` / `dropdownKey(id, key)` | Closed field plus items. `item` / `itemKey`, `selected` / `selectedId` / `selected()`. Open pushes a light overlay on the same stack as the modal |
 | `list(id)` | Vertical single-select list. `item` / `itemKey`, `selected` / `selectedId`, `followFocus` default true, optional `viewportHeight` |
 | `tabs(id)` | Tab bar plus one visible page. `tab` / `tabKey`, `page(tabId, node)`, `selected` / `selectedId`. Inactive pages are `visible(false)`. Switching does not `clear()` the screen |
-| `refreshLocalized(Localization)` | Re-resolve key-bound leaf text in place (no required clear) |
+| `refreshLocalized(Localization)` | Re-resolve key-bound strings in place (no required clear). Literal setters stay |
 | `focusScope()` | Focus ring — see [FocusScope](#focusscope--uiactions) |
 | `layout()` | Assign `UiBounds` in logical space (records `LAYOUT` on Fake); production fails closed if measure unbound |
 | `hit(x, y)` | Top-most target; interactive min touch ≥ 48 × uiScale logical px — records `HIT` on Fake; focuses edged focusables; Scroll clips hit to viewport |
@@ -98,15 +98,15 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 
 | Type | Key surface |
 | --- | --- |
-| `UiNode` | Nestable tree node — `id()`, `bounds()`, `visible(boolean)` / `visible()`, `tooltip(text)` / `tooltipKey(key)`; hidden nodes skip layout, hit, draw, and focus |
+| `UiNode` | Nestable tree node — `id()`, `bounds()`, `visible(boolean)` / `visible()`, `tooltip(text)` / `tooltipKey(key)`, `accessibleName()` / `accessibleName(text)` / `accessibleNameKey(key)`; hidden nodes skip layout, hit, draw, and focus |
 | `Focusable` | Focus-ring leaf — `id()`, `enabled()`; `Button` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `TextField` implement (`ProgressBar` does **not**) |
 | `Labellable` | `labelledBy(Label)` — shared by `Toggle`, `Slider`, and `TextField`; `clear()` drops links |
-| `Button` | `id()`, `label()`, `enabled(boolean)` / `enabled()`, `role(TextStyle.Role)`, `bounds()` |
-| `Label` | `id()`, `text()`, `role(TextStyle.Role)`, `wrap(boolean)`, `bounds()` |
+| `Button` | `id()`, `label()` / `label(String)` / `labelKey(String)`, `enabled(boolean)` / `enabled()`, `role(TextStyle.Role)`, `bounds()` |
+| `Label` | `id()`, `text()` / `text(String)` / `textKey(String)`, `role(TextStyle.Role)`, `wrap(boolean)`, `bounds()` |
 | `Toggle` | Unlabeled switch — `id()`, `checked()` / `checked(boolean)`, `labelledBy(Label)`, `enabled`, `bounds()` — flips on accept, edged pointer hit, or a release on the linked label. The label is not focusable |
 | `Image` | `kit.image(id, path).size(w, h)` — textured icon, not focusable; bounds stay `size × uiScale` |
-| `CheckBox` | Labeled checkbox — `id()`, `label()`, `checked()` / `checked(boolean)`, `enabled`, `bounds()` — **not** a Toggle skin |
-| `Radio` / `RadioGroup` | Exclusive set — `RadioGroup.add(Radio)`, `selected(id)` / `selectedId()`; ≥1 selected after first select (empty clear refused) |
+| `CheckBox` | Labeled checkbox — `id()`, `label()` / `label(String)` / `labelKey(String)`, `checked()` / `checked(boolean)`, `enabled`, `bounds()` — **not** a Toggle skin |
+| `Radio` / `RadioGroup` | Exclusive set — `Radio.label()` / `label(String)` / `labelKey(String)`, `RadioGroup.add(Radio)`, `selected(id)` / `selectedId()`; ≥1 selected after first select (empty clear refused) |
 | `Slider` | `id()`, `value` / `min` / `max` / `step` (finite; min≤max or `EngineException`), `labelledBy(Label)`, `enabled`, `bounds()` — steps via `ui_left` / `ui_right`; drag via `UiPointers.poll`; label release focuses for drag and does **not** change value |
 | `TextField` | Single-line field — `id()`, `text` / `caret` / `placeholder`, `labelledBy(Label)`, `enabled`, `bounds()` — see [TextField](#textfield); Fake records `Kind.TEXT` and `DRAW_TEXTFIELD` |
 | `ProgressBar` | Determinate bar — `value` / `min` / `max` (finite; min≤max); not focusable; Fake records `DRAW_PROGRESS` (not `DRAW_BUTTON`) |
@@ -267,7 +267,7 @@ Honesty rules (both axes):
 2. Call `layout()` if bounds may change with string length — longer locales grow leaf bounds or ellipsize under the container clamp.
 3. On Fake, seed advances for the newly resolved strings before `layout()` (unseeded text still fails closed).
 
-Literal `button` / `label` / `checkbox` / `radio` are unchanged by `refreshLocalized`. Missing keys resolve to the existing `???key???` sentinel and still lay out. Key-bound text is empty until the first `refreshLocalized`. Widget **id** is what `UiHit` / Fake `ACTIVATE` report — never the localization key.
+Literal `button` / `label` / `checkbox` / `radio` are unchanged by `refreshLocalized`. A later `Label.text(String)`, `Button.label(String)`, `CheckBox.label(String)`, or `Radio.label(String)` writes a literal and **detaches** the localization key, so a later locale refresh does not restore the old key string. `textKey` / `labelKey` rebinds. `refreshLocalized` updates only key-bound strings, including dropdown item keys, list item keys, tab keys, tooltip keys, and accessible-name keys. Missing keys resolve to the existing `???key???` sentinel and still lay out. Key-bound text is empty until the first `refreshLocalized`. Widget **id** is what `UiHit` / Fake `ACTIVATE` report — never the localization key.
 
 `clear()` + rebuild remains valid for **scene hops** and full tree swaps, but it is **not** the only (or preferred) locale path for UiKit leaves. Author-owned `Font.drawString` HUD still re-`tr`s manually — see [Localization](localization.md).
 
@@ -387,6 +387,12 @@ Every `UiNode` can publish `tooltip(text)` or `tooltipKey(key)`. Literal `toolti
 On desktop and Chromium, resting the pointer on a control for **400 ms** shows the bubble. Hover tracking runs in `kit.update` and, when Input is bound, again at draw so helper loops still see hover. Focusing a control with a tooltip shows the same hint on every host, including Android. Android often has no pointer hover; the focused tooltip is the hint path.
 
 The bubble is not a hit target. A pointer on the bubble still hits the control underneath or empty space, never a tooltip id activate. Fake records `DRAW_TOOLTIP` with the owning control id.
+
+### Accessible names and mutable text
+
+Every `UiNode` can publish `accessibleName(text)` or `accessibleNameKey(key)`. `accessibleName()` reads the published string. Empty or `null` override uses the derived default from visible text (label text, selected dropdown/tab/list item, or field value / placeholder). Literal `accessibleName` detaches the key. `refreshLocalized` re-resolves key-bound names in place. These strings exist for tests and a later host bridge. This slice does not ship an OS accessibility bridge.
+
+`Label.text` / `textKey`, `Button.label` / `labelKey`, and the matching CheckBox and Radio setters change text without rebuilding the tree. `Panel.label` remains the factory for a nested HUD or card label. A root undocked Panel still keeps the HUD band.
 
 ### Overlay / viewport
 

@@ -25,4 +25,22 @@ public interface UiNode {
    * UiKit#refreshLocalized} re-resolves the text in place.
    */
   UiNode tooltipKey(String key);
+
+  /**
+   * Published accessible name. When no override is set, this is the derived default from visible
+   * text. Names exist for tests and a later host bridge.
+   */
+  String accessibleName();
+
+  /**
+   * Literal accessible-name override. Empty or {@code null} uses the derived default from visible
+   * text. Detaches any previous {@link #accessibleNameKey(String)}.
+   */
+  UiNode accessibleName(String name);
+
+  /**
+   * Key-bound accessible name. Widget id stays distinct from the localization key. {@link
+   * UiKit#refreshLocalized} re-resolves the name in place.
+   */
+  UiNode accessibleNameKey(String key);
 }

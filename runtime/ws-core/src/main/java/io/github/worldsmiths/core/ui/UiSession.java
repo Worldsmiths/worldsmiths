@@ -366,6 +366,7 @@ final class UiSession {
       return;
     }
     root.refreshTooltip(localization);
+    root.refreshAccessibleName(localization);
     if (root instanceof SessionButton) {
       ((SessionButton) root).refreshLocalized(localization);
     } else if (root instanceof SessionLabel) {
@@ -378,6 +379,8 @@ final class UiSession {
       ((SessionRadio) root).refreshLocalized(localization);
     } else if (root instanceof SessionRadioGroup) {
       for (SessionRadio child : ((SessionRadioGroup) root).radios) {
+        child.refreshTooltip(localization);
+        child.refreshAccessibleName(localization);
         child.refreshLocalized(localization);
       }
     } else if (root instanceof SessionVBox) {
@@ -407,6 +410,8 @@ final class UiSession {
         refreshLocalizedNode(child, localization);
       }
       if (modal.dismiss != null) {
+        modal.dismiss.refreshTooltip(localization);
+        modal.dismiss.refreshAccessibleName(localization);
         modal.dismiss.refreshLocalized(localization);
       }
     } else if (root instanceof SessionDropdown) {
@@ -1390,6 +1395,8 @@ final class UiSession {
     UiSession owner;
     String tooltipText;
     String tooltipLocalizationKey;
+    String accessibleNameOverride;
+    String accessibleNameLocalizationKey;
 
     SessionRoot(String id) {
       this.id = id;
@@ -1438,12 +1445,47 @@ final class UiSession {
         tooltipText = localization.tr(tooltipLocalizationKey);
       }
     }
+
+    @Override
+    public String accessibleName() {
+      if (accessibleNameLocalizationKey != null) {
+        return accessibleNameOverride == null ? "" : accessibleNameOverride;
+      }
+      if (accessibleNameOverride != null && !accessibleNameOverride.isEmpty()) {
+        return accessibleNameOverride;
+      }
+      return derivedAccessibleName();
+    }
+
+    @Override
+    public UiNode accessibleName(String name) {
+      this.accessibleNameOverride = name;
+      this.accessibleNameLocalizationKey = null;
+      return this;
+    }
+
+    @Override
+    public UiNode accessibleNameKey(String key) {
+      this.accessibleNameLocalizationKey = key == null ? "" : key;
+      this.accessibleNameOverride = "";
+      return this;
+    }
+
+    void refreshAccessibleName(Localization localization) {
+      if (accessibleNameLocalizationKey != null) {
+        accessibleNameOverride = localization.tr(accessibleNameLocalizationKey);
+      }
+    }
+
+    String derivedAccessibleName() {
+      return "";
+    }
   }
 
   final class SessionButton extends SessionRoot implements Button {
     String labelText;
     /** Opaque localization key when key-bound; {@code null} for literal factories. */
-    private final String localizationKey;
+    String localizationKey;
     boolean enabled = true;
     TextStyle.Role role = TextStyle.Role.BODY;
     /** True when VBox (or similar) assigned width &lt; natural advance + pad. */
@@ -1468,6 +1510,27 @@ final class UiSession {
     }
 
     @Override
+    String derivedAccessibleName() {
+      return labelText == null ? "" : labelText;
+    }
+
+    @Override
+    public Button label(String value) {
+      this.labelText = value == null ? "" : value;
+      this.localizationKey = null;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public Button labelKey(String key) {
+      this.localizationKey = key == null ? "" : key;
+      this.labelText = "";
+      laidOut = false;
+      return this;
+    }
+
+    @Override
     public Button enabled(boolean value) {
       this.enabled = value;
       return this;
@@ -1489,7 +1552,7 @@ final class UiSession {
   final class SessionLabel extends SessionRoot implements Label {
     String text;
     /** Opaque localization key when key-bound; {@code null} for literal factories. */
-    private final String localizationKey;
+    String localizationKey;
     TextStyle.Role role = TextStyle.Role.BODY;
     /** When true, a width clamp grows height and paint does not ellipsize. */
     boolean wrap;
@@ -1538,6 +1601,27 @@ final class UiSession {
     @Override
     public String text() {
       return text;
+    }
+
+    @Override
+    String derivedAccessibleName() {
+      return text == null ? "" : text;
+    }
+
+    @Override
+    public Label text(String value) {
+      this.text = value == null ? "" : value;
+      this.localizationKey = null;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public Label textKey(String key) {
+      this.localizationKey = key == null ? "" : key;
+      this.text = "";
+      laidOut = false;
+      return this;
     }
 
     @Override
@@ -1950,6 +2034,14 @@ final class UiSession {
     }
 
     @Override
+    String derivedAccessibleName() {
+      if (text != null && !text.isEmpty()) {
+        return text;
+      }
+      return placeholder == null ? "" : placeholder;
+    }
+
+    @Override
     public TextField text(String value) {
       this.text = value == null ? "" : value;
       if (caret > this.text.length()) {
@@ -2090,7 +2182,7 @@ final class UiSession {
   final class SessionCheckBox extends SessionRoot implements CheckBox {
     String labelText;
     /** Opaque localization key when key-bound; {@code null} for literal factories. */
-    private final String localizationKey;
+    String localizationKey;
     boolean checked;
     boolean enabled = true;
     SessionRoot parentContainer;
@@ -2119,6 +2211,27 @@ final class UiSession {
     }
 
     @Override
+    String derivedAccessibleName() {
+      return labelText == null ? "" : labelText;
+    }
+
+    @Override
+    public CheckBox label(String value) {
+      this.labelText = value == null ? "" : value;
+      this.localizationKey = null;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public CheckBox labelKey(String key) {
+      this.localizationKey = key == null ? "" : key;
+      this.labelText = "";
+      laidOut = false;
+      return this;
+    }
+
+    @Override
     public boolean checked() {
       return checked;
     }
@@ -2144,7 +2257,7 @@ final class UiSession {
   final class SessionRadio extends SessionRoot implements Radio {
     String labelText;
     /** Opaque localization key when key-bound; {@code null} for literal factories. */
-    private final String localizationKey;
+    String localizationKey;
     boolean selected;
     boolean enabled = true;
     SessionRoot parentContainer;
@@ -2172,6 +2285,27 @@ final class UiSession {
     @Override
     public String label() {
       return labelText;
+    }
+
+    @Override
+    String derivedAccessibleName() {
+      return labelText == null ? "" : labelText;
+    }
+
+    @Override
+    public Radio label(String value) {
+      this.labelText = value == null ? "" : value;
+      this.localizationKey = null;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public Radio labelKey(String key) {
+      this.localizationKey = key == null ? "" : key;
+      this.labelText = "";
+      laidOut = false;
+      return this;
     }
 
     @Override
@@ -2691,6 +2825,11 @@ final class UiSession {
     }
 
     @Override
+    String derivedAccessibleName() {
+      return labelText == null ? "" : labelText;
+    }
+
+    @Override
     public boolean enabled() {
       return enabled && dropdown.enabled;
     }
@@ -2718,6 +2857,8 @@ final class UiSession {
         placeholder = localization.tr(localizationKey);
       }
       for (SessionDropdownItem item : items) {
+        item.refreshTooltip(localization);
+        item.refreshAccessibleName(localization);
         item.refreshLocalized(localization);
       }
     }
@@ -2796,6 +2937,11 @@ final class UiSession {
     }
 
     @Override
+    String derivedAccessibleName() {
+      return selected();
+    }
+
+    @Override
     public boolean open() {
       return open;
     }
@@ -2847,6 +2993,11 @@ final class UiSession {
     }
 
     @Override
+    String derivedAccessibleName() {
+      return labelText == null ? "" : labelText;
+    }
+
+    @Override
     public boolean enabled() {
       return enabled;
     }
@@ -2867,6 +3018,8 @@ final class UiSession {
 
     void refreshLocalized(Localization localization) {
       for (SessionListItem item : items) {
+        item.refreshTooltip(localization);
+        item.refreshAccessibleName(localization);
         item.refreshLocalized(localization);
       }
     }
@@ -2886,6 +3039,15 @@ final class UiSession {
     void select(SessionListItem item, UiRecorder recorder) {
       selectedId = item.id;
       recorder.onActivate(item.id);
+    }
+
+    @Override
+    String derivedAccessibleName() {
+      SessionListItem item = findItem(selectedId);
+      if (item == null || item.labelText == null) {
+        return "";
+      }
+      return item.labelText;
     }
 
     @Override
@@ -2966,6 +3128,11 @@ final class UiSession {
     }
 
     @Override
+    String derivedAccessibleName() {
+      return labelText == null ? "" : labelText;
+    }
+
+    @Override
     public boolean enabled() {
       return enabled;
     }
@@ -2980,10 +3147,20 @@ final class UiSession {
       super(id);
     }
 
+    @Override
+    String derivedAccessibleName() {
+      SessionTab tab = findTab(selectedId);
+      if (tab == null || tab.labelText == null) {
+        return "";
+      }
+      return tab.labelText;
+    }
+
     void refreshLocalized(Localization localization) {
       for (SessionTab tab : tabs) {
         tab.refreshLocalized(localization);
         tab.refreshTooltip(localization);
+        tab.refreshAccessibleName(localization);
         if (tab.page != null) {
           refreshLocalizedNode(tab.page, localization);
         }

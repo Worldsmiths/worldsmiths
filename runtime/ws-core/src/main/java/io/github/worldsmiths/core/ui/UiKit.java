@@ -15,7 +15,7 @@ import io.github.worldsmiths.core.Localization;
  *
  * <p>Key-bound leaves ({@link #buttonKey}/{@link #labelKey}/{@link #checkboxKey}/{@link #radioKey})
  * store opaque localization keys; call {@link #refreshLocalized(Localization)} after {@code
- * setLocale} to re-resolve text in place.
+ * setLocale} to re-resolve text in place. Literal setters detach those keys.
  */
 public interface UiKit {
 
@@ -164,9 +164,12 @@ public interface UiKit {
   void dock(UiNode node, Dock dock);
 
   /**
-   * Re-resolve text on key-bound leaves via {@link Localization#tr(String)}. Literal {@link
-   * #button}/{@link #label}/{@link #checkbox}/{@link #radio} leaves are unchanged. Does not clear
-   * or recreate widgets. {@link ModalOverlay#dismissKey} and {@link Panel#labelKey} are included.
+   * Re-resolve key-bound strings via {@link Localization#tr(String)}. Literal factories and later
+   * literal setters ({@link Label#text(String)}, {@link Button#label(String)}, matching CheckBox /
+   * Radio setters, {@link UiNode#tooltip(String)}, {@link UiNode#accessibleName(String)}) stay.
+   * Includes dropdown item keys, list item keys, tab keys, tooltip keys, and accessible-name keys.
+   * Does not clear or recreate widgets. {@link ModalOverlay#dismissKey} and {@link Panel#labelKey}
+   * are included.
    */
   void refreshLocalized(Localization localization);
 
