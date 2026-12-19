@@ -198,7 +198,7 @@ class UiTextTest {
     assertTrue(input.isKeyDown(Key.BACKSPACE), "key still held");
     assertFalse(input.isKeyJustPressed(Key.BACKSPACE), "edge cleared by beginFrame");
     UiText.poll(input, actions, focus);
-    assertEquals("a", name.text(), "held Backspace must not delete again without a new justPressed");
+    assertEquals("a", name.text(), "held Backspace must not repeat before the 400 ms delay");
     assertEquals(1, name.caret());
   }
 }

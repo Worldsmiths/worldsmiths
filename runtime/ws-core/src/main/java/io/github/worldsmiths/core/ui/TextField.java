@@ -11,6 +11,11 @@ public interface TextField extends Focusable, Labellable {
 
   TextField caret(int index);
 
+  /** Selection origin. Equals {@link #caret()} when nothing is selected. */
+  int selectionAnchor();
+
+  TextField selectionAnchor(int index);
+
   String placeholder();
 
   TextField placeholder(String placeholder);

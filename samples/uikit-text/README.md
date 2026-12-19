@@ -36,7 +36,7 @@ Windows:
 .\gradlew.bat -p samples/uikit-text :game:test
 ```
 
-Covers Fake focus → type → value / `Kind.TEXT` / `DRAW_TEXTFIELD` with sibling widgets present, NoGdx gate, and packaging contract. **Fake ≠ visual AC.** Packaging assemble alone is **not** Done — see human smoke below.
+Covers Fake focus → type → value / `Kind.TEXT` / `DRAW_TEXTFIELD` with sibling widgets present, Fake selection / Home / End / Delete / field scroll / hold-repeat, NoGdx gate, and packaging contract. **Fake ≠ visual AC.** Packaging assemble alone is **not** Done — see human smoke below. Android OSK often cannot produce Home, End, or Delete.
 
 ## Manual smoke (AC9 / V9 / M1–M3) — human required
 
@@ -87,7 +87,11 @@ There is no `:android:run` task — launch from the device/emulator after instal
 2. Type characters — they appear in the field.
 3. Move focus away (Tab / another control) — soft keyboard hides.
 
-**Who runs it:** human (device/emulator; no device farm in CI).
+**Who runs it:** human (device/emulator; no device farm in CI). The Android on-screen keyboard is not claimed to produce Home, End, or Delete.
+
+### Remaining hardware check (not signed by headless tests)
+
+Founder smoke still needs desktop `café`, Chromium typing, and Android OSK show/type/dismiss (M1–M3), plus hardware click-to-caret, Shift selection, Home, End, Delete, field scroll, and hold-repeat. Do not treat `:game:test` as that play gate.
 
 ## Packaging checklist (assemble ≠ Done)
 

@@ -46,7 +46,11 @@ final class GdxActionDevices {
                 continue;
             }
             int code = GdxKeys.code(key);
-            devices.setKeyDown(key, code >= 0 && Gdx.input.isKeyPressed(code));
+            boolean down = code >= 0 && Gdx.input.isKeyPressed(code);
+            if (key == Key.HOME) {
+                down = down || Gdx.input.isKeyPressed(KeysHome.SYSTEM_HOME);
+            }
+            devices.setKeyDown(key, down);
         }
         devices.setPointerButtonDown(
                 PointerButton.PRIMARY,

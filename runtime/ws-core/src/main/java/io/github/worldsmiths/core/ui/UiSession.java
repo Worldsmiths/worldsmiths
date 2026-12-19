@@ -6,6 +6,7 @@ import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Input;
+import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.Localization;
 import io.github.worldsmiths.core.Textures;
 import java.util.ArrayList;
@@ -58,6 +59,7 @@ final class UiSession {
   Textures textures;
   Input input;
   Clock clock;
+  private final long startedMillis = System.currentTimeMillis();
   final UiRecorder recorder;
   final SessionFocusScope focusScope;
 
@@ -76,6 +78,11 @@ final class UiSession {
   long textConsumeFrame = Long.MIN_VALUE;
   boolean textConsumedByUpdate;
   boolean textConsumedByPoll;
+
+  static final float TEXT_REPEAT_DELAY = 0.4f;
+  static final float TEXT_REPEAT_INTERVAL = 0.05f;
+  Key textRepeatKey;
+  float textRepeatNextSeconds;
 
   final UiLayout layout;
   final UiHitTest hitTest;
@@ -982,7 +989,8 @@ final class UiSession {
     if (clock != null) {
       return clock.total();
     }
-    return System.currentTimeMillis() / 1000f;
+    // Elapsed session seconds keep float precision; epoch millis / 1000f cannot.
+    return (System.currentTimeMillis() - startedMillis) / 1000f;
   }
 
   void tickHover(Input pointerInput) {
@@ -1957,6 +1965,8 @@ final class UiSession {
     String placeholder = "";
     private final String localizationKey;
     int caret;
+    int selectionAnchor;
+    float scrollX;
     boolean enabled = true;
     SessionRoot parentContainer;
     private SessionLabel labelledLabel;
@@ -1980,6 +1990,15 @@ final class UiSession {
     }
 
     void moveCaret(int delta) {
+      moveCaret(delta, false);
+    }
+
+    void moveCaret(int delta, boolean extend) {
+      if (!extend && hasSelection() && delta != 0) {
+        caret = delta < 0 ? selectionMin() : selectionMax();
+        collapseSelection();
+        return;
+      }
       int next = caret + delta;
       if (next < 0) {
         next = 0;
@@ -1988,6 +2007,117 @@ final class UiSession {
         next = text.length();
       }
       caret = next;
+      if (!extend) {
+        selectionAnchor = caret;
+      }
+      keepCaretVisible();
+    }
+
+    int clampIndex(int index) {
+      if (index < 0) {
+        return 0;
+      }
+      if (index > text.length()) {
+        return text.length();
+      }
+      return index;
+    }
+
+    void collapseSelection() {
+      selectionAnchor = caret;
+    }
+
+    boolean hasSelection() {
+      return selectionAnchor != caret;
+    }
+
+    int selectionMin() {
+      return Math.min(selectionAnchor, caret);
+    }
+
+    int selectionMax() {
+      return Math.max(selectionAnchor, caret);
+    }
+
+    void placeCaretAtX(float pointerX, boolean extend) {
+      if (bounds == null || measureUnavailable()) {
+        return;
+      }
+      int index = caretIndexAt(pointerX);
+      caret = index;
+      if (!extend) {
+        selectionAnchor = caret;
+      }
+      keepCaretVisible();
+    }
+
+    int caretIndexAt(float pointerX) {
+      float pad = UiSession.BUTTON_PAD * 0.5f * UiSession.this.uiScale;
+      float localX = pointerX - bounds.x - pad + scrollX;
+      if (localX <= 0f || text.isEmpty()) {
+        return 0;
+      }
+      float previous = 0f;
+      for (int i = 1; i <= text.length(); i++) {
+        float next = UiSession.this.measure.advance(text.substring(0, i), TextStyle.Role.BODY);
+        float mid = (previous + next) * 0.5f;
+        if (localX < mid) {
+          return i - 1;
+        }
+        previous = next;
+      }
+      return text.length();
+    }
+
+    boolean measureUnavailable() {
+      return UiSession.this.measure == null;
+    }
+
+    void keepCaretVisible() {
+      if (bounds == null || measureUnavailable()) {
+        return;
+      }
+      float pad = UiSession.BUTTON_PAD * 0.5f * UiSession.this.uiScale;
+      float contentW = Math.max(0f, bounds.width - pad * 2f);
+      float caretAdvance;
+      float textAdvance;
+      try {
+        caretAdvance =
+            text.isEmpty()
+                ? 0f
+                : UiSession.this.measure.advance(
+                    text.substring(0, Math.min(caret, text.length())), TextStyle.Role.BODY);
+        textAdvance =
+            text.isEmpty() ? 0f : UiSession.this.measure.advance(text, TextStyle.Role.BODY);
+      } catch (EngineException ignored) {
+        return;
+      }
+      if (caretAdvance - scrollX > contentW) {
+        scrollX = caretAdvance - contentW;
+      }
+      if (caretAdvance - scrollX < 0f) {
+        scrollX = caretAdvance;
+      }
+      float maxScroll = Math.max(0f, textAdvance - contentW);
+      if (scrollX > maxScroll) {
+        scrollX = maxScroll;
+      }
+      if (scrollX < 0f) {
+        scrollX = 0f;
+      }
+    }
+
+    void deleteSelection() {
+      if (!hasSelection()) {
+        return;
+      }
+      int start = selectionMin();
+      int end = selectionMax();
+      text = text.substring(0, start) + text.substring(end);
+      caret = start;
+      collapseSelection();
+      keepCaretVisible();
+      recorder.onText(id, text);
     }
 
     /** Inserts {@code chunk} at the caret and advances the caret. Records {@code Kind.TEXT}. */
@@ -1995,21 +2125,55 @@ final class UiSession {
       if (chunk == null || chunk.isEmpty()) {
         return;
       }
+      if (hasSelection()) {
+        deleteSelection();
+      }
       String before = text.substring(0, caret);
       String after = text.substring(caret);
       text = before + chunk + after;
       caret += chunk.length();
+      collapseSelection();
+      keepCaretVisible();
       recorder.onText(id, text);
     }
 
     /** Deletes one character before the caret when possible. Records {@code Kind.TEXT}. */
     void deleteBeforeCaret() {
+      if (hasSelection()) {
+        deleteSelection();
+        return;
+      }
       if (caret <= 0) {
         return;
       }
       text = text.substring(0, caret - 1) + text.substring(caret);
       caret--;
+      collapseSelection();
+      keepCaretVisible();
       recorder.onText(id, text);
+    }
+
+    /** Deletes the character after the caret, or the selection. Records {@code Kind.TEXT}. */
+    void deleteAfterCaret() {
+      if (hasSelection()) {
+        deleteSelection();
+        return;
+      }
+      if (caret >= text.length()) {
+        return;
+      }
+      text = text.substring(0, caret) + text.substring(caret + 1);
+      collapseSelection();
+      keepCaretVisible();
+      recorder.onText(id, text);
+    }
+
+    void caretTo(int index, boolean extend) {
+      caret = clampIndex(index);
+      if (!extend) {
+        collapseSelection();
+      }
+      keepCaretVisible();
     }
 
     @Override
@@ -2047,6 +2211,10 @@ final class UiSession {
       if (caret > this.text.length()) {
         caret = this.text.length();
       }
+      if (selectionAnchor > this.text.length()) {
+        selectionAnchor = this.text.length();
+      }
+      keepCaretVisible();
       recorder.onText(id, this.text);
       return this;
     }
@@ -2058,13 +2226,20 @@ final class UiSession {
 
     @Override
     public TextField caret(int index) {
-      if (index < 0) {
-        caret = 0;
-      } else if (index > text.length()) {
-        caret = text.length();
-      } else {
-        caret = index;
-      }
+      caret = clampIndex(index);
+      collapseSelection();
+      keepCaretVisible();
+      return this;
+    }
+
+    @Override
+    public int selectionAnchor() {
+      return selectionAnchor;
+    }
+
+    @Override
+    public TextField selectionAnchor(int index) {
+      selectionAnchor = clampIndex(index);
       return this;
     }
 
@@ -3596,8 +3771,15 @@ final class UiSession {
       if (!field.enabled) {
         return false;
       }
-      field.moveCaret(direction);
+      field.moveCaret(direction, shiftHeld());
       return true;
+    }
+
+    private boolean shiftHeld() {
+      Input src = UiSession.this.input;
+      return src != null
+          && (src.isKeyDown(io.github.worldsmiths.core.Key.SHIFT_LEFT)
+              || src.isKeyDown(io.github.worldsmiths.core.Key.SHIFT_RIGHT));
     }
 
     private boolean moveInVBox(int delta) {
@@ -3849,6 +4031,29 @@ final class UiSession {
 
     void markTextConsumedByPoll(Input candidate) {
       UiSession.this.markTextConsumed(candidate, false);
+    }
+
+    float clockSeconds() {
+      return UiSession.this.clockSeconds();
+    }
+
+    void armTextRepeat(Key key, float now) {
+      UiSession.this.textRepeatKey = key;
+      UiSession.this.textRepeatNextSeconds = now + TEXT_REPEAT_DELAY;
+    }
+
+    void clearTextRepeat(Key key) {
+      if (UiSession.this.textRepeatKey == key) {
+        UiSession.this.textRepeatKey = null;
+      }
+    }
+
+    boolean textRepeatDue(Key key, float now) {
+      return UiSession.this.textRepeatKey == key && now + 0.0001f >= UiSession.this.textRepeatNextSeconds;
+    }
+
+    void advanceTextRepeat(float now) {
+      UiSession.this.textRepeatNextSeconds = now + TEXT_REPEAT_INTERVAL;
     }
   }
 }

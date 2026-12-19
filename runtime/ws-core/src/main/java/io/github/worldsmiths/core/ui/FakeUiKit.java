@@ -523,6 +523,10 @@ public final class FakeUiKit extends SessionUiKit {
         // Seeds are logical; apply uiScale once here (same owner as FontUiMeasure).
         return seeded * session.uiScale();
       }
+      Float prefix = prefixAdvance(text);
+      if (prefix != null) {
+        return prefix * session.uiScale();
+      }
       if (boundFont != null) {
         return boundFont.measure(text, sizePx(role)).width;
       }
@@ -539,6 +543,19 @@ public final class FakeUiKit extends SessionUiKit {
       }
       float base = DefaultUiMeasure.LINE_HEIGHT;
       return base * session.uiScale();
+    }
+
+    private Float prefixAdvance(String text) {
+      Float best = null;
+      int bestLen = Integer.MAX_VALUE;
+      for (Map.Entry<String, Float> entry : measureSeeds.entrySet()) {
+        String key = entry.getKey();
+        if (key != null && key.startsWith(text) && key.length() < bestLen && key.length() > 0) {
+          bestLen = key.length();
+          best = entry.getValue() * (text.length() / (float) key.length());
+        }
+      }
+      return best;
     }
 
     private float sizePx(TextStyle.Role role) {

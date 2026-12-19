@@ -1641,6 +1641,7 @@ final class UiLayout {
     float fw = textFieldWidth();
     float fh = textFieldHeight();
     field.bounds = new UiBounds(x, y, fw, fh);
+    field.keepCaretVisible();
     session.recorder.onLayout(
         field.id, field.bounds.x, field.bounds.y, field.bounds.width, field.bounds.height);
     return y + fh;

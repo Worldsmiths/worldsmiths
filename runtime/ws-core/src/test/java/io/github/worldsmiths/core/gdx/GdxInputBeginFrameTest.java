@@ -141,6 +141,48 @@ class GdxInputBeginFrameTest {
     }
 
     @Test
+    void processorBackspaceHoldReportsKeyDownWhenDeviceStateIsUnset() {
+        PointerEdgeAccumulator pointer = new PointerEdgeAccumulator();
+        TextEdgeAccumulator text = new TextEdgeAccumulator();
+        TextEdgeSink sink = new TextEdgeSink(text);
+        GdxInput input = new GdxInput(new DeviceState(), pointer, text, true);
+
+        sink.keyDown(Keys.BACKSPACE);
+        input.beginFrame(false, 0, 0);
+
+        assertTrue(
+                input.isKeyDown(Key.BACKSPACE),
+                "web TeaVM BACKSPACE hold must stay visible the same way just-pressed is special-cased");
+
+        sink.keyUp(Keys.BACKSPACE);
+        input.beginFrame(false, 0, 0);
+        assertFalse(input.isKeyDown(Key.BACKSPACE), "BACKSPACE hold clears on keyUp");
+    }
+
+    @Test
+    void processorDeleteHoldReportsKeyDownWhenDeviceStateIsUnset() {
+        PointerEdgeAccumulator pointer = new PointerEdgeAccumulator();
+        TextEdgeAccumulator text = new TextEdgeAccumulator();
+        TextEdgeSink sink = new TextEdgeSink(text);
+        GdxInput input = new GdxInput(new DeviceState(), pointer, text, true);
+
+        sink.keyDown(Keys.FORWARD_DEL);
+        input.beginFrame(false, 0, 0);
+
+        assertTrue(
+                input.isKeyJustPressed(Key.DELETE),
+                "web TeaVM DELETE just-pressed must follow the BACKSPACE sink path");
+        assertTrue(
+                input.isKeyDown(Key.DELETE),
+                "web TeaVM DELETE hold must stay visible for kit repeat");
+
+        sink.keyUp(Keys.FORWARD_DEL);
+        input.beginFrame(false, 0, 0);
+        assertFalse(input.isKeyDown(Key.DELETE), "DELETE hold clears on keyUp");
+        assertFalse(input.isKeyJustPressed(Key.DELETE));
+    }
+
+    @Test
     void beginFramePublishesAccumulatedTypedCharsThenClears() {
         PointerEdgeAccumulator pointer = new PointerEdgeAccumulator();
         TextEdgeAccumulator text = new TextEdgeAccumulator();

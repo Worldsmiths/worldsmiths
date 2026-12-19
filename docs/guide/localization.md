@@ -47,7 +47,7 @@ public void create(EngineServices services) {
 void buildLocalizedUi(EngineServices services) {
   Localization loc = services.localization();
   UiKit kit = services.uiKit();
-  kit.setViewport(w, h, Insets.ZERO, 1f);
+  kit.setViewport(w, h, services.graphics().safeInsets(), services.graphics().density());
   VBox menu = kit.vbox("menu");
   Label title = kit.labelKey("menu-title", "hud.title"); // widget id ≠ key
   Button go = kit.buttonKey("menu-go", "ui.go");

@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeLocalization;
+import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.ui.FakeUiKit;
 import io.github.worldsmiths.core.ui.Insets;
+import io.github.worldsmiths.core.ui.TextField;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -91,6 +93,73 @@ class UiKitTextGameTest {
         assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_CHECKBOX));
         assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_RADIO));
         assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_PROGRESS));
+    }
+
+    @Test
+    void selectionHomeEndDeleteFieldScrollAndHoldRepeat() {
+        FakeEngineServices services = seededServices();
+        UiKitTextGame game = new UiKitTextGame();
+        game.create(services);
+        FakeUiKit kit = services.uiKit();
+        kit.bindClock(services.clock());
+        game.renderOverlay();
+
+        TextField name = game.nameField();
+        name.text("café").caret(4);
+        services.clock().setTotal(0f);
+
+        services.input().setKeyDown(Key.SHIFT_LEFT, true);
+        services.actions().setKeyDown(Key.SHIFT_LEFT, true);
+        services.actions().setKeyDown(Key.LEFT, true);
+        services.actions().tick();
+        game.update(0.016f);
+        assertEquals(3, name.caret(), "Shift+Left extends selection");
+        assertEquals(4, name.selectionAnchor());
+
+        services.input().beginFrame();
+        services.actions().tick();
+        services.input().setKeyDown(Key.SHIFT_LEFT, false);
+        services.actions().setKeyDown(Key.SHIFT_LEFT, false);
+        services.actions().setKeyDown(Key.LEFT, false);
+        services.input().setKeyDown(Key.HOME, true);
+        game.update(0.016f);
+        assertEquals(0, name.caret(), "Home moves the caret to the start");
+
+        services.input().beginFrame();
+        services.input().setKeyDown(Key.HOME, false);
+        services.input().setKeyDown(Key.END, true);
+        game.update(0.016f);
+        assertEquals(4, name.caret(), "End moves the caret to the end");
+
+        services.input().beginFrame();
+        services.input().setKeyDown(Key.END, false);
+        name.caret(2);
+        services.input().setKeyDown(Key.DELETE, true);
+        game.update(0.016f);
+        assertEquals("caé", name.text(), "Delete removes the character after the caret");
+
+        services.input().beginFrame();
+        services.input().setKeyDown(Key.DELETE, false);
+        String longValue = "abcdefghijklmnopqrstuvwxyz0123456789ABCD";
+        name.text(longValue).caret(longValue.length());
+        kit.clearCommands();
+        game.renderOverlay();
+        assertEquals(longValue, name.text());
+        assertEquals(longValue.length(), name.caret());
+        assertTrue(
+                containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_TEXTFIELD),
+                "long focused value still draws the field");
+
+        services.input().beginFrame();
+        name.text("abcd").caret(4);
+        services.clock().setTotal(0f);
+        services.input().setKeyDown(Key.BACKSPACE, true);
+        game.update(0.016f);
+        assertEquals("abc", name.text());
+        services.input().beginFrame();
+        services.clock().setTotal(0.40f);
+        game.update(0.016f);
+        assertEquals("ab", name.text(), "held Backspace repeats at 400 ms");
     }
 
     @Test

@@ -19,6 +19,9 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 ## Out of scope
 
 - IME composition preview / clipboard / keyboard insets
+- CJK fonts and glyphs
+- Mobile-web TextField typing (no canvas soft keyboard)
+- Android on-screen keyboard Home/End/Delete (hardware keys map when the host delivers them)
 - Multiline or rich text
 - Pad on leaves (containers only: VBox/HBox/Grid/Panel)
 - Nested dock (dock on non-root nodes)
@@ -124,7 +127,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `Tabs` | `id()`, `tab(tabId, label)`, `tabKey(tabId, key)`, `page(tabId, node)`, `selected(id)`, `selectedId()`, `bounds()`. Tab bar plus one visible page |
 | `FocusScope` | `add(Focusable)` optional reorder, `focus(id)` fails closed on unknown or hidden ids, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` — layout auto-collects the ring; next/prev/spatial skip `enabled == false`; left/right on a focused TextField move the caret (steal) |
 | `UiActions` | Pure helper — `UiActions.poll(Actions, FocusScope)` maps focus edges (incl. left/right); does **not** activate or handle `ui_cancel` |
-| `UiText` | Pure helper — `UiText.poll(Input, Actions, FocusScope)` **once per frame**; drains `chars()`, Space inserts (no activate), Enter commits, Backspace via `isKeyJustPressed(BACKSPACE)` — see [UiText](#uitext) |
+| `UiText` | Pure helper — `UiText.poll(Input, Actions, FocusScope)` **once per frame**; drains `chars()`, Space inserts (no activate), Enter commits, Backspace/Delete, Home/End, hold-repeat 400/50 ms — see [UiText](#uitext) |
 | `UiPointers` | Thin helper — `UiPointers.poll(Input, UiKit)` → `UiHit` for Slider drag, Scroll pan, axis-matched wheel (`getScrollY` or `getScrollX` per `Scroll.axis()`), and same-target release activate (pan / drag-off cancel). Gesture state is per session |
 | `UiHit` | `id()`, `activated()` — `UiHit.none()` when miss / empty focus |
 | `UiBounds` | `x`, `y`, `width`, `height`, `centerX` / `centerY`, `contains` — logical top-left space |
@@ -279,6 +282,7 @@ Single-line focusable text leaf. Factory: `kit.textField(id)` or `kit.textFieldK
 | --- | --- |
 | `text()` / `text(String)` | Value; Fake records `Kind.TEXT` (string payload — not float `VALUE`) |
 | `caret()` / `caret(int)` | Caret index in `[0, text.length]` |
+| `selectionAnchor()` / `selectionAnchor(int)` | Selection origin. Equals `caret()` when nothing is selected |
 | `placeholder()` / `placeholder(String)` | Hint when empty |
 | `enabled(boolean)` | Disabled fields stay in the ring but skip edit / activate |
 | `labelledBy(Label)` | Label release focuses the field; label is not focusable |
@@ -304,8 +308,14 @@ When a TextField is focused:
 - `Input.chars()` inserts at the caret (Unicode / BMP honesty — see [Input](input.md#platform-text-matrix)).
 - Space inserts `" "` and does **not** ACTIVATE (sibling Buttons stay idle).
 - Enter records ACTIVATE/commit, inserts no newline, and **keeps focus** by default (author may blur).
-- Backspace deletes via `Input.isKeyJustPressed(Key.BACKSPACE)` (held Backspace does not repeat every poll; control char 8 is filtered from `chars()` so it does not dual-delete). Web hosts still report that edge from processor `keyDown` when TeaVM omits LibGDX `isKeyJustPressed`.
+- Click / same-target release on the field places the caret. Shift+click extends the selection from the current anchor.
+- Shift+Left / Shift+Right extend the selection. Unshifted arrows collapse it.
+- `Home` / `End` move the caret to the start / end. Shift keeps the anchor.
+- `Delete` removes the character after the caret, or the selection.
+- Backspace deletes via `Input.isKeyJustPressed(Key.BACKSPACE)` on the first press (control char 8 is filtered from `chars()` so it does not dual-delete). Holding Backspace or Delete repeats after **400 ms**, then every **50 ms**. Web hosts still report Backspace and Delete held bits from processor `keyDown` / `keyUp` when TeaVM omits LibGDX pressed keys.
 - Left/right caret motion is `UiActions` → `FocusScope` steal (focus id unchanged).
+- A long focused value scrolls horizontally so the caret stays visible. An unfocused field may ellipsize.
+- Android hardware Home maps `MOVE_HOME` **122**. Android OSK often cannot produce Home, End, or Delete — do not claim those OSK keys.
 
 **Footgun:** skipping `UiText.poll` and bare-`activateFocused` on `ui_accept` dual-fires Space as accept. When the focused leaf is a TextField, let `UiText` own Enter/Space; only call `activateFocused` on `ui_accept` for non-text focusables (Buttons, Toggles, …).
 

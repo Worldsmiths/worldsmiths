@@ -23,6 +23,8 @@ final class TextEdgeSink extends InputAdapter {
     public boolean keyDown(int keycode) {
         if (keycode == Keys.BACKSPACE) {
             edges.noteBackspaceDown();
+        } else if (keycode == Keys.FORWARD_DEL) {
+            edges.noteDeleteDown();
         }
         return false;
     }
@@ -31,6 +33,8 @@ final class TextEdgeSink extends InputAdapter {
     public boolean keyUp(int keycode) {
         if (keycode == Keys.BACKSPACE) {
             edges.noteBackspaceUp();
+        } else if (keycode == Keys.FORWARD_DEL) {
+            edges.noteDeleteUp();
         }
         return false;
     }

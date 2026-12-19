@@ -31,6 +31,9 @@ final class GdxInput implements Input {
     private int deltaY;
     private CharSequence frameChars = "";
     private boolean frameBackspaceJustPressed;
+    private boolean frameDeleteJustPressed;
+    private boolean frameBackspaceHeld;
+    private boolean frameDeleteHeld;
     private long frameSequence;
 
     /** Headless / host soft-keyboard seam (Android OSK; no-op elsewhere). */
@@ -125,10 +128,15 @@ final class GdxInput implements Input {
         deltaY = frameDeltaY;
         frameChars = textEdges.consume();
         frameBackspaceJustPressed = textEdges.consumeBackspaceJustPressed();
+        frameDeleteJustPressed = textEdges.consumeDeleteJustPressed();
+        frameBackspaceHeld = textEdges.backspaceHeld();
+        frameDeleteHeld = textEdges.deleteHeld();
         frameSequence++;
         if (primaryRise) {
-            // TeaVM click-away can drop BACKSPACE keyUp (DEL never sets pressedKeys / blur keyUp).
+            // TeaVM click-away can drop BACKSPACE/DELETE keyUp (pressedKeys stay unset / blur keyUp).
             textEdges.clearBackspaceHold();
+            frameBackspaceHeld = false;
+            frameDeleteHeld = false;
         }
     }
 
@@ -142,12 +150,29 @@ final class GdxInput implements Input {
 
     @Override
     public boolean isKeyDown(Key key) {
+        if (key == Key.BACKSPACE && frameBackspaceHeld) {
+            return true;
+        }
+        if (key == Key.DELETE && frameDeleteHeld) {
+            return true;
+        }
+        if (key == Key.HOME && Gdx.input != null && Gdx.input.isKeyPressed(KeysHome.SYSTEM_HOME)) {
+            return true;
+        }
         return devices.isKeyDown(key);
     }
 
     @Override
     public boolean isKeyJustPressed(Key key) {
         if (key == Key.BACKSPACE && frameBackspaceJustPressed) {
+            return true;
+        }
+        if (key == Key.DELETE && frameDeleteJustPressed) {
+            return true;
+        }
+        if (key == Key.HOME
+                && Gdx.input != null
+                && Gdx.input.isKeyJustPressed(KeysHome.SYSTEM_HOME)) {
             return true;
         }
         int code = GdxKeys.code(key);

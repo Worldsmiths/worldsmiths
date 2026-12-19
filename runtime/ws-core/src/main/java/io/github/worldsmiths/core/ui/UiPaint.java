@@ -314,6 +314,11 @@ final class UiPaint {
     float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
     boolean empty = field.text == null || field.text.isEmpty();
     String painted = empty ? field.placeholder : field.text;
+    float contentW = Math.max(0f, field.bounds.width - pad * 2f);
+    if (focused && field.enabled) {
+      field.keepCaretVisible();
+    }
+    float textX = focused && !empty ? tx - field.scrollX : tx;
     if (painted != null && !painted.isEmpty()) {
       if (empty) {
         draw2d.setColor(
@@ -322,12 +327,17 @@ final class UiPaint {
             session.theme.fieldPlaceholderB,
             session.theme.fieldPlaceholderA * alpha);
       }
-      float contentW = Math.max(0f, field.bounds.width - pad * 2f);
-      font.drawString(painted, tx, ty, sizePx, contentW);
+      if (focused && !empty) {
+        draw2d.pushScissor(tx, y, contentW, field.bounds.height);
+        font.drawString(painted, textX, ty, sizePx);
+        draw2d.popScissor();
+      } else {
+        font.drawString(painted, tx, ty, sizePx, contentW);
+      }
     }
     if (focused && field.enabled && caretBlinkVisible()) {
       String before = field.text.substring(0, Math.min(field.caret, field.text.length()));
-      float caretX = tx + session.measure.advance(before, TextStyle.Role.BODY);
+      float caretX = tx - field.scrollX + session.measure.advance(before, TextStyle.Role.BODY);
       float caretH = Math.max(12f, field.bounds.height * 0.6f);
       float caretY = y + (field.bounds.height - caretH) * 0.5f;
       draw2d.setColor(

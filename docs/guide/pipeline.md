@@ -26,8 +26,10 @@ With stock tint enabled, **everything drawn in `render()` is captured and tinted
 including HUD, UiKit, and debug labels if you put them there. Sharp / untinted UI
 **must** use `renderOverlay()` (after the post slot). Drawing UI only in `render()` is
 the common footgun; migrate HUD there when enabling tint. For UiKit, call
-`setViewport` with **graphics / window** width and height (not FIT logical) from
-`renderOverlay` — see [UiKit](uikit.md) and [`samples/shell`](../../samples/shell/).
+`setViewport` with **graphics / window** width and height (not FIT logical),
+`graphics.safeInsets()`, and `graphics.density()` as `uiScale` from
+`renderOverlay` — see [UiKit](uikit.md), [Graphics](graphics.md), and [`samples/shell`](../../samples/shell/).
+[`samples/net`](../../samples/net/) keeps documented `uiScale ≈ width/360`.
 Also [`samples/postfx`](../../samples/postfx/).
 
 Stretch / letterbox / fixed render resolution / present rect live on

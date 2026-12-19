@@ -9,6 +9,8 @@ final class TextEdgeAccumulator {
     private final StringBuilder pending = new StringBuilder();
     private boolean backspaceHeld;
     private boolean backspaceJustPressedPending;
+    private boolean deleteHeld;
+    private boolean deleteJustPressedPending;
 
     void appendTyped(char c) {
         if (Character.isISOControl(c)) {
@@ -33,12 +35,32 @@ final class TextEdgeAccumulator {
         backspaceHeld = false;
     }
 
+    void noteDeleteDown() {
+        if (!deleteHeld) {
+            deleteHeld = true;
+            deleteJustPressedPending = true;
+        }
+    }
+
+    void noteDeleteUp() {
+        deleteHeld = false;
+    }
+
     /**
      * Drops a stuck hold when the host never delivered {@code keyUp} (TeaVM DEL click-away / blur).
      * Does not clear a just-pressed edge already latched for this frame.
      */
     void clearBackspaceHold() {
         backspaceHeld = false;
+        deleteHeld = false;
+    }
+
+    boolean backspaceHeld() {
+        return backspaceHeld;
+    }
+
+    boolean deleteHeld() {
+        return deleteHeld;
     }
 
     /** Snapshot and clear pending typed characters for one author frame. */
@@ -55,6 +77,12 @@ final class TextEdgeAccumulator {
     boolean consumeBackspaceJustPressed() {
         boolean pressed = backspaceJustPressedPending;
         backspaceJustPressedPending = false;
+        return pressed;
+    }
+
+    boolean consumeDeleteJustPressed() {
+        boolean pressed = deleteJustPressedPending;
+        deleteJustPressedPending = false;
         return pressed;
     }
 }

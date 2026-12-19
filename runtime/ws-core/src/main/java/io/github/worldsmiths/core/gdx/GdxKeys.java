@@ -92,6 +92,17 @@ final class GdxKeys {
                 return Keys.TAB;
             case BACKSPACE:
                 return Keys.BACKSPACE;
+            case DELETE:
+                return Keys.FORWARD_DEL;
+            case HOME:
+                // Android hardware Home is MOVE_HOME 122; LibGDX Keys.HOME is the system Home button (3).
+                return 122;
+            case END:
+                return Keys.END;
+            case PAGE_UP:
+                return Keys.PAGE_UP;
+            case PAGE_DOWN:
+                return Keys.PAGE_DOWN;
             case NUM_0:
                 return Keys.NUM_0;
             case NUM_1:

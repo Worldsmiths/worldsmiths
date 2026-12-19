@@ -23,6 +23,7 @@ final class UiHitTest {
     if (target.focusable != null) {
       session.focusScope.focusLeaf(target.focusable);
     }
+    placeTextFieldCaret(target, x);
     UiSession.SessionDropdown popup = session.openDropdown;
     if (popup != null && popup.open) {
       UiSession.SessionDropdownItem item = popup.findItem(target.id);
@@ -67,7 +68,23 @@ final class UiHitTest {
     if (target.focusable != null) {
       session.focusScope.focusLeaf(target.focusable);
     }
+    placeTextFieldCaret(target, x);
     return target.id;
+  }
+
+  private void placeTextFieldCaret(HitTarget target, float x) {
+    if (!(target.focusable instanceof UiSession.SessionTextField)) {
+      return;
+    }
+    UiSession.SessionTextField field = (UiSession.SessionTextField) target.focusable;
+    if (!field.enabled || field.bounds == null || target.bounds != field.bounds) {
+      return;
+    }
+    boolean extend =
+        session.input != null
+            && (session.input.isKeyDown(io.github.worldsmiths.core.Key.SHIFT_LEFT)
+                || session.input.isKeyDown(io.github.worldsmiths.core.Key.SHIFT_RIGHT));
+    field.placeCaretAtX(x, extend);
   }
 
   String targetIdAt(float x, float y) {

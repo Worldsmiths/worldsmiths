@@ -77,7 +77,8 @@ public void resize(int w, int h) {
   int lh = services.viewport().logicalHeight();
   camera.setViewportSize(lw, lh);
   camera.update();
-  services.uiKit().setViewport(w, h, Insets.ZERO, 1f);
+  services.uiKit().setViewport(
+      w, h, services.graphics().safeInsets(), services.graphics().density());
 }
 ```
 
