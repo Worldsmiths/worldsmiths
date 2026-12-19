@@ -168,6 +168,8 @@ final class UiLayout {
       layoutModal(modal, left, top, contentW, contentH);
     }
 
+    layoutOpenDropdownPopup(left, top, contentW, contentH);
+
     session.focusScope.collectFromLayout();
     session.laidOut = true;
   }
@@ -220,6 +222,12 @@ final class UiLayout {
     }
     if (root instanceof UiSession.SessionRadioGroup) {
       return layoutRadioGroup((UiSession.SessionRadioGroup) root, x, y, maxW);
+    }
+    if (root instanceof UiSession.SessionDropdown) {
+      return layoutDropdown((UiSession.SessionDropdown) root, x, y, maxW) + session.flowGap();
+    }
+    if (root instanceof UiSession.SessionList) {
+      return layoutList((UiSession.SessionList) root, x, y, maxW, remainingH) + session.flowGap();
     }
     if (root instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
@@ -275,6 +283,12 @@ final class UiLayout {
     }
     if (root instanceof UiSession.SessionRadioGroup) {
       return measureRadioGroupHeight((UiSession.SessionRadioGroup) root);
+    }
+    if (root instanceof UiSession.SessionDropdown) {
+      return dropdownHeight();
+    }
+    if (root instanceof UiSession.SessionList) {
+      return measureListHeight((UiSession.SessionList) root);
     }
     if (root instanceof UiSession.SessionRadio) {
       return radioHeight((UiSession.SessionRadio) root);
@@ -336,6 +350,12 @@ final class UiLayout {
     if (root instanceof UiSession.SessionRadioGroup) {
       return measureRadioGroupWidth((UiSession.SessionRadioGroup) root);
     }
+    if (root instanceof UiSession.SessionDropdown) {
+      return dropdownWidth((UiSession.SessionDropdown) root);
+    }
+    if (root instanceof UiSession.SessionList) {
+      return measureListWidth((UiSession.SessionList) root);
+    }
     return naturalMainWidth(root);
   }
 
@@ -363,6 +383,10 @@ final class UiLayout {
         h = Math.max(h, checkBoxHeight((UiSession.SessionCheckBox) child));
       } else if (child instanceof UiSession.SessionRadioGroup) {
         h = Math.max(h, measureRadioGroupHeight((UiSession.SessionRadioGroup) child));
+      } else if (child instanceof UiSession.SessionDropdown) {
+        h = Math.max(h, dropdownHeight());
+      } else if (child instanceof UiSession.SessionList) {
+        h = Math.max(h, measureListHeight((UiSession.SessionList) child));
       } else if (child instanceof UiSession.SessionVBox) {
         h = Math.max(h, measureVBoxHeight((UiSession.SessionVBox) child, Float.POSITIVE_INFINITY));
       } else if (child instanceof UiSession.SessionHBox) {
@@ -410,6 +434,10 @@ final class UiLayout {
         height += checkBoxHeight((UiSession.SessionCheckBox) child);
       } else if (child instanceof UiSession.SessionRadioGroup) {
         height += measureRadioGroupHeight((UiSession.SessionRadioGroup) child);
+      } else if (child instanceof UiSession.SessionDropdown) {
+        height += dropdownHeight();
+      } else if (child instanceof UiSession.SessionList) {
+        height += measureListHeight((UiSession.SessionList) child);
       } else if (child instanceof UiSession.SessionHBox) {
         UiSession.SessionHBox row = (UiSession.SessionHBox) child;
         height += measureHBoxHeight(row) + 2f * session.padOf(row.padLogical, session.uiScale);
@@ -815,6 +843,14 @@ final class UiLayout {
       float after = layoutRadioGroup((UiSession.SessionRadioGroup) child, x, y, maxW);
       return after - session.flowGap() + gap;
     }
+    if (child instanceof UiSession.SessionDropdown) {
+      float after = layoutDropdown((UiSession.SessionDropdown) child, x, y, maxW);
+      return after + gap;
+    }
+    if (child instanceof UiSession.SessionList) {
+      float after = layoutList((UiSession.SessionList) child, x, y, maxW, mainH);
+      return after + gap;
+    }
     if (child instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     }
@@ -1050,6 +1086,16 @@ final class UiLayout {
           (UiSession.SessionRadioGroup) child, x, y, Math.max(0f, Math.min(nestedMaxW, mainW)));
       return;
     }
+    if (child instanceof UiSession.SessionDropdown) {
+      layoutDropdown(
+          (UiSession.SessionDropdown) child, x, y, Math.max(0f, Math.min(nestedMaxW, mainW)));
+      return;
+    }
+    if (child instanceof UiSession.SessionList) {
+      layoutList(
+          (UiSession.SessionList) child, x, y, Math.max(0f, Math.min(nestedMaxW, mainW)), rowH);
+      return;
+    }
     if (child instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     }
@@ -1119,6 +1165,12 @@ final class UiLayout {
     if (child instanceof UiSession.SessionRadioGroup) {
       return measureRadioGroupWidth((UiSession.SessionRadioGroup) child);
     }
+    if (child instanceof UiSession.SessionDropdown) {
+      return dropdownWidth((UiSession.SessionDropdown) child);
+    }
+    if (child instanceof UiSession.SessionList) {
+      return measureListWidth((UiSession.SessionList) child);
+    }
     if (child instanceof UiSession.SessionRadio) {
       return Math.max(session.minHit(), radioWidth((UiSession.SessionRadio) child));
     }
@@ -1170,6 +1222,12 @@ final class UiLayout {
     }
     if (child instanceof UiSession.SessionRadioGroup) {
       return measureRadioGroupHeight((UiSession.SessionRadioGroup) child);
+    }
+    if (child instanceof UiSession.SessionDropdown) {
+      return dropdownHeight();
+    }
+    if (child instanceof UiSession.SessionList) {
+      return measureListHeight((UiSession.SessionList) child);
     }
     if (child instanceof UiSession.SessionRadio) {
       return Math.max(session.minHit(), radioHeight((UiSession.SessionRadio) child));
@@ -1352,6 +1410,14 @@ final class UiLayout {
     }
     if (child instanceof UiSession.SessionRadioGroup) {
       layoutRadioGroup((UiSession.SessionRadioGroup) child, x, y, cellW);
+      return;
+    }
+    if (child instanceof UiSession.SessionDropdown) {
+      layoutDropdown((UiSession.SessionDropdown) child, x, y, cellW);
+      return;
+    }
+    if (child instanceof UiSession.SessionList) {
+      layoutList((UiSession.SessionList) child, x, y, cellW, cellH);
       return;
     }
     if (child instanceof UiSession.SessionRadio) {
@@ -1683,6 +1749,10 @@ final class UiLayout {
       layoutCheckBox((UiSession.SessionCheckBox) child, x, contentTop);
     } else if (child instanceof UiSession.SessionRadioGroup) {
       layoutRadioGroup((UiSession.SessionRadioGroup) child, x, contentTop, maxW);
+    } else if (child instanceof UiSession.SessionDropdown) {
+      layoutDropdown((UiSession.SessionDropdown) child, x, contentTop, maxW);
+    } else if (child instanceof UiSession.SessionList) {
+      layoutList((UiSession.SessionList) child, x, contentTop, maxW, viewportH);
     } else if (child instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     } else if (child instanceof UiSession.SessionScroll) {
@@ -1729,6 +1799,10 @@ final class UiLayout {
       layoutCheckBox((UiSession.SessionCheckBox) child, contentLeft, y);
     } else if (child instanceof UiSession.SessionRadioGroup) {
       layoutRadioGroup((UiSession.SessionRadioGroup) child, contentLeft, y, maxW);
+    } else if (child instanceof UiSession.SessionDropdown) {
+      layoutDropdown((UiSession.SessionDropdown) child, contentLeft, y, maxW);
+    } else if (child instanceof UiSession.SessionList) {
+      layoutList((UiSession.SessionList) child, contentLeft, y, maxW, viewportH);
     } else if (child instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     } else if (child instanceof UiSession.SessionScroll) {
@@ -1768,6 +1842,12 @@ final class UiLayout {
     }
     if (node instanceof UiSession.SessionRadioGroup) {
       return measureRadioGroupHeight((UiSession.SessionRadioGroup) node);
+    }
+    if (node instanceof UiSession.SessionDropdown) {
+      return dropdownHeight();
+    }
+    if (node instanceof UiSession.SessionList) {
+      return measureListHeight((UiSession.SessionList) node);
     }
     if (node instanceof UiSession.SessionRadio) {
       return radioHeight((UiSession.SessionRadio) node);
@@ -1879,6 +1959,10 @@ final class UiLayout {
       layoutCheckBox((UiSession.SessionCheckBox) child, scroll.bounds.x, contentTop);
     } else if (child instanceof UiSession.SessionRadioGroup) {
       layoutRadioGroup((UiSession.SessionRadioGroup) child, scroll.bounds.x, contentTop, maxW);
+    } else if (child instanceof UiSession.SessionDropdown) {
+      layoutDropdown((UiSession.SessionDropdown) child, scroll.bounds.x, contentTop, maxW);
+    } else if (child instanceof UiSession.SessionList) {
+      layoutList((UiSession.SessionList) child, scroll.bounds.x, contentTop, maxW, scroll.bounds.height);
     } else if (child instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     } else if (child instanceof UiSession.SessionScroll) {
@@ -1900,6 +1984,28 @@ final class UiLayout {
     }
     UiSession.SessionRoot node = asSessionRoot(focused);
     if (node == null || node.bounds == null) {
+      return;
+    }
+    UiSession.SessionList list = findAncestorList(node);
+    if (list != null && list.followFocus && list.bounds != null && node.bounds != null) {
+      UiBounds view = list.bounds;
+      UiBounds child = node.bounds;
+      float newOffset = list.mainOffset;
+      if (child.y < view.y) {
+        newOffset -= (view.y - child.y);
+      } else if (child.y + child.height > view.y + view.height) {
+        newOffset += (child.y + child.height) - (view.y + view.height);
+      }
+      float maxOffset = Math.max(0f, list.contentHeight - list.bounds.height);
+      if (newOffset < 0f) {
+        newOffset = 0f;
+      } else if (newOffset > maxOffset) {
+        newOffset = maxOffset;
+      }
+      if (Math.abs(newOffset - list.mainOffset) >= 0.01f) {
+        list.mainOffset = newOffset;
+        session.laidOut = false;
+      }
       return;
     }
     UiSession.SessionScroll scroll = findAncestorScroll(node);
@@ -1936,6 +2042,17 @@ final class UiLayout {
   UiSession.SessionRoot asSessionRoot(Focusable focusable) {
     if (focusable instanceof UiSession.SessionRoot) {
       return (UiSession.SessionRoot) focusable;
+    }
+    return null;
+  }
+
+  UiSession.SessionList findAncestorList(UiSession.SessionRoot node) {
+    UiSession.SessionRoot cursor = session.parentOfRoot(node);
+    while (cursor != null) {
+      if (cursor instanceof UiSession.SessionList) {
+        return (UiSession.SessionList) cursor;
+      }
+      cursor = session.parentOfRoot(cursor);
     }
     return null;
   }
@@ -2072,6 +2189,10 @@ final class UiLayout {
       layoutCheckBox((UiSession.SessionCheckBox) child, x, y);
     } else if (child instanceof UiSession.SessionRadioGroup) {
       layoutRadioGroup((UiSession.SessionRadioGroup) child, x, y, maxW);
+    } else if (child instanceof UiSession.SessionDropdown) {
+      layoutDropdown((UiSession.SessionDropdown) child, x, y, maxW);
+    } else if (child instanceof UiSession.SessionList) {
+      layoutList((UiSession.SessionList) child, x, y, maxW, session.minHit());
     } else if (child instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     } else if (child instanceof UiSession.SessionVBox) {
@@ -2115,6 +2236,165 @@ final class UiLayout {
       w = Math.max(w, naturalMainWidth(child));
     }
     return Math.max(session.minHit(), w + 2f * session.padOf(panel.padLogical, session.uiScale));
+  }
+
+  float dropdownHeight() {
+    return session.minHit();
+  }
+
+  float dropdownWidth(UiSession.SessionDropdown dropdown) {
+    float textW =
+        session.measure.advance(dropdown.selected(), TextStyle.Role.BODY)
+            + UiSession.BUTTON_PAD * 2f * session.uiScale;
+    return Math.max(session.minHit(), textW);
+  }
+
+  float layoutDropdown(UiSession.SessionDropdown dropdown, float x, float y, float maxW) {
+    float dw = Math.min(Math.max(session.minHit(), maxW), dropdownWidth(dropdown));
+    if (maxW > 0f && maxW < Float.POSITIVE_INFINITY) {
+      dw = Math.max(session.minHit(), Math.min(maxW, Math.max(dw, maxW)));
+    }
+    dw = Math.max(session.minHit(), dw);
+    float dh = dropdownHeight();
+    dropdown.bounds = new UiBounds(x, y, dw, dh);
+    session.recorder.onLayout(
+        dropdown.id, dropdown.bounds.x, dropdown.bounds.y, dropdown.bounds.width, dropdown.bounds.height);
+    return y + dh;
+  }
+
+  void layoutOpenDropdownPopup(float left, float top, float contentW, float contentH) {
+    UiSession.SessionDropdown dropdown = session.openDropdown;
+    if (dropdown == null || !dropdown.open || dropdown.bounds == null) {
+      return;
+    }
+    float itemH = session.minHit();
+    float popupW = Math.max(dropdown.bounds.width, session.minHit());
+    for (UiSession.SessionDropdownItem item : dropdown.items) {
+      float iw =
+          session.measure.advance(item.labelText, TextStyle.Role.BODY)
+              + UiSession.BUTTON_PAD * 2f * session.uiScale;
+      popupW = Math.max(popupW, iw);
+    }
+    popupW = Math.min(popupW, Math.max(session.minHit(), contentW));
+    dropdown.popupContentHeight =
+        dropdown.items.isEmpty() ? itemH : dropdown.items.size() * itemH;
+    float maxPopupH = Math.max(itemH, Math.min(contentH * 0.5f, 6f * itemH));
+    float popupH = Math.min(dropdown.popupContentHeight, maxPopupH);
+    popupH = Math.max(itemH, popupH);
+    float px = dropdown.bounds.x;
+    if (px + popupW > left + contentW) {
+      px = Math.max(left, left + contentW - popupW);
+    }
+    float py = dropdown.bounds.y + dropdown.bounds.height;
+    if (py + popupH > top + contentH) {
+      py = Math.max(top, dropdown.bounds.y - popupH);
+    }
+    dropdown.popupBounds = new UiBounds(px, py, popupW, popupH);
+    float maxOffset = Math.max(0f, dropdown.popupContentHeight - popupH);
+    if (dropdown.popupOffset < 0f) {
+      dropdown.popupOffset = 0f;
+    } else if (dropdown.popupOffset > maxOffset) {
+      dropdown.popupOffset = maxOffset;
+    }
+    float cursor = py - dropdown.popupOffset;
+    for (UiSession.SessionDropdownItem item : dropdown.items) {
+      if (!item.visible) {
+        item.bounds = null;
+        continue;
+      }
+      item.bounds = new UiBounds(px, cursor, popupW, itemH);
+      session.recorder.onLayout(
+          item.id, item.bounds.x, item.bounds.y, item.bounds.width, item.bounds.height);
+      cursor += itemH;
+    }
+  }
+
+  float measureListHeight(UiSession.SessionList list) {
+    if (list.requestedViewportHeight > 0f) {
+      return Math.max(session.minHit(), list.requestedViewportHeight * session.uiScale);
+    }
+    float content = Math.max(session.minHit(), list.items.size() * session.minHit());
+    return content;
+  }
+
+  float measureListWidth(UiSession.SessionList list) {
+    float w = session.minHit();
+    for (UiSession.SessionListItem item : list.items) {
+      float iw =
+          session.measure.advance(item.labelText, TextStyle.Role.BODY)
+              + UiSession.BUTTON_PAD * 2f * session.uiScale;
+      w = Math.max(w, iw);
+    }
+    return w;
+  }
+
+  float layoutList(UiSession.SessionList list, float x, float y, float maxW, float remainingH) {
+    float viewportH;
+    if (list.requestedViewportHeight > 0f) {
+      viewportH = Math.max(session.minHit(), list.requestedViewportHeight * session.uiScale);
+    } else if (remainingH > 0f && remainingH < Float.POSITIVE_INFINITY) {
+      viewportH = Math.max(session.minHit(), remainingH);
+    } else {
+      viewportH = measureListHeight(list);
+    }
+    float width = Math.max(session.minHit(), maxW > 0f ? maxW : measureListWidth(list));
+    list.bounds = new UiBounds(x, y, width, viewportH);
+    session.recorder.onLayout(
+        list.id, list.bounds.x, list.bounds.y, list.bounds.width, list.bounds.height);
+    list.contentHeight = list.items.size() * session.minHit();
+    float maxOffset = Math.max(0f, list.contentHeight - viewportH);
+    if (list.mainOffset < 0f) {
+      list.mainOffset = 0f;
+    } else if (list.mainOffset > maxOffset) {
+      list.mainOffset = maxOffset;
+    }
+    float cursor = y - list.mainOffset;
+    for (UiSession.SessionListItem item : list.items) {
+      if (!item.visible) {
+        item.bounds = null;
+        continue;
+      }
+      item.bounds = new UiBounds(x, cursor, width, session.minHit());
+      session.recorder.onLayout(
+          item.id, item.bounds.x, item.bounds.y, item.bounds.width, item.bounds.height);
+      cursor += session.minHit();
+    }
+    UiSession.SessionRoot focused = null;
+    String focusedId = session.focusScope.focusedId();
+    if (focusedId != null) {
+      focused = session.findById(focusedId);
+    }
+    if (list.followFocus && focused instanceof UiSession.SessionListItem) {
+      UiSession.SessionListItem item = (UiSession.SessionListItem) focused;
+      if (item.list == list && item.bounds != null) {
+        float newOffset = list.mainOffset;
+        if (item.bounds.y < list.bounds.y) {
+          newOffset -= (list.bounds.y - item.bounds.y);
+        } else if (item.bounds.y + item.bounds.height > list.bounds.y + list.bounds.height) {
+          newOffset += (item.bounds.y + item.bounds.height) - (list.bounds.y + list.bounds.height);
+        }
+        if (newOffset < 0f) {
+          newOffset = 0f;
+        } else if (newOffset > maxOffset) {
+          newOffset = maxOffset;
+        }
+        if (Math.abs(newOffset - list.mainOffset) >= 0.01f) {
+          list.mainOffset = newOffset;
+          cursor = y - list.mainOffset;
+          for (UiSession.SessionListItem again : list.items) {
+            if (!again.visible) {
+              again.bounds = null;
+              continue;
+            }
+            again.bounds = new UiBounds(x, cursor, width, session.minHit());
+            session.recorder.onLayout(
+                again.id, again.bounds.x, again.bounds.y, again.bounds.width, again.bounds.height);
+            cursor += session.minHit();
+          }
+        }
+      }
+    }
+    return y + viewportH;
   }
 
 }

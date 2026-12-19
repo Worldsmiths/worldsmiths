@@ -134,6 +134,18 @@ public interface UiKit {
 
   ModalOverlay modalOverlay(String id);
 
+  /** Closed field plus items. Opening pushes a light overlay on the modal stack. */
+  Dropdown dropdown(String id);
+
+  /**
+   * Key-bound dropdown placeholder used when nothing is selected. Widget {@code id} is distinct
+   * from the localization {@code key}. Item keys still refresh via {@link #refreshLocalized}.
+   */
+  Dropdown dropdownKey(String id, String key);
+
+  /** Vertical single-select list. {@link List#followFocus()} defaults to true. */
+  List list(String id);
+
   FocusScope focusScope();
 
   /**

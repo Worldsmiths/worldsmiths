@@ -253,6 +253,21 @@ public final class FakeUiKit extends SessionUiKit {
   }
 
   @Override
+  public Dropdown dropdown(String id) {
+    return session.dropdown(id, null);
+  }
+
+  @Override
+  public Dropdown dropdownKey(String id, String key) {
+    return session.dropdown(id, key == null ? "" : key);
+  }
+
+  @Override
+  public io.github.worldsmiths.core.ui.List list(String id) {
+    return session.list(id);
+  }
+
+  @Override
   public FocusScope focusScope() {
     return session.focusScope();
   }
@@ -316,7 +331,9 @@ public final class FakeUiKit extends SessionUiKit {
       DRAW_RADIO,
       DRAW_MODAL,
       DRAW_SCROLL,
-      DRAW_TEXTFIELD
+      DRAW_TEXTFIELD,
+      DRAW_DROPDOWN,
+      DRAW_LIST
     }
 
     public final Kind kind;
@@ -463,6 +480,12 @@ public final class FakeUiKit extends SessionUiKit {
           break;
         case TEXTFIELD:
           kind = Kind.DRAW_TEXTFIELD;
+          break;
+        case DROPDOWN:
+          kind = Kind.DRAW_DROPDOWN;
+          break;
+        case LIST:
+          kind = Kind.DRAW_LIST;
           break;
         case VBOX:
         case HBOX:

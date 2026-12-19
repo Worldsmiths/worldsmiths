@@ -4,7 +4,7 @@ Session widget toolkit through `EngineServices.uiKit()`. Package: `io.github.wor
 
 Retained containers (`VBox` / `HBox` / `Grid` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Image` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `ProgressBar` / `TextField` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop, full and region `texturedRect`, and `nineSlice` (see [Draw2D](draw2d.md)). Root `dock` and box / Grid / Panel `align` / `expand` / `gap` / `pad` deepen layout without Scene2D.
 
-Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings inside `settings-modal` (music/volume in a `Grid`, Toggle and Slider `labelledBy`, labeled CheckBox, two-option RadioGroup, locale control, Image + ProgressBar in a bottom-docked strip, padded HUD `Panel` with Theme nine-slice skin) → menu, and Play → gameplay. Escape, Android Back, and pad B close Settings. Overlay passes `graphics.safeInsets()` and `graphics.density()` as `uiScale`. TextField / `UiText.poll` gallery: [`samples/uikit-text`](../../samples/uikit-text/) (same insets + density). Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/); also [`samples/relay`](../../samples/relay/). [`samples/net`](../../samples/net/) passes `safeInsets()` and keeps documented `uiScale ≈ width/360`. See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
+Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings inside `settings-modal` (music/volume in a `Grid`, Toggle and Slider `labelledBy`, labeled CheckBox, difficulty Dropdown with ids `easy` / `hard`, locale control, Image + ProgressBar in a bottom-docked strip, padded HUD `Panel` with Theme nine-slice skin) → menu, and Play → gameplay. Escape, Android Back, and pad B close an open dropdown first, then Settings. Overlay passes `graphics.safeInsets()` and `graphics.density()` as `uiScale`. TextField / `UiText.poll` gallery: [`samples/uikit-text`](../../samples/uikit-text/) (same insets + density). Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/); also [`samples/relay`](../../samples/relay/). [`samples/net`](../../samples/net/) passes `safeInsets()` and keeps documented `uiScale ≈ width/360`. See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
 
 ## Ownership / session
 
@@ -20,7 +20,6 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 - IME composition preview / clipboard / keyboard insets
 - Multiline or rich text
-- Dropdown
 - Pad on leaves (containers only: VBox/HBox/Grid/Panel)
 - Nested dock (dock on non-root nodes)
 - Free 2D Scroll (one axis per `Scroll`)
@@ -86,6 +85,8 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `dock(node, Dock)` | Pin a **root** node to `Dock.TOP` / `BOTTOM` / `LEFT` / `RIGHT`; reserves space for flow in one `layout()`. A second root on the same edge throws |
 | `scroll(id)` | Single-child viewport — `add(UiNode)`, `axis`, `offset`, `followFocus`, optional `viewportHeight` / `viewportWidth` |
 | `modalOverlay(id)` | Content dialog — `add(UiNode)` hosts a body, optional `dismiss` / `dismissKey`, `dismissOnCancel` default true. Full-viewport scrim. A second Modal throws `EngineException`. Nested Modal throws |
+| `dropdown(id)` / `dropdownKey(id, key)` | Closed field plus items. `item` / `itemKey`, `selected` / `selectedId` / `selected()`. Open pushes a light overlay on the same stack as the modal |
+| `list(id)` | Vertical single-select list. `item` / `itemKey`, `selected` / `selectedId`, `followFocus` default true, optional `viewportHeight` |
 | `refreshLocalized(Localization)` | Re-resolve key-bound leaf text in place (no required clear) |
 | `focusScope()` | Focus ring — see [FocusScope](#focusscope--uiactions) |
 | `layout()` | Assign `UiBounds` in logical space (records `LAYOUT` on Fake); production fails closed if measure unbound |
@@ -117,6 +118,8 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `Dock` | Root edge: `TOP` / `BOTTOM` / `LEFT` / `RIGHT`; undocked roots keep top-pack; a second root on the same edge throws |
 | `Scroll` | `id()`, `add(UiNode)` (one child), `axis` (`VERTICAL` default), main-axis `offset` / `followFocus`, `viewportHeight` / `viewportWidth`, `bounds()` — see [Scroll honesty](#scroll-honesty) |
 | `ModalOverlay` | `id()`, `add(UiNode)`, `remove(UiNode)`, `dismiss(dismissId, label)`, `dismissKey(dismissId, key)`, `dismissOnCancel(boolean)`, `bounds()` |
+| `Dropdown` | `id()`, `item(itemId, label)`, `itemKey(itemId, key)`, `selected(id)`, `selectedId()`, `selected()`, `open()` / `open(boolean)`, `enabled`, `bounds()`. Closed field shows the selected label. Empty dropdown opens an empty popup |
+| `List` | `id()`, `item(itemId, label)`, `itemKey(itemId, key)`, `selected(id)`, `selectedId()`, `followFocus` default true, `viewportHeight`, `bounds()`. Vertical, single-select |
 | `FocusScope` | `add(Focusable)` optional reorder, `focus(id)` fails closed on unknown or hidden ids, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` — layout auto-collects the ring; next/prev/spatial skip `enabled == false`; left/right on a focused TextField move the caret (steal) |
 | `UiActions` | Pure helper — `UiActions.poll(Actions, FocusScope)` maps focus edges (incl. left/right); does **not** activate or handle `ui_cancel` |
 | `UiText` | Pure helper — `UiText.poll(Input, Actions, FocusScope)` **once per frame**; drains `chars()`, Space inserts (no activate), Enter commits, Backspace via `isKeyJustPressed(BACKSPACE)` — see [UiText](#uitext) |
@@ -365,6 +368,12 @@ game.update(dt);          // same-target → activated UiHit
 
 `modalOverlay(id).add(body)` hosts ordinary children inside the dialog. A full-viewport scrim covers the underlay. Hits stop at the dialog; underlay clicks do not activate menu controls. Tab stays inside. `dismissOnCancel` defaults to true: Escape, Android Back, and pad B dismiss. Authors may opt out with `dismissOnCancel(false)`. `kit.update` consumes `ui_cancel` for that dismiss and returns a hit for the modal id. `dismissKey(id, key)` still stores an opaque localization key; `refreshLocalized` updates the dismiss label in place. A second Modal throws. Nesting a Modal throws. Shell Settings lives inside `settings-modal`; locale is a body control, not the dismiss button — see [`samples/shell`](../../samples/shell/).
 
+### Dropdown and List
+
+`dropdown(id).item("easy", "Easy").item("hard", "Hard").selected("easy")` lays out a closed field that shows the selected label. Opening (pointer hit or accept on the focused field) pushes a light overlay on the same stack as the modal. Pick writes `selectedId` and closes the popup. An empty dropdown still lays out and opens an empty popup. Cancel or an outside click closes the popup; popup hits do not reach the underlay. A dropdown inside Settings nests: the first cancel pops only the popup, the second cancel pops the modal. Item ids join the session-wide unique id set; duplicates throw. Fake records `DRAW_DROPDOWN`.
+
+`list(id)` is vertical and single-select. `followFocus` defaults to true: focusing an item below the fold scrolls it into the list viewport. Fake records `DRAW_LIST`.
+
 ### Overlay / viewport
 
 Sharp shell UI draws from `WorldsmithsGame.renderOverlay()` with `setViewport(graphicsWidth, graphicsHeight, graphics.safeInsets(), graphics.density())` — **window / display size**, not FIT logical world size, host insets rather than a sample heuristic, and density as `uiScale`. [`samples/net`](../../samples/net/) keeps documented `uiScale ≈ width/360`. With stock tint on, UiKit in `render()` is tinted; use overlay. See [Pipeline](pipeline.md), [Graphics](graphics.md), and [Viewport](viewport.md).
@@ -474,7 +483,7 @@ kit.layout(); // collects the focus ring; Tab stays in the dialog
 
 `FakeEngineServices.uiKit()` returns a recording `FakeUiKit`. Inspect `commands()` for leaf `Kind` values:
 
-`CREATE`, `LAYOUT`, `HIT`, `FOCUS`, `ACTIVATE`, `VALUE`, `DISPOSE`, and draw markers `DRAW_BUTTON`, `DRAW_LABEL`, `DRAW_PANEL`, `DRAW_MODAL`, `DRAW_TOGGLE`, `DRAW_SLIDER`, `DRAW_PROGRESS`, `DRAW_IMAGE`, `DRAW_CHECKBOX`, `DRAW_RADIO`, `DRAW_SCROLL` (each carries `id` and, on `CREATE`, `leafType` including `VBOX` / `HBOX` / `GRID` / `PANEL` / `IMAGE` / `SPACER` / `TOGGLE` / `SLIDER` / `PROGRESS` / `CHECKBOX` / `RADIO` / `RADIO_GROUP` / `SCROLL`). ProgressBar / CheckBox / Radio / Image must not rely on a `DRAW_BUTTON` fallback. Seed Image and Panel skin paths with `textures().putTexture` (include width/height when proving nine-slice) before `layout()` / `draw()`. Dual-depth Panel skin: assert `DRAW_PANEL` on FakeUiKit and `TEXTURED_REGION` patches on FakeDraw2D.
+`CREATE`, `LAYOUT`, `HIT`, `FOCUS`, `ACTIVATE`, `VALUE`, `DISPOSE`, and draw markers `DRAW_BUTTON`, `DRAW_LABEL`, `DRAW_PANEL`, `DRAW_MODAL`, `DRAW_TOGGLE`, `DRAW_SLIDER`, `DRAW_PROGRESS`, `DRAW_IMAGE`, `DRAW_CHECKBOX`, `DRAW_RADIO`, `DRAW_SCROLL`, `DRAW_DROPDOWN`, `DRAW_LIST` (each carries `id` and, on `CREATE`, `leafType` including `VBOX` / `HBOX` / `GRID` / `PANEL` / `IMAGE` / `SPACER` / `TOGGLE` / `SLIDER` / `PROGRESS` / `CHECKBOX` / `RADIO` / `RADIO_GROUP` / `SCROLL` / `DROPDOWN` / `LIST`). ProgressBar / CheckBox / Radio / Image must not rely on a `DRAW_BUTTON` fallback. Seed Image and Panel skin paths with `textures().putTexture` (include width/height when proving nine-slice) before `layout()` / `draw()`. Dual-depth Panel skin: assert `DRAW_PANEL` on FakeUiKit and `TEXTURED_REGION` patches on FakeDraw2D.
 
 **Measure seed (Fake-only):** before `layout()` on Fake, call `seedMeasureAdvance(text, advance)` for every distinct label string the tree measures. Unseeded text throws `EngineException` on layout (fail-closed). Re-seeding the same `text` throws `EngineException`. Optionally call `seedMeasureLineHeight(height)` once when a proof needs a non-default Fake line height (default is 16 logical px); re-seeding line height also throws. Do **not** rely on hidden advance-map keys for line height. After `refreshLocalized`, seed the newly resolved strings if tests lay out both locales — use unequal / non-`length×8` advances when proving locale growth honesty.
 

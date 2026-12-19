@@ -23,6 +23,18 @@ final class UiHitTest {
     if (target.focusable != null) {
       session.focusScope.focusLeaf(target.focusable);
     }
+    UiSession.SessionDropdown popup = session.openDropdown;
+    if (popup != null && popup.open) {
+      UiSession.SessionDropdownItem item = popup.findItem(target.id);
+      if (activated && item != null) {
+        popup.pick(item);
+        session.recorder.onHit(item.id, true);
+        return new UiHit(item.id, true);
+      }
+      popup.closePopup();
+      session.recorder.onHit(popup.id, false);
+      return new UiHit(popup.id, false);
+    }
     if (activated && target.toggle != null) {
       target.toggle.flip(session.recorder);
     } else if (activated && target.checkBox != null) {
@@ -31,6 +43,10 @@ final class UiHitTest {
       target.radio.select(session.recorder);
     } else if (activated && target.slider != null) {
       target.slider.seekFromX(x, session.recorder);
+    } else if (activated && target.dropdown != null) {
+      target.dropdown.open(true);
+    } else if (activated && target.listItem != null) {
+      target.listItem.list.select(target.listItem, session.recorder);
     }
     session.recorder.onHit(target.id, activated);
     return new UiHit(target.id, activated);
@@ -109,6 +125,21 @@ final class UiHitTest {
 
   List<HitTarget> collectHitTargets() {
     List<HitTarget> out = new ArrayList<HitTarget>();
+    UiSession.SessionDropdown popup = session.openDropdown;
+    if (popup != null && popup.open) {
+      out.add(
+          HitTarget.inert(
+              popup.id, new UiBounds(0f, 0f, session.viewportWidth, session.viewportHeight)));
+      if (popup.popupBounds != null) {
+        out.add(HitTarget.inert(popup.id, popup.popupBounds));
+      }
+      for (UiSession.SessionDropdownItem item : popup.items) {
+        if (item.visible && item.bounds != null) {
+          out.add(HitTarget.dropdownItem(item, popup.popupBounds));
+        }
+      }
+      return out;
+    }
     UiSession.SessionModal capturing = session.capturingModal();
     if (capturing == null) {
       for (UiSession.SessionRoot root : session.roots) {
@@ -168,6 +199,21 @@ final class UiHitTest {
     } else if (root instanceof UiSession.SessionRadioGroup) {
       for (UiSession.SessionRadio child : ((UiSession.SessionRadioGroup) root).radios) {
         collectHitTargets(child, out, clip);
+      }
+    } else if (root instanceof UiSession.SessionList) {
+      UiSession.SessionList list = (UiSession.SessionList) root;
+      if (list.bounds != null) {
+        out.add(HitTarget.inert(list.id, list.bounds, clip));
+        for (UiSession.SessionListItem item : list.items) {
+          if (item.visible && item.bounds != null) {
+            out.add(HitTarget.listItem(item, list.bounds));
+          }
+        }
+      }
+    } else if (root instanceof UiSession.SessionDropdown) {
+      UiSession.SessionDropdown dropdown = (UiSession.SessionDropdown) root;
+      if (dropdown.bounds != null) {
+        out.add(HitTarget.dropdown(dropdown, clip));
       }
     } else if (root instanceof UiSession.SessionButton) {
       UiSession.SessionButton btn = (UiSession.SessionButton) root;
@@ -232,6 +278,8 @@ final class UiHitTest {
     final UiSession.SessionCheckBox checkBox;
     final UiSession.SessionRadio radio;
     final UiSession.SessionSlider slider;
+    final UiSession.SessionDropdown dropdown;
+    final UiSession.SessionListItem listItem;
     final UiBounds clip;
 
     private HitTarget(
@@ -245,6 +293,34 @@ final class UiHitTest {
         UiSession.SessionRadio radio,
         UiSession.SessionSlider slider,
         UiBounds clip) {
+      this(
+          id,
+          bounds,
+          enabled,
+          activatable,
+          focusable,
+          toggle,
+          checkBox,
+          radio,
+          slider,
+          null,
+          null,
+          clip);
+    }
+
+    private HitTarget(
+        String id,
+        UiBounds bounds,
+        boolean enabled,
+        boolean activatable,
+        Focusable focusable,
+        UiSession.SessionToggle toggle,
+        UiSession.SessionCheckBox checkBox,
+        UiSession.SessionRadio radio,
+        UiSession.SessionSlider slider,
+        UiSession.SessionDropdown dropdown,
+        UiSession.SessionListItem listItem,
+        UiBounds clip) {
       this.id = id;
       this.bounds = bounds;
       this.enabled = enabled;
@@ -254,6 +330,8 @@ final class UiHitTest {
       this.checkBox = checkBox;
       this.radio = radio;
       this.slider = slider;
+      this.dropdown = dropdown;
+      this.listItem = listItem;
       this.clip = clip;
     }
 
@@ -330,6 +408,43 @@ final class UiHitTest {
 
     static HitTarget inert(String id, UiBounds bounds, UiBounds clip) {
       return new HitTarget(id, bounds, false, false, null, null, null, null, null, clip);
+    }
+
+    static HitTarget dropdown(UiSession.SessionDropdown dropdown, UiBounds clip) {
+      return new HitTarget(
+          dropdown.id,
+          dropdown.bounds,
+          dropdown.enabled,
+          true,
+          dropdown,
+          null,
+          null,
+          null,
+          null,
+          dropdown,
+          null,
+          clip);
+    }
+
+    static HitTarget dropdownItem(UiSession.SessionDropdownItem item, UiBounds clip) {
+      return new HitTarget(
+          item.id, item.bounds, item.enabled(), true, item, null, null, null, null, null, null, clip);
+    }
+
+    static HitTarget listItem(UiSession.SessionListItem item, UiBounds clip) {
+      return new HitTarget(
+          item.id,
+          item.bounds,
+          item.enabled,
+          true,
+          item,
+          null,
+          null,
+          null,
+          null,
+          null,
+          item,
+          clip);
     }
   }
 

@@ -597,7 +597,7 @@ class ShellGameTest {
     }
 
     @Test
-    void settingsShowsProgressCheckBoxRadioAndBottomDock() {
+    void settingsShowsProgressCheckBoxDropdownAndBottomDock() {
         FakeEngineServices services = seededServices(new HashMap<String, Object>());
         ShellGame game = new ShellGame();
         game.create(services);
@@ -616,21 +616,21 @@ class ShellGameTest {
                 containsUiKitCreate(kit.commands(), ShellGame.ID_HINTS_CHECKBOX),
                 "Settings must CREATE labeled CheckBox");
         assertTrue(
-                containsUiKitCreate(kit.commands(), ShellGame.ID_DIFFICULTY_GROUP),
-                "Settings must CREATE RadioGroup");
+                containsUiKitCreate(kit.commands(), ShellGame.ID_DIFFICULTY),
+                "Settings must CREATE difficulty Dropdown");
         assertTrue(
                 containsUiKitCreate(kit.commands(), ShellGame.ID_DIFF_EASY),
-                "RadioGroup needs Easy Radio");
+                "Dropdown needs Easy item");
         assertTrue(
                 containsUiKitCreate(kit.commands(), ShellGame.ID_DIFF_HARD),
-                "RadioGroup needs Hard Radio");
+                "Dropdown needs Hard item");
         assertTrue(
                 containsUiKitCreate(kit.commands(), ShellGame.ID_BOTTOM_CHROME),
                 "Settings must CREATE bottom chrome strip");
 
         assertNotNull(lastLayout(kit.commands(), ShellGame.ID_LOAD_PROGRESS));
         assertNotNull(lastLayout(kit.commands(), ShellGame.ID_HINTS_CHECKBOX));
-        assertNotNull(lastLayout(kit.commands(), ShellGame.ID_DIFF_EASY));
+        assertNotNull(lastLayout(kit.commands(), ShellGame.ID_DIFFICULTY));
         assertNotNull(lastLayout(kit.commands(), ShellGame.ID_BOTTOM_CHROME));
 
         FakeUiKit.Command chromeLayout = lastLayout(kit.commands(), ShellGame.ID_BOTTOM_CHROME);
@@ -654,7 +654,34 @@ class ShellGameTest {
                 containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_PROGRESS),
                 "ProgressBar must DRAW_PROGRESS (not DRAW_BUTTON fallback)");
         assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_CHECKBOX));
-        assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_RADIO));
+        assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_DROPDOWN));
+    }
+
+    @Test
+    void settingsDropdownNestsCancelInsideTheModal() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        openSettings(services, game);
+        game.renderOverlay();
+
+        while (!ShellGame.ID_DIFFICULTY.equals(services.uiKit().focusScope().focusedId())) {
+            services.actions().setKeyDown(Key.TAB, true);
+            services.actions().tick();
+            game.update(0.016f);
+            services.actions().setKeyDown(Key.TAB, false);
+            services.actions().tick();
+        }
+        pressAccept(services, game);
+        game.renderOverlay();
+        assertTrue(game.settingsOpen(), "opening the dropdown must not close Settings");
+
+        pressCancel(services, game);
+        assertTrue(game.settingsOpen(), "first cancel pops only the dropdown popup");
+
+        pressCancel(services, game);
+        assertFalse(game.settingsOpen(), "second cancel pops the modal");
+        assertTrue(game.menuMode());
     }
 
     @Test

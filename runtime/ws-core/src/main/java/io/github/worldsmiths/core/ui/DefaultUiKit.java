@@ -163,6 +163,21 @@ public final class DefaultUiKit extends SessionUiKit {
   }
 
   @Override
+  public Dropdown dropdown(String id) {
+    return session.dropdown(id, null);
+  }
+
+  @Override
+  public Dropdown dropdownKey(String id, String key) {
+    return session.dropdown(id, key == null ? "" : key);
+  }
+
+  @Override
+  public List list(String id) {
+    return session.list(id);
+  }
+
+  @Override
   public FocusScope focusScope() {
     return session.focusScope();
   }

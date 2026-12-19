@@ -159,6 +159,7 @@ final class UiSession {
     roots.clear();
     ids.clear();
     owned.clear();
+    openDropdown = null;
     focusScope.reset();
     resetPointerGesture();
     laidOut = false;
@@ -193,6 +194,14 @@ final class UiSession {
       }
       if (modal.dismiss != null) {
         recorder.onDispose(modal.dismiss.id);
+      }
+    } else if (root instanceof SessionDropdown) {
+      for (SessionDropdownItem item : ((SessionDropdown) root).items) {
+        recorder.onDispose(item.id);
+      }
+    } else if (root instanceof SessionList) {
+      for (SessionListItem item : ((SessionList) root).items) {
+        recorder.onDispose(item.id);
       }
     }
     if (root instanceof SessionToggle) {
@@ -380,6 +389,10 @@ final class UiSession {
       if (modal.dismiss != null) {
         modal.dismiss.refreshLocalized(localization);
       }
+    } else if (root instanceof SessionDropdown) {
+      ((SessionDropdown) root).refreshLocalized(localization);
+    } else if (root instanceof SessionList) {
+      ((SessionList) root).refreshLocalized(localization);
     }
   }
 
@@ -420,6 +433,16 @@ final class UiSession {
       }
       if (modal.dismiss != null) {
         modal.dismiss.bounds = null;
+      }
+    } else if (node instanceof SessionDropdown) {
+      SessionDropdown dropdown = (SessionDropdown) node;
+      dropdown.popupBounds = null;
+      for (SessionDropdownItem item : dropdown.items) {
+        item.bounds = null;
+      }
+    } else if (node instanceof SessionList) {
+      for (SessionListItem item : ((SessionList) node).items) {
+        item.bounds = null;
       }
     }
   }
@@ -490,6 +513,18 @@ final class UiSession {
       if (modal.dismiss != null && id.equals(modal.dismiss.id)) {
         return modal.dismiss;
       }
+    } else if (node instanceof SessionDropdown) {
+      for (SessionDropdownItem item : ((SessionDropdown) node).items) {
+        if (id.equals(item.id)) {
+          return item;
+        }
+      }
+    } else if (node instanceof SessionList) {
+      for (SessionListItem item : ((SessionList) node).items) {
+        if (id.equals(item.id)) {
+          return item;
+        }
+      }
     }
     return null;
   }
@@ -514,7 +549,9 @@ final class UiSession {
         || node instanceof SessionSlider
         || node instanceof SessionTextField
         || node instanceof SessionCheckBox
-        || node instanceof SessionRadio) {
+        || node instanceof SessionRadio
+        || node instanceof SessionDropdown
+        || node instanceof SessionListItem) {
       out.add((Focusable) node);
       return;
     }
@@ -548,6 +585,10 @@ final class UiSession {
       }
       if (modal.dismiss != null && modal.dismiss.visible) {
         out.add(modal.dismiss);
+      }
+    } else if (node instanceof SessionList) {
+      for (SessionListItem item : ((SessionList) node).items) {
+        collectFocusables(item, out);
       }
     }
   }
@@ -622,6 +663,20 @@ final class UiSession {
     return modal;
   }
 
+  SessionDropdown dropdown(String id, String localizationKey) {
+    SessionDropdown dropdown = new SessionDropdown(id, localizationKey);
+    addRoot(dropdown, UiLeafType.DROPDOWN);
+    return dropdown;
+  }
+
+  SessionList list(String id) {
+    SessionList list = new SessionList(id);
+    addRoot(list, UiLeafType.LIST);
+    return list;
+  }
+
+  SessionDropdown openDropdown;
+
   void dock(UiNode node, Dock dock) {
     Objects.requireNonNull(node, "node");
     Objects.requireNonNull(dock, "dock");
@@ -678,6 +733,10 @@ final class UiSession {
       ((SessionPanel) child).parentContainer = container;
     } else if (child instanceof SessionModal) {
       ((SessionModal) child).parentContainer = container;
+    } else if (child instanceof SessionDropdown) {
+      ((SessionDropdown) child).parentContainer = container;
+    } else if (child instanceof SessionList) {
+      ((SessionList) child).parentContainer = container;
     }
   }
 
@@ -767,6 +826,18 @@ final class UiSession {
     if (node instanceof SessionModal) {
       return ((SessionModal) node).parentContainer;
     }
+    if (node instanceof SessionDropdown) {
+      return ((SessionDropdown) node).parentContainer;
+    }
+    if (node instanceof SessionList) {
+      return ((SessionList) node).parentContainer;
+    }
+    if (node instanceof SessionDropdownItem) {
+      return ((SessionDropdownItem) node).dropdown;
+    }
+    if (node instanceof SessionListItem) {
+      return ((SessionListItem) node).list;
+    }
     return null;
   }
 
@@ -830,6 +901,12 @@ final class UiSession {
     if (actions == null || !actions.justPressed("ui_cancel")) {
       return null;
     }
+    if (openDropdown != null && openDropdown.open) {
+      SessionDropdown popup = openDropdown;
+      popup.closePopup();
+      recorder.onActivate(popup.id);
+      return new UiHit(popup.id, true);
+    }
     SessionModal modal = capturingModal();
     if (modal == null || !modal.dismissOnCancel) {
       return null;
@@ -887,6 +964,14 @@ final class UiSession {
       if (modal.dismiss != null) {
         owned.remove(modal.dismiss);
       }
+    } else if (node instanceof SessionDropdown) {
+      for (SessionDropdownItem item : ((SessionDropdown) node).items) {
+        owned.remove(item);
+      }
+    } else if (node instanceof SessionList) {
+      for (SessionListItem item : ((SessionList) node).items) {
+        owned.remove(item);
+      }
     }
   }
 
@@ -924,6 +1009,14 @@ final class UiSession {
       }
       if (modal.dismiss != null) {
         ids.remove(modal.dismiss.id);
+      }
+    } else if (node instanceof SessionDropdown) {
+      for (SessionDropdownItem item : ((SessionDropdown) node).items) {
+        ids.remove(item.id);
+      }
+    } else if (node instanceof SessionList) {
+      for (SessionListItem item : ((SessionList) node).items) {
+        ids.remove(item.id);
       }
     }
   }
@@ -1113,6 +1206,8 @@ final class UiSession {
         collectScrolls(((SessionModal) root).children, out);
       } else if (root instanceof SessionRadioGroup) {
         // RadioGroup holds only radios; no nested scrolls.
+      } else if (root instanceof SessionDropdown || root instanceof SessionList) {
+        // Dropdown popup and List own their own offsets.
       }
     }
   }
@@ -2389,6 +2484,280 @@ final class UiSession {
     }
   }
 
+  final class SessionDropdownItem extends SessionRoot implements Focusable {
+    String labelText;
+    final String localizationKey;
+    final SessionDropdown dropdown;
+    boolean enabled = true;
+
+    SessionDropdownItem(String id, String labelText, String localizationKey, SessionDropdown dropdown) {
+      super(id);
+      this.labelText = labelText;
+      this.localizationKey = localizationKey;
+      this.dropdown = dropdown;
+    }
+
+    void refreshLocalized(Localization localization) {
+      if (localizationKey != null) {
+        labelText = localization.tr(localizationKey);
+      }
+    }
+
+    @Override
+    public boolean enabled() {
+      return enabled && dropdown.enabled;
+    }
+  }
+
+  final class SessionDropdown extends SessionRoot implements Dropdown {
+    final java.util.List<SessionDropdownItem> items = new ArrayList<SessionDropdownItem>();
+    SessionRoot parentContainer;
+    String selectedId;
+    final String localizationKey;
+    String placeholder = "";
+    boolean open;
+    boolean enabled = true;
+    UiBounds popupBounds;
+    float popupOffset;
+    float popupContentHeight;
+
+    SessionDropdown(String id, String localizationKey) {
+      super(id);
+      this.localizationKey = localizationKey;
+    }
+
+    void refreshLocalized(Localization localization) {
+      if (localizationKey != null) {
+        placeholder = localization.tr(localizationKey);
+      }
+      for (SessionDropdownItem item : items) {
+        item.refreshLocalized(localization);
+      }
+    }
+
+    SessionDropdownItem findItem(String id) {
+      if (id == null) {
+        return null;
+      }
+      for (SessionDropdownItem item : items) {
+        if (id.equals(item.id)) {
+          return item;
+        }
+      }
+      return null;
+    }
+
+    void pick(SessionDropdownItem item) {
+      selectedId = item.id;
+      recorder.onActivate(item.id);
+      closePopup();
+    }
+
+    void closePopup() {
+      open = false;
+      popupBounds = null;
+      popupOffset = 0f;
+      if (openDropdown == this) {
+        openDropdown = null;
+      }
+      laidOut = false;
+    }
+
+    @Override
+    public Dropdown item(String itemId, String label) {
+      return addItem(itemId, label == null ? "" : label, null);
+    }
+
+    @Override
+    public Dropdown itemKey(String itemId, String key) {
+      return addItem(itemId, "", key == null ? "" : key);
+    }
+
+    private Dropdown addItem(String itemId, String label, String key) {
+      claimId(itemId);
+      SessionDropdownItem item = new SessionDropdownItem(itemId, label, key, this);
+      own(item);
+      items.add(item);
+      recorder.onCreate(itemId, UiLeafType.BUTTON);
+      if (selectedId == null) {
+        selectedId = itemId;
+      }
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public Dropdown selected(String id) {
+      if (findItem(id) != null) {
+        selectedId = id;
+      }
+      return this;
+    }
+
+    @Override
+    public String selectedId() {
+      return selectedId;
+    }
+
+    @Override
+    public String selected() {
+      SessionDropdownItem item = findItem(selectedId);
+      if (item != null) {
+        return item.labelText == null ? "" : item.labelText;
+      }
+      return placeholder == null ? "" : placeholder;
+    }
+
+    @Override
+    public boolean open() {
+      return open;
+    }
+
+    @Override
+    public Dropdown open(boolean open) {
+      if (open) {
+        if (openDropdown != null && openDropdown != this) {
+          openDropdown.closePopup();
+        }
+        this.open = true;
+        openDropdown = this;
+      } else {
+        closePopup();
+      }
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public Dropdown enabled(boolean enabled) {
+      this.enabled = enabled;
+      return this;
+    }
+
+    @Override
+    public boolean enabled() {
+      return enabled;
+    }
+  }
+
+  final class SessionListItem extends SessionRoot implements Focusable {
+    String labelText;
+    final String localizationKey;
+    final SessionList list;
+    boolean enabled = true;
+
+    SessionListItem(String id, String labelText, String localizationKey, SessionList list) {
+      super(id);
+      this.labelText = labelText;
+      this.localizationKey = localizationKey;
+      this.list = list;
+    }
+
+    void refreshLocalized(Localization localization) {
+      if (localizationKey != null) {
+        labelText = localization.tr(localizationKey);
+      }
+    }
+
+    @Override
+    public boolean enabled() {
+      return enabled;
+    }
+  }
+
+  final class SessionList extends SessionRoot implements io.github.worldsmiths.core.ui.List {
+    final java.util.List<SessionListItem> items = new ArrayList<SessionListItem>();
+    SessionRoot parentContainer;
+    String selectedId;
+    boolean followFocus = true;
+    float requestedViewportHeight;
+    float mainOffset;
+    float contentHeight;
+
+    SessionList(String id) {
+      super(id);
+    }
+
+    void refreshLocalized(Localization localization) {
+      for (SessionListItem item : items) {
+        item.refreshLocalized(localization);
+      }
+    }
+
+    SessionListItem findItem(String id) {
+      if (id == null) {
+        return null;
+      }
+      for (SessionListItem item : items) {
+        if (id.equals(item.id)) {
+          return item;
+        }
+      }
+      return null;
+    }
+
+    void select(SessionListItem item, UiRecorder recorder) {
+      selectedId = item.id;
+      recorder.onActivate(item.id);
+    }
+
+    @Override
+    public io.github.worldsmiths.core.ui.List item(String itemId, String label) {
+      return addItem(itemId, label == null ? "" : label, null);
+    }
+
+    @Override
+    public io.github.worldsmiths.core.ui.List itemKey(String itemId, String key) {
+      return addItem(itemId, "", key == null ? "" : key);
+    }
+
+    private io.github.worldsmiths.core.ui.List addItem(String itemId, String label, String key) {
+      claimId(itemId);
+      SessionListItem item = new SessionListItem(itemId, label, key, this);
+      own(item);
+      items.add(item);
+      recorder.onCreate(itemId, UiLeafType.BUTTON);
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public io.github.worldsmiths.core.ui.List selected(String id) {
+      if (findItem(id) != null) {
+        selectedId = id;
+      }
+      return this;
+    }
+
+    @Override
+    public String selectedId() {
+      return selectedId;
+    }
+
+    @Override
+    public boolean followFocus() {
+      return followFocus;
+    }
+
+    @Override
+    public io.github.worldsmiths.core.ui.List followFocus(boolean enabled) {
+      this.followFocus = enabled;
+      return this;
+    }
+
+    @Override
+    public float viewportHeight() {
+      return requestedViewportHeight;
+    }
+
+    @Override
+    public io.github.worldsmiths.core.ui.List viewportHeight(float height) {
+      this.requestedViewportHeight = height;
+      laidOut = false;
+      return this;
+    }
+  }
+
   final class SessionModal extends SessionRoot implements ModalOverlay {
     final List<SessionRoot> children = new ArrayList<SessionRoot>();
     SessionButton dismiss;
@@ -2458,12 +2827,21 @@ final class UiSession {
 
     void collectFromLayout() {
       List<Focusable> collected = new ArrayList<Focusable>();
-      SessionModal capturing = capturingModal();
-      if (capturing != null) {
-        collectFocusables(capturing, collected);
+      if (openDropdown != null && openDropdown.open) {
+        for (SessionDropdownItem item : openDropdown.items) {
+          collectFocusables(item, collected);
+        }
+        if (collected.isEmpty()) {
+          collected.add(openDropdown);
+        }
       } else {
-        for (SessionRoot root : roots) {
-          collectFocusables(root, collected);
+        SessionModal capturing = capturingModal();
+        if (capturing != null) {
+          collectFocusables(capturing, collected);
+        } else {
+          for (SessionRoot root : roots) {
+            collectFocusables(root, collected);
+          }
         }
       }
       String previousId = focusedId();
@@ -2577,7 +2955,10 @@ final class UiSession {
           && !(focusable instanceof SessionSlider)
           && !(focusable instanceof SessionTextField)
           && !(focusable instanceof SessionCheckBox)
-          && !(focusable instanceof SessionRadio)) {
+          && !(focusable instanceof SessionRadio)
+          && !(focusable instanceof SessionDropdown)
+          && !(focusable instanceof SessionDropdownItem)
+          && !(focusable instanceof SessionListItem)) {
         return;
       }
       if (!authorOrder.contains(focusable)) {
@@ -2870,6 +3251,12 @@ final class UiSession {
       if (focusable instanceof SessionRadio) {
         return ((SessionRadio) focusable).parentContainer;
       }
+      if (focusable instanceof SessionDropdown) {
+        return ((SessionDropdown) focusable).parentContainer;
+      }
+      if (focusable instanceof SessionListItem) {
+        return ((SessionListItem) focusable).list;
+      }
       return null;
     }
 
@@ -2908,6 +3295,22 @@ final class UiSession {
       if (focused instanceof SessionTextField) {
         recorder.onActivate(focused.id());
         return new UiHit(focused.id(), true);
+      }
+      if (focused instanceof SessionDropdown) {
+        SessionDropdown dropdown = (SessionDropdown) focused;
+        dropdown.open(!dropdown.open);
+        recorder.onActivate(dropdown.id);
+        return new UiHit(dropdown.id, true);
+      }
+      if (focused instanceof SessionDropdownItem) {
+        SessionDropdownItem item = (SessionDropdownItem) focused;
+        item.dropdown.pick(item);
+        return new UiHit(item.id, true);
+      }
+      if (focused instanceof SessionListItem) {
+        SessionListItem item = (SessionListItem) focused;
+        item.list.select(item, recorder);
+        return new UiHit(item.id, true);
       }
       recorder.onActivate(focused.id());
       return new UiHit(focused.id(), true);

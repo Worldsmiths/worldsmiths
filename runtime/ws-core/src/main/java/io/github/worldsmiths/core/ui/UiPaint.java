@@ -34,6 +34,9 @@ final class UiPaint {
         drawModal(draw2d, font, (UiSession.SessionModal) root, flip);
       }
     }
+    if (session.openDropdown != null && session.openDropdown.open) {
+      drawDropdownPopup(draw2d, font, session.openDropdown, flip);
+    }
   }
 
   void drawNode(Draw2D draw2d, Font font, UiSession.SessionRoot root, float flipH) {
@@ -77,6 +80,10 @@ final class UiPaint {
       for (UiSession.SessionRadio child : ((UiSession.SessionRadioGroup) root).radios) {
         drawRadio(draw2d, font, child, flipH, isFocused(child.id));
       }
+    } else if (root instanceof UiSession.SessionDropdown) {
+      drawDropdown(draw2d, font, (UiSession.SessionDropdown) root, flipH, isFocused(root.id));
+    } else if (root instanceof UiSession.SessionList) {
+      drawList(draw2d, font, (UiSession.SessionList) root, flipH);
     } else if (root instanceof UiSession.SessionRadio) {
       drawRadio(draw2d, font, (UiSession.SessionRadio) root, flipH, isFocused(root.id));
     } else if (root instanceof UiSession.SessionScroll) {
@@ -508,6 +515,104 @@ final class UiPaint {
           x - pad, y - pad, radio.bounds.width + 2f * pad, radio.bounds.height + 2f * pad);
       draw2d.end();
     }
+  }
+
+  void drawDropdown(
+      Draw2D draw2d, Font font, UiSession.SessionDropdown dropdown, float flipH, boolean focused) {
+    if (dropdown.bounds == null) {
+      return;
+    }
+    session.recorder.onDraw(UiLeafType.DROPDOWN, dropdown.id);
+    float x = dropdown.bounds.x;
+    float y = toDrawY(dropdown.bounds, flipH);
+    float alpha = dropdown.enabled ? session.theme.buttonA : session.theme.buttonA * 0.4f;
+    draw2d.setColor(session.theme.buttonR, session.theme.buttonG, session.theme.buttonB, alpha);
+    UiGlyphs.beginFilled(draw2d);
+    UiGlyphs.roundedPanel(draw2d, x, y, dropdown.bounds.width, dropdown.bounds.height, 6f);
+    draw2d.end();
+    if (focused) {
+      draw2d.setColor(session.theme.focusR, session.theme.focusG, session.theme.focusB, session.theme.focusA);
+      UiGlyphs.beginLine(draw2d);
+      float pad = 2f;
+      draw2d.rect(
+          x - pad,
+          y - pad,
+          dropdown.bounds.width + 2f * pad,
+          dropdown.bounds.height + 2f * pad);
+      draw2d.end();
+    }
+    String label = dropdown.selected();
+    if (label != null && !label.isEmpty()) {
+      float tx = x + UiSession.BUTTON_PAD * 0.5f;
+      float ty = y + dropdown.bounds.height * 0.35f;
+      float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
+      font.drawString(label, tx, ty, sizePx);
+    }
+  }
+
+  void drawDropdownPopup(
+      Draw2D draw2d, Font font, UiSession.SessionDropdown dropdown, float flipH) {
+    if (dropdown.popupBounds == null) {
+      return;
+    }
+    float x = dropdown.popupBounds.x;
+    float y = toDrawY(dropdown.popupBounds, flipH);
+    draw2d.setColor(session.theme.panelR, session.theme.panelG, session.theme.panelB, session.theme.panelA);
+    UiGlyphs.beginFilled(draw2d);
+    UiGlyphs.roundedPanel(draw2d, x, y, dropdown.popupBounds.width, dropdown.popupBounds.height, 6f);
+    draw2d.end();
+    draw2d.pushScissor(x, y, dropdown.popupBounds.width, dropdown.popupBounds.height);
+    for (UiSession.SessionDropdownItem item : dropdown.items) {
+      if (item.bounds == null || !item.visible) {
+        continue;
+      }
+      float ix = item.bounds.x;
+      float iy = toDrawY(item.bounds, flipH);
+      if (item.id.equals(dropdown.selectedId) || isFocused(item.id)) {
+        draw2d.setColor(session.theme.buttonR, session.theme.buttonG, session.theme.buttonB, 0.85f);
+        UiGlyphs.beginFilled(draw2d);
+        UiGlyphs.roundedPanel(draw2d, ix, iy, item.bounds.width, item.bounds.height, 4f);
+        draw2d.end();
+      }
+      float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
+      font.drawString(
+          item.labelText, ix + UiSession.BUTTON_PAD * 0.5f, iy + item.bounds.height * 0.35f, sizePx);
+    }
+    draw2d.popScissor();
+  }
+
+  void drawList(Draw2D draw2d, Font font, UiSession.SessionList list, float flipH) {
+    if (list.bounds == null) {
+      return;
+    }
+    session.recorder.onDraw(UiLeafType.LIST, list.id);
+    float x = list.bounds.x;
+    float y = toDrawY(list.bounds, flipH);
+    draw2d.setColor(
+        session.theme.scrollTrackR, session.theme.scrollTrackG, session.theme.scrollTrackB, session.theme.scrollTrackA);
+    UiGlyphs.beginFilled(draw2d);
+    UiGlyphs.roundedPanel(draw2d, x, y, list.bounds.width, list.bounds.height, 4f);
+    draw2d.end();
+    draw2d.pushScissor(x, y, list.bounds.width, list.bounds.height);
+    for (UiSession.SessionListItem item : list.items) {
+      if (item.bounds == null || !item.visible) {
+        continue;
+      }
+      float ix = item.bounds.x;
+      float iy = toDrawY(item.bounds, flipH);
+      boolean selected = item.id.equals(list.selectedId);
+      boolean focused = isFocused(item.id);
+      if (selected || focused) {
+        draw2d.setColor(session.theme.buttonR, session.theme.buttonG, session.theme.buttonB, focused ? 0.9f : 0.7f);
+        UiGlyphs.beginFilled(draw2d);
+        UiGlyphs.roundedPanel(draw2d, ix, iy, item.bounds.width, item.bounds.height, 4f);
+        draw2d.end();
+      }
+      float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
+      font.drawString(
+          item.labelText, ix + UiSession.BUTTON_PAD * 0.5f, iy + item.bounds.height * 0.35f, sizePx);
+    }
+    draw2d.popScissor();
   }
 
   float toDrawY(UiBounds bounds, float flipH) {

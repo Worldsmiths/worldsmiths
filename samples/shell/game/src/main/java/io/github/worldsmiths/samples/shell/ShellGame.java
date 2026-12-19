@@ -8,6 +8,7 @@ import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.ui.Button;
 import io.github.worldsmiths.core.ui.CheckBox;
 import io.github.worldsmiths.core.ui.Dock;
+import io.github.worldsmiths.core.ui.Dropdown;
 import io.github.worldsmiths.core.ui.Grid;
 import io.github.worldsmiths.core.ui.HBox;
 import io.github.worldsmiths.core.ui.Image;
@@ -15,8 +16,6 @@ import io.github.worldsmiths.core.ui.Label;
 import io.github.worldsmiths.core.ui.ModalOverlay;
 import io.github.worldsmiths.core.ui.Panel;
 import io.github.worldsmiths.core.ui.ProgressBar;
-import io.github.worldsmiths.core.ui.Radio;
-import io.github.worldsmiths.core.ui.RadioGroup;
 import io.github.worldsmiths.core.ui.Slider;
 import io.github.worldsmiths.core.ui.TextStyle;
 import io.github.worldsmiths.core.ui.Theme;
@@ -30,11 +29,11 @@ import io.github.worldsmiths.core.ui.VBox;
 /**
  * Product-shell sample for ticket <b>11</b> / UiKit basics chrome: menu VBox Play/Settings under a
  * padded skinned HUD {@link Panel}, Settings hosted inside {@code settings-modal} with music/volume
- * in a {@link Grid}, labeled CheckBox, two-option RadioGroup, locale toggle, determinate ProgressBar
+ * in a {@link Grid}, labeled CheckBox, difficulty {@link Dropdown}, locale toggle, determinate ProgressBar
  * beside an Image in a bottom-docked HUD strip, save + {@link UiKit#refreshLocalized}, music Toggle
  * and volume Slider {@code labelledBy}. Overlay {@code setViewport} passes {@code
  * graphics.safeInsets()} and {@code graphics.density()} as {@code uiScale}. Escape / Android Back /
- * pad B close Settings. Play → {@code scenes().load} gameplay with UiKit clear on hop. Polls {@link
+ * pad B close an open dropdown first, then Settings. Play → {@code scenes().load} gameplay with UiKit clear on hop. Polls {@link
  * UiActions} and {@link UiPointers} only while the menu (or Settings) is current; draws UiKit from
  * {@link #renderOverlay()} using graphics width/height (not FIT logical).
  */
@@ -69,9 +68,12 @@ public final class ShellGame implements WorldsmithsGame {
     public static final String ID_VOLUME_LABEL = "volume-label";
     public static final String ID_VOLUME_SLIDER = "volume-slider";
     public static final String ID_HINTS_CHECKBOX = "hints-checkbox";
-    public static final String ID_DIFFICULTY_GROUP = "difficulty-group";
-    public static final String ID_DIFF_EASY = "diff-easy";
-    public static final String ID_DIFF_HARD = "diff-hard";
+    public static final String ID_DIFFICULTY = "difficulty";
+    public static final String ID_DIFF_EASY = "easy";
+    public static final String ID_DIFF_HARD = "hard";
+    /** Legacy save values from the RadioGroup Settings body. */
+    public static final String LEGACY_DIFF_EASY = "diff-easy";
+    public static final String LEGACY_DIFF_HARD = "diff-hard";
     public static final String ID_BOTTOM_CHROME = "bottom-chrome";
     public static final String ID_HUD_ICON = "hud-icon";
     public static final String ID_CHROME_LABEL = "chrome-label";
@@ -109,7 +111,7 @@ public final class ShellGame implements WorldsmithsGame {
     private Toggle musicToggle;
     private Slider volumeSlider;
     private CheckBox hintsCheckBox;
-    private RadioGroup difficultyGroup;
+    private Dropdown difficultyDropdown;
     private ModalOverlay settingsModal;
 
     @Override
@@ -146,7 +148,12 @@ public final class ShellGame implements WorldsmithsGame {
         }
 
         if (mode == Mode.SETTINGS && services.actions().justPressed("ui_cancel")) {
-            closeSettings();
+            if (difficultyDropdown != null && difficultyDropdown.open()) {
+                difficultyDropdown.open(false);
+                services.uiKit().layout();
+            } else {
+                closeSettings();
+            }
         }
 
         if (mode == Mode.SETTINGS) {
@@ -244,6 +251,7 @@ public final class ShellGame implements WorldsmithsGame {
             toggleLocale();
         } else if (ID_MUSIC_TOGGLE.equals(id)
                 || ID_HINTS_CHECKBOX.equals(id)
+                || ID_DIFFICULTY.equals(id)
                 || ID_DIFF_EASY.equals(id)
                 || ID_DIFF_HARD.equals(id)) {
             persistSettingsStub();
@@ -256,7 +264,7 @@ public final class ShellGame implements WorldsmithsGame {
         musicToggle = null;
         volumeSlider = null;
         hintsCheckBox = null;
-        difficultyGroup = null;
+        difficultyDropdown = null;
         settingsModal = null;
         mode = Mode.GAMEPLAY;
         services.scenes().load(GAMEPLAY_PATH);
@@ -300,7 +308,7 @@ public final class ShellGame implements WorldsmithsGame {
         musicToggle = null;
         volumeSlider = null;
         hintsCheckBox = null;
-        difficultyGroup = null;
+        difficultyDropdown = null;
         settingsModal = null;
         applyViewport(kit);
         applyTheme(kit);
@@ -340,20 +348,18 @@ public final class ShellGame implements WorldsmithsGame {
 
         hintsCheckBox = kit.checkboxKey(ID_HINTS_CHECKBOX, TR_HINTS).checked(hintsOn);
 
-        difficultyGroup = kit.radioGroup(ID_DIFFICULTY_GROUP);
-        Radio easy = kit.radioKey(ID_DIFF_EASY, TR_DIFF_EASY);
-        Radio hard = kit.radioKey(ID_DIFF_HARD, TR_DIFF_HARD);
-        difficultyGroup.add(easy).add(hard);
-        if (ID_DIFF_HARD.equals(difficulty)) {
-            difficultyGroup.selected(ID_DIFF_HARD);
+        difficultyDropdown = kit.dropdown(ID_DIFFICULTY);
+        difficultyDropdown.itemKey(ID_DIFF_EASY, TR_DIFF_EASY).itemKey(ID_DIFF_HARD, TR_DIFF_HARD);
+        if (ID_DIFF_HARD.equals(difficulty) || LEGACY_DIFF_HARD.equals(difficulty)) {
+            difficultyDropdown.selected(ID_DIFF_HARD);
         } else {
-            difficultyGroup.selected(ID_DIFF_EASY);
+            difficultyDropdown.selected(ID_DIFF_EASY);
         }
 
         Button localeToggle = kit.buttonKey(ID_LOCALE_TOGGLE, TR_LOCALE_TOGGLE);
         rows.add(settingsGrid);
         rows.add(hintsCheckBox);
-        rows.add(difficultyGroup);
+        rows.add(difficultyDropdown);
         rows.add(localeToggle);
 
         settingsModal = kit.modalOverlay(ID_SETTINGS_MODAL);
@@ -392,7 +398,7 @@ public final class ShellGame implements WorldsmithsGame {
         kit.dock(chrome, Dock.BOTTOM);
     }
 
-    /** Stub persist for music Toggle, volume Slider, hints CheckBox, difficulty Radio. */
+    /** Stub persist for music Toggle, volume Slider, hints CheckBox, difficulty Dropdown. */
     private void persistSettingsStub() {
         if (services == null) {
             return;
@@ -407,8 +413,8 @@ public final class ShellGame implements WorldsmithsGame {
         if (hintsCheckBox != null) {
             save.putFloat(KEY_HINTS, hintsCheckBox.checked() ? 1f : 0f);
         }
-        if (difficultyGroup != null && difficultyGroup.selectedId() != null) {
-            save.putString(KEY_DIFFICULTY, difficultyGroup.selectedId());
+        if (difficultyDropdown != null && difficultyDropdown.selectedId() != null) {
+            save.putString(KEY_DIFFICULTY, difficultyDropdown.selectedId());
         }
     }
 
