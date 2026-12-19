@@ -39,7 +39,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 | Type | Role |
 | --- | --- |
-| `Theme` | Panel / button / focus / toggle / slider / progress / checkbox / scroll-track / TextField field / hover / pressed RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography. Optional Panel nine-slice via `Theme.withPanelNine(path, left, right, top, bottom)` — borders are **texels** on the source texture (see [Panel](#panel-pad--nine-slice-skin)) |
+| `Theme` | Panel / button / focus / toggle / slider / progress / checkbox / scroll-track / TextField field / hover / pressed RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography. Existing constructors keep default hover `0.32/0.55/0.95` and pressed `0.18/0.35/0.75`. Authors set hover/pressed with `Theme.withHoverPressed(...)` or the full constructor. Optional Panel nine-slice via `Theme.withPanelNine(path, left, right, top, bottom)` — borders are **texels** on the source texture (see [Panel](#panel-pad--nine-slice-skin)) |
 | `TextStyle` | Absolute logical px size; factories `body()` (14) and `title()` (22); leaf `role(TITLE\|BODY)` (default body) |
 | `Insets` | `top` / `left` / `bottom` / `right` logical px subtracted from the viewport. Pass [`Graphics.safeInsets()`](graphics.md); do not invent padding |
 | `uiScale` | Multiplier on glyph `sizePx` (`role.size × uiScale`), chrome pads, gaps, and the 48 logical-px min-hit floor. The layout canvas stays the viewport size in graphics pixels so hits and Draw2D ortho match `Input` coords. Values `<= 0` clamp to `1`. Pass [`Graphics.density()`](graphics.md) for similar physical size across desktop and Android |
@@ -120,7 +120,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `Spacer` | `kit.spacer(id).size(logicalPx)` — empty main-axis child; not focusable |
 | `Align` | Cross-axis: `START` / `CENTER` / `END` / `STRETCH` (default `STRETCH`) |
 | `Dock` | Root edge: `TOP` / `BOTTOM` / `LEFT` / `RIGHT`; undocked roots keep top-pack; a second root on the same edge throws |
-| `Scroll` | `id()`, `add(UiNode)` (one child), `axis` (`VERTICAL` default), main-axis `offset` / `followFocus`, `viewportHeight` / `viewportWidth`, `bounds()` — see [Scroll honesty](#scroll-honesty) |
+| `Scroll` | `id()`, `add(UiNode)` (one child; re-adding the same child is idempotent; a second distinct child throws), `axis` (`VERTICAL` default), main-axis `offset` / `followFocus`, `viewportHeight` / `viewportWidth`, `bounds()` — see [Scroll honesty](#scroll-honesty) |
 | `ModalOverlay` | `id()`, `add(UiNode)`, `remove(UiNode)`, `dismiss(dismissId, label)`, `dismissKey(dismissId, key)`, `dismissOnCancel(boolean)`, `bounds()` |
 | `Dropdown` | `id()`, `item(itemId, label)`, `itemKey(itemId, key)`, `selected(id)`, `selectedId()`, `selected()`, `open()` / `open(boolean)`, `enabled`, `bounds()`. Closed field shows the selected label. Empty dropdown opens an empty popup |
 | `List` | `id()`, `item(itemId, label)`, `itemKey(itemId, key)`, `selected(id)`, `selectedId()`, `followFocus` default true, `viewportHeight`, `bounds()`. Vertical, single-select |
@@ -173,6 +173,7 @@ Illegal trees throw `EngineException` at the authoring call and leave the tree u
 - A second root `Panel` or a second `ModalOverlay`
 - Nesting a `ModalOverlay`
 - Docking two roots on the same edge
+- A second distinct `Scroll` child (`add` of a different node; re-adding the same child stays)
 
 Create a nested Panel, `add` it into a container, then create the root HUD Panel if the screen still needs the band.
 
@@ -249,7 +250,7 @@ kit.layout();
 
 ### Scroll honesty
 
-`Scroll` is a single-child viewport with one **axis** (`Scroll.axis(Scroll.Axis.VERTICAL|HORIZONTAL)`; default **VERTICAL**). Main-axis content uses `offset()`:
+`Scroll` is a single-child viewport with one **axis** (`Scroll.axis(Scroll.Axis.VERTICAL|HORIZONTAL)`; default **VERTICAL**). `add` of a second distinct child throws `EngineException` and keeps the first child. Re-adding the same child is idempotent. Main-axis content uses `offset()`:
 
 - **Vertical** — positive `offset` reveals **lower** content (same as before). Optional `viewportHeight` fixes the viewport height; unset roots use remaining content height.
 - **Horizontal** — positive `offset` reveals content to the **right**. Set `viewportWidth` for a fixed width; unset roots use remaining content width. Pan and followFocus move on **X** including focus ring margin.

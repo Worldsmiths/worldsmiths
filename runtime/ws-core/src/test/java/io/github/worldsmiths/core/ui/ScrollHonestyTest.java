@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
+import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeInput;
 import io.github.worldsmiths.core.FakeUi;
@@ -599,6 +601,42 @@ class ScrollHonestyTest {
     input.scroll(0f, 1f);
     UiPointers.poll(input, kit);
     assertTrue(scroll.offset() > 0.01f, "DefaultUiKit wheel must change Scroll offset");
+  }
+
+  @Test
+  void secondDistinctScrollChildThrowsAndKeepsTheFirstChild() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "First", "Second");
+    Scroll scroll = kit.scroll("gallery");
+    Button first = kit.button("first", "First");
+    VBox other = kit.vbox("other");
+    Button second = kit.button("second", "Second");
+    other.add(second);
+    scroll.add(first);
+    kit.layout();
+    assertNotNull(first.bounds());
+    UiBounds firstBefore = first.bounds();
+
+    EngineException thrown = assertThrows(EngineException.class, () -> scroll.add(second));
+    assertTrue(
+        thrown.getMessage() != null && thrown.getMessage().toLowerCase().contains("scroll"),
+        "second distinct Scroll child should mention Scroll: " + thrown.getMessage());
+
+    kit.layout();
+    assertNotNull(first.bounds(), "first Scroll child must remain after the throw");
+    assertEquals(firstBefore.x, first.bounds().x, 0.01f);
+    assertEquals(firstBefore.y, first.bounds().y, 0.01f);
+    UiHit hit = kit.hit(first.bounds().centerX(), first.bounds().centerY());
+    assertEquals("first", hit.id());
+    assertTrue(hit.activated());
+    assertNotNull(second.bounds(), "rejected child stays in its previous container");
+    UiHit secondHit = kit.hit(second.bounds().centerX(), second.bounds().centerY());
+    assertEquals("second", secondHit.id());
+
+    scroll.add(first);
+    kit.layout();
+    assertNotNull(first.bounds(), "re-adding the same Scroll child stays idempotent");
   }
 
   private static boolean containsActivate(List<FakeUiKit.Command> commands) {

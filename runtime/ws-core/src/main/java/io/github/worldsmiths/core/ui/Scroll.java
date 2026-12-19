@@ -13,8 +13,10 @@ public interface Scroll extends UiNode {
   }
 
   /**
-   * Sets the single content child (replaces any prior child). On {@link Axis#VERTICAL}, content may
-   * be taller than the viewport; on {@link Axis#HORIZONTAL}, wider than the viewport.
+   * Sets the single content child. Re-adding the same child is idempotent. A second distinct child
+   * throws {@link io.github.worldsmiths.core.EngineException} and leaves the first child in place.
+   * On {@link Axis#VERTICAL}, content may be taller than the viewport; on {@link Axis#HORIZONTAL},
+   * wider than the viewport.
    */
   Scroll add(UiNode child);
 

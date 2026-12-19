@@ -26,6 +26,12 @@ class WebPluginSafeAreaTest {
         assertTrue(
                 source.contains("task.dependsOn(patchJsHtml)"),
                 "itch zip must wait for the HTML safe-area patch");
+        assertTrue(
+                source.contains("finalizedBy"),
+                "documented gdx_teavm_web_js_build / wasm_build must finalize the HTML patch");
+        assertTrue(
+                source.contains("gdx_teavm_web_js_run") && source.contains("gdx_teavm_web_wasm_run"),
+                "js_run and wasm_run must depend on the HTML patch so the served page is patched");
     }
 
     private static Path engineRoot() {

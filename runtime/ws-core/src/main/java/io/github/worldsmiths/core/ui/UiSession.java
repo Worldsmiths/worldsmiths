@@ -2893,7 +2893,7 @@ final class UiSession {
         throw new EngineException("nested Modal is not allowed");
       }
       if (child != null && child != next) {
-        child = null;
+        throw new EngineException("Scroll already has a child");
       }
       reparent(next, this);
       child = next;

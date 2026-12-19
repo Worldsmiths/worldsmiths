@@ -131,11 +131,18 @@ class UiKitModalP5Test {
     Button settings = kit.button("settings", "Settings");
     menu.add(play);
     menu.add(settings);
+    kit.layout();
+    UiBounds playBounds = play.bounds();
+    assertNotNull(playBounds);
     play.visible(false);
     kit.layout();
 
     assertEquals(null, play.bounds(), "hidden node is not laid out");
     assertNotNull(settings.bounds());
+    UiHit hiddenHit = kit.hit(playBounds.centerX(), playBounds.centerY());
+    assertFalse(
+        hiddenHit.activated() && "play".equals(hiddenHit.id()),
+        "hit on hidden Play bounds must not activate Play");
     assertEquals("settings", kit.focusScope().focusedId());
     kit.focusScope().focusNext();
     assertEquals("settings", kit.focusScope().focusedId(), "Tab skips hidden Play");

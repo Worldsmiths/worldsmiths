@@ -71,17 +71,22 @@ public final class WebPlugin implements Plugin<Project> {
                     task.dependsOn(TEA_VM_JS_BUILD);
                     task.getIndexHtml().set(webappDir.map(dir -> dir.file("index.html")));
                 });
-        project.getTasks().register("wsPatchWebWasmIndexHtml", PatchWebIndexHtml.class, task -> {
-            task.setGroup("worldsmiths");
-            task.setDescription("Add viewport-fit=cover to the generated Wasm web index.html");
-            task.dependsOn("gdx_teavm_web_wasm_build");
-            task.getIndexHtml().set(wasmWebappDir.map(dir -> dir.file("index.html")));
-        });
+        TaskProvider<PatchWebIndexHtml> patchWasmHtml =
+                project.getTasks()
+                        .register("wsPatchWebWasmIndexHtml", PatchWebIndexHtml.class, task -> {
+                            task.setGroup("worldsmiths");
+                            task.setDescription("Add viewport-fit=cover to the generated Wasm web index.html");
+                            task.dependsOn("gdx_teavm_web_wasm_build");
+                            task.getIndexHtml().set(wasmWebappDir.map(dir -> dir.file("index.html")));
+                        });
         project.getTasks().register(WsItchWebZip.TASK_NAME, WsItchWebZip.class, task -> {
             task.dependsOn(patchJsHtml);
             task.getWebappDirectory().set(webappDir);
             task.getDestinationDirectory().set(project.getLayout().getBuildDirectory().dir("distributions"));
         });
+        wireHtmlPatchAfterBuild(project, TEA_VM_JS_BUILD, "gdx_teavm_web_js_run", patchJsHtml);
+        wireHtmlPatchAfterBuild(
+                project, "gdx_teavm_web_wasm_build", "gdx_teavm_web_wasm_run", patchWasmHtml);
 
         project.getTasks().register("wsPrintTeaVmFlags", PrintTeaVmFlags.class, task -> {
             task.setGroup("worldsmiths");
@@ -94,5 +99,20 @@ public final class WebPlugin implements Plugin<Project> {
         // A module that sorts before :web, such as :core, is already evaluated by then.
         project.afterEvaluate(web ->
                 GameModuleChecks.requireJava8WhenReady(web, extension.getGameModule().get()));
+    }
+
+    /**
+     * Documented TeaVM assemble/run must emit patched {@code index.html}. {@code finalizedBy} keeps
+     * {@code *_build} on the documented path; run tasks wait so the served page is patched.
+     */
+    private static void wireHtmlPatchAfterBuild(
+            Project project,
+            String buildTask,
+            String runTask,
+            TaskProvider<PatchWebIndexHtml> patch) {
+        project.getTasks().matching(task -> task.getName().equals(buildTask))
+                .configureEach(task -> task.finalizedBy(patch));
+        project.getTasks().matching(task -> task.getName().equals(runTask))
+                .configureEach(task -> task.dependsOn(patch));
     }
 }
