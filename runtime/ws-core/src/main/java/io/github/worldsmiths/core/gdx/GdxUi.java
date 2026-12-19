@@ -350,7 +350,6 @@ final class GdxUi implements Ui {
         public void drawString(String text, float x, float y) {
             try {
                 flushPeerDraw2d();
-                applyOrtho();
                 beginBatchIfNeeded();
                 delegate.draw(text, x, y);
             } catch (RuntimeException ignored) {
@@ -369,7 +368,6 @@ final class GdxUi implements Ui {
                     delegate.setScale(scale, scale);
                 }
                 flushPeerDraw2d();
-                applyOrtho();
                 beginBatchIfNeeded();
                 delegate.draw(text, x, y);
             } catch (RuntimeException ignored) {
@@ -394,7 +392,6 @@ final class GdxUi implements Ui {
                     delegate.setScale(scale, scale);
                 }
                 flushPeerDraw2d();
-                applyOrtho();
                 beginBatchIfNeeded();
                 if (maxWidth < 0f) {
                     delegate.draw(text, x, y);
@@ -473,6 +470,7 @@ final class GdxUi implements Ui {
             if (batchOpen) {
                 return;
             }
+            applyOrtho();
             batch.begin();
             batchOpen = true;
         }
