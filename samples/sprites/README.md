@@ -5,7 +5,9 @@
 Textured 2D sprites proof: packaged PNGs + scene JSON under `assets/`, loaded on create via
 `scenes().load`. The backend draws retained textured quads (and one colored-rect sprite with a
 null texture). The demo hero sits at cell `(2, 3)` with `hero.png`, **width 2 cells**, **rotation
-90 degrees**, and a **higher layer** than the coin neighbor.
+90 degrees**, and a **higher layer** than the coin neighbor. A current `Camera2D` sits at the
+640×480 identity center `(10, 7.5)`, zoom 1. A WORLD `Emitter2D` shares that camera with the
+sprites. Overlay HUD stays pinned to the display.
 
 Desktop, browser (TeaVM / gdx-teavm), and Android share the same `:game` sources.
 
@@ -24,10 +26,19 @@ monorepo `gradle-plugin`, and resolves `ws-core` / backends from the monorepo ro
 
 | Path | Role |
 | --- | --- |
-| `assets/scenes/demo.json` | Schema v1 scene: hero width 2 / rotation 90 / layer 1, plus coin and plain sprites |
-| `assets/hero.png` | Texture key `hero.png` |
+| `assets/scenes/demo.json` | Schema v1 scene: hero width 2 / rotation 90 / layer 1, coin, plain, WORLD sparks, current Camera2D |
+| `assets/hero.png` | Texture key `hero.png` (also the WORLD emitter) |
 | `assets/coin.png` | Texture key `coin.png` |
+| `assets/fonts/hud.fnt` + `hud.png` | Overlay HUD font |
 | `assets/ws-ship-marker.txt` | Ship/package marker (same convention as other samples) |
+
+## Controls
+
+- **Arrows:** pan the current camera one cell
+- **Drag / swipe:** pan the camera (Android / touch)
+- **Q / E:** zoom out / in (`zoom` is magnification; 1 keeps 32 logical px per cell)
+- **C:** toggle `Camera2D.current` (off → identity ortho, same frame as no camera)
+- **F:** enable FIT with logical 640×480 (default run is raw 1:1). Restart to return to raw.
 
 ## Headless tests
 
@@ -36,7 +47,7 @@ monorepo `gradle-plugin`, and resolves `ws-core` / backends from the monorepo ro
 ```
 
 Covers FakeFiles + FakeTextures preload/CREATE recording, SceneWalk dest size / degrees / layer,
-and the no-GDX import gate.
+camera pan, overlay HUD, and the no-GDX import gate.
 
 ## Manual validation (desktop + web + Android)
 
@@ -48,9 +59,14 @@ From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat` instead 
 ./gradlew -p samples/sprites :desktop:run
 ```
 
-Smoke: window opens titled `Sprites` → hero is twice as wide, rotated a quarter turn about the
+Smoke (raw 1:1): window opens titled `Sprites` → hero is twice as wide, rotated a quarter turn about the
 bottom-left origin, and draws above the coin neighbor; coin stays one unrotated cell; blue colored
-rect remains → close window.
+rect remains; overlay HUD is pinned. Right arrow pans one cell — sprites and WORLD sparks move
+together; HUD does not. `C` restores the identity frame. Press `F`, then pan again under FIT
+letterbox. Close window.
+
+FIT: default window is 640×480, so FIT matches raw until the window is larger. Resize the window
+after `F` to see letterbox gutters; pan/zoom still move sprites and WORLD particles together.
 
 Compile-only (no window): `./gradlew -p samples/sprites :desktop:compileJava`
 
@@ -62,7 +78,8 @@ Compile-only (no window): `./gradlew -p samples/sprites :desktop:compileJava`
 ```
 
 Open the URL Gradle prints (usually `http://localhost:8080`). Smoke: canvas shows the same posed
-hero + coin + colored rect as desktop. Stop the server with Ctrl+C.
+hero + coin + colored rect as desktop; arrows pan sprites and WORLD sparks together; HUD stays
+pinned. Press `F` and resize the browser for FIT. Stop the server with Ctrl+C.
 
 Wasm is compile-checked with the build above; JS run is the interactive smoke path.
 
@@ -73,8 +90,10 @@ Wasm is compile-checked with the build above; JS run is the interactive smoke pa
 ./gradlew -p samples/sprites :android:installDebug
 ```
 
-Launch from device/emulator. Smoke: same posed hero, coin, and colored rect. APK under
-`.worldsmiths/gen/android/build/outputs/apk/debug/`.
+Launch from device/emulator. Smoke: same posed hero, coin, and colored rect; drag pans sprites
+and WORLD sparks together; overlay HUD stays pinned. Default is raw. Keyboard `F` enables FIT on
+desktop/web; Android FIT AT needs a window whose size differs from 640×480 after FIT is on
+(or a FIT-on-create rebuild). APK under `.worldsmiths/gen/android/build/outputs/apk/debug/`.
 
 There is no `android:run` task.
 

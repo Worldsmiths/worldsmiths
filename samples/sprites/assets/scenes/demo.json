@@ -76,6 +76,49 @@
         }
       ],
       "children": []
+    },
+    {
+      "name": "sparks",
+      "components": [
+        {
+          "type": "Transform2D",
+          "x": 4.0,
+          "y": 4.0,
+          "rotation": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0
+        },
+        {
+          "type": "Emitter2D",
+          "texture": "hero.png",
+          "pass": "WORLD",
+          "maxParticles": 32,
+          "emitting": true,
+          "visible": true
+        }
+      ],
+      "children": []
+    },
+    {
+      "name": "cam",
+      "components": [
+        {
+          "type": "Transform2D",
+          "x": 10.0,
+          "y": 7.5,
+          "rotation": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "visible": true
+        },
+        {
+          "type": "Camera2D",
+          "zoom": 1.0,
+          "current": true,
+          "visible": true
+        }
+      ],
+      "children": []
     }
   ]
 }

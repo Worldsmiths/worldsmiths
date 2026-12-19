@@ -11,6 +11,7 @@ Demos:
 - [`samples/shell`](../../samples/shell/) — product-shell menu → gameplay via UiKit focus / activate (`ui_accept` or pointer) and `scenes().load`; clears UiKit on hop. See [UiKit](uikit.md) and [Input](input.md#uiactions).
 - [`samples/mesh3d`](../../samples/mesh3d/) — SceneCodec **MeshInstance3D** (05k/05o): path `load` requests MESH; bag world camera/env + host retained 3D draw (empty author `render()`).
 - [`samples/particles-scene`](../../samples/particles-scene/) — SceneCodec **Emitter2D** / **Emitter3D** (05l): path `load` preloads emitter textures; bag particle binder syncs after animation (empty author `render()`). Imperative bridge remains [`samples/particles`](../../samples/particles/).
+- [`samples/sprites`](../../samples/sprites/) — SceneCodec **Camera2D** + posed sprites; arrows pan, Q/E zoom, C toggles current. See [2D camera](camera.md).
 
 ## Five jobs
 

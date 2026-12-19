@@ -37,6 +37,7 @@ class WsComponentTest {
         assertTrue(annotatedWithWsComponent(core.resolve("MeshInstance3D.java")));
         assertTrue(annotatedWithWsComponent(core.resolve("Emitter2D.java")));
         assertTrue(annotatedWithWsComponent(core.resolve("Emitter3D.java")));
+        assertTrue(annotatedWithWsComponent(core.resolve("Camera2D.java")));
     }
 
     private static boolean annotatedWithWsComponent(Path source) throws IOException {

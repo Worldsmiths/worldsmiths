@@ -2,6 +2,8 @@ package io.github.worldsmiths.core.gdx;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.math.Matrix4;
+import io.github.worldsmiths.core.Camera2DProjection;
+import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.RectDraw;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.SceneWalk;
@@ -23,6 +25,7 @@ public final class SceneShapeRenderer {
     private final GdxRetainedSceneDraw drawer;
     private final IntSupplier screenWidth;
     private final IntSupplier screenHeight;
+    private final EngineServices cameraServices;
     private List<ShapeDrawCommand> lastDrawCommands = Collections.emptyList();
     private Matrix4 lastProjectionMatrix;
     private float lastProjectionWidth = -1f;
@@ -80,9 +83,18 @@ public final class SceneShapeRenderer {
      */
     SceneShapeRenderer(
             GdxRetainedSceneDraw drawer, IntSupplier screenWidth, IntSupplier screenHeight) {
+        this(drawer, screenWidth, screenHeight, null);
+    }
+
+    SceneShapeRenderer(
+            GdxRetainedSceneDraw drawer,
+            IntSupplier screenWidth,
+            IntSupplier screenHeight,
+            EngineServices cameraServices) {
         this.drawer = drawer;
         this.screenWidth = screenWidth;
         this.screenHeight = screenHeight;
+        this.cameraServices = cameraServices;
     }
 
     /**
@@ -121,7 +133,11 @@ public final class SceneShapeRenderer {
      * seam shared with the GL draw path.
      */
     static Matrix4 screenOrthoMatrix(float width, float height) {
-        return new Matrix4().setToOrtho2D(0f, 0f, width, height);
+        return worldOrthoMatrix(0f, 0f, width, height);
+    }
+
+    static Matrix4 worldOrthoMatrix(float x, float y, float width, float height) {
+        return new Matrix4().setToOrtho2D(x, y, width, height);
     }
 
     /**
@@ -132,6 +148,21 @@ public final class SceneShapeRenderer {
         lastProjectionWidth = width;
         lastProjectionHeight = height;
         lastProjectionMatrix = screenOrthoMatrix(width, height);
+        return lastProjectionMatrix;
+    }
+
+    Matrix4 prepareWorldProjection() {
+        float logicalW = screenWidth.getAsInt();
+        float logicalH = screenHeight.getAsInt();
+        Camera2DProjection projection =
+                cameraServices == null
+                        ? Camera2DProjection.of(null, logicalW, logicalH)
+                        : Camera2DProjection.of(
+                                cameraServices.worldCamera2D(), logicalW, logicalH);
+        lastProjectionWidth = projection.width;
+        lastProjectionHeight = projection.height;
+        lastProjectionMatrix =
+                worldOrthoMatrix(projection.x, projection.y, projection.width, projection.height);
         return lastProjectionMatrix;
     }
 
@@ -164,8 +195,7 @@ public final class SceneShapeRenderer {
         if (rects.isEmpty()) {
             return;
         }
-        Matrix4 projection =
-                prepareScreenProjection(screenWidth.getAsInt(), screenHeight.getAsInt());
+        Matrix4 projection = prepareWorldProjection();
         if (drawer == null) {
             return;
         }

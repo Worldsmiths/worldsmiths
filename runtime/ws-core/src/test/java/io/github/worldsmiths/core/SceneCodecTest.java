@@ -75,6 +75,36 @@ class SceneCodecTest {
     }
 
     @Test
+    void camera2DRoundTripsAndOmittedKeepsDefaults() {
+        Camera2D camera = new Camera2D();
+        camera.zoom = 2f;
+        camera.current = true;
+        camera.visible = false;
+        Scene original =
+                new Scene("Cam")
+                        .add(new Node("cam").add(new Transform2D(4f, 5f)).add(camera));
+        SceneCodec codec = SceneCodec.create(ComponentRegistries.builtins());
+
+        String text = codec.toJson(original);
+        assertTrue(text.contains("\"type\":\"Camera2D\""), text);
+        Scene copy = codec.fromJson(text);
+        Camera2D decoded = copy.nodes.get(0).get(Camera2D.class);
+        assertEquals(2f, decoded.zoom);
+        assertTrue(decoded.current);
+        assertFalse(decoded.visible);
+
+        String omitted =
+                "{\"schemaVersion\":1,\"name\":\"Omitted\",\"nodes\":[{\"name\":\"n\",\"components\":["
+                        + "{\"type\":\"Transform2D\",\"x\":1.0,\"y\":2.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
+                        + "{\"type\":\"Camera2D\"}"
+                        + "],\"children\":[]}]}";
+        Camera2D defaults = codec.fromJson(omitted).nodes.get(0).get(Camera2D.class);
+        assertEquals(1f, defaults.zoom);
+        assertFalse(defaults.current);
+        assertTrue(defaults.visible);
+    }
+
+    @Test
     void componentsAreTaggedWithRegistryTagsNotClassNames() {
         String text = SceneCodec.create(ComponentRegistries.builtins()).toJson(buildDemoScene());
         assertTrue(text.contains("\"type\":\"Transform2D\""), text);

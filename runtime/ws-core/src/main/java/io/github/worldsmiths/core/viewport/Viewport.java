@@ -69,4 +69,11 @@ public interface Viewport {
      * outXy[1]}.
      */
     boolean contentToWindow(float contentX, float contentY, float[] outXy);
+
+    /**
+     * Maps a window pointer into 2D world pixels: window → content → Y-flip → camera. Returns
+     * {@code false} on letterbox miss. Writes world X/Y (origin bottom-left, Y-up) into {@code
+     * outXy[0]} / {@code outXy[1]}. D3 {@code getPickRay} stays Input-space and unflipped.
+     */
+    boolean windowToWorld2D(float windowX, float windowY, float[] outXy);
 }
