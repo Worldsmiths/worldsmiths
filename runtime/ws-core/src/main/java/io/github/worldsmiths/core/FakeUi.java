@@ -8,7 +8,8 @@ import java.util.Set;
 
 /**
  * Recording {@link Ui} for headless tests. Seed available paths with {@link #putFont}, then assert
- * command kinds ({@code CREATE_FONT}, {@code DRAW_STRING}, {@code DISPOSE}) without a display.
+ * command kinds ({@code CREATE_FONT}, {@code SET_COLOR}, {@code DRAW_STRING}, {@code DISPOSE})
+ * without a display.
  */
 public final class FakeUi implements Ui {
     private final Set<String> available = new HashSet<String>();
@@ -42,6 +43,11 @@ public final class FakeUi implements Ui {
 
         FakeFont(String path) {
             this.path = path;
+        }
+
+        @Override
+        public void setColor(float r, float g, float b, float a) {
+            commands.add(Command.setColor(path, r, g, b, a));
         }
 
         @Override
@@ -126,12 +132,13 @@ public final class FakeUi implements Ui {
     public static final class Command {
         public enum Kind {
             CREATE_FONT,
+            SET_COLOR,
             DRAW_STRING,
             DISPOSE
         }
 
         public final Kind kind;
-        /** Internal path for create / draw / dispose. */
+        /** Internal path for create / color / draw / dispose. */
         public final String path;
         /** Drawn text for {@link Kind#DRAW_STRING}; null otherwise. */
         public final String text;
@@ -142,26 +149,49 @@ public final class FakeUi implements Ui {
          * default face scale.
          */
         public final float sizePx;
+        /** Color channels for {@link Kind#SET_COLOR}; {@code 0} otherwise. */
+        public final float r;
+        public final float g;
+        public final float b;
+        public final float a;
 
-        private Command(Kind kind, String path, String text, float x, float y, float sizePx) {
+        private Command(
+                Kind kind,
+                String path,
+                String text,
+                float x,
+                float y,
+                float sizePx,
+                float r,
+                float g,
+                float b,
+                float a) {
             this.kind = kind;
             this.path = path;
             this.text = text;
             this.x = x;
             this.y = y;
             this.sizePx = sizePx;
+            this.r = r;
+            this.g = g;
+            this.b = b;
+            this.a = a;
         }
 
         static Command createFont(String path) {
-            return new Command(Kind.CREATE_FONT, path, null, 0f, 0f, Float.NaN);
+            return new Command(Kind.CREATE_FONT, path, null, 0f, 0f, Float.NaN, 0f, 0f, 0f, 0f);
+        }
+
+        static Command setColor(String path, float r, float g, float b, float a) {
+            return new Command(Kind.SET_COLOR, path, null, 0f, 0f, Float.NaN, r, g, b, a);
         }
 
         static Command drawString(String path, String text, float x, float y, float sizePx) {
-            return new Command(Kind.DRAW_STRING, path, text, x, y, sizePx);
+            return new Command(Kind.DRAW_STRING, path, text, x, y, sizePx, 0f, 0f, 0f, 0f);
         }
 
         static Command dispose(String path) {
-            return new Command(Kind.DISPOSE, path, null, 0f, 0f, Float.NaN);
+            return new Command(Kind.DISPOSE, path, null, 0f, 0f, Float.NaN, 0f, 0f, 0f, 0f);
         }
     }
 }

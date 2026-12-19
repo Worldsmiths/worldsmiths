@@ -60,7 +60,7 @@ final class GdxUi implements Ui {
                                         safe,
                                         0,
                                         safe.length(),
-                                        Color.WHITE,
+                                        font.getColor(),
                                         maxWidth,
                                         Align.left,
                                         false,
@@ -86,6 +86,11 @@ final class GdxUi implements Ui {
                             @Override
                             public void setScale(float scaleX, float scaleY) {
                                 font.getData().setScale(scaleX, scaleY);
+                            }
+
+                            @Override
+                            public void setColor(float r, float g, float b, float a) {
+                                font.setColor(r, g, b, a);
                             }
 
                             @Override
@@ -186,6 +191,9 @@ final class GdxUi implements Ui {
         float getScaleY();
 
         void setScale(float scaleX, float scaleY);
+
+        /** Tint for subsequent draws. Production forwards to {@link BitmapFont#setColor}. */
+        void setColor(float r, float g, float b, float a);
 
         /**
          * Glyph advance / line height at the font's <em>current</em> scale. Fail-closed — may throw
@@ -327,6 +335,15 @@ final class GdxUi implements Ui {
         GdxFont(LoadedBitmapFont delegate, FontBatch batch) {
             this.delegate = delegate;
             this.batch = batch;
+        }
+
+        @Override
+        public void setColor(float r, float g, float b, float a) {
+            try {
+                delegate.setColor(r, g, b, a);
+            } catch (RuntimeException ignored) {
+                // best-effort — never fail the game
+            }
         }
 
         @Override

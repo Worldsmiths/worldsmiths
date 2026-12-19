@@ -4,8 +4,8 @@
 
 Fuller 2D Snake for D3: a visible grid, head + body segment nodes + food node with `Transform2D` +
 colored `Sprite` (engine-drawn), discrete grid movement on a step timer, grow on eat, wall/self
-collision ends the run, score in the window title (`Snake — score: N`), and restart without
-relaunching.
+collision ends the run, score drawn as overlay text inside the safe area (and still published as
+the window title `Snake — score: N` for Playwright), and restart without relaunching.
 
 Desktop, browser (TeaVM / gdx-teavm), Android, and iOS (RoboVM) share the same `:game` sources.
 
@@ -38,7 +38,7 @@ From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat` instead 
 ./gradlew -p samples/snake :desktop:run
 ```
 
-Smoke: window opens → arrows/WASD move → eat food → score in title (`Snake — score: N`) → die → `R`/Space restarts → close window.
+Smoke: window opens → arrows/WASD move → eat food → score overlay (`Score: N`) and title (`Snake — score: N`) → die → `R`/Space restarts → close window.
 
 Compile-only (no window): `./gradlew -p samples/snake :desktop:compileJava`
 
@@ -50,7 +50,7 @@ Compile-only (no window): `./gradlew -p samples/snake :desktop:compileJava`
 ./gradlew -p samples/snake :web:gdx_teavm_web_js_run
 ```
 
-Open the URL Gradle prints (usually `http://localhost:8080`). Smoke: canvas visible → keyboard move/restart same as desktop → title score updates. Stop the server with Ctrl+C.
+Open the URL Gradle prints (usually `http://localhost:8080`). Smoke: canvas visible → keyboard move/restart same as desktop → overlay and title score update. Stop the server with Ctrl+C.
 
 Automated JS check (Chrome / Playwright), after a JS build:
 
@@ -126,7 +126,7 @@ on a real device or emulator is a **manual founder gate**, not automated:
 1. Start an emulator or connect a device with USB debugging.
 2. `./gradlew -p samples/snake :android:installDebug` (or `adb install -r` the debug APK).
 3. Launch Snake; swipe to move, tap (or swipe) after death to restart. Soft keyboard should stay hidden.
-4. Confirm score updates in the title / UI the same as desktop.
+4. Confirm score updates as overlay text inside the safe area (Android may ignore the window title).
 
 Do not treat a green `snake-android` job as device play evidence. Repo-wide policy: [`CONTRIBUTING.md`](../../CONTRIBUTING.md#ci--device--simulator-play).
 

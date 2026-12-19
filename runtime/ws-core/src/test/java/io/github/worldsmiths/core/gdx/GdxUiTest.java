@@ -305,6 +305,31 @@ class GdxUiTest {
     }
 
     @Test
+    void setColorAppliesToSubsequentDraw() {
+        RecordingFont gdxFont = new RecordingFont();
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return gdxFont;
+                            }
+                        });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        font.setColor(0.2f, 0.4f, 0.6f, 0.8f);
+        font.drawString("Score: 0", 8f, 24f, 18f);
+
+        assertTrue(
+                gdxFont.calls.contains("setColor:0.2,0.4,0.6,0.8"),
+                "setColor must reach the loaded font: " + gdxFont.calls);
+        assertTrue(
+                gdxFont.calls.contains("draw:Score: 0@8.0,24.0#scale=1.2"),
+                "sized draw must still paint after setColor: " + gdxFont.calls);
+    }
+
+    @Test
     void disposeIsIdempotentAndDisposesFontThenBatchOnce() {
         RecordingFont gdxFont = new RecordingFont();
         RecordingFontBatch batch = new RecordingFontBatch();
@@ -375,6 +400,11 @@ class GdxUiTest {
         }
 
         @Override
+        public void setColor(float r, float g, float b, float a) {
+            calls.add("setColor:" + r + "," + g + "," + b + "," + a);
+        }
+
+        @Override
         public void dispose() {
             calls.add("dispose");
         }
@@ -419,6 +449,9 @@ class GdxUiTest {
         }
 
         @Override
+        public void setColor(float r, float g, float b, float a) {}
+
+        @Override
         public void dispose() {}
     }
 
@@ -459,6 +492,9 @@ class GdxUiTest {
         public TextMetrics measureGlyphs(String text) {
             return new TextMetrics(width, lineHeight);
         }
+
+        @Override
+        public void setColor(float r, float g, float b, float a) {}
 
         @Override
         public void dispose() {}

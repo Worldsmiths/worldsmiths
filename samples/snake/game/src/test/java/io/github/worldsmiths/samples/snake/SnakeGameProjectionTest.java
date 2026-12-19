@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.worldsmiths.core.Controls;
 import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.FakeUi;
 import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.Node;
 import io.github.worldsmiths.core.PadButton;
@@ -15,6 +16,7 @@ import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.SceneWalk;
 import io.github.worldsmiths.core.Sprite;
 import io.github.worldsmiths.core.Transform2D;
+import io.github.worldsmiths.core.ui.Insets;
 import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
@@ -28,7 +30,7 @@ class SnakeGameProjectionTest {
 
     @Test
     void renderRecordsScreenOrthoAndGridLinesOnFakeDraw2D() {
-        FakeEngineServices services = new FakeEngineServices();
+        FakeEngineServices services = hudServices();
         services.graphics().setSize(640, 480);
         SnakeGame game = new SnakeGame();
         game.create(services);
@@ -64,7 +66,7 @@ class SnakeGameProjectionTest {
 
     @Test
     void createPublishesScoreTitleViaGraphics() {
-        FakeEngineServices services = new FakeEngineServices();
+        FakeEngineServices services = hudServices();
         SnakeGame game = new SnakeGame();
         game.create(services);
         assertNotNull(services.scenes().current());
@@ -72,8 +74,46 @@ class SnakeGameProjectionTest {
     }
 
     @Test
+    void overlayRecordsScoreStringAndSetColorWhileTitleStaysPublished() {
+        FakeEngineServices services = hudServices();
+        services.graphics().setSize(640, 480);
+        services.ui().putFont("fonts/hud.fnt");
+        SnakeGame game = new SnakeGame();
+        game.create(services);
+
+        game.renderOverlay();
+
+        FakeUi ui = services.ui();
+        FakeUi.Command color = lastUiKind(ui.commands(), FakeUi.Command.Kind.SET_COLOR);
+        FakeUi.Command draw = lastUiKind(ui.commands(), FakeUi.Command.Kind.DRAW_STRING);
+        assertNotNull(color, "overlay must set Font color");
+        assertNotNull(draw, "overlay must draw the score string");
+        assertTrue(draw.text != null && draw.text.contains("0"), "score DRAW_STRING must include 0: " + draw.text);
+        assertEquals("Snake — score: 0", services.graphics().lastTitle());
+    }
+
+    @Test
+    void overlayScoreInsetsFromSafeArea() {
+        FakeEngineServices services = hudServices();
+        services.graphics().setSize(640, 480);
+        services.graphics().setSafeInsets(new Insets(20, 12, 0, 0));
+        services.ui().putFont("fonts/hud.fnt");
+        SnakeGame game = new SnakeGame();
+        game.create(services);
+
+        game.renderOverlay();
+
+        FakeUi.Command draw =
+                lastUiKind(services.ui().commands(), FakeUi.Command.Kind.DRAW_STRING);
+        assertNotNull(draw, "overlay must draw the score inside the safe area");
+        assertEquals(12f + 8f, draw.x, 1e-5f);
+        assertEquals(480f - 20f - 24f, draw.y, 1e-5f);
+        assertEquals("Snake — score: 0", services.graphics().lastTitle());
+    }
+
+    @Test
     void updateTurnsUpWhenKeyDownViaBagInput() {
-        FakeEngineServices services = new FakeEngineServices();
+        FakeEngineServices services = hudServices();
         SnakeController controller = new SnakeController(5, 5, 20, 15);
         SnakeGame game = new SnakeGame(controller);
         game.create(services);
@@ -88,7 +128,7 @@ class SnakeGameProjectionTest {
 
     @Test
     void updateTurnsUpWhenFakePadAloneThroughBindings() {
-        FakeEngineServices services = new FakeEngineServices();
+        FakeEngineServices services = hudServices();
         SnakeController controller = new SnakeController(5, 5, 20, 15);
         SnakeGame game = new SnakeGame(controller);
         game.create(services);
@@ -105,7 +145,7 @@ class SnakeGameProjectionTest {
 
     @Test
     void remapMoveUpSilencesOldKeyAndFiresNewKey() {
-        FakeEngineServices services = new FakeEngineServices();
+        FakeEngineServices services = hudServices();
         SnakeController controller = new SnakeController(5, 5, 20, 15);
         SnakeGame game = new SnakeGame(controller);
         game.create(services);
@@ -126,7 +166,7 @@ class SnakeGameProjectionTest {
 
     @Test
     void restartViaFakeKeyThroughRestartAction() {
-        FakeEngineServices services = new FakeEngineServices();
+        FakeEngineServices services = hudServices();
         // Food off the rightward path so we die at the wall without filling the grid.
         // Extra pair for placeFood on restart.
         SnakeController controller = new SnakeController(0, 0, 3, 2, scriptedCoords(2, 1, 1, 0));
@@ -149,7 +189,7 @@ class SnakeGameProjectionTest {
 
     @Test
     void restartViaFakePadStartThroughRestartAction() {
-        FakeEngineServices services = new FakeEngineServices();
+        FakeEngineServices services = hudServices();
         SnakeController controller = new SnakeController(0, 0, 3, 2, scriptedCoords(2, 1, 1, 0));
         SnakeGame game = new SnakeGame(controller);
         game.create(services);
@@ -169,7 +209,7 @@ class SnakeGameProjectionTest {
 
     @Test
     void swipeUpViaRawInputStillTurns() {
-        FakeEngineServices services = new FakeEngineServices();
+        FakeEngineServices services = hudServices();
         SnakeController controller = new SnakeController(5, 5, 20, 15);
         SnakeGame game = new SnakeGame(controller);
         game.create(services);
@@ -193,7 +233,7 @@ class SnakeGameProjectionTest {
     void createIncludesHeadAndFoodNodesWithDistinctColors() {
         SnakeController controller = new SnakeController(5, 5, 20, 15, scriptedCoords(8, 3));
         SnakeGame game = new SnakeGame(controller);
-        FakeEngineServices services = new FakeEngineServices();
+        FakeEngineServices services = hudServices();
         game.create(services);
 
         Scene scene = services.scenes().current();
@@ -222,7 +262,7 @@ class SnakeGameProjectionTest {
     void syncSceneAddsBodySegmentNodesWhenLengthGrows() {
         SnakeController controller = new SnakeController(0, 0, 3, 1, scriptedCoords(1, 0, 2, 0));
         SnakeGame game = new SnakeGame(controller);
-        FakeEngineServices services = new FakeEngineServices();
+        FakeEngineServices services = hudServices();
         game.create(services);
         Scene scene = services.scenes().current();
         assertEquals(0, countNodesNamedPrefix(scene, "body-"));
@@ -248,7 +288,7 @@ class SnakeGameProjectionTest {
     void syncSceneRemovesBodySegmentNodesAfterRestart() {
         SnakeController controller = new SnakeController(0, 0, 3, 1, scriptedCoords(1, 0, 2, 0, 1, 0));
         SnakeGame game = new SnakeGame(controller);
-        FakeEngineServices services = new FakeEngineServices();
+        FakeEngineServices services = hudServices();
         game.create(services);
         Scene scene = services.scenes().current();
         controller.update(SnakeController.STEP_SECONDS);
@@ -263,6 +303,22 @@ class SnakeGameProjectionTest {
         assertEquals(0f, findNode(scene, "head").get(Transform2D.class).y, 1e-5f);
         assertEquals(1f, findNode(scene, "food").get(Transform2D.class).x, 1e-5f);
         assertEquals(0f, findNode(scene, "food").get(Transform2D.class).y, 1e-5f);
+    }
+
+    private static FakeEngineServices hudServices() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.ui().putFont(SnakeGame.HUD_FONT);
+        return services;
+    }
+
+    private static FakeUi.Command lastUiKind(List<FakeUi.Command> commands, FakeUi.Command.Kind kind) {
+        FakeUi.Command found = null;
+        for (FakeUi.Command command : commands) {
+            if (command.kind == kind) {
+                found = command;
+            }
+        }
+        return found;
     }
 
     private static Node findNode(Scene scene, String name) {
