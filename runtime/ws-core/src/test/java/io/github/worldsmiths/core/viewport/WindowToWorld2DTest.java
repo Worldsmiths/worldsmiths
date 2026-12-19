@@ -43,6 +43,40 @@ class WindowToWorld2DTest {
     }
 
     @Test
+    void offCenterTapYFlipsContentIntoWorldYUp() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.viewport().setScaleMode(ScaleMode.FIT);
+        services.viewport().setLogicalResolution(800, 600);
+        services.viewport().onWindowResize(1280, 720);
+
+        Camera2D camera = new Camera2D();
+        camera.current = true;
+        camera.zoom = 1f;
+        Scene scene =
+                new Scene("cam")
+                        .add(new Node("cam").add(new Transform2D(12f, 8f)).add(camera));
+        services.scenes().switchTo(scene);
+
+        PresentRect present = services.viewport().presentRect();
+        float contentX = 200f;
+        float contentYDown = 150f;
+        float windowX = present.x + contentX / 800f * present.width;
+        float windowY = present.y + contentYDown / 600f * present.height;
+        float[] out = new float[2];
+        assertTrue(services.viewport().windowToWorld2D(windowX, windowY, out));
+
+        // window → content → Y-flip → camera; world Y-up. Content center is (400, 300).
+        float contentYUp = 600f - contentYDown;
+        float originX = 12f * SceneWalk.CELL_SIZE - 800f * 0.5f;
+        float originY = 8f * SceneWalk.CELL_SIZE - 600f * 0.5f;
+        assertEquals(originX + contentX, out[0], 0.001f);
+        assertEquals(originY + contentYUp, out[1], 0.001f);
+        assertTrue(
+                Math.abs(out[1] - (originY + contentYDown)) > 1f,
+                "missing Y-flip would keep content Y-down");
+    }
+
+    @Test
     void letterboxGutterMissReturnsFalse() {
         FakeEngineServices services = new FakeEngineServices();
         services.viewport().setScaleMode(ScaleMode.FIT);
