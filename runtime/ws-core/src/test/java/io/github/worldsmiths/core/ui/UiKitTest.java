@@ -2665,4 +2665,62 @@ class UiKitTest {
     }
     return false;
   }
+
+  /**
+   * Test-only unknown session node. The public kit has no factory for an unrecognized child kind.
+   */
+  private static final class UnknownChild extends UiSession.SessionRoot {
+    UnknownChild(String id) {
+      super(id);
+    }
+  }
+
+  @Test
+  void unknownChildKindThrowsAtLayoutHitAndPaint() {
+    FakeUiKit layoutKit = new FakeUiKit();
+    layoutKit.setViewport(400, 600, Insets.ZERO, 1f);
+    VBox layoutBox = layoutKit.vbox("layout_box");
+    layoutBox.add(new UnknownChild("mystery_layout"));
+    EngineException layoutThrown = assertThrows(EngineException.class, layoutKit::layout);
+    assertTrue(
+        layoutThrown.getMessage() != null
+            && layoutThrown.getMessage().toLowerCase().contains("unknown"),
+        "layout should name the unknown child: " + layoutThrown.getMessage());
+
+    FakeUiKit hitKit = new FakeUiKit();
+    hitKit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(hitKit, "Play");
+    VBox hitBox = hitKit.vbox("hit_box");
+    Button play = hitKit.button("play", "Play");
+    hitBox.add(play);
+    hitKit.layout();
+    hitBox.add(new UnknownChild("mystery_hit"));
+    hitKit.session.laidOut = true;
+    EngineException hitThrown =
+        assertThrows(
+            EngineException.class,
+            () -> hitKit.hit(play.bounds().centerX(), play.bounds().centerY()));
+    assertTrue(
+        hitThrown.getMessage() != null && hitThrown.getMessage().toLowerCase().contains("unknown"),
+        "hit should name the unknown child: " + hitThrown.getMessage());
+
+    FakeUiKit paintKit = new FakeUiKit();
+    paintKit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(paintKit, "Play");
+    VBox paintBox = paintKit.vbox("paint_box");
+    Button paintPlay = paintKit.button("paint_play", "Play");
+    paintBox.add(paintPlay);
+    paintKit.layout();
+    paintBox.add(new UnknownChild("mystery_paint"));
+    paintKit.session.laidOut = true;
+    FakeUi ui = new FakeUi();
+    ui.putFont("fonts/hud.fnt");
+    Font font = ui.createFont("fonts/hud.fnt");
+    EngineException paintThrown =
+        assertThrows(EngineException.class, () -> paintKit.draw(new FakeDraw2D(), font));
+    assertTrue(
+        paintThrown.getMessage() != null
+            && paintThrown.getMessage().toLowerCase().contains("unknown"),
+        "paint should name the unknown child: " + paintThrown.getMessage());
+  }
 }

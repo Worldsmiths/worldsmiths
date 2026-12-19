@@ -1,0 +1,321 @@
+package io.github.worldsmiths.core.ui;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Resolves pointer hits against the laid-out tree. Shared by Fake and production sessions. */
+final class UiHitTest {
+
+  private final UiSession session;
+
+  UiHitTest(UiSession session) {
+    this.session = session;
+  }
+
+  UiHit hit(float x, float y) {
+    HitTarget target = resolveTargetAt(x, y);
+    if (target == null) {
+      session.recorder.onHit(null, false);
+      return UiHit.none();
+    }
+    boolean activated = target.activatable && target.enabled && !session.suppressActivate;
+    if (target.focusable != null) {
+      session.focusScope.focusLeaf(target.focusable);
+    }
+    if (activated && target.toggle != null) {
+      target.toggle.flip(session.recorder);
+    } else if (activated && target.checkBox != null) {
+      target.checkBox.flip(session.recorder);
+    } else if (activated && target.radio != null) {
+      target.radio.select(session.recorder);
+    } else if (activated && target.slider != null) {
+      target.slider.seekFromX(x, session.recorder);
+    }
+    session.recorder.onHit(target.id, activated);
+    return new UiHit(target.id, activated);
+  }
+
+  /**
+   * Spatial id under {@code (x, y)} without activating: no toggle flip, slider seek, or activate
+   * record. Focuses focusables under the point so press feedback matches {@link #hit}. Used by
+   * {@link UiPointers} to latch / compare same-target release clicks (HLD Q1 probe).
+   */
+  String probeId(float x, float y) {
+    HitTarget target = resolveTargetAt(x, y);
+    if (target == null) {
+      return null;
+    }
+    if (target.focusable != null) {
+      session.focusScope.focusLeaf(target.focusable);
+    }
+    return target.id;
+  }
+
+  /** Topmost clip/bounds hit under {@code (x, y)}, or null. Shared by {@link #hit} / {@link #probeId}. */
+  HitTarget resolveTargetAt(float x, float y) {
+    if (!session.laidOut) {
+      session.layout();
+    }
+    List<HitTarget> targets = collectHitTargets();
+    for (int i = targets.size() - 1; i >= 0; i--) {
+      HitTarget target = targets.get(i);
+      UiBounds hitBounds = target.bounds.expandToMinSize(session.minHit());
+      if (target.clip != null) {
+        if (!target.clip.contains(x, y) || !hitBounds.contains(x, y)) {
+          continue;
+        }
+      } else if (!hitBounds.contains(x, y)) {
+        continue;
+      }
+      return target;
+    }
+    return null;
+  }
+
+  /**
+   * Thin pointer-drag path for focused/under-finger {@link Slider}. Clamps value in-range only.
+   * Returns true when a Slider consumed the drag.
+   */
+  boolean handlePointer(float x, float y, boolean touched) {
+    if (!touched) {
+      session.focusScope.clearPointerDrag();
+      return false;
+    }
+    if (!session.laidOut) {
+      session.layout();
+    }
+    UiSession.SessionSlider dragging = session.focusScope.pointerDragSlider();
+    if (dragging != null && dragging.enabled && dragging.bounds != null) {
+      dragging.seekFromX(x, session.recorder);
+      return true;
+    }
+    List<HitTarget> targets = collectHitTargets();
+    for (int i = targets.size() - 1; i >= 0; i--) {
+      HitTarget target = targets.get(i);
+      if (target.slider == null || !target.enabled || target.bounds == null) {
+        continue;
+      }
+      UiBounds hitBounds = target.bounds.expandToMinSize(session.minHit());
+      if (hitBounds.contains(x, y)) {
+        session.focusScope.focusLeaf(target.slider);
+        session.focusScope.beginPointerDrag(target.slider);
+        target.slider.seekFromX(x, session.recorder);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  List<HitTarget> collectHitTargets() {
+    List<HitTarget> out = new ArrayList<HitTarget>();
+    for (UiSession.SessionRoot root : session.roots) {
+      collectHitTargets(root, out);
+    }
+    // Modal last so reverse iteration hits it first (captures over underlying menu).
+    for (UiSession.SessionRoot root : session.roots) {
+      if (root instanceof UiSession.SessionModal) {
+        UiSession.SessionModal modal = (UiSession.SessionModal) root;
+        if (modal.bounds != null) {
+          out.add(HitTarget.inert(modal.id, modal.bounds));
+          if (modal.dismiss != null && modal.dismiss.bounds != null) {
+            out.add(HitTarget.button(modal.dismiss));
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  void collectHitTargets(UiSession.SessionRoot root, List<HitTarget> out) {
+    collectHitTargets(root, out, null);
+  }
+
+  void collectHitTargets(UiSession.SessionRoot root, List<HitTarget> out, UiBounds clip) {
+    if (root instanceof UiSession.SessionModal) {
+      return;
+    }
+    if (root instanceof UiSession.SessionScroll) {
+      UiSession.SessionScroll scroll = (UiSession.SessionScroll) root;
+      if (scroll.child != null && scroll.bounds != null) {
+        collectHitTargets(scroll.child, out, scroll.bounds);
+      }
+    } else if (root instanceof UiSession.SessionVBox) {
+      for (UiSession.SessionRoot child : ((UiSession.SessionVBox) root).children) {
+        collectHitTargets(child, out, clip);
+      }
+    } else if (root instanceof UiSession.SessionHBox) {
+      for (UiSession.SessionRoot child : ((UiSession.SessionHBox) root).children) {
+        collectHitTargets(child, out, clip);
+      }
+    } else if (root instanceof UiSession.SessionGrid) {
+      for (UiSession.SessionRoot child : ((UiSession.SessionGrid) root).children) {
+        collectHitTargets(child, out, clip);
+      }
+    } else if (root instanceof UiSession.SessionRadioGroup) {
+      for (UiSession.SessionRadio child : ((UiSession.SessionRadioGroup) root).radios) {
+        collectHitTargets(child, out, clip);
+      }
+    } else if (root instanceof UiSession.SessionButton) {
+      UiSession.SessionButton btn = (UiSession.SessionButton) root;
+      if (btn.bounds != null) {
+        out.add(HitTarget.button(btn, clip));
+      }
+    } else if (root instanceof UiSession.SessionToggle) {
+      UiSession.SessionToggle toggle = (UiSession.SessionToggle) root;
+      if (toggle.bounds != null) {
+        out.add(HitTarget.toggle(toggle, clip));
+      }
+    } else if (root instanceof UiSession.SessionSlider) {
+      UiSession.SessionSlider slider = (UiSession.SessionSlider) root;
+      if (slider.bounds != null) {
+        out.add(HitTarget.slider(slider, clip));
+      }
+    } else if (root instanceof UiSession.SessionTextField) {
+      UiSession.SessionTextField field = (UiSession.SessionTextField) root;
+      if (field.bounds != null) {
+        out.add(HitTarget.textField(field, clip));
+      }
+    } else if (root instanceof UiSession.SessionCheckBox) {
+      UiSession.SessionCheckBox checkBox = (UiSession.SessionCheckBox) root;
+      if (checkBox.bounds != null) {
+        out.add(HitTarget.checkBox(checkBox, clip));
+      }
+    } else if (root instanceof UiSession.SessionRadio) {
+      UiSession.SessionRadio radio = (UiSession.SessionRadio) root;
+      if (radio.bounds != null) {
+        out.add(HitTarget.radio(radio, clip));
+      }
+    } else if (root instanceof UiSession.SessionImage) {
+      UiSession.SessionImage image = (UiSession.SessionImage) root;
+      if (image.bounds != null) {
+        out.add(HitTarget.inert(image.id, image.bounds, clip));
+      }
+    } else if (root instanceof UiSession.SessionLabel) {
+      UiSession.SessionLabel label = (UiSession.SessionLabel) root;
+      if (label.bounds != null && label.labellingToggle != null) {
+        out.add(HitTarget.toggle(label.labellingToggle, label.bounds, clip));
+      } else if (label.bounds != null && label.labellingSlider != null) {
+        // Focus only: no seek/VALUE from label release (activatable=false; slider field null so
+        // handlePointer does not begin drag on press over the label).
+        out.add(HitTarget.sliderLabelFocus(label.labellingSlider, label.bounds, clip));
+      } else if (label.bounds != null && label.labellingTextField != null) {
+        out.add(HitTarget.textFieldLabelFocus(label.labellingTextField, label.bounds, clip));
+      }
+    } else if (!UiSession.knownSilentHitKind(root)
+        && !(root instanceof UiSession.SessionModal)) {
+      throw UiSession.unknownChild(root);
+    }
+  }
+
+  private static final class HitTarget {
+    final String id;
+    final UiBounds bounds;
+    final boolean enabled;
+    final boolean activatable;
+    final Focusable focusable;
+    final UiSession.SessionToggle toggle;
+    final UiSession.SessionCheckBox checkBox;
+    final UiSession.SessionRadio radio;
+    final UiSession.SessionSlider slider;
+    final UiBounds clip;
+
+    private HitTarget(
+        String id,
+        UiBounds bounds,
+        boolean enabled,
+        boolean activatable,
+        Focusable focusable,
+        UiSession.SessionToggle toggle,
+        UiSession.SessionCheckBox checkBox,
+        UiSession.SessionRadio radio,
+        UiSession.SessionSlider slider,
+        UiBounds clip) {
+      this.id = id;
+      this.bounds = bounds;
+      this.enabled = enabled;
+      this.activatable = activatable;
+      this.focusable = focusable;
+      this.toggle = toggle;
+      this.checkBox = checkBox;
+      this.radio = radio;
+      this.slider = slider;
+      this.clip = clip;
+    }
+
+    static HitTarget button(UiSession.SessionButton button) {
+      return button(button, null);
+    }
+
+    static HitTarget button(UiSession.SessionButton button, UiBounds clip) {
+      return new HitTarget(
+          button.id, button.bounds, button.enabled, true, button, null, null, null, null, clip);
+    }
+
+    static HitTarget toggle(UiSession.SessionToggle toggle) {
+      return toggle(toggle, null);
+    }
+
+    static HitTarget toggle(UiSession.SessionToggle toggle, UiBounds clip) {
+      return toggle(toggle, toggle.bounds, clip);
+    }
+
+    static HitTarget toggle(UiSession.SessionToggle toggle, UiBounds bounds, UiBounds clip) {
+      return new HitTarget(
+          toggle.id, bounds, toggle.enabled, true, toggle, toggle, null, null, null, clip);
+    }
+
+    static HitTarget checkBox(UiSession.SessionCheckBox checkBox, UiBounds clip) {
+      return new HitTarget(
+          checkBox.id,
+          checkBox.bounds,
+          checkBox.enabled,
+          true,
+          checkBox,
+          null,
+          checkBox,
+          null,
+          null,
+          clip);
+    }
+
+    static HitTarget radio(UiSession.SessionRadio radio, UiBounds clip) {
+      return new HitTarget(
+          radio.id, radio.bounds, radio.enabled, true, radio, null, null, radio, null, clip);
+    }
+
+    static HitTarget slider(UiSession.SessionSlider slider) {
+      return slider(slider, null);
+    }
+
+    static HitTarget slider(UiSession.SessionSlider slider, UiBounds clip) {
+      return new HitTarget(
+          slider.id, slider.bounds, slider.enabled, true, slider, null, null, null, slider, clip);
+    }
+
+    /** Label proxy for a Slider: focuses on hit, never seeks or starts drag from the label bounds. */
+    static HitTarget sliderLabelFocus(UiSession.SessionSlider slider, UiBounds bounds, UiBounds clip) {
+      return new HitTarget(
+          slider.id, bounds, slider.enabled, false, slider, null, null, null, null, clip);
+    }
+
+    static HitTarget textField(UiSession.SessionTextField field, UiBounds clip) {
+      return new HitTarget(
+          field.id, field.bounds, field.enabled, false, field, null, null, null, null, clip);
+    }
+
+    /** Label proxy for a TextField: focuses on hit, does not mutate text from that release. */
+    static HitTarget textFieldLabelFocus(UiSession.SessionTextField field, UiBounds bounds, UiBounds clip) {
+      return new HitTarget(
+          field.id, bounds, field.enabled, false, field, null, null, null, null, clip);
+    }
+
+    static HitTarget inert(String id, UiBounds bounds) {
+      return inert(id, bounds, null);
+    }
+
+    static HitTarget inert(String id, UiBounds bounds, UiBounds clip) {
+      return new HitTarget(id, bounds, false, false, null, null, null, null, null, clip);
+    }
+  }
+
+}
