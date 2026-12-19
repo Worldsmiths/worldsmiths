@@ -17,12 +17,16 @@ Physical backbuffer size is not this facade. LibGDX `Graphics.getBackBufferWidth
 
 Pass `graphics.safeInsets()` into [`UiKit.setViewport`](uikit.md). Do not replace them with a height-based notch or status-bar heuristic. [`samples/net`](../../samples/net/) and [`samples/shell`](../../samples/shell/) both do this.
 
+Generated web `index.html` includes `viewport-fit=cover` so a notched browser can report CSS safe-area. Web `safeInsets()` reads `env(safe-area-inset-*)` in the same logical pixels as `getWidth()` / `getHeight()`. If that CSS read fails or returns nothing, insets stay `Insets.ZERO` and overlay layout still succeeds.
+
 | Platform | `safeInsets()` |
 | --- | --- |
 | Desktop (LWJGL3) | `Insets.ZERO` |
-| Web (TeaVM) | `Insets.ZERO` (CSS `safe-area` is not read) |
+| Web (TeaVM) | CSS `env(safe-area-inset-*)` when the page reports them; otherwise `Insets.ZERO`. Itch iframe zeros are expected: the iframe often cannot see the device cutout |
 | Android | Host cutout insets when generated `AndroidConfig.renderUnderCutout` is on (the default) and the device reports a cutout. Turning cutout drawing off keeps host zeros. This facade adds no padding of its own |
 | Fake | `FakeGraphics.setSafeInsets`; default `Insets.ZERO` |
+
+Keyboard occlusion stays off `safeInsets()`. When the on-screen keyboard opens, these insets do not grow.
 
 ## Honesty
 

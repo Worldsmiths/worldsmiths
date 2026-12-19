@@ -2157,6 +2157,37 @@ class UiKitTest {
   }
 
   @Test
+  void seededNonZeroSafeInsetsShiftUiKitOrigin() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "HUD");
+    Label hud = kit.label("hud", "HUD");
+    kit.layout();
+    float zeroX = hud.bounds().x;
+    float zeroY = hud.bounds().y;
+
+    kit.setViewport(400, 600, new Insets(40, 24, 12, 8), 1f);
+    kit.layout();
+
+    assertEquals(zeroX + 24f, hud.bounds().x, 0.01f, "left inset shifts UiKit origin");
+    assertEquals(zeroY + 40f, hud.bounds().y, 0.01f, "top inset shifts UiKit origin");
+  }
+
+  @Test
+  void layoutSucceedsWhenSafeInsetsStayZero() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "HUD");
+    Label hud = kit.label("hud", "HUD");
+
+    kit.layout();
+
+    assertNotNull(hud.bounds(), "zero insets still lay out the tree");
+    assertTrue(hud.bounds().width > 0f);
+    assertTrue(hud.bounds().height > 0f);
+  }
+
+  @Test
   void parentVBoxGapSpacesANestedHBox() {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);

@@ -27,7 +27,6 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 - Scene2D, Skin, or a separate `GdxUiKit`
 - Per-leaf callbacks and `UiKit.tick`
 - Semantic accessibility roles
-- Web CSS `safe-area` (web reports zero insets)
 - iOS as a required host
 - Theme UI sounds and custom shaders
 - Button/leaf Theme skins beyond Panel
@@ -45,12 +44,12 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 ### Safe insets
 
-Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overlay layout. Desktop and web are zero. Android can be non-zero when cutout drawing is on and the device reports a cutout. Samples must not substitute a height-based notch heuristic.
+Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overlay layout. Desktop is zero. Web may be non-zero when CSS `safe-area` is readable; unread CSS and itch iframes stay zero. Android can be non-zero when cutout drawing is on and the device reports a cutout. Samples must not substitute a height-based notch heuristic. Keyboard occlusion is not part of these insets.
 
 | Platform | `Graphics.safeInsets()` |
 | --- | --- |
 | Desktop (LWJGL3) | `Insets.ZERO` |
-| Web (TeaVM) | `Insets.ZERO` (CSS `safe-area` is not read) |
+| Web (TeaVM) | CSS `env(safe-area-inset-*)` in graphics pixels when the generated page reports them; otherwise `Insets.ZERO`. Itch iframe zeros are expected |
 | Android | Host cutout insets when `AndroidConfig.renderUnderCutout` is on (generated default) and the platform reports a cutout. Off keeps host zeros. The facade does not add padding of its own |
 | Fake | Whatever `FakeGraphics.setSafeInsets` seeded; default `Insets.ZERO` |
 

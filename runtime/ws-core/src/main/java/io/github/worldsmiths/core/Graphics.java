@@ -27,9 +27,11 @@ public interface Graphics {
 
     /**
      * Safe-area insets in the same logical pixels as {@link #getWidth()} and {@link #getHeight()}.
-     * Always non-null. Leave them unscaled by backbuffer size or {@link #density()}. Desktop and web
-     * are {@link Insets#ZERO}; Android may be non-zero when the host reports cutout clearance. Does
-     * not invent heuristic padding.
+     * Always non-null. Leave them unscaled by backbuffer size or {@link #density()}. Desktop is
+     * {@link Insets#ZERO}. Web reads CSS {@code env(safe-area-inset-*)} and stays {@link
+     * Insets#ZERO} when that read fails or returns nothing. Android may be non-zero when the host
+     * reports cutout clearance. Does not invent heuristic padding and does not include keyboard
+     * occlusion.
      */
     Insets safeInsets();
 

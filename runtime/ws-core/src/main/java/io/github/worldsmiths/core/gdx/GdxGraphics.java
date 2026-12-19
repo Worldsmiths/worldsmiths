@@ -1,5 +1,6 @@
 package io.github.worldsmiths.core.gdx;
 
+import com.badlogic.gdx.Application.ApplicationType;
 import com.badlogic.gdx.Gdx;
 import io.github.worldsmiths.core.Graphics;
 import io.github.worldsmiths.core.ui.Insets;
@@ -22,6 +23,9 @@ final class GdxGraphics implements Graphics {
 
     @Override
     public Insets safeInsets() {
+        if (Gdx.app != null && Gdx.app.getType() == ApplicationType.WebGL) {
+            return GdxWebCssSafeArea.current();
+        }
         return new Insets(
                 Gdx.graphics.getSafeInsetTop(),
                 Gdx.graphics.getSafeInsetLeft(),
