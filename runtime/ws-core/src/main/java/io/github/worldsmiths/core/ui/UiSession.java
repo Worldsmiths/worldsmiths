@@ -23,6 +23,8 @@ final class UiSession {
   static final float PANEL_BAND = 40f;
   static final float BUTTON_PAD = 16f;
   static final float CHILD_GAP = 8f;
+  /** Hover rest before a tooltip bubble appears, in seconds. */
+  static final float TOOLTIP_HOVER_DELAY = 0.4f;
 
   float minHit() {
     return MIN_HIT * uiScale;
@@ -160,6 +162,12 @@ final class UiSession {
     ids.clear();
     owned.clear();
     openDropdown = null;
+    hoverId = null;
+    hoverArmed = false;
+    tooltipOwnerId = null;
+    tooltipText = null;
+    tooltipBounds = null;
+    pointerPressed = false;
     focusScope.reset();
     resetPointerGesture();
     laidOut = false;
@@ -202,6 +210,14 @@ final class UiSession {
     } else if (root instanceof SessionList) {
       for (SessionListItem item : ((SessionList) root).items) {
         recorder.onDispose(item.id);
+      }
+    } else if (root instanceof SessionTabs) {
+      SessionTabs tabs = (SessionTabs) root;
+      for (SessionTab tab : tabs.tabs) {
+        recorder.onDispose(tab.id);
+        if (tab.page != null) {
+          disposeTree(tab.page);
+        }
       }
     }
     if (root instanceof SessionToggle) {
@@ -346,6 +362,10 @@ final class UiSession {
   }
 
   private void refreshLocalizedNode(SessionRoot root, Localization localization) {
+    if (root == null) {
+      return;
+    }
+    root.refreshTooltip(localization);
     if (root instanceof SessionButton) {
       ((SessionButton) root).refreshLocalized(localization);
     } else if (root instanceof SessionLabel) {
@@ -393,6 +413,8 @@ final class UiSession {
       ((SessionDropdown) root).refreshLocalized(localization);
     } else if (root instanceof SessionList) {
       ((SessionList) root).refreshLocalized(localization);
+    } else if (root instanceof SessionTabs) {
+      ((SessionTabs) root).refreshLocalized(localization);
     }
   }
 
@@ -443,6 +465,14 @@ final class UiSession {
     } else if (node instanceof SessionList) {
       for (SessionListItem item : ((SessionList) node).items) {
         item.bounds = null;
+      }
+    } else if (node instanceof SessionTabs) {
+      SessionTabs tabs = (SessionTabs) node;
+      for (SessionTab tab : tabs.tabs) {
+        tab.bounds = null;
+        if (tab.page != null) {
+          clearBounds(tab.page);
+        }
       }
     }
   }
@@ -525,6 +555,17 @@ final class UiSession {
           return item;
         }
       }
+    } else if (node instanceof SessionTabs) {
+      SessionTabs tabs = (SessionTabs) node;
+      for (SessionTab tab : tabs.tabs) {
+        if (id.equals(tab.id)) {
+          return tab;
+        }
+        SessionRoot found = findById(tab.page, id);
+        if (found != null) {
+          return found;
+        }
+      }
     }
     return null;
   }
@@ -551,7 +592,8 @@ final class UiSession {
         || node instanceof SessionCheckBox
         || node instanceof SessionRadio
         || node instanceof SessionDropdown
-        || node instanceof SessionListItem) {
+        || node instanceof SessionListItem
+        || node instanceof SessionTab) {
       out.add((Focusable) node);
       return;
     }
@@ -589,6 +631,15 @@ final class UiSession {
     } else if (node instanceof SessionList) {
       for (SessionListItem item : ((SessionList) node).items) {
         collectFocusables(item, out);
+      }
+    } else if (node instanceof SessionTabs) {
+      SessionTabs tabs = (SessionTabs) node;
+      for (SessionTab tab : tabs.tabs) {
+        collectFocusables(tab, out);
+      }
+      SessionRoot page = tabs.selectedPage();
+      if (page != null) {
+        collectFocusables(page, out);
       }
     }
   }
@@ -675,7 +726,23 @@ final class UiSession {
     return list;
   }
 
+  SessionTabs tabs(String id) {
+    SessionTabs tabs = new SessionTabs(id);
+    addRoot(tabs, UiLeafType.TABS);
+    return tabs;
+  }
+
   SessionDropdown openDropdown;
+
+  String hoverId;
+  float hoverAnchorX;
+  float hoverAnchorY;
+  float hoverStartSeconds;
+  boolean hoverArmed;
+  String tooltipOwnerId;
+  String tooltipText;
+  UiBounds tooltipBounds;
+  boolean pointerPressed;
 
   void dock(UiNode node, Dock dock) {
     Objects.requireNonNull(node, "node");
@@ -737,6 +804,8 @@ final class UiSession {
       ((SessionDropdown) child).parentContainer = container;
     } else if (child instanceof SessionList) {
       ((SessionList) child).parentContainer = container;
+    } else if (child instanceof SessionTabs) {
+      ((SessionTabs) child).parentContainer = container;
     }
   }
 
@@ -832,11 +901,17 @@ final class UiSession {
     if (node instanceof SessionList) {
       return ((SessionList) node).parentContainer;
     }
+    if (node instanceof SessionTabs) {
+      return ((SessionTabs) node).parentContainer;
+    }
     if (node instanceof SessionDropdownItem) {
       return ((SessionDropdownItem) node).dropdown;
     }
     if (node instanceof SessionListItem) {
       return ((SessionListItem) node).list;
+    }
+    if (node instanceof SessionTab) {
+      return ((SessionTab) node).tabs;
     }
     return null;
   }
@@ -890,11 +965,78 @@ final class UiSession {
       return dismissed;
     }
     UiHit pointer = pollPointers(input);
+    tickHover(input);
     if (!alreadyConsumedTextThisFrame(input)) {
       UiText.apply(input, actions, focusScope);
       markTextConsumed(input, true);
     }
     return pointer;
+  }
+
+  float clockSeconds() {
+    if (clock != null) {
+      return clock.total();
+    }
+    return System.currentTimeMillis() / 1000f;
+  }
+
+  void tickHover(Input pointerInput) {
+    Input src = pointerInput != null ? pointerInput : input;
+    if (src == null) {
+      resolveTooltip();
+      return;
+    }
+    this.input = src;
+    pointerPressed = src.isTouched();
+    float x = src.getX();
+    float y = src.getY();
+    String next = hoverTargetId(x, y);
+    float now = clockSeconds();
+    boolean moved = Math.abs(x - hoverAnchorX) > 1f || Math.abs(y - hoverAnchorY) > 1f;
+    if (next == null || !next.equals(hoverId) || moved) {
+      hoverId = next;
+      hoverAnchorX = x;
+      hoverAnchorY = y;
+      hoverStartSeconds = now;
+      hoverArmed = next != null;
+    } else if (hoverArmed && now - hoverStartSeconds >= TOOLTIP_HOVER_DELAY) {
+      hoverArmed = true;
+    }
+    resolveTooltip();
+  }
+
+  String hoverTargetId(float x, float y) {
+    if (!laidOut) {
+      layout();
+    }
+    return hitTest.targetIdAt(x, y);
+  }
+
+  boolean hoverReady() {
+    return hoverArmed && hoverId != null && clockSeconds() - hoverStartSeconds >= TOOLTIP_HOVER_DELAY;
+  }
+
+  void resolveTooltip() {
+    tooltipOwnerId = null;
+    tooltipText = null;
+    tooltipBounds = null;
+    SessionRoot focused = null;
+    String focusedId = focusScope.focusedId();
+    if (focusedId != null) {
+      focused = findById(focusedId);
+    }
+    SessionRoot hover = hoverReady() ? findById(hoverId) : null;
+    SessionRoot owner = null;
+    if (focused != null && focused.tooltipText != null && !focused.tooltipText.isEmpty()) {
+      owner = focused;
+    } else if (hover != null && hover.tooltipText != null && !hover.tooltipText.isEmpty()) {
+      owner = hover;
+    }
+    if (owner == null || owner.bounds == null || !isEffectivelyVisible(owner)) {
+      return;
+    }
+    tooltipOwnerId = owner.id;
+    tooltipText = owner.tooltipText;
   }
 
   UiHit consumeCancelDismiss(Actions actions) {
@@ -972,6 +1114,14 @@ final class UiSession {
       for (SessionListItem item : ((SessionList) node).items) {
         owned.remove(item);
       }
+    } else if (node instanceof SessionTabs) {
+      SessionTabs tabs = (SessionTabs) node;
+      for (SessionTab tab : tabs.tabs) {
+        owned.remove(tab);
+        if (tab.page != null) {
+          ownedRemove(tab.page);
+        }
+      }
     }
   }
 
@@ -1017,6 +1167,14 @@ final class UiSession {
     } else if (node instanceof SessionList) {
       for (SessionListItem item : ((SessionList) node).items) {
         ids.remove(item.id);
+      }
+    } else if (node instanceof SessionTabs) {
+      SessionTabs tabs = (SessionTabs) node;
+      for (SessionTab tab : tabs.tabs) {
+        ids.remove(tab.id);
+        if (tab.page != null) {
+          dropIds(tab.page);
+        }
       }
     }
   }
@@ -1208,6 +1366,13 @@ final class UiSession {
         // RadioGroup holds only radios; no nested scrolls.
       } else if (root instanceof SessionDropdown || root instanceof SessionList) {
         // Dropdown popup and List own their own offsets.
+      } else if (root instanceof SessionTabs) {
+        SessionTabs tabs = (SessionTabs) root;
+        for (SessionTab tab : tabs.tabs) {
+          if (tab.page != null) {
+            collectScrolls(java.util.Collections.singletonList(tab.page), out);
+          }
+        }
       }
     }
   }
@@ -1223,6 +1388,8 @@ final class UiSession {
     Dock dock;
     boolean visible = true;
     UiSession owner;
+    String tooltipText;
+    String tooltipLocalizationKey;
 
     SessionRoot(String id) {
       this.id = id;
@@ -1250,6 +1417,26 @@ final class UiSession {
     @Override
     public boolean visible() {
       return visible;
+    }
+
+    @Override
+    public UiNode tooltip(String text) {
+      this.tooltipText = text;
+      this.tooltipLocalizationKey = null;
+      return this;
+    }
+
+    @Override
+    public UiNode tooltipKey(String key) {
+      this.tooltipLocalizationKey = key == null ? "" : key;
+      this.tooltipText = "";
+      return this;
+    }
+
+    void refreshTooltip(Localization localization) {
+      if (tooltipLocalizationKey != null) {
+        tooltipText = localization.tr(tooltipLocalizationKey);
+      }
     }
   }
 
@@ -2758,6 +2945,144 @@ final class UiSession {
     }
   }
 
+  final class SessionTab extends SessionRoot implements Focusable {
+    String labelText;
+    final String localizationKey;
+    final SessionTabs tabs;
+    SessionRoot page;
+    boolean enabled = true;
+
+    SessionTab(String id, String labelText, String localizationKey, SessionTabs tabs) {
+      super(id);
+      this.labelText = labelText;
+      this.localizationKey = localizationKey;
+      this.tabs = tabs;
+    }
+
+    void refreshLocalized(Localization localization) {
+      if (localizationKey != null) {
+        labelText = localization.tr(localizationKey);
+      }
+    }
+
+    @Override
+    public boolean enabled() {
+      return enabled;
+    }
+  }
+
+  final class SessionTabs extends SessionRoot implements Tabs {
+    final java.util.List<SessionTab> tabs = new ArrayList<SessionTab>();
+    SessionRoot parentContainer;
+    String selectedId;
+
+    SessionTabs(String id) {
+      super(id);
+    }
+
+    void refreshLocalized(Localization localization) {
+      for (SessionTab tab : tabs) {
+        tab.refreshLocalized(localization);
+        tab.refreshTooltip(localization);
+        if (tab.page != null) {
+          refreshLocalizedNode(tab.page, localization);
+        }
+      }
+    }
+
+    SessionTab findTab(String id) {
+      if (id == null) {
+        return null;
+      }
+      for (SessionTab tab : tabs) {
+        if (id.equals(tab.id)) {
+          return tab;
+        }
+      }
+      return null;
+    }
+
+    SessionRoot selectedPage() {
+      SessionTab tab = findTab(selectedId);
+      return tab == null ? null : tab.page;
+    }
+
+    void applyPageVisibility() {
+      for (SessionTab tab : tabs) {
+        if (tab.page != null) {
+          tab.page.visible = tab.id.equals(selectedId);
+        }
+      }
+    }
+
+    void select(String tabId, UiRecorder recorder) {
+      if (findTab(tabId) == null) {
+        return;
+      }
+      selectedId = tabId;
+      applyPageVisibility();
+      laidOut = false;
+      if (recorder != null) {
+        recorder.onActivate(tabId);
+      }
+    }
+
+    private Tabs addTab(String tabId, String label, String key) {
+      claimId(tabId);
+      SessionTab tab = new SessionTab(tabId, label, key, this);
+      own(tab);
+      tabs.add(tab);
+      recorder.onCreate(tabId, UiLeafType.BUTTON);
+      if (selectedId == null) {
+        selectedId = tabId;
+      }
+      applyPageVisibility();
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public Tabs tab(String tabId, String label) {
+      return addTab(tabId, label == null ? "" : label, null);
+    }
+
+    @Override
+    public Tabs tabKey(String tabId, String key) {
+      return addTab(tabId, "", key == null ? "" : key);
+    }
+
+    @Override
+    public Tabs page(String tabId, UiNode page) {
+      SessionTab tab = findTab(tabId);
+      if (tab == null) {
+        throw new EngineException("tabs page requires an existing tab id");
+      }
+      SessionRoot child = requireOwned(page);
+      if (child instanceof SessionModal) {
+        throw new EngineException("nested Modal is not allowed");
+      }
+      if (child == this || child instanceof SessionTab) {
+        throw new EngineException("tabs page cannot host the tabs control itself");
+      }
+      reparent(child, this);
+      tab.page = child;
+      applyPageVisibility();
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public Tabs selected(String tabId) {
+      select(tabId, null);
+      return this;
+    }
+
+    @Override
+    public String selectedId() {
+      return selectedId;
+    }
+  }
+
   final class SessionModal extends SessionRoot implements ModalOverlay {
     final List<SessionRoot> children = new ArrayList<SessionRoot>();
     SessionButton dismiss;
@@ -2958,7 +3283,8 @@ final class UiSession {
           && !(focusable instanceof SessionRadio)
           && !(focusable instanceof SessionDropdown)
           && !(focusable instanceof SessionDropdownItem)
-          && !(focusable instanceof SessionListItem)) {
+          && !(focusable instanceof SessionListItem)
+          && !(focusable instanceof SessionTab)) {
         return;
       }
       if (!authorOrder.contains(focusable)) {
@@ -3257,6 +3583,9 @@ final class UiSession {
       if (focusable instanceof SessionListItem) {
         return ((SessionListItem) focusable).list;
       }
+      if (focusable instanceof SessionTab) {
+        return ((SessionTab) focusable).tabs;
+      }
       return null;
     }
 
@@ -3311,6 +3640,11 @@ final class UiSession {
         SessionListItem item = (SessionListItem) focused;
         item.list.select(item, recorder);
         return new UiHit(item.id, true);
+      }
+      if (focused instanceof SessionTab) {
+        SessionTab tab = (SessionTab) focused;
+        tab.tabs.select(tab.id, recorder);
+        return new UiHit(tab.id, true);
       }
       recorder.onActivate(focused.id());
       return new UiHit(focused.id(), true);

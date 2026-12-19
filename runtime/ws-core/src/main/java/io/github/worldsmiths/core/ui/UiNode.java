@@ -13,4 +13,16 @@ public interface UiNode {
   UiNode visible(boolean visible);
 
   boolean visible();
+
+  /**
+   * Literal tooltip text. Detaches any previous {@link #tooltipKey(String)}. Focused controls show
+   * this hint on every host; desktop and web also show it after 400 ms pointer rest.
+   */
+  UiNode tooltip(String text);
+
+  /**
+   * Key-bound tooltip. Widget id stays distinct from the localization key. {@link
+   * UiKit#refreshLocalized} re-resolves the text in place.
+   */
+  UiNode tooltipKey(String key);
 }

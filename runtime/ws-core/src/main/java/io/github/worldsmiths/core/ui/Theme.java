@@ -90,6 +90,16 @@ public final class Theme {
   public final float panelNineTop;
   /** Bottom border inset in texels when {@link #panelNinePath} is set. */
   public final float panelNineBottom;
+  /** Hover fill for pointer rest on a control. */
+  public final float hoverR;
+  public final float hoverG;
+  public final float hoverB;
+  public final float hoverA;
+  /** Pressed fill while the pointer is down on a control. */
+  public final float pressedR;
+  public final float pressedG;
+  public final float pressedB;
+  public final float pressedA;
 
   public static Theme defaults() {
     return new Theme(
@@ -1103,6 +1113,14 @@ public final class Theme {
     this.panelNineRight = panelNineRight;
     this.panelNineTop = panelNineTop;
     this.panelNineBottom = panelNineBottom;
+    this.hoverR = 0.32f;
+    this.hoverG = 0.55f;
+    this.hoverB = 0.95f;
+    this.hoverA = 1f;
+    this.pressedR = 0.18f;
+    this.pressedG = 0.35f;
+    this.pressedB = 0.75f;
+    this.pressedA = 1f;
   }
 
   /** True when Panel draw should use nine-slice instead of procedural chrome. */

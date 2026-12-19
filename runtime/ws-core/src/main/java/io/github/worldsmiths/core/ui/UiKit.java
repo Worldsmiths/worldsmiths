@@ -146,6 +146,9 @@ public interface UiKit {
   /** Vertical single-select list. {@link List#followFocus()} defaults to true. */
   List list(String id);
 
+  /** Tab bar plus one visible page. Inactive pages are hidden. */
+  Tabs tabs(String id);
+
   FocusScope focusScope();
 
   /**

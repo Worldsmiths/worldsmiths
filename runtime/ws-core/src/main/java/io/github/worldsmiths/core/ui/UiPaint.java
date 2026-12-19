@@ -37,6 +37,12 @@ final class UiPaint {
     if (session.openDropdown != null && session.openDropdown.open) {
       drawDropdownPopup(draw2d, font, session.openDropdown, flip);
     }
+    if (session.input != null) {
+      session.tickHover(session.input);
+    } else {
+      session.resolveTooltip();
+    }
+    drawTooltip(draw2d, font, flip);
   }
 
   void drawNode(Draw2D draw2d, Font font, UiSession.SessionRoot root, float flipH) {
@@ -84,6 +90,8 @@ final class UiPaint {
       drawDropdown(draw2d, font, (UiSession.SessionDropdown) root, flipH, isFocused(root.id));
     } else if (root instanceof UiSession.SessionList) {
       drawList(draw2d, font, (UiSession.SessionList) root, flipH);
+    } else if (root instanceof UiSession.SessionTabs) {
+      drawTabs(draw2d, font, (UiSession.SessionTabs) root, flipH);
     } else if (root instanceof UiSession.SessionRadio) {
       drawRadio(draw2d, font, (UiSession.SessionRadio) root, flipH, isFocused(root.id));
     } else if (root instanceof UiSession.SessionScroll) {
@@ -185,7 +193,17 @@ final class UiPaint {
     float x = button.bounds.x;
     float y = toDrawY(button.bounds, flipH);
     float alpha = button.enabled ? session.theme.buttonA : session.theme.buttonA * 0.4f;
-    draw2d.setColor(session.theme.buttonR, session.theme.buttonG, session.theme.buttonB, alpha);
+    boolean pressed = session.pointerPressed && button.id.equals(session.hoverId);
+    boolean hovered = button.id.equals(session.hoverId);
+    if (pressed) {
+      draw2d.setColor(
+          session.theme.pressedR, session.theme.pressedG, session.theme.pressedB, session.theme.pressedA * (button.enabled ? 1f : 0.4f));
+    } else if (hovered) {
+      draw2d.setColor(
+          session.theme.hoverR, session.theme.hoverG, session.theme.hoverB, session.theme.hoverA * (button.enabled ? 1f : 0.4f));
+    } else {
+      draw2d.setColor(session.theme.buttonR, session.theme.buttonG, session.theme.buttonB, alpha);
+    }
     UiGlyphs.beginFilled(draw2d);
     UiGlyphs.roundedPanel(draw2d, x, y, button.bounds.width, button.bounds.height, 6f);
     draw2d.end();
@@ -613,6 +631,76 @@ final class UiPaint {
           item.labelText, ix + UiSession.BUTTON_PAD * 0.5f, iy + item.bounds.height * 0.35f, sizePx);
     }
     draw2d.popScissor();
+  }
+
+  void drawTabs(Draw2D draw2d, Font font, UiSession.SessionTabs tabs, float flipH) {
+    if (tabs.bounds == null) {
+      return;
+    }
+    session.recorder.onDraw(UiLeafType.TABS, tabs.id);
+    for (UiSession.SessionTab tab : tabs.tabs) {
+      if (tab.bounds == null || !tab.visible) {
+        continue;
+      }
+      float x = tab.bounds.x;
+      float y = toDrawY(tab.bounds, flipH);
+      boolean selected = tab.id.equals(tabs.selectedId);
+      boolean focused = isFocused(tab.id);
+      float alpha = selected ? 1f : 0.7f;
+      draw2d.setColor(session.theme.buttonR, session.theme.buttonG, session.theme.buttonB, alpha);
+      UiGlyphs.beginFilled(draw2d);
+      UiGlyphs.roundedPanel(draw2d, x, y, tab.bounds.width, tab.bounds.height, 6f);
+      draw2d.end();
+      if (focused) {
+        draw2d.setColor(session.theme.focusR, session.theme.focusG, session.theme.focusB, session.theme.focusA);
+        UiGlyphs.beginLine(draw2d);
+        float pad = 2f;
+        draw2d.rect(
+            x - pad, y - pad, tab.bounds.width + 2f * pad, tab.bounds.height + 2f * pad);
+        draw2d.end();
+      }
+      float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
+      font.drawString(
+          tab.labelText, x + UiSession.BUTTON_PAD * 0.5f, y + tab.bounds.height * 0.35f, sizePx);
+    }
+    UiSession.SessionRoot page = tabs.selectedPage();
+    if (page != null) {
+      drawNode(draw2d, font, page, flipH);
+    }
+  }
+
+  void drawTooltip(Draw2D draw2d, Font font, float flipH) {
+    if (session.tooltipOwnerId == null
+        || session.tooltipText == null
+        || session.tooltipText.isEmpty()) {
+      return;
+    }
+    UiSession.SessionRoot owner = session.findById(session.tooltipOwnerId);
+    if (owner == null || owner.bounds == null) {
+      return;
+    }
+    float pad = 6f * session.uiScale;
+    float textW = session.measure.advance(session.tooltipText, TextStyle.Role.BODY);
+    float textH = session.measure.lineHeight(TextStyle.Role.BODY);
+    float w = textW + 2f * pad;
+    float h = Math.max(session.minHit() * 0.5f, textH + 2f * pad);
+    float x = owner.bounds.x;
+    float y = owner.bounds.y + owner.bounds.height + 4f * session.uiScale;
+    if (x + w > session.viewportWidth) {
+      x = Math.max(0f, session.viewportWidth - w);
+    }
+    if (y + h > session.viewportHeight) {
+      y = Math.max(0f, owner.bounds.y - h - 4f * session.uiScale);
+    }
+    session.tooltipBounds = new UiBounds(x, y, w, h);
+    session.recorder.onDraw(UiLeafType.TOOLTIP, owner.id);
+    float drawY = session.viewportHeight - y - h;
+    draw2d.setColor(session.theme.panelR, session.theme.panelG, session.theme.panelB, session.theme.panelA);
+    UiGlyphs.beginFilled(draw2d);
+    UiGlyphs.roundedPanel(draw2d, x, drawY, w, h, 4f);
+    draw2d.end();
+    float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
+    font.drawString(session.tooltipText, x + pad, drawY + h * 0.35f, sizePx);
   }
 
   float toDrawY(UiBounds bounds, float flipH) {

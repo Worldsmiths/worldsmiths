@@ -178,6 +178,11 @@ public final class DefaultUiKit extends SessionUiKit {
   }
 
   @Override
+  public Tabs tabs(String id) {
+    return session.tabs(id);
+  }
+
+  @Override
   public FocusScope focusScope() {
     return session.focusScope();
   }

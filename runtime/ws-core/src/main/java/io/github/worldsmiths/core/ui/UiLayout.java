@@ -229,6 +229,9 @@ final class UiLayout {
     if (root instanceof UiSession.SessionList) {
       return layoutList((UiSession.SessionList) root, x, y, maxW, remainingH) + session.flowGap();
     }
+    if (root instanceof UiSession.SessionTabs) {
+      return layoutTabs((UiSession.SessionTabs) root, x, y, maxW, remainingH) + session.flowGap();
+    }
     if (root instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     }
@@ -289,6 +292,9 @@ final class UiLayout {
     }
     if (root instanceof UiSession.SessionList) {
       return measureListHeight((UiSession.SessionList) root);
+    }
+    if (root instanceof UiSession.SessionTabs) {
+      return measureTabsHeight((UiSession.SessionTabs) root, maxW);
     }
     if (root instanceof UiSession.SessionRadio) {
       return radioHeight((UiSession.SessionRadio) root);
@@ -356,6 +362,9 @@ final class UiLayout {
     if (root instanceof UiSession.SessionList) {
       return measureListWidth((UiSession.SessionList) root);
     }
+    if (root instanceof UiSession.SessionTabs) {
+      return measureTabsWidth((UiSession.SessionTabs) root);
+    }
     return naturalMainWidth(root);
   }
 
@@ -387,6 +396,8 @@ final class UiLayout {
         h = Math.max(h, dropdownHeight());
       } else if (child instanceof UiSession.SessionList) {
         h = Math.max(h, measureListHeight((UiSession.SessionList) child));
+      } else if (child instanceof UiSession.SessionTabs) {
+        h = Math.max(h, measureTabsHeight((UiSession.SessionTabs) child, Float.POSITIVE_INFINITY));
       } else if (child instanceof UiSession.SessionVBox) {
         h = Math.max(h, measureVBoxHeight((UiSession.SessionVBox) child, Float.POSITIVE_INFINITY));
       } else if (child instanceof UiSession.SessionHBox) {
@@ -438,6 +449,8 @@ final class UiLayout {
         height += dropdownHeight();
       } else if (child instanceof UiSession.SessionList) {
         height += measureListHeight((UiSession.SessionList) child);
+      } else if (child instanceof UiSession.SessionTabs) {
+        height += measureTabsHeight((UiSession.SessionTabs) child, innerW);
       } else if (child instanceof UiSession.SessionHBox) {
         UiSession.SessionHBox row = (UiSession.SessionHBox) child;
         height += measureHBoxHeight(row) + 2f * session.padOf(row.padLogical, session.uiScale);
@@ -851,6 +864,10 @@ final class UiLayout {
       float after = layoutList((UiSession.SessionList) child, x, y, maxW, mainH);
       return after + gap;
     }
+    if (child instanceof UiSession.SessionTabs) {
+      float after = layoutTabs((UiSession.SessionTabs) child, x, y, maxW, mainH);
+      return after + gap;
+    }
     if (child instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     }
@@ -1096,6 +1113,11 @@ final class UiLayout {
           (UiSession.SessionList) child, x, y, Math.max(0f, Math.min(nestedMaxW, mainW)), rowH);
       return;
     }
+    if (child instanceof UiSession.SessionTabs) {
+      layoutTabs(
+          (UiSession.SessionTabs) child, x, y, Math.max(0f, Math.min(nestedMaxW, mainW)), rowH);
+      return;
+    }
     if (child instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     }
@@ -1171,6 +1193,9 @@ final class UiLayout {
     if (child instanceof UiSession.SessionList) {
       return measureListWidth((UiSession.SessionList) child);
     }
+    if (child instanceof UiSession.SessionTabs) {
+      return measureTabsWidth((UiSession.SessionTabs) child);
+    }
     if (child instanceof UiSession.SessionRadio) {
       return Math.max(session.minHit(), radioWidth((UiSession.SessionRadio) child));
     }
@@ -1228,6 +1253,9 @@ final class UiLayout {
     }
     if (child instanceof UiSession.SessionList) {
       return measureListHeight((UiSession.SessionList) child);
+    }
+    if (child instanceof UiSession.SessionTabs) {
+      return measureTabsHeight((UiSession.SessionTabs) child, maxW);
     }
     if (child instanceof UiSession.SessionRadio) {
       return Math.max(session.minHit(), radioHeight((UiSession.SessionRadio) child));
@@ -1418,6 +1446,10 @@ final class UiLayout {
     }
     if (child instanceof UiSession.SessionList) {
       layoutList((UiSession.SessionList) child, x, y, cellW, cellH);
+      return;
+    }
+    if (child instanceof UiSession.SessionTabs) {
+      layoutTabs((UiSession.SessionTabs) child, x, y, cellW, cellH);
       return;
     }
     if (child instanceof UiSession.SessionRadio) {
@@ -1753,6 +1785,8 @@ final class UiLayout {
       layoutDropdown((UiSession.SessionDropdown) child, x, contentTop, maxW);
     } else if (child instanceof UiSession.SessionList) {
       layoutList((UiSession.SessionList) child, x, contentTop, maxW, viewportH);
+    } else if (child instanceof UiSession.SessionTabs) {
+      layoutTabs((UiSession.SessionTabs) child, x, contentTop, maxW, viewportH);
     } else if (child instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     } else if (child instanceof UiSession.SessionScroll) {
@@ -1803,6 +1837,8 @@ final class UiLayout {
       layoutDropdown((UiSession.SessionDropdown) child, contentLeft, y, maxW);
     } else if (child instanceof UiSession.SessionList) {
       layoutList((UiSession.SessionList) child, contentLeft, y, maxW, viewportH);
+    } else if (child instanceof UiSession.SessionTabs) {
+      layoutTabs((UiSession.SessionTabs) child, contentLeft, y, maxW, viewportH);
     } else if (child instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     } else if (child instanceof UiSession.SessionScroll) {
@@ -1848,6 +1884,9 @@ final class UiLayout {
     }
     if (node instanceof UiSession.SessionList) {
       return measureListHeight((UiSession.SessionList) node);
+    }
+    if (node instanceof UiSession.SessionTabs) {
+      return measureTabsHeight((UiSession.SessionTabs) node, maxW);
     }
     if (node instanceof UiSession.SessionRadio) {
       return radioHeight((UiSession.SessionRadio) node);
@@ -1963,6 +2002,8 @@ final class UiLayout {
       layoutDropdown((UiSession.SessionDropdown) child, scroll.bounds.x, contentTop, maxW);
     } else if (child instanceof UiSession.SessionList) {
       layoutList((UiSession.SessionList) child, scroll.bounds.x, contentTop, maxW, scroll.bounds.height);
+    } else if (child instanceof UiSession.SessionTabs) {
+      layoutTabs((UiSession.SessionTabs) child, scroll.bounds.x, contentTop, maxW, scroll.bounds.height);
     } else if (child instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     } else if (child instanceof UiSession.SessionScroll) {
@@ -2193,6 +2234,8 @@ final class UiLayout {
       layoutDropdown((UiSession.SessionDropdown) child, x, y, maxW);
     } else if (child instanceof UiSession.SessionList) {
       layoutList((UiSession.SessionList) child, x, y, maxW, session.minHit());
+    } else if (child instanceof UiSession.SessionTabs) {
+      layoutTabs((UiSession.SessionTabs) child, x, y, maxW, session.minHit());
     } else if (child instanceof UiSession.SessionRadio) {
       throw new EngineException("Radio must be under a RadioGroup");
     } else if (child instanceof UiSession.SessionVBox) {
@@ -2395,6 +2438,87 @@ final class UiLayout {
       }
     }
     return y + viewportH;
+  }
+
+  float tabWidth(UiSession.SessionTab tab) {
+    float textW =
+        session.measure.advance(tab.labelText, TextStyle.Role.BODY)
+            + UiSession.BUTTON_PAD * 2f * session.uiScale;
+    return Math.max(session.minHit(), textW);
+  }
+
+  float measureTabsWidth(UiSession.SessionTabs tabs) {
+    tabs.applyPageVisibility();
+    float gap = session.flowGap();
+    float bar = 0f;
+    for (int i = 0; i < tabs.tabs.size(); i++) {
+      if (i > 0) {
+        bar += gap;
+      }
+      bar += tabWidth(tabs.tabs.get(i));
+    }
+    float pageW = 0f;
+    UiSession.SessionRoot page = tabs.selectedPage();
+    if (page != null && page.visible) {
+      pageW = naturalMainWidth(page);
+    }
+    return Math.max(session.minHit(), Math.max(bar, pageW));
+  }
+
+  float measureTabsHeight(UiSession.SessionTabs tabs, float maxW) {
+    tabs.applyPageVisibility();
+    float height = session.minHit();
+    UiSession.SessionRoot page = tabs.selectedPage();
+    if (page != null && page.visible) {
+      height += session.flowGap() + naturalMainHeight(page, maxW);
+    }
+    return height;
+  }
+
+  float layoutTabs(UiSession.SessionTabs tabs, float x, float y, float maxW, float remainingH) {
+    tabs.applyPageVisibility();
+    float gap = session.flowGap();
+    float barH = session.minHit();
+    float cursorX = x;
+    float barW = 0f;
+    for (int i = 0; i < tabs.tabs.size(); i++) {
+      UiSession.SessionTab tab = tabs.tabs.get(i);
+      if (i > 0) {
+        cursorX += gap;
+        barW += gap;
+      }
+      float tw = tabWidth(tab);
+      tab.bounds = new UiBounds(cursorX, y, tw, barH);
+      session.recorder.onLayout(tab.id, tab.bounds.x, tab.bounds.y, tab.bounds.width, tab.bounds.height);
+      cursorX += tw;
+      barW += tw;
+    }
+    float width = Math.max(session.minHit(), maxW > 0f && maxW < Float.POSITIVE_INFINITY ? maxW : Math.max(barW, session.minHit()));
+    float pageTop = y + barH;
+    float pageH = 0f;
+    UiSession.SessionRoot page = tabs.selectedPage();
+    if (page != null && page.visible) {
+      pageTop += gap;
+      float pageRemain =
+          remainingH > 0f && remainingH < Float.POSITIVE_INFINITY
+              ? Math.max(0f, remainingH - barH - gap)
+              : Float.POSITIVE_INFINITY;
+      layoutBodyRoot(page, x, pageTop, width, pageRemain);
+      if (page.bounds != null) {
+        pageH = page.bounds.height;
+        width = Math.max(width, page.bounds.width);
+      }
+    }
+    for (UiSession.SessionTab tab : tabs.tabs) {
+      if (tab.page != null && tab.page != page) {
+        session.clearBounds(tab.page);
+      }
+    }
+    float height = barH + (pageH > 0f ? gap + pageH : 0f);
+    tabs.bounds = new UiBounds(x, y, width, Math.max(barH, height));
+    session.recorder.onLayout(
+        tabs.id, tabs.bounds.x, tabs.bounds.y, tabs.bounds.width, tabs.bounds.height);
+    return y + tabs.bounds.height;
   }
 
 }

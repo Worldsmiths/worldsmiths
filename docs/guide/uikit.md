@@ -2,7 +2,7 @@
 
 Session widget toolkit through `EngineServices.uiKit()`. Package: `io.github.worldsmiths.core.ui`. No LibGDX types in the contract.
 
-Retained containers (`VBox` / `HBox` / `Grid` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Image` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `ProgressBar` / `TextField` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop, full and region `texturedRect`, and `nineSlice` (see [Draw2D](draw2d.md)). Root `dock` and box / Grid / Panel `align` / `expand` / `gap` / `pad` deepen layout without Scene2D.
+Retained containers (`VBox` / `HBox` / `Grid` / `Panel` / `Scroll` / `Tabs`) and leaves (`Button` / `Label` / `Image` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `ProgressBar` / `TextField` / `ModalOverlay` / `Dropdown` / `List`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop, full and region `texturedRect`, and `nineSlice` (see [Draw2D](draw2d.md)). Root `dock` and box / Grid / Panel `align` / `expand` / `gap` / `pad` deepen layout without Scene2D.
 
 Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings inside `settings-modal` (music/volume in a `Grid`, Toggle and Slider `labelledBy`, labeled CheckBox, difficulty Dropdown with ids `easy` / `hard`, locale control, Image + ProgressBar in a bottom-docked strip, padded HUD `Panel` with Theme nine-slice skin) → menu, and Play → gameplay. Escape, Android Back, and pad B close an open dropdown first, then Settings. Overlay passes `graphics.safeInsets()` and `graphics.density()` as `uiScale`. TextField / `UiText.poll` gallery: [`samples/uikit-text`](../../samples/uikit-text/) (same insets + density). Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/); also [`samples/relay`](../../samples/relay/). [`samples/net`](../../samples/net/) passes `safeInsets()` and keeps documented `uiScale ≈ width/360`. See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
 
@@ -36,7 +36,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 | Type | Role |
 | --- | --- |
-| `Theme` | Panel / button / focus / toggle / slider / progress / checkbox / scroll-track / TextField field RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography. Optional Panel nine-slice via `Theme.withPanelNine(path, left, right, top, bottom)` — borders are **texels** on the source texture (see [Panel](#panel-pad--nine-slice-skin)) |
+| `Theme` | Panel / button / focus / toggle / slider / progress / checkbox / scroll-track / TextField field / hover / pressed RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography. Optional Panel nine-slice via `Theme.withPanelNine(path, left, right, top, bottom)` — borders are **texels** on the source texture (see [Panel](#panel-pad--nine-slice-skin)) |
 | `TextStyle` | Absolute logical px size; factories `body()` (14) and `title()` (22); leaf `role(TITLE\|BODY)` (default body) |
 | `Insets` | `top` / `left` / `bottom` / `right` logical px subtracted from the viewport. Pass [`Graphics.safeInsets()`](graphics.md); do not invent padding |
 | `uiScale` | Multiplier on glyph `sizePx` (`role.size × uiScale`), chrome pads, gaps, and the 48 logical-px min-hit floor. The layout canvas stays the viewport size in graphics pixels so hits and Draw2D ortho match `Input` coords. Values `<= 0` clamp to `1`. Pass [`Graphics.density()`](graphics.md) for similar physical size across desktop and Android |
@@ -87,6 +87,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `modalOverlay(id)` | Content dialog — `add(UiNode)` hosts a body, optional `dismiss` / `dismissKey`, `dismissOnCancel` default true. Full-viewport scrim. A second Modal throws `EngineException`. Nested Modal throws |
 | `dropdown(id)` / `dropdownKey(id, key)` | Closed field plus items. `item` / `itemKey`, `selected` / `selectedId` / `selected()`. Open pushes a light overlay on the same stack as the modal |
 | `list(id)` | Vertical single-select list. `item` / `itemKey`, `selected` / `selectedId`, `followFocus` default true, optional `viewportHeight` |
+| `tabs(id)` | Tab bar plus one visible page. `tab` / `tabKey`, `page(tabId, node)`, `selected` / `selectedId`. Inactive pages are `visible(false)`. Switching does not `clear()` the screen |
 | `refreshLocalized(Localization)` | Re-resolve key-bound leaf text in place (no required clear) |
 | `focusScope()` | Focus ring — see [FocusScope](#focusscope--uiactions) |
 | `layout()` | Assign `UiBounds` in logical space (records `LAYOUT` on Fake); production fails closed if measure unbound |
@@ -97,7 +98,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 
 | Type | Key surface |
 | --- | --- |
-| `UiNode` | Nestable tree node — `id()`, `bounds()`, `visible(boolean)` / `visible()`; hidden nodes skip layout, hit, draw, and focus |
+| `UiNode` | Nestable tree node — `id()`, `bounds()`, `visible(boolean)` / `visible()`, `tooltip(text)` / `tooltipKey(key)`; hidden nodes skip layout, hit, draw, and focus |
 | `Focusable` | Focus-ring leaf — `id()`, `enabled()`; `Button` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `TextField` implement (`ProgressBar` does **not**) |
 | `Labellable` | `labelledBy(Label)` — shared by `Toggle`, `Slider`, and `TextField`; `clear()` drops links |
 | `Button` | `id()`, `label()`, `enabled(boolean)` / `enabled()`, `role(TextStyle.Role)`, `bounds()` |
@@ -120,6 +121,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `ModalOverlay` | `id()`, `add(UiNode)`, `remove(UiNode)`, `dismiss(dismissId, label)`, `dismissKey(dismissId, key)`, `dismissOnCancel(boolean)`, `bounds()` |
 | `Dropdown` | `id()`, `item(itemId, label)`, `itemKey(itemId, key)`, `selected(id)`, `selectedId()`, `selected()`, `open()` / `open(boolean)`, `enabled`, `bounds()`. Closed field shows the selected label. Empty dropdown opens an empty popup |
 | `List` | `id()`, `item(itemId, label)`, `itemKey(itemId, key)`, `selected(id)`, `selectedId()`, `followFocus` default true, `viewportHeight`, `bounds()`. Vertical, single-select |
+| `Tabs` | `id()`, `tab(tabId, label)`, `tabKey(tabId, key)`, `page(tabId, node)`, `selected(id)`, `selectedId()`, `bounds()`. Tab bar plus one visible page |
 | `FocusScope` | `add(Focusable)` optional reorder, `focus(id)` fails closed on unknown or hidden ids, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` — layout auto-collects the ring; next/prev/spatial skip `enabled == false`; left/right on a focused TextField move the caret (steal) |
 | `UiActions` | Pure helper — `UiActions.poll(Actions, FocusScope)` maps focus edges (incl. left/right); does **not** activate or handle `ui_cancel` |
 | `UiText` | Pure helper — `UiText.poll(Input, Actions, FocusScope)` **once per frame**; drains `chars()`, Space inserts (no activate), Enter commits, Backspace via `isKeyJustPressed(BACKSPACE)` — see [UiText](#uitext) |
@@ -374,6 +376,18 @@ game.update(dt);          // same-target → activated UiHit
 
 `list(id)` is vertical and single-select. `followFocus` defaults to true: focusing an item below the fold scrolls it into the list viewport. Fake records `DRAW_LIST`.
 
+### Tabs
+
+`tabs(id).tab("audio", "Audio").page("audio", audioPage).tab("video", "Video").page("video", videoPage)` lays out a tab bar and one page. The first tab is selected. Inactive pages are `visible(false)`: they are not laid out, hit, drawn, or focused. Selecting another tab hides the previous page and shows the new one without `clear()`. Focus is not left on a control from the hidden page. Tab ids join the session-wide unique id set; duplicates throw. A foreign page node throws and leaves the tree unchanged. Tabs with one page still lay out. Fake records `DRAW_TABS`.
+
+### Tooltip
+
+Every `UiNode` can publish `tooltip(text)` or `tooltipKey(key)`. Literal `tooltip` detaches the key. `refreshLocalized` re-resolves key-bound tooltips in place.
+
+On desktop and Chromium, resting the pointer on a control for **400 ms** shows the bubble. Hover tracking runs in `kit.update` and, when Input is bound, again at draw so helper loops still see hover. Focusing a control with a tooltip shows the same hint on every host, including Android. Android often has no pointer hover; the focused tooltip is the hint path.
+
+The bubble is not a hit target. A pointer on the bubble still hits the control underneath or empty space, never a tooltip id activate. Fake records `DRAW_TOOLTIP` with the owning control id.
+
 ### Overlay / viewport
 
 Sharp shell UI draws from `WorldsmithsGame.renderOverlay()` with `setViewport(graphicsWidth, graphicsHeight, graphics.safeInsets(), graphics.density())` — **window / display size**, not FIT logical world size, host insets rather than a sample heuristic, and density as `uiScale`. [`samples/net`](../../samples/net/) keeps documented `uiScale ≈ width/360`. With stock tint on, UiKit in `render()` is tinted; use overlay. See [Pipeline](pipeline.md), [Graphics](graphics.md), and [Viewport](viewport.md).
@@ -483,7 +497,7 @@ kit.layout(); // collects the focus ring; Tab stays in the dialog
 
 `FakeEngineServices.uiKit()` returns a recording `FakeUiKit`. Inspect `commands()` for leaf `Kind` values:
 
-`CREATE`, `LAYOUT`, `HIT`, `FOCUS`, `ACTIVATE`, `VALUE`, `DISPOSE`, and draw markers `DRAW_BUTTON`, `DRAW_LABEL`, `DRAW_PANEL`, `DRAW_MODAL`, `DRAW_TOGGLE`, `DRAW_SLIDER`, `DRAW_PROGRESS`, `DRAW_IMAGE`, `DRAW_CHECKBOX`, `DRAW_RADIO`, `DRAW_SCROLL`, `DRAW_DROPDOWN`, `DRAW_LIST` (each carries `id` and, on `CREATE`, `leafType` including `VBOX` / `HBOX` / `GRID` / `PANEL` / `IMAGE` / `SPACER` / `TOGGLE` / `SLIDER` / `PROGRESS` / `CHECKBOX` / `RADIO` / `RADIO_GROUP` / `SCROLL` / `DROPDOWN` / `LIST`). ProgressBar / CheckBox / Radio / Image must not rely on a `DRAW_BUTTON` fallback. Seed Image and Panel skin paths with `textures().putTexture` (include width/height when proving nine-slice) before `layout()` / `draw()`. Dual-depth Panel skin: assert `DRAW_PANEL` on FakeUiKit and `TEXTURED_REGION` patches on FakeDraw2D.
+`CREATE`, `LAYOUT`, `HIT`, `FOCUS`, `ACTIVATE`, `VALUE`, `DISPOSE`, and draw markers `DRAW_BUTTON`, `DRAW_LABEL`, `DRAW_PANEL`, `DRAW_MODAL`, `DRAW_TOGGLE`, `DRAW_SLIDER`, `DRAW_PROGRESS`, `DRAW_IMAGE`, `DRAW_CHECKBOX`, `DRAW_RADIO`, `DRAW_SCROLL`, `DRAW_DROPDOWN`, `DRAW_LIST`, `DRAW_TABS`, `DRAW_TOOLTIP` (each carries `id` and, on `CREATE`, `leafType` including `VBOX` / `HBOX` / `GRID` / `PANEL` / `IMAGE` / `SPACER` / `TOGGLE` / `SLIDER` / `PROGRESS` / `CHECKBOX` / `RADIO` / `RADIO_GROUP` / `SCROLL` / `DROPDOWN` / `LIST` / `TABS`). Existing Fake kinds stay frozen; new leaves add new `DRAW_*` values. ProgressBar / CheckBox / Radio / Image must not rely on a `DRAW_BUTTON` fallback. Seed Image and Panel skin paths with `textures().putTexture` (include width/height when proving nine-slice) before `layout()` / `draw()`. Dual-depth Panel skin: assert `DRAW_PANEL` on FakeUiKit and `TEXTURED_REGION` patches on FakeDraw2D.
 
 **Measure seed (Fake-only):** before `layout()` on Fake, call `seedMeasureAdvance(text, advance)` for every distinct label string the tree measures. Unseeded text throws `EngineException` on layout (fail-closed). Re-seeding the same `text` throws `EngineException`. Optionally call `seedMeasureLineHeight(height)` once when a proof needs a non-default Fake line height (default is 16 logical px); re-seeding line height also throws. Do **not** rely on hidden advance-map keys for line height. After `refreshLocalized`, seed the newly resolved strings if tests lay out both locales — use unequal / non-`length×8` advances when proving locale growth honesty.
 

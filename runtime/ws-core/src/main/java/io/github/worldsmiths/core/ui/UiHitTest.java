@@ -47,6 +47,8 @@ final class UiHitTest {
       target.dropdown.open(true);
     } else if (activated && target.listItem != null) {
       target.listItem.list.select(target.listItem, session.recorder);
+    } else if (activated && target.tab != null) {
+      target.tab.tabs.select(target.tab.id, session.recorder);
     }
     session.recorder.onHit(target.id, activated);
     return new UiHit(target.id, activated);
@@ -66,6 +68,11 @@ final class UiHitTest {
       session.focusScope.focusLeaf(target.focusable);
     }
     return target.id;
+  }
+
+  String targetIdAt(float x, float y) {
+    HitTarget target = resolveTargetAt(x, y);
+    return target == null ? null : target.id;
   }
 
   /** Topmost clip/bounds hit under {@code (x, y)}, or null. Shared by {@link #hit} / {@link #probeId}. */
@@ -210,6 +217,20 @@ final class UiHitTest {
           }
         }
       }
+    } else if (root instanceof UiSession.SessionTabs) {
+      UiSession.SessionTabs tabs = (UiSession.SessionTabs) root;
+      if (tabs.bounds != null) {
+        out.add(HitTarget.inert(tabs.id, tabs.bounds, clip));
+        for (UiSession.SessionTab tab : tabs.tabs) {
+          if (tab.visible && tab.bounds != null) {
+            out.add(HitTarget.tab(tab, clip));
+          }
+        }
+        UiSession.SessionRoot page = tabs.selectedPage();
+        if (page != null) {
+          collectHitTargets(page, out, clip);
+        }
+      }
     } else if (root instanceof UiSession.SessionDropdown) {
       UiSession.SessionDropdown dropdown = (UiSession.SessionDropdown) root;
       if (dropdown.bounds != null) {
@@ -280,6 +301,7 @@ final class UiHitTest {
     final UiSession.SessionSlider slider;
     final UiSession.SessionDropdown dropdown;
     final UiSession.SessionListItem listItem;
+    final UiSession.SessionTab tab;
     final UiBounds clip;
 
     private HitTarget(
@@ -305,6 +327,7 @@ final class UiHitTest {
           slider,
           null,
           null,
+          null,
           clip);
     }
 
@@ -321,6 +344,36 @@ final class UiHitTest {
         UiSession.SessionDropdown dropdown,
         UiSession.SessionListItem listItem,
         UiBounds clip) {
+      this(
+          id,
+          bounds,
+          enabled,
+          activatable,
+          focusable,
+          toggle,
+          checkBox,
+          radio,
+          slider,
+          dropdown,
+          listItem,
+          null,
+          clip);
+    }
+
+    private HitTarget(
+        String id,
+        UiBounds bounds,
+        boolean enabled,
+        boolean activatable,
+        Focusable focusable,
+        UiSession.SessionToggle toggle,
+        UiSession.SessionCheckBox checkBox,
+        UiSession.SessionRadio radio,
+        UiSession.SessionSlider slider,
+        UiSession.SessionDropdown dropdown,
+        UiSession.SessionListItem listItem,
+        UiSession.SessionTab tab,
+        UiBounds clip) {
       this.id = id;
       this.bounds = bounds;
       this.enabled = enabled;
@@ -332,6 +385,7 @@ final class UiHitTest {
       this.slider = slider;
       this.dropdown = dropdown;
       this.listItem = listItem;
+      this.tab = tab;
       this.clip = clip;
     }
 
@@ -444,6 +498,23 @@ final class UiHitTest {
           null,
           null,
           item,
+          clip);
+    }
+
+    static HitTarget tab(UiSession.SessionTab tab, UiBounds clip) {
+      return new HitTarget(
+          tab.id,
+          tab.bounds,
+          tab.enabled,
+          true,
+          tab,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          tab,
           clip);
     }
   }

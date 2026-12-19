@@ -20,5 +20,7 @@ enum UiLeafType {
   SPACER,
   TEXTFIELD,
   DROPDOWN,
-  LIST
+  LIST,
+  TABS,
+  TOOLTIP
 }

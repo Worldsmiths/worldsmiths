@@ -268,6 +268,11 @@ public final class FakeUiKit extends SessionUiKit {
   }
 
   @Override
+  public Tabs tabs(String id) {
+    return session.tabs(id);
+  }
+
+  @Override
   public FocusScope focusScope() {
     return session.focusScope();
   }
@@ -333,7 +338,9 @@ public final class FakeUiKit extends SessionUiKit {
       DRAW_SCROLL,
       DRAW_TEXTFIELD,
       DRAW_DROPDOWN,
-      DRAW_LIST
+      DRAW_LIST,
+      DRAW_TABS,
+      DRAW_TOOLTIP
     }
 
     public final Kind kind;
@@ -486,6 +493,12 @@ public final class FakeUiKit extends SessionUiKit {
           break;
         case LIST:
           kind = Kind.DRAW_LIST;
+          break;
+        case TABS:
+          kind = Kind.DRAW_TABS;
+          break;
+        case TOOLTIP:
+          kind = Kind.DRAW_TOOLTIP;
           break;
         case VBOX:
         case HBOX:
