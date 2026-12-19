@@ -115,14 +115,21 @@ GDX `Camera.getPickRay` uses the same bag viewport remap; a pointer in the lette
 `EngineException` (miss). Prefer `windowToContent` when you want a boolean miss instead of an
 exception. See [D3](d3.md).
 
+2D world unproject: `windowToWorld2D(windowX, windowY, outXy)` does window → content → Y-flip →
+resolved `Camera2D`. Returns `false` on letterbox miss. Writes world pixels (origin bottom-left,
+Y-up). A content-center tap maps to the camera-centered cell. D3 pick stays unflipped. See
+[2D camera](camera.md).
+
 ## Retained scene ↔ viewport
 
 The shared retained drawer (host `SceneShapeRenderer`) orthos to **`viewport().logicalWidth()` /
 `logicalHeight()`** under scale modes — the same content / design space authors already use for
-world Draw2D under FIT. Raw 1:1 stays window-sized (`logical` = `render` = window). Before the
+world Draw2D under FIT. When a current `Camera2D` is resolved, retained 2D and WORLD 2D particles
+share that pan/zoom on top of logical size. No current camera keeps identity ortho covering logical
+size. Raw 1:1 stays window-sized (`logical` = `render` = window). Before the
 first successful resize, when logical sizes are still non-positive, the host falls back to graphics
 width/height (never a 0×0 ortho). Ortho is **not** bound to `presentRect()` (letterbox destination
-stays a present/remap concern).
+stays a present/remap concern). See [2D camera](camera.md).
 
 **Breaking (05g / migrate):** With an opt-in scale mode and no `setRenderResolution`, world/post
 **render** size tracks logical/content (not the full window). Retained sprites are no longer
@@ -135,10 +142,11 @@ Present letterbox / `presentRect` and window↔content remap are unchanged. See
 ## World-pass particles + author Draw2D
 
 Under opt-in scale modes, **WORLD**-tagged 2D particles ortho to **logical / content**
-(`logicalWidth` / `logicalHeight`); **OVERLAY**-tagged particles ortho to **display / window**
-size. Author Draw2D stays author-owned — call `setOrtho2D` yourself (world → logical; overlay →
-graphics); the engine does **not** auto-ortho Draw2D. See [Particles](particles.md) and
-[Draw2D](draw2d.md).
+(`logicalWidth` / `logicalHeight`) and share the resolved `Camera2D` with retained 2D;
+**OVERLAY**-tagged particles ortho to **display / window** size and do not pan. Author Draw2D stays
+author-owned — call `setOrtho2D` yourself, or `applyCamera2D()` for the world camera (world →
+logical; overlay → graphics); the engine does **not** auto-ortho Draw2D. See [Particles](particles.md),
+[Draw2D](draw2d.md), and [2D camera](camera.md).
 
 **Breaking (05h / migrate):** WORLD 2D particle ortho under opt-in scale modes leaves full-window
 space and matches logical/content (same as retained). Place WORLD `Emitter2D` positions in logical

@@ -24,6 +24,7 @@ public final class FakeDraw2D implements Draw2D {
     private final List<Command> commands = new ArrayList<Command>();
     private final Deque<float[]> scissorStack = new ArrayDeque<float[]>();
     private Textures textures;
+    private EngineServices cameraServices;
 
     @Override
     public void setOrtho2D(float x, float y, float width, float height) {
@@ -32,6 +33,27 @@ public final class FakeDraw2D implements Draw2D {
         orthoWidth = width;
         orthoHeight = height;
         commands.add(Command.ortho(x, y, width, height));
+    }
+
+    /** Bag wiring so {@link #applyCamera2D} reads the resolved scene camera. */
+    public void bindCameraServices(EngineServices cameraServices) {
+        this.cameraServices = cameraServices;
+    }
+
+    @Override
+    public void applyCamera2D() {
+        float logicalW = 0f;
+        float logicalH = 0f;
+        Camera2DView view = Camera2DView.IDENTITY;
+        if (cameraServices != null) {
+            int vw = cameraServices.viewport().logicalWidth();
+            int vh = cameraServices.viewport().logicalHeight();
+            logicalW = vw > 0 ? vw : cameraServices.graphics().getWidth();
+            logicalH = vh > 0 ? vh : cameraServices.graphics().getHeight();
+            view = cameraServices.worldCamera2D();
+        }
+        Camera2DProjection projection = Camera2DProjection.of(view, logicalW, logicalH);
+        setOrtho2D(projection.x, projection.y, projection.width, projection.height);
     }
 
     @Override

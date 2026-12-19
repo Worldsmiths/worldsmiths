@@ -7,9 +7,12 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Matrix4;
+import io.github.worldsmiths.core.Camera2DProjection;
+import io.github.worldsmiths.core.Camera2DView;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.DrawMode;
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.NineSlice;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -27,8 +30,8 @@ import java.util.Deque;
  * {@link #pushScissor} intersects with the active rect. Mid-batch ShapeRenderer is flushed around
  * scissor state changes. Textured rects resolve through the bag {@link GdxTextures} cache and
  * flush an open ShapeRenderer batch around the sprite blit. Consecutive same-texture blits keep
- * the SpriteBatch open; it flushes on texture switch, scissor, shapes, {@link #setOrtho2D}, {@link
- * #end}, dispose, and host pass end.
+ * the SpriteBatch open; it flushes on texture switch, scissor, shapes, {@link #setOrtho2D} /
+ * {@link #applyCamera2D}, {@link #end}, dispose, and host pass end.
  */
 final class GdxDraw2D implements Draw2D {
     private final ShapeRenderer shapes;
@@ -44,6 +47,7 @@ final class GdxDraw2D implements Draw2D {
     private boolean spritesDrawing;
     private String openTexturePath;
     private Runnable flushFonts;
+    private EngineServices cameraServices;
     private final Deque<int[]> scissorStack = new ArrayDeque<int[]>();
 
     /** Production path: owns ShapeRenderer + SpriteBatch and resolves via {@code textures}. */
@@ -76,6 +80,36 @@ final class GdxDraw2D implements Draw2D {
         if (shapes != null) {
             shapes.setProjectionMatrix(projection);
         }
+    }
+
+    void bindCameraServices(EngineServices cameraServices) {
+        this.cameraServices = cameraServices;
+    }
+
+    @Override
+    public void applyCamera2D() {
+        float logicalW = 0f;
+        float logicalH = 0f;
+        Camera2DView view = Camera2DView.IDENTITY;
+        if (cameraServices != null) {
+            int vw = cameraServices.viewport().logicalWidth();
+            int vh = cameraServices.viewport().logicalHeight();
+            logicalW =
+                    vw > 0
+                            ? vw
+                            : (Gdx.graphics != null
+                                    ? Gdx.graphics.getWidth()
+                                    : cameraServices.graphics().getWidth());
+            logicalH =
+                    vh > 0
+                            ? vh
+                            : (Gdx.graphics != null
+                                    ? Gdx.graphics.getHeight()
+                                    : cameraServices.graphics().getHeight());
+            view = cameraServices.worldCamera2D();
+        }
+        Camera2DProjection world = Camera2DProjection.of(view, logicalW, logicalH);
+        setOrtho2D(world.x, world.y, world.width, world.height);
     }
 
     @Override

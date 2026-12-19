@@ -1,5 +1,6 @@
 package io.github.worldsmiths.core.viewport;
 
+import io.github.worldsmiths.core.EngineServices;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -102,6 +103,15 @@ public final class FakeViewport implements Viewport {
     @Override
     public boolean contentToWindow(float contentX, float contentY, float[] outXy) {
         return delegate.contentToWindow(contentX, contentY, outXy);
+    }
+
+    public void bindCameraServices(EngineServices cameraServices) {
+        delegate.bindCameraServices(cameraServices);
+    }
+
+    @Override
+    public boolean windowToWorld2D(float windowX, float windowY, float[] outXy) {
+        return delegate.windowToWorld2D(windowX, windowY, outXy);
     }
 
     public List<Command> commands() {

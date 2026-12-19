@@ -1,6 +1,8 @@
 package io.github.worldsmiths.core.viewport;
 
+import io.github.worldsmiths.core.Camera2DProjection;
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.EngineServices;
 
 /**
  * Production {@link Viewport} backed by {@link ViewportCalculator}. Owns configure / apply / remap
@@ -20,6 +22,7 @@ public final class DefaultViewport implements Viewport {
     private int renderWidth;
     private int renderHeight;
     private PresentRect presentRect = new PresentRect(0, 0, 0, 0);
+    private EngineServices cameraServices;
 
     @Override
     public void setScaleMode(ScaleMode mode) {
@@ -117,6 +120,32 @@ public final class DefaultViewport implements Viewport {
     public boolean contentToWindow(float contentX, float contentY, float[] outXy) {
         return ViewportRemap.contentToWindow(
                 mode, presentRect, logicalWidth, logicalHeight, contentX, contentY, outXy);
+    }
+
+    /** Bag wiring so {@link #windowToWorld2D} reads the resolved scene camera. */
+    public void bindCameraServices(EngineServices cameraServices) {
+        this.cameraServices = cameraServices;
+    }
+
+    @Override
+    public boolean windowToWorld2D(float windowX, float windowY, float[] outXy) {
+        if (!windowToContent(windowX, windowY, outXy)) {
+            return false;
+        }
+        float contentX = outXy[0];
+        float contentYUp = logicalHeight - outXy[1];
+        Camera2DProjection projection =
+                cameraServices == null
+                        ? Camera2DProjection.of(null, logicalWidth, logicalHeight)
+                        : Camera2DProjection.of(
+                                cameraServices.worldCamera2D(), logicalWidth, logicalHeight);
+        float zoom =
+                projection.width <= 0f || logicalWidth <= 0
+                        ? 1f
+                        : logicalWidth / projection.width;
+        outXy[0] = projection.x + contentX / zoom;
+        outXy[1] = projection.y + contentYUp / zoom;
+        return true;
     }
 
     private void reapplyIfSized() {

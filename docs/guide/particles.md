@@ -80,11 +80,12 @@ the bag binder create-once / pose / emit into `particles()` — no author handle
 **Pose:** 2D uses the **composed** ancestor `Transform2D` (translation, rotation degrees, and
 scale) × `SceneWalk.CELL_SIZE` (**32**) → particle pixels. Child cells are parent-relative. A
 missing parent `Transform2D` is identity. Hidden ancestor `Transform2D.visible` skips the
-subtree (WORLD and OVERLAY). OVERLAY projection stays display-sized. Emitter-local rotation /
+subtree (WORLD and OVERLAY). WORLD 2D particles share the resolved `Camera2D` projection with
+retained sprites. OVERLAY projection stays display-sized and does not pan. Emitter-local rotation /
 scale still do not tilt or resize the particle effect until ticket **05v**; they do participate
 in the composed world position of nested emitters. 3D still uses local `Transform3D` xyz
 until parent `Transform3D` composition lands. `pass` `"OVERLAY"` round-trips and binds; a
-scene OVERLAY visual sample is ticket **05w**.
+scene OVERLAY visual sample is ticket **05w**. See [2D camera](camera.md).
 
 **Ownership:** scene replace / unload disposes **binder-owned** emitters only. Imperative emitters
 created via `particles().createEmitter*` survive until the author `dispose()`s them (or bag GPU
@@ -104,9 +105,10 @@ Place **WORLD**-tagged `Emitter2D` positions in **logical / content** pixels
 (`viewport().logicalWidth()` / `logicalHeight()`) — the same space as world Draw2D and retained
 under FIT and other opt-in scale modes. **OVERLAY**-tagged emitters stay in **display / window**
 pixels (`graphics()` width/height). Raw 1:1 has logical = window, so existing window-pixel
-placements keep working. Engine 2D particle draw is **pass-aware** (WORLD=logical,
+placements keep working. A current `Camera2D` pans and zooms WORLD 2D particles with retained
+sprites; OVERLAY stays display-sized. Engine 2D particle draw is **pass-aware** (WORLD=logical,
 OVERLAY=display); author Draw2D is **not** auto-orthoed — see [Draw2D](draw2d.md). See also
-[Viewport](viewport.md). (`samples/particles` stays raw-only; scale-mode particle AT is in
+[Viewport](viewport.md) and [2D camera](camera.md). (`samples/particles` stays raw-only; scale-mode particle AT is in
 [`samples/postfx`](../../samples/postfx/).)
 
 **Breaking (05h / migrate):** Under opt-in scale modes, WORLD 2D particle ortho matches logical /

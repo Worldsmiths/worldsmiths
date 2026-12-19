@@ -8,7 +8,8 @@ package io.github.worldsmiths.core;
  * {@link #rect} / {@link #texturedRect} → {@link #end}. Public {@link #begin} / {@link #end} stay.
  * Consecutive {@link #texturedRect} / {@link #nineSlice} calls of the same texture may share one
  * GPU submit. That textured batch flushes on texture switch, scissor push/pop, shapes, {@link
- * #setOrtho2D}, {@link #end}, dispose, and pass end. Authors must not assume one submit per blit.
+ * #setOrtho2D} / {@link #applyCamera2D}, {@link #end}, dispose, and pass end. Authors must not
+ * assume one submit per blit.
  *
  * <p><b>Ownership:</b> the bag's {@code Draw2D} is bag-owned. The host frees it after author {@code
  * WorldsmithsGame.dispose()} (GDX-backed bags own a ShapeRenderer). Authors must <strong>not</strong>
@@ -22,6 +23,13 @@ public interface Draw2D {
      * projection covering {@code [x, x+width] × [y, y+height]}.
      */
     void setOrtho2D(float x, float y, float width, float height);
+
+    /**
+     * Applies the resolved {@link EngineServices#worldCamera2D()} world projection. Authors who
+     * skip this keep {@link #setOrtho2D}. Flushes an open textured batch, same as {@link
+     * #setOrtho2D}. No current camera uses identity ortho covering logical size.
+     */
+    void applyCamera2D();
 
     /** Current draw color for subsequent {@link #line} / {@link #rect} / {@link #texturedRect} calls. */
     void setColor(float r, float g, float b, float a);

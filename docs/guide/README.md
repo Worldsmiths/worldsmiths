@@ -12,6 +12,7 @@ How-to pages for engine facades. ADRs under [`../adr/`](../adr/) record decision
 | [Clock](clock.md) | P1 |
 | [Graphics](graphics.md) | P1 |
 | [Draw2D](draw2d.md) | D9a-S2 |
+| [2D camera](camera.md) | Scene Camera2D, world projection, pointer unproject |
 | [Files](files.md) | D9a-S3 |
 | [D3](d3.md) | D9b + glTF bind / instance materials |
 | [Audio](audio.md) | One-shot Sound + async Music bind (`createMusicFromLoaded`) |

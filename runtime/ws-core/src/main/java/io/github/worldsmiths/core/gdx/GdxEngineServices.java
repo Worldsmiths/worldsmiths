@@ -7,6 +7,8 @@ import com.badlogic.gdx.InputMultiplexer;
 import io.github.worldsmiths.core.Actions;
 import io.github.worldsmiths.core.Assets;
 import io.github.worldsmiths.core.Audio;
+import io.github.worldsmiths.core.Camera2DResolve;
+import io.github.worldsmiths.core.Camera2DView;
 import io.github.worldsmiths.core.Clock;
 import io.github.worldsmiths.core.DefaultActions;
 import io.github.worldsmiths.core.DefaultSave;
@@ -194,6 +196,9 @@ public final class GdxEngineServices {
                         new DefaultNet(peer),
                         new EngineServices.Extensions());
         servicesRef.set(bag);
+        particles.bindCameraServices(bag);
+        viewport.bindCameraServices(bag);
+        draw2d.bindCameraServices(bag);
         SceneMeshBagSupport.install(bag, assets, scenes);
         SceneParticleBagSupport.install(bag, particles, scenes);
         bag.setWorldCamera(WorldSeats.defaultPerspectiveCamera(d3, graphics));
@@ -661,6 +666,11 @@ public final class GdxEngineServices {
         @Override
         public Camera worldCamera() {
             return worldCamera;
+        }
+
+        @Override
+        public Camera2DView worldCamera2D() {
+            return Camera2DResolve.resolve(scenes.roots());
         }
 
         @Override

@@ -113,6 +113,9 @@ public final class FakeEngineServices implements EngineServices {
     {
         sceneMeshBinder = SceneMeshBagSupport.install(this, assets, scenes);
         sceneParticleBinder = SceneParticleBagSupport.install(this, particles, scenes);
+        particles.bindCameraServices(this);
+        viewport.bindCameraServices(this);
+        draw2d.bindCameraServices(this);
         scenes.addTeardownHook(
                 new SceneTeardownHook() {
                     @Override
@@ -294,6 +297,11 @@ public final class FakeEngineServices implements EngineServices {
     @Override
     public Camera worldCamera() {
         return worldCamera;
+    }
+
+    @Override
+    public Camera2DView worldCamera2D() {
+        return Camera2DResolve.resolve(scenes.roots());
     }
 
     @Override

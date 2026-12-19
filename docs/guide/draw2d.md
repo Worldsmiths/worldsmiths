@@ -15,6 +15,7 @@ The bag's `Draw2D` is **bag-owned**. The host frees it after author `Worldsmiths
 | Method | Meaning |
 | --- | --- |
 | `setOrtho2D(x, y, width, height)` | Screen-space ortho (origin bottom-left) |
+| `applyCamera2D()` | Applies the resolved `worldCamera2D()` world projection. Authors who skip it keep `setOrtho2D`. No current camera uses identity ortho covering logical size |
 | `setColor(r, g, b, a)` | Color for subsequent `line` / `rect` / `texturedRect` / `nineSlice` |
 | `begin(DrawMode mode)` | Start a batch (`LINE` or `FILLED`) |
 | `line(x1, y1, x2, y2)` | Stroke a line segment |
@@ -44,7 +45,7 @@ Public `begin` / `end` stay. Consecutive `texturedRect` / `nineSlice` calls of t
 | Texture switch | Yes — submit the previous texture first |
 | `pushScissor` / `popScissor` | Yes — clip applies to the next submit |
 | Shape `begin` / `line` / `rect` after textured | Yes |
-| `setOrtho2D` | Yes |
+| `setOrtho2D` / `applyCamera2D` | Yes |
 | `end` | Yes |
 | `dispose` | Yes |
 | Pass end (host) | Yes — leftover blits after `render` / `renderOverlay` |
@@ -54,7 +55,8 @@ A missing or unloadable path still throws `EngineException` and does not count a
 ## Ortho under scale modes
 
 Draw2D does **not** auto-set ortho. Authors call `setOrtho2D` each pass (no engine Draw2D
-auto-ortho / inject):
+auto-ortho / inject). World authors who want the scene camera call `applyCamera2D()` instead of
+identity `setOrtho2D`. Overlay stays display `setOrtho2D` and does not pan:
 
 - **World (`render`):** use `viewport().logicalWidth()` / `logicalHeight()` so Draw2D shares content space with retained and WORLD particles under FIT/FILL/STRETCH/EXTEND. Before the first positive resize (logical ≤ 0), fall back to graphics width/height or your design size.
 - **Overlay (`renderOverlay`):** use `graphics().getWidth()` / `getHeight()` so HUD stays full-display sharp after present (same display space as OVERLAY particles).
