@@ -59,6 +59,45 @@ class GdxUiTest {
     }
 
     @Test
+    void twoDrawStringsKeepOneOpenBatchUntilOverlayPassEnd() {
+        RecordingFont gdxFont = new RecordingFont();
+        Map<String, GdxUi.LoadedBitmapFont> catalog =
+                new HashMap<String, GdxUi.LoadedBitmapFont>();
+        catalog.put("fonts/hud.fnt", gdxFont);
+        RecordingFontBatch batch = new RecordingFontBatch();
+
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return catalog.get(path);
+                            }
+                        },
+                        new GdxUi.FontBatchFactory() {
+                            @Override
+                            public GdxUi.FontBatch create() {
+                                return batch;
+                            }
+                        });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        font.drawString("Score: 0", 8f, 24f);
+        font.drawString("Score: 1", 8f, 48f);
+
+        assertEquals(java.util.Arrays.asList("begin"), batch.calls);
+        assertEquals(
+                java.util.Arrays.asList(
+                        "draw:Score: 0@8.0,24.0#scale=1.0", "draw:Score: 1@8.0,48.0#scale=1.0"),
+                gdxFont.calls);
+
+        ui.flushOpenFontBatches();
+
+        assertEquals(java.util.Arrays.asList("begin", "end"), batch.calls);
+    }
+
+    @Test
     void missingInternalPathThrowsEngineException() {
         GdxUi ui =
                 new GdxUi(
@@ -91,6 +130,24 @@ class GdxUiTest {
                 assertThrows(EngineException.class, () -> ui.createFont("bad.fnt"));
         assertTrue(thrown.getMessage().contains("bad.fnt"));
         assertTrue(thrown.getCause() instanceof IllegalStateException);
+    }
+
+    @Test
+    void drawStringAfterDisposeStaysBestEffort() {
+        RecordingFont gdxFont = new RecordingFont();
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return gdxFont;
+                            }
+                        });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        font.dispose();
+        font.drawString("gone", 0f, 0f);
     }
 
     @Test

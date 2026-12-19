@@ -15,16 +15,21 @@ import io.github.worldsmiths.core.TextMetrics;
 import io.github.worldsmiths.core.Ui;
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * GDX-backed {@link Ui} loading bitmap fonts via internal files. Each {@link Font} owns its
- * SpriteBatch (created at {@link #createFont}, disposed with the font). SpriteBatch stays hidden
- * inside this package — not part of the author-facing API. Backends assemble this via {@link
- * GdxEngineServices}.
+ * SpriteBatch (created at {@link #createFont}, disposed with the font). Consecutive {@link
+ * Font#drawString} calls keep that batch open; the host flushes it at overlay pass end. SpriteBatch
+ * stays hidden inside this package — not part of the author-facing API. Backends assemble this via
+ * {@link GdxEngineServices}.
  */
 final class GdxUi implements Ui {
     private final FontOpener opener;
     private final FontBatchFactory batchFactory;
+    private final List<GdxFont> liveFonts = new ArrayList<GdxFont>();
+    private Runnable flushDraw2d;
 
     GdxUi() {
         this(
@@ -131,7 +136,21 @@ final class GdxUi implements Ui {
             batch.dispose();
             throw new EngineException("Missing or unloadable font: " + internalPath);
         }
-        return new GdxFont(gdxFont, batch);
+        GdxFont created = new GdxFont(gdxFont, batch);
+        liveFonts.add(created);
+        return created;
+    }
+
+    /** Package-visible bag wiring: Font GPU work must submit leftover Draw2D sprites first. */
+    void bindFlushDraw2d(Runnable flushDraw2d) {
+        this.flushDraw2d = flushDraw2d;
+    }
+
+    /** Package-visible host hook: submit leftover Font SpriteBatches at overlay pass end. */
+    void flushOpenFontBatches() {
+        for (int i = 0; i < liveFonts.size(); i++) {
+            liveFonts.get(i).flushBatch();
+        }
     }
 
     /**
@@ -299,10 +318,11 @@ final class GdxUi implements Ui {
         }
     }
 
-    private static final class GdxFont implements Font {
+    private final class GdxFont implements Font {
         private final LoadedBitmapFont delegate;
         private final FontBatch batch;
         private boolean disposed;
+        private boolean batchOpen;
 
         GdxFont(LoadedBitmapFont delegate, FontBatch batch) {
             this.delegate = delegate;
@@ -312,13 +332,10 @@ final class GdxUi implements Ui {
         @Override
         public void drawString(String text, float x, float y) {
             try {
+                flushPeerDraw2d();
                 applyOrtho();
-                batch.begin();
-                try {
-                    delegate.draw(text, x, y);
-                } finally {
-                    batch.end();
-                }
+                beginBatchIfNeeded();
+                delegate.draw(text, x, y);
             } catch (RuntimeException ignored) {
                 // best-effort — never fail the game
             }
@@ -334,13 +351,10 @@ final class GdxUi implements Ui {
                     float scale = sizePx / face;
                     delegate.setScale(scale, scale);
                 }
+                flushPeerDraw2d();
                 applyOrtho();
-                batch.begin();
-                try {
-                    delegate.draw(text, x, y);
-                } finally {
-                    batch.end();
-                }
+                beginBatchIfNeeded();
+                delegate.draw(text, x, y);
             } catch (RuntimeException ignored) {
                 // best-effort — never fail the game
             } finally {
@@ -362,16 +376,13 @@ final class GdxUi implements Ui {
                     float scale = sizePx / face;
                     delegate.setScale(scale, scale);
                 }
+                flushPeerDraw2d();
                 applyOrtho();
-                batch.begin();
-                try {
-                    if (maxWidth < 0f) {
-                        delegate.draw(text, x, y);
-                    } else {
-                        delegate.drawTruncated(text, x, y, maxWidth);
-                    }
-                } finally {
-                    batch.end();
+                beginBatchIfNeeded();
+                if (maxWidth < 0f) {
+                    delegate.draw(text, x, y);
+                } else {
+                    delegate.drawTruncated(text, x, y, maxWidth);
                 }
             } catch (RuntimeException ignored) {
                 // best-effort — never fail the game
@@ -414,8 +425,39 @@ final class GdxUi implements Ui {
                 return;
             }
             disposed = true;
+            try {
+                flushBatch();
+            } catch (RuntimeException ignored) {
+                // best-effort flush before dispose
+            }
+            liveFonts.remove(this);
             delegate.dispose();
             batch.dispose();
+        }
+
+        void flushBatch() {
+            if (!batchOpen) {
+                return;
+            }
+            try {
+                batch.end();
+            } finally {
+                batchOpen = false;
+            }
+        }
+
+        private void flushPeerDraw2d() {
+            if (flushDraw2d != null) {
+                flushDraw2d.run();
+            }
+        }
+
+        private void beginBatchIfNeeded() {
+            if (batchOpen) {
+                return;
+            }
+            batch.begin();
+            batchOpen = true;
         }
 
         private void applyOrtho() {
