@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.worldsmiths.core.DrawMode;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.TextMetrics;
@@ -151,6 +152,57 @@ class GdxDraw2DTexturedRectTest {
         assertTrue(thrown.getMessage().contains("ui/missing.png"));
         assertTrue(blitter.draws.isEmpty());
         assertTrue(blitter.calls.isEmpty());
+    }
+
+    @Test
+    void setOrtho2DMidTexturedBatchFlushesBeforeTheNextBlit() {
+        GdxTextures textures =
+                new GdxTextures(
+                        new GdxTextures.TextureOpener() {
+                            @Override
+                            public GdxTextures.LoadedTexture open(String path) {
+                                return stubTexture();
+                            }
+                        });
+        RecordingBlitter blitter = new RecordingBlitter();
+        GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null, blitter, textures);
+
+        draw2d.texturedRect("ui/heart.png", 10f, 20f, 32f, 48f);
+        draw2d.texturedRect("ui/heart.png", 12f, 22f, 32f, 48f);
+        assertEquals(0, countCalls(blitter, "end"));
+
+        draw2d.setOrtho2D(0f, 0f, 640f, 480f);
+
+        assertEquals(1, countCalls(blitter, "end"));
+
+        draw2d.texturedRect("ui/heart.png", 14f, 24f, 32f, 48f);
+        draw2d.end();
+
+        assertEquals(3, blitter.draws.size());
+        assertEquals(2, countCalls(blitter, "begin"));
+        assertEquals(2, countCalls(blitter, "end"));
+    }
+
+    @Test
+    void beginAfterTexturedFlushesTheOpenBatchWhenShapeRendererIsNull() {
+        GdxTextures textures =
+                new GdxTextures(
+                        new GdxTextures.TextureOpener() {
+                            @Override
+                            public GdxTextures.LoadedTexture open(String path) {
+                                return stubTexture();
+                            }
+                        });
+        RecordingBlitter blitter = new RecordingBlitter();
+        GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null, blitter, textures);
+
+        draw2d.texturedRect("ui/heart.png", 10f, 20f, 32f, 48f);
+        assertEquals(0, countCalls(blitter, "end"));
+
+        draw2d.begin(DrawMode.LINE);
+
+        assertEquals(1, countCalls(blitter, "end"));
+        draw2d.end();
     }
 
     @Test
