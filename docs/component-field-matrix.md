@@ -51,7 +51,8 @@ SceneCodec codec = SceneCodec.create(registry);
 
 Engine `Sprite` size/origin fields (`width`, `height`, `originX`, `originY`) are floats. Omitted
 JSON keys keep Java defaults (`0`). Draw treats width/height `0` or negative as one cell; origin
-`(0, 0)` is the dest bottom-left. `Transform2D.rotation` is degrees.
+`(0, 0)` is the dest bottom-left. `Transform2D.rotation` is degrees. `Transform2D.visible`
+defaults **true**; omitted JSON keys keep that default.
 
 ## Skipped fields
 

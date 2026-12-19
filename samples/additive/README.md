@@ -6,7 +6,8 @@ Multi-root scene proof for ticket 03b: base → additive chunk → pack+instance
 selective unload → cascade replace via `services.scenes()`. SPACE / ENTER / touch advances one hop
 per rising edge. Packaged JSON under `assets/scenes/` (base, chunk, prefab, overlay, next).
 Retained 2D honors unused JSON scale: prefab `0.5` dest is half a cell; overlay banner
-`2.0×0.4` dest is 64×12.8 px. Headless child-count checks stay the Done gate.
+`2.0×0.4` dest is 64×12.8 px. Grafted prefabs sit at the spawn pose plus local cells (spawn
+`(1.0, 0.5)`). Headless child-count checks stay the Done gate.
 
 Desktop, browser (TeaVM / gdx-teavm), and Android share the same `:game` sources. Thin
 `*Backend.start` / `attach` shells drive one shared `GdxEngineHost`, which draws all
