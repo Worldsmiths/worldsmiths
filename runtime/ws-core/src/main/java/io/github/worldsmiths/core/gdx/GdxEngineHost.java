@@ -297,6 +297,7 @@ public final class GdxEngineHost implements ApplicationListener {
             return;
         }
         pauseState.setPaused(true);
+        GdxEngineServices.releaseBackspaceHold(services);
         game.pause();
     }
 
@@ -305,6 +306,7 @@ public final class GdxEngineHost implements ApplicationListener {
         if (disposed || !pauseState.isPaused()) {
             return;
         }
+        GdxEngineServices.releaseBackspaceHold(services);
         game.resume();
         pauseState.setPaused(false);
     }

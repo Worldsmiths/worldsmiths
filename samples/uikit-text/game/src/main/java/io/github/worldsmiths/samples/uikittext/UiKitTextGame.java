@@ -120,7 +120,8 @@ public final class UiKitTextGame implements WorldsmithsGame {
         lastOverlayW = (int) w;
         lastOverlayH = (int) h;
         UiKit kit = services.uiKit();
-        kit.setViewport(lastOverlayW, lastOverlayH, services.graphics().safeInsets(), 1f);
+        kit.setViewport(
+                lastOverlayW, lastOverlayH, services.graphics().safeInsets(), overlayUiScale());
         kit.layout();
         kit.draw(services.draw2d(), hudFont);
     }
@@ -226,6 +227,15 @@ public final class UiKitTextGame implements WorldsmithsGame {
         if (h <= 0f) {
             h = 600f;
         }
-        kit.setViewport((int) w, (int) h, services.graphics().safeInsets(), 1f);
+        kit.setViewport((int) w, (int) h, services.graphics().safeInsets(), overlayUiScale());
+    }
+
+    /** Density relative to mdpi so every UiKit leaf keeps a similar physical size across hosts. */
+    private float overlayUiScale() {
+        float density = services.graphics().density();
+        if (!(density > 0f) || Float.isInfinite(density)) {
+            return 1f;
+        }
+        return density;
     }
 }

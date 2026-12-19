@@ -12,7 +12,8 @@ public interface Input {
     /**
      * Whether {@code key} went down this frame (edge, not level). Readable for the whole author
      * frame; clears on the next bag/{@code FakeInput} {@code beginFrame}, mirroring {@link
-     * #justTouched()}.
+     * #justTouched()}. {@link Key#BACKSPACE} is reported on web even when the host omits the
+     * LibGDX just-pressed bit.
      */
     boolean isKeyJustPressed(Key key);
 

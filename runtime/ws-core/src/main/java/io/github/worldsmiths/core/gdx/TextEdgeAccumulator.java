@@ -7,12 +7,38 @@ package io.github.worldsmiths.core.gdx;
  */
 final class TextEdgeAccumulator {
     private final StringBuilder pending = new StringBuilder();
+    private boolean backspaceHeld;
+    private boolean backspaceJustPressedPending;
 
     void appendTyped(char c) {
         if (Character.isISOControl(c)) {
             return;
         }
         pending.append(c);
+    }
+
+    /**
+     * Records a BACKSPACE press from the host {@code InputProcessor}. TeaVM fires {@code keyDown}
+     * for Backspace without setting LibGDX {@code isKeyJustPressed}; desktop/Android still set that
+     * poll, so GdxInput ORs both. Repeat {@code keyDown} while held does not re-arm the edge.
+     */
+    void noteBackspaceDown() {
+        if (!backspaceHeld) {
+            backspaceHeld = true;
+            backspaceJustPressedPending = true;
+        }
+    }
+
+    void noteBackspaceUp() {
+        backspaceHeld = false;
+    }
+
+    /**
+     * Drops a stuck hold when the host never delivered {@code keyUp} (TeaVM DEL click-away / blur).
+     * Does not clear a just-pressed edge already latched for this frame.
+     */
+    void clearBackspaceHold() {
+        backspaceHeld = false;
     }
 
     /** Snapshot and clear pending typed characters for one author frame. */
@@ -23,5 +49,12 @@ final class TextEdgeAccumulator {
         String value = pending.toString();
         pending.setLength(0);
         return value;
+    }
+
+    /** Snapshot and clear the BACKSPACE just-pressed edge for one author frame. */
+    boolean consumeBackspaceJustPressed() {
+        boolean pressed = backspaceJustPressedPending;
+        backspaceJustPressedPending = false;
+        return pressed;
     }
 }

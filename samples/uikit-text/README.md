@@ -2,7 +2,7 @@
 
 # UiKit Text gallery
 
-Golden proof for **Input text / IME seat + UiKit TextField**: skinned HUD Panel, Scroll-hosted VBox with a name `TextField` row (`labelledBy`), and sibling Toggle / Slider / CheckBox / Radio / Progress in a Grid. Author loop polls `UiActions` → `UiPointers` → `UiText.poll` once per frame; overlay layout/draw uses graphics size + `safeInsets()`.
+Golden proof for **Input text / IME seat + UiKit TextField**: skinned HUD Panel, Scroll-hosted VBox with a name `TextField` row (`labelledBy`), and sibling Toggle / Slider / CheckBox / Radio / Progress in a Grid. Author loop polls `UiActions` → `UiPointers` → `UiText.poll` once per frame; overlay layout/draw uses graphics size + `safeInsets()` + `graphics.density()` as `uiScale` so every leaf keeps a similar physical size on desktop and Android.
 
 Author guides: [`docs/guide/uikit.md`](../../docs/guide/uikit.md) (TextField / UiText), [`input.md`](../../docs/guide/input.md) (platform text matrix). Game sources must not import `com.badlogic.gdx` — enforced by `UiKitTextGameNoGdxImportTest` and the monorepo `SamplesBackendsImportGateTest`.
 
@@ -68,7 +68,8 @@ From the monorepo / worktree root that contains `samples/uikit-text`. On Windows
 1. Open in Chromium; **click the canvas** so it has keyboard focus.
 2. With the Name field focused, type `Hello`.
 3. The field shows `Hello`.
-4. Docs / platform matrix do **not** claim a soft keyboard (OSK N/A on web).
+4. Press Backspace — the last character is deleted (`Hell`).
+5. Docs / platform matrix do **not** claim a soft keyboard (OSK N/A on web).
 
 **Who runs it:** human (Chromium).
 

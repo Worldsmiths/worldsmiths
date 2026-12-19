@@ -43,7 +43,7 @@ Actions stays digital-only: no wheel bind and no `Actions.justReleased`.
 | Android | Yes — via `keyTyped` when OSK/hardware delivers | Show on `requestTextFocus`; hide on `releaseTextFocus` | N/A (out of scope) | Generated launcher does not force `SOFT_INPUT_STATE_ALWAYS_HIDDEN` |
 | Fake | Seeded via `type` / `typeChar` | Recorded focus request only | N/A | Cleared on `beginFrame` |
 
-Ceiling: the seat is a Java `char` / BMP stream. Do **not** claim emoji or supplementary-plane input as Done — surrogate pairs and composition previews are out of scope. Backspace deletes via `isKeyJustPressed(Key.BACKSPACE)` (not held `isKeyDown`, and not filtered control char 8 in `chars()`). Web and desktop list **OSK N/A** (documented), not soft-absent chars — characters still flow when the host keyboard delivers them.
+Ceiling: the seat is a Java `char` / BMP stream. Do **not** claim emoji or supplementary-plane input as Done — surrogate pairs and composition previews are out of scope. Backspace deletes via `isKeyJustPressed(Key.BACKSPACE)` (not held `isKeyDown`, and not filtered control char 8 in `chars()`). On web, TeaVM delivers Backspace as processor `keyDown` without setting LibGDX `isKeyJustPressed`; the bag still reports `Key.BACKSPACE` just-pressed from that `keyDown` so HTML TextFields can delete. Web and desktop list **OSK N/A** (documented), not soft-absent chars — characters still flow when the host keyboard delivers them.
 
 Wire typed text into a focused UiKit [`TextField`](uikit.md#textfield) with [`UiText.poll`](uikit.md#uitext) — call it **once per frame** (a second poll in the same frame would double-apply). Gallery proof: [`samples/uikit-text`](../../samples/uikit-text/).
 

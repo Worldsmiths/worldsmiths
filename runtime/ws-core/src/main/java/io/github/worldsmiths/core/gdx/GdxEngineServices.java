@@ -242,6 +242,19 @@ public final class GdxEngineServices {
     }
 
     /**
+     * Host pause/resume: drop a stuck BACKSPACE hold. TeaVM hide/blur does not deliver DEL {@code
+     * keyUp}. No-op for Fake or missing bags.
+     */
+    static void releaseBackspaceHold(EngineServices services) {
+        if (services instanceof Bag) {
+            Bag bag = (Bag) services;
+            if (bag.input instanceof GdxInput) {
+                ((GdxInput) bag.input).releaseBackspaceHold();
+            }
+        }
+    }
+
+    /**
      * Sets {@link Application#LOG_DEBUG} on {@code appLogging} and returns a {@link GdxLog} over
      * its sink. Package-visible headless seam: factories call this before bag assembly; unit tests
      * inject a recording {@link AppLogging} without a live Application / GL (full bag create still

@@ -21,6 +21,10 @@ final class UiSession {
   private static final float BUTTON_PAD = 16f;
   private static final float CHILD_GAP = 8f;
 
+  private float minHit() {
+    return MIN_HIT * uiScale;
+  }
+
   /** Default rhythm between roots and inside boxes that have not called {@code gap}. */
   private float flowGap() {
     return CHILD_GAP * uiScale;
@@ -431,8 +435,8 @@ final class UiSession {
     }
     float left = insets.left;
     float top = insets.top;
-    float contentW = Math.max(0, viewportWidth - insets.left - insets.right) * uiScale;
-    float contentH = Math.max(0, viewportHeight - insets.top - insets.bottom) * uiScale;
+    float contentW = Math.max(0, viewportWidth - insets.left - insets.right);
+    float contentH = Math.max(0, viewportHeight - insets.top - insets.bottom);
 
     int bareRootButtons = 0;
     for (SessionRoot root : roots) {
@@ -557,8 +561,8 @@ final class UiSession {
     if (modal != null) {
       float modalW = Math.min(contentW * 0.85f, 300f * uiScale);
       float modalH = Math.min(contentH * 0.45f, 220f * uiScale);
-      modalW = Math.max(modalW, MIN_HIT);
-      modalH = Math.max(modalH, MIN_HIT);
+      modalW = Math.max(modalW, minHit());
+      modalH = Math.max(modalH, minHit());
       float mx = left + (contentW - modalW) * 0.5f;
       float my = top + (contentH - modalH) * 0.5f;
       modal.bounds = new UiBounds(mx, my, modalW, modalH);
@@ -567,10 +571,10 @@ final class UiSession {
       if (modal.dismiss != null) {
         float dw =
             Math.max(
-                MIN_HIT,
+                minHit(),
                 measure.advance(modal.dismiss.labelText, modal.dismiss.role)
                     + BUTTON_PAD * 2f * uiScale);
-        float dh = Math.max(MIN_HIT, 48f * uiScale);
+        float dh = Math.max(minHit(), 48f * uiScale);
         modal.dismiss.ellipsize = false;
         modal.dismiss.bounds =
             new UiBounds(mx + (modalW - dw) * 0.5f, my + modalH - dh - 12f * uiScale, dw, dh);
@@ -694,32 +698,32 @@ final class UiSession {
     if (scroll.axis == Scroll.Axis.HORIZONTAL) {
       SessionRoot child = scroll.child;
       if (child != null) {
-        return Math.max(MIN_HIT, measureContentHeight(child, maxW));
+        return Math.max(minHit(), measureContentHeight(child, maxW));
       }
-      return MIN_HIT;
+      return minHit();
     }
     if (scroll.requestedViewportHeight > 0f) {
-      return Math.max(MIN_HIT, scroll.requestedViewportHeight * uiScale);
+      return Math.max(minHit(), scroll.requestedViewportHeight * uiScale);
     }
-    return MIN_HIT;
+    return minHit();
   }
 
   private float measureDockedScrollWidth(SessionScroll scroll) {
     if (scroll.axis == Scroll.Axis.HORIZONTAL) {
       if (scroll.requestedViewportWidth > 0f) {
-        return Math.max(MIN_HIT, scroll.requestedViewportWidth * uiScale);
+        return Math.max(minHit(), scroll.requestedViewportWidth * uiScale);
       }
       SessionRoot child = scroll.child;
       if (child != null) {
-        return Math.max(MIN_HIT, measureContentWidth(child));
+        return Math.max(minHit(), measureContentWidth(child));
       }
-      return MIN_HIT;
+      return minHit();
     }
     SessionRoot child = scroll.child;
     if (child != null) {
-      return Math.max(MIN_HIT, measureContentWidth(child));
+      return Math.max(minHit(), measureContentWidth(child));
     }
-    return MIN_HIT;
+    return minHit();
   }
 
   private float measureBodyRootWidth(SessionRoot root, float maxH) {
@@ -770,7 +774,7 @@ final class UiSession {
         h = Math.max(h, measureGridHeight((SessionGrid) child));
       } else if (child instanceof SessionScroll) {
         SessionScroll scroll = (SessionScroll) child;
-        h = Math.max(h, scroll.bounds != null ? scroll.bounds.height : MIN_HIT);
+        h = Math.max(h, scroll.bounds != null ? scroll.bounds.height : minHit());
       }
     }
     return h;
@@ -813,7 +817,7 @@ final class UiSession {
         height += measureGridHeight((SessionGrid) child);
       } else if (child instanceof SessionScroll) {
         SessionScroll scroll = (SessionScroll) child;
-        height += scroll.bounds != null ? scroll.bounds.height : MIN_HIT;
+        height += scroll.bounds != null ? scroll.bounds.height : minHit();
       } else if (child instanceof SessionSpacer) {
         height += ((SessionSpacer) child).mainPx();
       }
@@ -824,12 +828,12 @@ final class UiSession {
 
   private float buttonHeight(SessionButton button) {
     // Glyph metrics already include uiScale via FontUiMeasure; only chrome pad scales here.
-    return Math.max(MIN_HIT, measure.lineHeight(button.role) + BUTTON_PAD * uiScale);
+    return Math.max(minHit(), measure.lineHeight(button.role) + BUTTON_PAD * uiScale);
   }
 
   private float buttonWidth(SessionButton button) {
     float textW = measure.advance(button.labelText, button.role) + BUTTON_PAD * 2f * uiScale;
-    return Math.max(MIN_HIT, textW);
+    return Math.max(minHit(), textW);
   }
 
   private float labelHeight(SessionLabel label) {
@@ -959,7 +963,7 @@ final class UiSession {
   }
 
   private float toggleWidth() {
-    return Math.max(MIN_HIT, 72f * uiScale);
+    return Math.max(minHit(), 72f * uiScale);
   }
 
   private float sliderHeight() {
@@ -967,7 +971,7 @@ final class UiSession {
   }
 
   private float sliderWidth() {
-    return Math.max(MIN_HIT, 160f * uiScale);
+    return Math.max(minHit(), 160f * uiScale);
   }
 
   private float textFieldHeight() {
@@ -975,7 +979,7 @@ final class UiSession {
   }
 
   private float textFieldWidth() {
-    return Math.max(MIN_HIT, 200f * uiScale);
+    return Math.max(minHit(), 200f * uiScale);
   }
 
   private float progressHeight() {
@@ -1005,29 +1009,29 @@ final class UiSession {
     for (SessionRadio radio : group.radios) {
       w = Math.max(w, radioWidth(radio));
     }
-    return Math.max(MIN_HIT, w);
+    return Math.max(minHit(), w);
   }
 
   private float checkBoxHeight(SessionCheckBox checkBox) {
-    return Math.max(MIN_HIT, measure.lineHeight(TextStyle.Role.BODY) + BUTTON_PAD * uiScale);
+    return Math.max(minHit(), measure.lineHeight(TextStyle.Role.BODY) + BUTTON_PAD * uiScale);
   }
 
   private float checkBoxWidth(SessionCheckBox checkBox) {
     float box = 24f * uiScale;
     float gap = CHILD_GAP * uiScale;
     float textW = measure.advance(checkBox.labelText, TextStyle.Role.BODY) + BUTTON_PAD * uiScale;
-    return Math.max(MIN_HIT, box + gap + textW);
+    return Math.max(minHit(), box + gap + textW);
   }
 
   private float radioHeight(SessionRadio radio) {
-    return Math.max(MIN_HIT, measure.lineHeight(TextStyle.Role.BODY) + BUTTON_PAD * uiScale);
+    return Math.max(minHit(), measure.lineHeight(TextStyle.Role.BODY) + BUTTON_PAD * uiScale);
   }
 
   private float radioWidth(SessionRadio radio) {
     float box = 24f * uiScale;
     float gap = CHILD_GAP * uiScale;
     float textW = measure.advance(radio.labelText, TextStyle.Role.BODY) + BUTTON_PAD * uiScale;
-    return Math.max(MIN_HIT, box + gap + textW);
+    return Math.max(minHit(), box + gap + textW);
   }
 
   private float layoutVBox(SessionVBox box, float x, float y, float maxW) {
@@ -1086,7 +1090,7 @@ final class UiSession {
         new UiBounds(
             x,
             y,
-            Math.max(MIN_HIT, boxW),
+            Math.max(minHit(), boxW),
             Math.max(0f, height + 2f * pad));
     recorder.onLayout(box.id, box.bounds.x, box.bounds.y, box.bounds.width, box.bounds.height);
     return cursor + pad + gap;
@@ -1099,8 +1103,8 @@ final class UiSession {
       SessionButton btn = (SessionButton) child;
       float natural = buttonWidth(btn);
       float bw = Math.min(maxW, natural);
-      float bh = Math.max(MIN_HIT, box.expands(child) ? mainH : buttonHeight(btn));
-      bw = Math.max(MIN_HIT, bw);
+      float bh = Math.max(minHit(), box.expands(child) ? mainH : buttonHeight(btn));
+      bw = Math.max(minHit(), bw);
       btn.ellipsize = bw + 0.01f < natural;
       float cx = crossAxisX(x, maxW, bw, align);
       btn.bounds = new UiBounds(cx, y, bw, bh);
@@ -1121,8 +1125,8 @@ final class UiSession {
     if (child instanceof SessionToggle) {
       SessionToggle toggle = (SessionToggle) child;
       float tw = Math.min(maxW, toggleWidth());
-      float th = Math.max(MIN_HIT, box.expands(child) ? mainH : toggleHeight());
-      tw = Math.max(MIN_HIT, tw);
+      float th = Math.max(minHit(), box.expands(child) ? mainH : toggleHeight());
+      tw = Math.max(minHit(), tw);
       float cx = crossAxisX(x, maxW, tw, align);
       toggle.bounds = new UiBounds(cx, y, tw, th);
       recorder.onLayout(
@@ -1133,8 +1137,8 @@ final class UiSession {
       SessionSlider slider = (SessionSlider) child;
       slider.validateRange();
       float sw = Math.min(maxW, sliderWidth());
-      float sh = Math.max(MIN_HIT, box.expands(child) ? mainH : sliderHeight());
-      sw = Math.max(MIN_HIT, sw);
+      float sh = Math.max(minHit(), box.expands(child) ? mainH : sliderHeight());
+      sw = Math.max(minHit(), sw);
       float cx = crossAxisX(x, maxW, sw, align);
       slider.bounds = new UiBounds(cx, y, sw, sh);
       recorder.onLayout(
@@ -1144,8 +1148,8 @@ final class UiSession {
     if (child instanceof SessionTextField) {
       SessionTextField field = (SessionTextField) child;
       float fw = Math.min(maxW, textFieldWidth());
-      float fh = Math.max(MIN_HIT, box.expands(child) ? mainH : textFieldHeight());
-      fw = Math.max(MIN_HIT, fw);
+      float fh = Math.max(minHit(), box.expands(child) ? mainH : textFieldHeight());
+      fw = Math.max(minHit(), fw);
       float cx = crossAxisX(x, maxW, fw, align);
       field.bounds = new UiBounds(cx, y, fw, fh);
       recorder.onLayout(
@@ -1156,8 +1160,8 @@ final class UiSession {
       SessionProgressBar progress = (SessionProgressBar) child;
       progress.validateRange();
       float pw = Math.min(maxW, progressWidth());
-      float ph = Math.max(MIN_HIT, box.expands(child) ? mainH : progressHeight());
-      pw = Math.max(MIN_HIT, pw);
+      float ph = Math.max(minHit(), box.expands(child) ? mainH : progressHeight());
+      pw = Math.max(minHit(), pw);
       float cx = crossAxisX(x, maxW, pw, align);
       progress.bounds = new UiBounds(cx, y, pw, ph);
       recorder.onLayout(
@@ -1181,8 +1185,8 @@ final class UiSession {
       SessionCheckBox checkBox = (SessionCheckBox) child;
       float natural = checkBoxWidth(checkBox);
       float cw = Math.min(maxW, natural);
-      float ch = Math.max(MIN_HIT, box.expands(child) ? mainH : checkBoxHeight(checkBox));
-      cw = Math.max(MIN_HIT, cw);
+      float ch = Math.max(minHit(), box.expands(child) ? mainH : checkBoxHeight(checkBox));
+      cw = Math.max(minHit(), cw);
       float cx = crossAxisX(x, maxW, cw, align);
       checkBox.bounds = new UiBounds(cx, y, cw, ch);
       recorder.onLayout(
@@ -1216,7 +1220,7 @@ final class UiSession {
       return after - gapOf(nested) + gap;
     }
     if (child instanceof SessionScroll) {
-      float viewportH = box.expands(child) ? Math.max(MIN_HIT, mainH) : Math.max(MIN_HIT, maxW);
+      float viewportH = box.expands(child) ? Math.max(minHit(), mainH) : Math.max(minHit(), maxW);
       float after = layoutScroll((SessionScroll) child, x, y, maxW, viewportH);
       return after - flowGap() + gap;
     }
@@ -1239,8 +1243,8 @@ final class UiSession {
       float natural = radioWidth(radio);
       float rw = Math.min(maxW, natural);
       float rh = radioHeight(radio);
-      rw = Math.max(MIN_HIT, rw);
-      rh = Math.max(MIN_HIT, rh);
+      rw = Math.max(minHit(), rw);
+      rh = Math.max(minHit(), rh);
       radio.bounds = new UiBounds(x, cursor, rw, rh);
       recorder.onLayout(
           radio.id, radio.bounds.x, radio.bounds.y, radio.bounds.width, radio.bounds.height);
@@ -1251,7 +1255,7 @@ final class UiSession {
       cursor -= gap;
     }
     float height = Math.max(0f, cursor - y);
-    group.bounds = new UiBounds(x, y, Math.max(MIN_HIT, maxChildW), Math.max(0f, height));
+    group.bounds = new UiBounds(x, y, Math.max(minHit(), maxChildW), Math.max(0f, height));
     recorder.onLayout(
         group.id, group.bounds.x, group.bounds.y, group.bounds.width, group.bounds.height);
     return cursor + gap;
@@ -1313,7 +1317,7 @@ final class UiSession {
       Align align) {
     if (child instanceof SessionButton) {
       SessionButton btn = (SessionButton) child;
-      float bw = Math.max(MIN_HIT, mainW);
+      float bw = Math.max(minHit(), mainW);
       float naturalH = buttonHeight(btn);
       float bh = crossAxisSize(rowH, naturalH, align);
       float cy = crossAxisY(y, rowH, bh, align);
@@ -1335,7 +1339,7 @@ final class UiSession {
     }
     if (child instanceof SessionToggle) {
       SessionToggle toggle = (SessionToggle) child;
-      float tw = Math.max(MIN_HIT, mainW);
+      float tw = Math.max(minHit(), mainW);
       float naturalH = toggleHeight();
       float th = crossAxisSize(rowH, naturalH, align);
       float cy = crossAxisY(y, rowH, th, align);
@@ -1347,7 +1351,7 @@ final class UiSession {
     if (child instanceof SessionSlider) {
       SessionSlider slider = (SessionSlider) child;
       slider.validateRange();
-      float sw = Math.max(MIN_HIT, mainW);
+      float sw = Math.max(minHit(), mainW);
       float naturalH = sliderHeight();
       float sh = crossAxisSize(rowH, naturalH, align);
       float cy = crossAxisY(y, rowH, sh, align);
@@ -1358,7 +1362,7 @@ final class UiSession {
     }
     if (child instanceof SessionTextField) {
       SessionTextField field = (SessionTextField) child;
-      float fw = Math.max(MIN_HIT, mainW);
+      float fw = Math.max(minHit(), mainW);
       float naturalH = textFieldHeight();
       float fh = crossAxisSize(rowH, naturalH, align);
       float cy = crossAxisY(y, rowH, fh, align);
@@ -1370,7 +1374,7 @@ final class UiSession {
     if (child instanceof SessionProgressBar) {
       SessionProgressBar progress = (SessionProgressBar) child;
       progress.validateRange();
-      float pw = Math.max(MIN_HIT, mainW);
+      float pw = Math.max(minHit(), mainW);
       float naturalH = progressHeight();
       float ph = crossAxisSize(rowH, naturalH, align);
       float cy = crossAxisY(y, rowH, ph, align);
@@ -1393,7 +1397,7 @@ final class UiSession {
     }
     if (child instanceof SessionCheckBox) {
       SessionCheckBox checkBox = (SessionCheckBox) child;
-      float cw = Math.max(MIN_HIT, mainW);
+      float cw = Math.max(minHit(), mainW);
       float naturalH = checkBoxHeight(checkBox);
       float ch = crossAxisSize(rowH, naturalH, align);
       float cy = crossAxisY(y, rowH, ch, align);
@@ -1436,36 +1440,36 @@ final class UiSession {
 
   private float naturalMainWidth(SessionRoot child) {
     if (child instanceof SessionButton) {
-      return Math.max(MIN_HIT, buttonWidth((SessionButton) child));
+      return Math.max(minHit(), buttonWidth((SessionButton) child));
     }
     if (child instanceof SessionLabel) {
       return labelWidth((SessionLabel) child);
     }
     if (child instanceof SessionToggle) {
-      return Math.max(MIN_HIT, toggleWidth());
+      return Math.max(minHit(), toggleWidth());
     }
     if (child instanceof SessionSlider) {
       ((SessionSlider) child).validateRange();
-      return Math.max(MIN_HIT, sliderWidth());
+      return Math.max(minHit(), sliderWidth());
     }
     if (child instanceof SessionTextField) {
-      return Math.max(MIN_HIT, textFieldWidth());
+      return Math.max(minHit(), textFieldWidth());
     }
     if (child instanceof SessionProgressBar) {
       ((SessionProgressBar) child).validateRange();
-      return Math.max(MIN_HIT, progressWidth());
+      return Math.max(minHit(), progressWidth());
     }
     if (child instanceof SessionImage) {
       return ((SessionImage) child).widthPx();
     }
     if (child instanceof SessionCheckBox) {
-      return Math.max(MIN_HIT, checkBoxWidth((SessionCheckBox) child));
+      return Math.max(minHit(), checkBoxWidth((SessionCheckBox) child));
     }
     if (child instanceof SessionRadioGroup) {
       return measureRadioGroupWidth((SessionRadioGroup) child);
     }
     if (child instanceof SessionRadio) {
-      return Math.max(MIN_HIT, radioWidth((SessionRadio) child));
+      return Math.max(minHit(), radioWidth((SessionRadio) child));
     }
     if (child instanceof SessionVBox) {
       return measureVBoxWidth((SessionVBox) child);
@@ -1479,39 +1483,39 @@ final class UiSession {
     if (child instanceof SessionSpacer) {
       return ((SessionSpacer) child).mainPx();
     }
-    return MIN_HIT;
+    return minHit();
   }
 
   private float naturalMainHeight(SessionRoot child, float maxW) {
     if (child instanceof SessionButton) {
-      return Math.max(MIN_HIT, buttonHeight((SessionButton) child));
+      return Math.max(minHit(), buttonHeight((SessionButton) child));
     }
     if (child instanceof SessionLabel) {
       return labelHeightFor((SessionLabel) child, maxW);
     }
     if (child instanceof SessionToggle) {
-      return Math.max(MIN_HIT, toggleHeight());
+      return Math.max(minHit(), toggleHeight());
     }
     if (child instanceof SessionSlider) {
-      return Math.max(MIN_HIT, sliderHeight());
+      return Math.max(minHit(), sliderHeight());
     }
     if (child instanceof SessionTextField) {
-      return Math.max(MIN_HIT, textFieldHeight());
+      return Math.max(minHit(), textFieldHeight());
     }
     if (child instanceof SessionProgressBar) {
-      return Math.max(MIN_HIT, progressHeight());
+      return Math.max(minHit(), progressHeight());
     }
     if (child instanceof SessionImage) {
       return ((SessionImage) child).heightPx();
     }
     if (child instanceof SessionCheckBox) {
-      return Math.max(MIN_HIT, checkBoxHeight((SessionCheckBox) child));
+      return Math.max(minHit(), checkBoxHeight((SessionCheckBox) child));
     }
     if (child instanceof SessionRadioGroup) {
       return measureRadioGroupHeight((SessionRadioGroup) child);
     }
     if (child instanceof SessionRadio) {
-      return Math.max(MIN_HIT, radioHeight((SessionRadio) child));
+      return Math.max(minHit(), radioHeight((SessionRadio) child));
     }
     if (child instanceof SessionVBox) {
       return measureVBoxHeight((SessionVBox) child, maxW);
@@ -1526,14 +1530,14 @@ final class UiSession {
     if (child instanceof SessionScroll) {
       SessionScroll scroll = (SessionScroll) child;
       if (scroll.requestedViewportHeight > 0f) {
-        return Math.max(MIN_HIT, scroll.requestedViewportHeight * uiScale);
+        return Math.max(minHit(), scroll.requestedViewportHeight * uiScale);
       }
-      return MIN_HIT;
+      return minHit();
     }
     if (child instanceof SessionSpacer) {
       return ((SessionSpacer) child).mainPx();
     }
-    return MIN_HIT;
+    return minHit();
   }
 
   private void requireGridColumns(SessionGrid grid) {
@@ -1779,12 +1783,12 @@ final class UiSession {
       }
       w = Math.max(w, naturalMainWidth(child));
     }
-    return Math.max(MIN_HIT, w + 2f * padOf(box.padLogical, uiScale));
+    return Math.max(minHit(), w + 2f * padOf(box.padLogical, uiScale));
   }
 
-  private static float crossAxisSize(float rowOrCol, float natural, Align align) {
+  private float crossAxisSize(float rowOrCol, float natural, Align align) {
     if (align == Align.STRETCH || align == null) {
-      return Math.max(MIN_HIT, rowOrCol);
+      return Math.max(minHit(), rowOrCol);
     }
     return natural;
   }
@@ -1906,10 +1910,10 @@ final class UiSession {
     }
     float viewportH = scroll.requestedViewportHeight;
     if (viewportH <= 0f) {
-      viewportH = Math.max(MIN_HIT, remainingHeight);
+      viewportH = Math.max(minHit(), remainingHeight);
     }
-    viewportH = Math.max(MIN_HIT, viewportH);
-    scroll.bounds = new UiBounds(x, y, Math.max(MIN_HIT, maxW), viewportH);
+    viewportH = Math.max(minHit(), viewportH);
+    scroll.bounds = new UiBounds(x, y, Math.max(minHit(), maxW), viewportH);
     recorder.onLayout(
         scroll.id, scroll.bounds.x, scroll.bounds.y, scroll.bounds.width, scroll.bounds.height);
 
@@ -1930,10 +1934,10 @@ final class UiSession {
       SessionScroll scroll, float x, float y, float maxW, float remainingHeight) {
     float viewportW = scroll.requestedViewportWidth;
     if (viewportW <= 0f) {
-      viewportW = Math.max(MIN_HIT, maxW);
+      viewportW = Math.max(minHit(), maxW);
     }
-    viewportW = Math.max(MIN_HIT, viewportW);
-    float viewportH = Math.max(MIN_HIT, remainingHeight);
+    viewportW = Math.max(minHit(), viewportW);
+    float viewportH = Math.max(minHit(), remainingHeight);
     scroll.bounds = new UiBounds(x, y, viewportW, viewportH);
     recorder.onLayout(
         scroll.id, scroll.bounds.x, scroll.bounds.y, scroll.bounds.width, scroll.bounds.height);
@@ -2095,7 +2099,7 @@ final class UiSession {
     }
     if (node instanceof SessionScroll) {
       SessionScroll nested = (SessionScroll) node;
-      return nested.bounds != null ? nested.bounds.height : MIN_HIT;
+      return nested.bounds != null ? nested.bounds.height : minHit();
     }
     if (node instanceof SessionSpacer) {
       return ((SessionSpacer) node).mainPx();
@@ -2124,7 +2128,7 @@ final class UiSession {
     }
     if (node instanceof SessionScroll) {
       SessionScroll nested = (SessionScroll) node;
-      return nested.bounds != null ? nested.bounds.width : MIN_HIT;
+      return nested.bounds != null ? nested.bounds.width : minHit();
     }
     return naturalMainWidth(node);
   }
@@ -2339,7 +2343,7 @@ final class UiSession {
     List<HitTarget> targets = collectHitTargets();
     for (int i = targets.size() - 1; i >= 0; i--) {
       HitTarget target = targets.get(i);
-      UiBounds hitBounds = target.bounds.expandToMinSize(MIN_HIT);
+      UiBounds hitBounds = target.bounds.expandToMinSize(minHit());
       if (target.clip != null) {
         if (!target.clip.contains(x, y) || !hitBounds.contains(x, y)) {
           continue;
@@ -2375,7 +2379,7 @@ final class UiSession {
       if (target.slider == null || !target.enabled || target.bounds == null) {
         continue;
       }
-      UiBounds hitBounds = target.bounds.expandToMinSize(MIN_HIT);
+      UiBounds hitBounds = target.bounds.expandToMinSize(minHit());
       if (hitBounds.contains(x, y)) {
         focusScope.focusLeaf(target.slider);
         focusScope.beginPointerDrag(target.slider);
@@ -2444,7 +2448,8 @@ final class UiSession {
     float dy = y - pointerStartY;
     if (!pointerPanning
         && pointerScroll != null
-        && (Math.abs(dx) >= UiPointers.PAN_THRESHOLD || Math.abs(dy) >= UiPointers.PAN_THRESHOLD)) {
+        && (Math.abs(dx) >= UiPointers.PAN_THRESHOLD * uiScale
+            || Math.abs(dy) >= UiPointers.PAN_THRESHOLD * uiScale)) {
       pointerPanning = true;
       setSuppressActivate(true);
     }
@@ -2513,7 +2518,7 @@ final class UiSession {
       if (scrollX == 0f) {
         return;
       }
-      scroll.mainOffset += scrollX * UiPointers.WHEEL_STEP;
+      scroll.mainOffset += scrollX * UiPointers.WHEEL_STEP * uiScale;
       applyScrollOffset(scroll);
       return;
     }
@@ -2521,7 +2526,7 @@ final class UiSession {
     if (scrollY == 0f) {
       return;
     }
-    scroll.mainOffset += scrollY * UiPointers.WHEEL_STEP;
+    scroll.mainOffset += scrollY * UiPointers.WHEEL_STEP * uiScale;
     applyScrollOffset(scroll);
   }
 

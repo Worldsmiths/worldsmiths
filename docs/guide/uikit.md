@@ -41,7 +41,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 | `Theme` | Panel / button / focus / toggle / slider / progress / checkbox / scroll-track / TextField field RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography. Optional Panel nine-slice via `Theme.withPanelNine(path, left, right, top, bottom)` — borders are **texels** on the source texture (see [Panel](#panel-pad--nine-slice-skin)) |
 | `TextStyle` | Absolute logical px size; factories `body()` (14) and `title()` (22); leaf `role(TITLE\|BODY)` (default body) |
 | `Insets` | `top` / `left` / `bottom` / `right` logical px subtracted from the viewport. Pass [`Graphics.safeInsets()`](graphics.md); do not invent padding |
-| `uiScale` | Multiplier on content width/height inside insets and on glyph `sizePx` (`role.size × uiScale`) once — chrome pads also scale; values `<= 0` clamp to `1` |
+| `uiScale` | Multiplier on glyph `sizePx` (`role.size × uiScale`), chrome pads, gaps, and the 48 logical-px min-hit floor. The layout canvas stays the viewport size in graphics pixels so hits and Draw2D ortho match `Input` coords. Values `<= 0` clamp to `1`. Pass [`Graphics.density()`](graphics.md) for similar physical size across desktop and Android |
 
 ### Safe insets
 
@@ -54,7 +54,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | Android | Host cutout insets when `AndroidConfig.renderUnderCutout` is on (generated default) and the platform reports a cutout. Off keeps host zeros. The facade does not add padding of its own |
 | Fake | Whatever `FakeGraphics.setSafeInsets` seeded; default `Insets.ZERO` |
 
-`Graphics.density()` is logical pixels relative to mdpi (`1` = 160 dpi). It is separate from safe insets and from `uiScale`.
+`Graphics.density()` is logical pixels relative to mdpi (`1` = 160 dpi). Pass it as `uiScale` so buttons, fields, and other leaves keep a similar physical size on high-dpi Android. Safe insets stay in the same graphics pixels as `getWidth()` / `getHeight()`.
 
 ## API
 
@@ -89,7 +89,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `refreshLocalized(Localization)` | Re-resolve key-bound leaf text in place (no required clear) |
 | `focusScope()` | Focus ring — see [FocusScope](#focusscope--uiactions) |
 | `layout()` | Assign `UiBounds` in logical space (records `LAYOUT` on Fake); production fails closed if measure unbound |
-| `hit(x, y)` | Top-most target; interactive min touch ≥ 48 logical px — records `HIT` on Fake; focuses edged focusables; Scroll clips hit to viewport |
+| `hit(x, y)` | Top-most target; interactive min touch ≥ 48 × uiScale logical px — records `HIT` on Fake; focuses edged focusables; Scroll clips hit to viewport |
 | `draw(draw2d, font)` | `setOrtho2D` + single Y-flip into Draw2D space; Scroll paints under scissor; records draw leaf kinds on Fake |
 
 ### Leaves / containers (selected)
@@ -126,7 +126,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 
 ### Layout measure (production)
 
-`DefaultUiKit` lays out from a Font bound with `bindMeasure(font)` — advances and line height come from `Font.measure` at `theme.role.size × uiScale` (single glyph-scale owner; see [Ui / faceSize](ui.md)). Unbound `layout()` throws `EngineException`. Leaves default to body; call `label.role(TextStyle.Role.TITLE)` (or button) for title size. Labels size to metrics + pad only (no 48px floor); Buttons, dismiss controls, Toggle, CheckBox, Radio, Slider, and TextField keep the **≥48** min-hit floor. Fake `bindMeasure` installs that same font for strings without a seed. `seedMeasureAdvance` / `seedMeasureLineHeight` override the font (logical px, multiplied by `uiScale` once). Unbound and unseeded advances still fail closed.
+`DefaultUiKit` lays out from a Font bound with `bindMeasure(font)` — advances and line height come from `Font.measure` at `theme.role.size × uiScale` (single glyph-scale owner; see [Ui / faceSize](ui.md)). Unbound `layout()` throws `EngineException`. Leaves default to body; call `label.role(TextStyle.Role.TITLE)` (or button) for title size. Labels size to metrics + pad only (no 48px floor); Buttons, dismiss controls, Toggle, CheckBox, Radio, Slider, and TextField keep the **≥48 × uiScale** min-hit floor. Fake `bindMeasure` installs that same font for strings without a seed. `seedMeasureAdvance` / `seedMeasureLineHeight` override the font (logical px, multiplied by `uiScale` once). Unbound and unseeded advances still fail closed.
 
 ### Single-line ellipsis
 
@@ -157,7 +157,7 @@ kit.draw(services.draw2d(), hud); // draw uses the same role size × uiScale
 Place multiple actions inside a `VBox`, `HBox`, or `Grid` — do **not** pile bare root buttons and expect a tray or last-wins band. Nest freely: `VBox` → `Grid` / `HBox(Label, Toggle)` / `HBox(Label, Slider)` / labeled `CheckBox` / `RadioGroup` is the settings-row pattern. Shell Settings packs music/volume into a two-column `Grid`.
 
 - Two or more **bare root** `button()` leaves without a container **fail closed** at `layout()` (`EngineException` mentioning container).
-- Interactive targets (Button / Toggle / CheckBox / Radio / Slider / TextField / dismiss) expand to at least **48×48** logical px; Labels, Images, and ProgressBar do not enter the focus ring.
+- Interactive targets (Button / Toggle / CheckBox / Radio / Slider / TextField / dismiss) expand to at least **48×48 × uiScale** logical px; Labels, Images, and ProgressBar do not enter the focus ring.
 - `focusUp` / `focusDown` walk sibling focusables in parent `VBox`, `RadioGroup`, or `Grid` cell neighbors when applicable (walking through `Scroll`); otherwise FocusScope add-order.
 - `focusLeft` / `focusRight` step a focused enabled `Slider` by `step`; otherwise move among `HBox` siblings or `Grid` cell neighbors.
 
@@ -287,7 +287,7 @@ When a TextField is focused:
 - `Input.chars()` inserts at the caret (Unicode / BMP honesty — see [Input](input.md#platform-text-matrix)).
 - Space inserts `" "` and does **not** ACTIVATE (sibling Buttons stay idle).
 - Enter records ACTIVATE/commit, inserts no newline, and **keeps focus** by default (author may blur).
-- Backspace deletes via `Input.isKeyJustPressed(Key.BACKSPACE)` (held Backspace does not repeat every poll; control char 8 is filtered from `chars()` so it does not dual-delete).
+- Backspace deletes via `Input.isKeyJustPressed(Key.BACKSPACE)` (held Backspace does not repeat every poll; control char 8 is filtered from `chars()` so it does not dual-delete). Web hosts still report that edge from processor `keyDown` when TeaVM omits LibGDX `isKeyJustPressed`.
 - Left/right caret motion is `UiActions` → `FocusScope` steal (focus id unchanged).
 
 **Footgun:** skipping `UiText.poll` and bare-`activateFocused` on `ui_accept` dual-fires Space as accept. When the focused leaf is a TextField, let `UiText` own Enter/Space; only call `activateFocused` on `ui_accept` for non-text focusables (Buttons, Toggles, …).
@@ -346,7 +346,7 @@ Sharp shell UI draws from `WorldsmithsGame.renderOverlay()` with `setViewport(gr
 
 - **Layout and `UiBounds`** — logical **top-left** origin, **Y down** (same as [`Input`](input.md) pointer: pass `input().getX()` / `getY()` directly to `hit`).
 - **Draw** — one **Y-flip** inside the kit so `Draw2D` rects and `Font.drawString` land in backend ortho (typically bottom-left). Authors do not flip coordinates themselves.
-- **Min hit** — interactive targets expand to at least **48×48** logical px before `contains` (Labels are not expanded).
+- **Min hit** — interactive targets expand to at least **48×48 × uiScale** logical px before `contains` (Labels are not expanded).
 
 `hit` auto-runs `layout()` if needed. Disabled buttons still report `id` from `hit` but `activated()` is false.
 

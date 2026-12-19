@@ -1434,6 +1434,24 @@ class UiKitTest {
   }
 
   @Test
+  void uiScaleTwoKeepsPanelCanvasInsideViewportAndDoublesMinHit() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults());
+    kit.setViewport(400, 600, Insets.ZERO, 2f);
+    seedAllText(kit, "Go");
+
+    Panel panel = kit.panel("hud");
+    Button go = kit.button("go", "Go");
+    kit.focusScope().add(go);
+    kit.layout();
+
+    assertEquals(400f, panel.bounds().width, 0.01f, "panel canvas stays viewport width");
+    assertEquals(80f, panel.bounds().height, 0.01f, "panel band is 40 × uiScale");
+    assertTrue(go.bounds().height >= 96f, "min-hit floor is 48 × uiScale");
+    assertTrue(go.bounds().width >= 96f, "min-hit floor is 48 × uiScale");
+  }
+
+  @Test
   void uiScaleTwoYieldsAboutTwiceBodyTextMetricsWithoutDoubleScale() {
     DefaultUiKit kit = new DefaultUiKit();
     kit.setTheme(Theme.defaults());

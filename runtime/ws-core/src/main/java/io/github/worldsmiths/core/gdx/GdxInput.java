@@ -11,8 +11,11 @@ import io.github.worldsmiths.core.Key;
 /**
  * GDX-backed {@link Input}. Keys read from the shared {@link DeviceState} filled each frame by
  * {@link GdxActionDevices#sync()} (same port as Actions). Pointer coords / touch edges stay on
- * {@code Gdx.input}. Frame edges (release, scroll, delta) publish via {@link #beginFrame()} from
- * {@link GdxEngineServices#pumpAssets}. Not part of the author-facing API — backends assemble this.
+ * {@code Gdx.input}. Frame edges (release, scroll, delta, chars, BACKSPACE just-pressed from the
+ * text sink) publish via {@link #beginFrame()} from {@link GdxEngineServices#pumpAssets}.
+ * {@link #isKeyJustPressed(Key)} ORs the sink BACKSPACE edge so TeaVM still reports the key when
+ * it fires {@code keyDown} without LibGDX {@code justPressedKeys}. Not part of the author-facing
+ * API — backends assemble this.
  */
 final class GdxInput implements Input {
     private final DeviceState devices;
@@ -27,6 +30,7 @@ final class GdxInput implements Input {
     private int deltaX;
     private int deltaY;
     private CharSequence frameChars = "";
+    private boolean frameBackspaceJustPressed;
 
     /** Headless / host soft-keyboard seam (Android OSK; no-op elsewhere). */
     @FunctionalInterface
@@ -111,6 +115,7 @@ final class GdxInput implements Input {
         scrollY = edges.consumeScrollY();
 
         boolean pollFall = prevPrimaryHeld && !primaryHeld;
+        boolean primaryRise = primaryHeld && !prevPrimaryHeld;
         edges.orPrimaryUp(pollFall);
         justReleased = edges.consumePrimaryUp();
         prevPrimaryHeld = primaryHeld;
@@ -118,6 +123,19 @@ final class GdxInput implements Input {
         deltaX = frameDeltaX;
         deltaY = frameDeltaY;
         frameChars = textEdges.consume();
+        frameBackspaceJustPressed = textEdges.consumeBackspaceJustPressed();
+        if (primaryRise) {
+            // TeaVM click-away can drop BACKSPACE keyUp (DEL never sets pressedKeys / blur keyUp).
+            textEdges.clearBackspaceHold();
+        }
+    }
+
+    /**
+     * Clears a stuck BACKSPACE hold after host pause/resume. TeaVM window hide does not synthesize
+     * {@code keyUp} for DEL, so a later press would otherwise never re-arm just-pressed.
+     */
+    void releaseBackspaceHold() {
+        textEdges.clearBackspaceHold();
     }
 
     @Override
@@ -127,8 +145,11 @@ final class GdxInput implements Input {
 
     @Override
     public boolean isKeyJustPressed(Key key) {
+        if (key == Key.BACKSPACE && frameBackspaceJustPressed) {
+            return true;
+        }
         int code = GdxKeys.code(key);
-        return code >= 0 && Gdx.input.isKeyJustPressed(code);
+        return code >= 0 && Gdx.input != null && Gdx.input.isKeyJustPressed(code);
     }
 
     @Override

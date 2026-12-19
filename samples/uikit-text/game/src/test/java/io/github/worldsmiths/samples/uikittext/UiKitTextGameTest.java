@@ -92,6 +92,52 @@ class UiKitTextGameTest {
         assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_PROGRESS));
     }
 
+    @Test
+    void densityTwoScalesGalleryLeavesAndKeepsPanelOnGraphicsSize() {
+        FakeEngineServices atOne = seededServices();
+        atOne.graphics().setDensity(1f);
+        UiKitTextGame gameOne = new UiKitTextGame();
+        gameOne.create(atOne);
+        gameOne.renderOverlay();
+        FakeUiKit kitOne = atOne.uiKit();
+
+        FakeEngineServices atTwo = seededServices();
+        atTwo.graphics().setDensity(2f);
+        UiKitTextGame gameTwo = new UiKitTextGame();
+        gameTwo.create(atTwo);
+        gameTwo.renderOverlay();
+        FakeUiKit kitTwo = atTwo.uiKit();
+
+        assertEquals(
+                800f,
+                layoutOf(kitTwo, UiKitTextGame.ID_HUD_PANEL).width,
+                0.5f,
+                "panel canvas stays graphics width at density 2");
+        assertHeightScaledTwice(kitOne, kitTwo, UiKitTextGame.ID_PLAYER_NAME);
+        assertHeightScaledTwice(kitOne, kitTwo, UiKitTextGame.ID_MUSIC_TOGGLE);
+        assertHeightScaledTwice(kitOne, kitTwo, UiKitTextGame.ID_VOLUME_SLIDER);
+        assertHeightScaledTwice(kitOne, kitTwo, UiKitTextGame.ID_HINTS_CHECKBOX);
+        assertHeightScaledTwice(kitOne, kitTwo, UiKitTextGame.ID_DIFF_EASY);
+        assertHeightScaledTwice(kitOne, kitTwo, UiKitTextGame.ID_LOAD_PROGRESS);
+    }
+
+    private static void assertHeightScaledTwice(FakeUiKit kitOne, FakeUiKit kitTwo, String id) {
+        FakeUiKit.Command one = layoutOf(kitOne, id);
+        FakeUiKit.Command two = layoutOf(kitTwo, id);
+        assertEquals(one.height * 2f, two.height, 0.5f, id + " height must follow density");
+    }
+
+    private static FakeUiKit.Command layoutOf(FakeUiKit kit, String id) {
+        FakeUiKit.Command found = null;
+        for (FakeUiKit.Command command : kit.commands()) {
+            if (command.kind == FakeUiKit.Command.Kind.LAYOUT && id.equals(command.id)) {
+                found = command;
+            }
+        }
+        assertNotNull(found, "missing LAYOUT for " + id);
+        return found;
+    }
+
     private static FakeEngineServices seededServices() {
         FakeEngineServices services = new FakeEngineServices();
         services.graphics().setSize(800, 600);
