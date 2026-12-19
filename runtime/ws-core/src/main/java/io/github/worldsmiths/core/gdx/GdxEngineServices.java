@@ -143,6 +143,30 @@ public final class GdxEngineServices {
                                 }
                             }
                         });
+        final GdxDraw2D draw2d = new GdxDraw2D(textures);
+        final GdxUi ui = new GdxUi();
+        draw2d.bindFlushFonts(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        ui.flushOpenFontBatches();
+                    }
+                });
+        ui.bindFlushDraw2d(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        draw2d.flushSprites();
+                    }
+                });
+        pipeline.setImmediate2dFlush(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        draw2d.flushSprites();
+                        ui.flushOpenFontBatches();
+                    }
+                });
         Bag bag =
                 new Bag(
                         new GdxInput(devices, pointerEdges, textEdges, textSinkPresent),
@@ -150,11 +174,11 @@ public final class GdxEngineServices {
                         actionDevices,
                         new GdxClock(),
                         graphics,
-                        new GdxDraw2D(textures),
+                        draw2d,
                         files,
                         d3,
                         audioBoundTo(assets),
-                        new GdxUi(),
+                        ui,
                         textures,
                         assets,
                         createLog(gdxAppLogging()),

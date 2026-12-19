@@ -57,6 +57,53 @@ class GdxPipelineTest {
     }
 
     @Test
+    void runFrameFlushesImmediate2dAfterWorldRenderAndAfterOverlay() {
+        RecordingGpu gpu = new RecordingGpu();
+        GdxPipeline pipeline = new GdxPipeline(gpu);
+        final List<String> timeline = new ArrayList<String>();
+        pipeline.setImmediate2dFlush(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        timeline.add("flush");
+                    }
+                });
+
+        pipeline.runFrame(
+                new WorldsmithsGame() {
+                    @Override
+                    public void create(EngineServices services) {}
+
+                    @Override
+                    public void update(float delta) {
+                        timeline.add("update");
+                    }
+
+                    @Override
+                    public void render() {
+                        timeline.add("render");
+                    }
+
+                    @Override
+                    public void renderOverlay() {
+                        timeline.add("renderOverlay");
+                    }
+                },
+                0.016f,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        timeline.add("retained");
+                    }
+                });
+
+        assertEquals(
+                Arrays.asList(
+                        "update", "render", "flush", "retained", "renderOverlay", "flush"),
+                timeline);
+    }
+
+    @Test
     void onResizeRecreatesTargetsThenRunFrameAppliesTint() {
         RecordingGpu gpu = new RecordingGpu();
         GdxPipeline pipeline = new GdxPipeline(gpu);

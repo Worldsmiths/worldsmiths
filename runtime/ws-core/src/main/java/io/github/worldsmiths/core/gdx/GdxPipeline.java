@@ -47,6 +47,7 @@ final class GdxPipeline implements Pipeline {
     private float tintA;
     private int targetWidth;
     private int targetHeight;
+    private Runnable immediate2dFlush;
 
     GdxPipeline() {
         this(new LibGdxGpu(), null, null, null, null, null, LibGdxHdpiScale.INSTANCE);
@@ -163,6 +164,11 @@ final class GdxPipeline implements Pipeline {
         }
     }
 
+    /** Package-visible: host/bag flush of leftover Draw2D / Font SpriteBatches at pass end. */
+    void setImmediate2dFlush(Runnable flush) {
+        this.immediate2dFlush = flush;
+    }
+
     @Override
     public void runFrame(WorldsmithsGame game, float delta, Runnable worldPassExtra) {
         final boolean rt = needsRtPath();
@@ -176,10 +182,19 @@ final class GdxPipeline implements Pipeline {
         final float presentG = tint ? tintG : 0f;
         final float presentB = tint ? tintB : 0f;
         final float presentA = tint ? tintA : 0f;
+        final Runnable extra = worldPassExtra;
         PipelineFrameSchedule.run(
                 game,
                 delta,
-                worldPassExtra,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        flushImmediate2d();
+                        if (extra != null) {
+                            extra.run();
+                        }
+                    }
+                },
                 rt,
                 PipelineAfterUpdate.runnable(
                         physics, animation, particles, delta, afterAnimation),
@@ -217,15 +232,22 @@ final class GdxPipeline implements Pipeline {
                         }
                         : null,
                 null,
-                drawTarget == null
-                        ? null
-                        : new Runnable() {
-                            @Override
-                            public void run() {
-                                drawTarget.drawOverlay();
-                            }
-                        },
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        flushImmediate2d();
+                        if (drawTarget != null) {
+                            drawTarget.drawOverlay();
+                        }
+                    }
+                },
                 afterPostHooks);
+    }
+
+    private void flushImmediate2d() {
+        if (immediate2dFlush != null) {
+            immediate2dFlush.run();
+        }
     }
 
     /**
