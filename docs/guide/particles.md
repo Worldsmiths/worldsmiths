@@ -83,8 +83,8 @@ missing parent `Transform2D` is identity. Hidden ancestor `Transform2D.visible` 
 subtree (WORLD and OVERLAY). WORLD 2D particles share the resolved `Camera2D` projection with
 retained sprites. OVERLAY projection stays display-sized and does not pan. Emitter-local rotation /
 scale still do not tilt or resize the particle effect until ticket **05v**; they do participate
-in the composed world position of nested emitters. 3D still uses local `Transform3D` xyz
-until parent `Transform3D` composition lands. `pass` `"OVERLAY"` round-trips and binds; a
+in the composed world position of nested emitters. 3D uses the composed parent
+`Transform3D` pose and honors ancestor hide. `pass` `"OVERLAY"` round-trips and binds; a
 scene OVERLAY visual sample is ticket **05w**. See [2D camera](camera.md).
 
 **Ownership:** scene replace / unload disposes **binder-owned** emitters only. Imperative emitters

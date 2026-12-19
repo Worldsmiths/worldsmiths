@@ -4,8 +4,9 @@
 
 D8 3D probe: roll a ball on a pad, collect pickups, win or fall/bounds-fail, restart without
 relaunching. Uses engine `D3` (camera / lights / primitive meshes / batch); scene wiring uses
-`Transform3D` → ModelInstance sync each frame. The sample owns its `d3.createPerspectiveCamera`
-and updates that camera itself on resize; the host does not rewrite author-created cameras.
+`Transform3D` → ModelInstance sync each frame. The sample owns its `d3.createPerspectiveCamera`.
+The host does not rewrite author-created cameras. This sample keeps the create-time viewport
+unless the author adds resize → `setViewportSize(logical)` + `update()`.
 Score / WIN / FAIL draw as overlay text inside the
 safe area and still appear in the window title (`Rollball — score: N`).
 
