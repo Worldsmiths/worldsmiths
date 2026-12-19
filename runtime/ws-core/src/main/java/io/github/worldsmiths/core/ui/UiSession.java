@@ -1,5 +1,6 @@
 package io.github.worldsmiths.core.ui;
 
+import io.github.worldsmiths.core.Actions;
 import io.github.worldsmiths.core.Clock;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.EngineException;
@@ -64,6 +65,11 @@ final class UiSession {
 
   final List<SessionRoot> roots = new ArrayList<SessionRoot>();
   boolean laidOut;
+
+  Input textConsumeInput;
+  long textConsumeFrame = Long.MIN_VALUE;
+  boolean textConsumedByUpdate;
+  boolean textConsumedByPoll;
 
   final UiLayout layout;
   final UiHitTest hitTest;
@@ -543,6 +549,54 @@ final class UiSession {
 
   boolean suppressActivate() {
     return suppressActivate;
+  }
+
+  /**
+   * Optional per-frame poll. Does not tick Actions and does not activate ordinary buttons.
+   */
+  UiHit update(Input input, Actions actions) {
+    if (input == null) {
+      throw new EngineException("Input must not be null");
+    }
+    if (actions == null) {
+      throw new EngineException("Actions must not be null");
+    }
+    rejectIfPollConsumedText(input);
+    UiActions.poll(actions, focusScope);
+    UiHit pointer = pollPointers(input);
+    if (!alreadyConsumedTextThisFrame(input)) {
+      UiText.apply(input, actions, focusScope);
+      markTextConsumed(input, true);
+    }
+    return pointer;
+  }
+
+  boolean alreadyConsumedTextThisFrame(Input candidate) {
+    return candidate != null
+        && candidate == textConsumeInput
+        && candidate.frameSequence() == textConsumeFrame
+        && (textConsumedByUpdate || textConsumedByPoll);
+  }
+
+  void rejectIfUpdateConsumedText(Input candidate) {
+    if (alreadyConsumedTextThisFrame(candidate) && textConsumedByUpdate) {
+      throw new EngineException(
+          "UiText.poll cannot run in the same frame as kit.update; characters apply once");
+    }
+  }
+
+  void rejectIfPollConsumedText(Input candidate) {
+    if (alreadyConsumedTextThisFrame(candidate) && textConsumedByPoll) {
+      throw new EngineException(
+          "kit.update cannot run in the same frame as UiText.poll; characters apply once");
+    }
+  }
+
+  void markTextConsumed(Input candidate, boolean byUpdate) {
+    textConsumeInput = candidate;
+    textConsumeFrame = candidate == null ? Long.MIN_VALUE : candidate.frameSequence();
+    textConsumedByUpdate = byUpdate;
+    textConsumedByPoll = !byUpdate;
   }
 
   /**
@@ -2307,6 +2361,14 @@ final class UiSession {
       }
       SessionTextField field = (SessionTextField) focused;
       return field.enabled ? field : null;
+    }
+
+    void rejectIfUpdateConsumedText(Input candidate) {
+      UiSession.this.rejectIfUpdateConsumedText(candidate);
+    }
+
+    void markTextConsumedByPoll(Input candidate) {
+      UiSession.this.markTextConsumed(candidate, false);
     }
   }
 }

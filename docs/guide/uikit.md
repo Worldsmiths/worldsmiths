@@ -10,7 +10,7 @@ Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settin
 
 `UiKit` from the bag is a **session factory**: one stable instance per bag lifetime (`assertSame` on repeated `uiKit()`). Authors build a tree per screen or mode, call `layout()`, then `hit` / `draw` each frame as needed.
 
-**Bind before layout (production):** create a HUD `Font` via [`ui()`](ui.md), then `kit.bindMeasure(hudFont)` before the first `layout()`. Unbound production `layout()` throws `EngineException`. `clear()` drops the tree **and** the bound measure — rebind after rebuild. Rebind also invalidates prior layout. Fake kits may ignore `bindMeasure` and keep seed-based measure.
+**Bind before layout (production):** create a HUD `Font` via [`ui()`](ui.md), then `kit.bindMeasure(hudFont)` before the first `layout()`. Unbound production `layout()` throws `EngineException`. `clear()` drops the tree **and** the bound measure — rebind after rebuild. Rebind also invalidates prior layout. Fake kits may ignore `bindMeasure` and keep seed-based measure. The production bag auto-binds `Input` and `Clock` onto `uiKit()`; `bindMeasure` stays author-owned. Fake kits do not auto-bind: focusing a TextField without `bindInput` still throws.
 
 Call `clear()` to drop all roots, reset focus, and record `DISPOSE` on Fake. Idempotent. Authors do **not** dispose individual leaves. Use `clear()` on scene hops (or mode teardown); do **not** clear just to switch locale on key-bound leaves — use [`refreshLocalized`](#key-bound-leaves--locale).
 
@@ -64,7 +64,8 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `setTheme(Theme theme)` | Replace color roles (null ignored) |
 | `setViewport(width, height, insets, uiScale)` | Viewport + inset + scale; invalidates layout — pass **graphics / window** size for overlay UI |
 | `bindMeasure(Font)` | Bind Font for production layout measure; required before `layout()`; cleared by `clear()`; Fake may no-op |
-| `bindInput(Input)` | Bind bag Input for TextField OSK / `requestTextFocus`; **required before focusing a TextField** — unbound focus throws `EngineException` mentioning `bindInput` (same honesty as unbound `bindMeasure`) |
+| `bindInput(Input)` | Bind bag Input for TextField OSK / `requestTextFocus`. Production bag auto-binds; Fake kits still require this before focusing a TextField — unbound focus throws `EngineException` mentioning `bindInput` |
+| `update(Input, Actions)` | Optional per-frame poll of focus nav, pointer gestures, and focused TextField input. Does not tick Actions and does not activate ordinary buttons. Helpers remain. Same-frame `update` then `UiText.poll` throws `EngineException` |
 | `clear()` | Remove all roots and focus; production also unbinds measure; idempotent |
 | `button(id, label)` | Literal focusable action leaf |
 | `buttonKey(id, key)` | Key-bound button — widget `id` ≠ opaque localization `key` |
@@ -265,14 +266,14 @@ Single-line focusable text leaf. Factory: `kit.textField(id)` or `kit.textFieldK
 | `enabled(boolean)` | Disabled fields stay in the ring but skip edit / activate |
 | `labelledBy(Label)` | Label release focuses the field; label is not focusable |
 
-Focusing a TextField **requires** `kit.bindInput(services.input())` first — unbound focus throws `EngineException` mentioning `bindInput` (OSK / fail-closed must not silently no-op). With Input bound, focus calls `Input.requestTextFocus()`; leaving calls `releaseTextFocus()`. Platform OSK / chars matrix: [Input](input.md#platform-text-matrix). Composition preview is out of scope.
+Focusing a TextField **requires** bound Input. The production bag auto-binds `services.input()` onto `uiKit()`. Fake kits still need `kit.bindInput(services.input())` first — unbound focus throws `EngineException` mentioning `bindInput` (OSK / fail-closed must not silently no-op). With Input bound, focus calls `Input.requestTextFocus()`; leaving calls `releaseTextFocus()`. Platform OSK / chars matrix: [Input](input.md#platform-text-matrix). Composition preview is out of scope.
 
 ### UiText
 
-`io.github.worldsmiths.core.ui.UiText` is a **pure helper** (no bag ownership). Call **once per frame** while an overlay with a TextField is active — a second poll in the same frame would double-apply `chars()` and Backspace. Authors must `kit.bindInput(services.input())` before any TextField can receive focus, or OSK / fail-closed never run.
+`io.github.worldsmiths.core.ui.UiText` is a **pure helper** (no bag ownership). Call **once per frame** while an overlay with a TextField is active — a second poll in the same frame would double-apply `chars()` and Backspace. Fake authors must `kit.bindInput(services.input())` before any TextField can receive focus, or OSK / fail-closed never run. Do not call `kit.update` and `UiText.poll` in the same frame — the second call throws `EngineException` and characters apply once.
 
 ```java
-kit.bindInput(services.input()); // required before focusing a TextField
+kit.bindInput(services.input()); // Fake kits; production bag already bound Input
 FocusScope focus = kit.focusScope();
 UiActions.poll(services.actions(), focus);
 UiPointers.poll(services.input(), kit);
@@ -291,9 +292,24 @@ When a TextField is focused:
 
 **Footgun:** skipping `UiText.poll` and bare-`activateFocused` on `ui_accept` dual-fires Space as accept. When the focused leaf is a TextField, let `UiText` own Enter/Space; only call `activateFocused` on `ui_accept` for non-text focusables (Buttons, Toggles, …).
 
+### Optional update
+
+`kit.update(input, actions)` is optional. It polls focus navigation, pointer gestures, and a focused TextField the same way the helpers do, then returns the pointer `UiHit`. It does **not** tick `Actions` and does **not** activate ordinary buttons — the author still calls `activateFocused` for those. `UiActions`, `UiPointers`, and `UiText` remain. Golden samples may keep helper loops.
+
+Calling `kit.update` and `UiText.poll` in the same frame throws `EngineException`. Characters apply once.
+
+```java
+kit.layout();
+UiHit pointer = kit.update(services.input(), services.actions());
+if (services.actions().justPressed("ui_accept") && !nameId.equals(kit.focusScope().focusedId())) {
+  handle(kit.focusScope().activateFocused());
+}
+handle(pointer);
+```
+
 ### FocusScope + UiActions
 
-Engine-seeded actions: `ui_focus_next` (TAB), `ui_focus_prev` (Shift+TAB), `ui_accept` (Enter / Space), `ui_up` / `ui_down` (**DPAD + keyboard up/down**), `ui_left` / `ui_right` (**DPAD + keyboard left/right**), `ui_cancel` (**Escape and Android `Key.BACK`**). See [Input](input.md). Focus next/previous and spatial moves skip controls with `enabled == false`. `ui_cancel` does not dismiss; the author wires that.
+Engine-seeded actions: `ui_focus_next` (TAB), `ui_focus_prev` (Shift+TAB), `ui_accept` (Enter / Space / pad A / `PadButton.A`), `ui_up` / `ui_down` (**DPAD + keyboard up/down**), `ui_left` / `ui_right` (**DPAD + keyboard left/right**), `ui_cancel` (**Escape, Android `Key.BACK`, and pad B / `PadButton.B`**). See [Input](input.md). Focus next/previous and spatial moves skip controls with `enabled == false`. `ui_cancel` does not dismiss; the author wires that.
 
 ```java
 // Menu / Settings mode only — do not poll after hopping to gameplay.

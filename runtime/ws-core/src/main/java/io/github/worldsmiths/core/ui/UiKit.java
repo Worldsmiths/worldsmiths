@@ -1,5 +1,6 @@
 package io.github.worldsmiths.core.ui;
 
+import io.github.worldsmiths.core.Actions;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Input;
@@ -32,9 +33,9 @@ public interface UiKit {
 
   /**
    * Bind bag {@link Input} so focusing a {@link TextField} calls {@link Input#requestTextFocus()}
-   * and leaving it calls {@link Input#releaseTextFocus()}. Required before focusing a TextField —
-   * unbound focus throws {@link EngineException} mentioning {@code bindInput} (same honesty as
-   * unbound {@link #bindMeasure}).
+   * and leaving it calls {@link Input#releaseTextFocus()}. Production bags auto-bind. Fake kits
+   * still require this before focusing a TextField — unbound focus throws {@link EngineException}
+   * mentioning {@code bindInput} (same honesty as unbound {@link #bindMeasure}).
    */
   void bindInput(Input input);
 
@@ -157,6 +158,15 @@ public interface UiKit {
   void layout();
 
   UiHit hit(float x, float y);
+
+  /**
+   * Optional per-frame poll of focus navigation, pointer gestures, and focused TextField input.
+   * Does not tick {@link Actions} and does not activate ordinary buttons — the author still calls
+   * {@link FocusScope#activateFocused()} for those. Helpers {@link UiActions}, {@link UiPointers},
+   * and {@link UiText} remain. Do not call {@code update} and {@link UiText#poll} in the same
+   * frame.
+   */
+  UiHit update(Input input, Actions actions);
 
   void draw(Draw2D draw2d, Font font);
 }

@@ -29,6 +29,17 @@ public final class UiText {
       return;
     }
     UiSession.SessionFocusScope scope = (UiSession.SessionFocusScope) focus;
+    scope.rejectIfUpdateConsumedText(input);
+    apply(input, actions, focus);
+    scope.markTextConsumedByPoll(input);
+  }
+
+  /** Shared text apply for {@link #poll} and {@link UiKit#update}. */
+  static void apply(Input input, Actions actions, FocusScope focus) {
+    if (input == null || actions == null || !(focus instanceof UiSession.SessionFocusScope)) {
+      return;
+    }
+    UiSession.SessionFocusScope scope = (UiSession.SessionFocusScope) focus;
     UiSession.SessionTextField field = scope.focusedTextField();
     if (field == null || !field.enabled()) {
       return;

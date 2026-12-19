@@ -494,6 +494,14 @@ public final class GdxEngineServices {
             this.gdxAssets = gdxAssets;
             this.log = log;
             this.uiKit = uiKit;
+            if (uiKit != null) {
+                if (input != null) {
+                    uiKit.bindInput(input);
+                }
+                if (clock != null && uiKit instanceof DefaultUiKit) {
+                    ((DefaultUiKit) uiKit).bindClock(clock);
+                }
+            }
             this.scenes = scenes;
             this.pipeline = pipeline;
             this.particles = particles;

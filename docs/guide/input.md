@@ -45,7 +45,7 @@ Actions stays digital-only: no wheel bind and no `Actions.justReleased`.
 
 Ceiling: the seat is a Java `char` / BMP stream. Do **not** claim emoji or supplementary-plane input as Done — surrogate pairs and composition previews are out of scope. Backspace deletes via `isKeyJustPressed(Key.BACKSPACE)` (not held `isKeyDown`, and not filtered control char 8 in `chars()`). On web, TeaVM delivers Backspace as processor `keyDown` without setting LibGDX `isKeyJustPressed`; the bag still reports `Key.BACKSPACE` just-pressed from that `keyDown` so HTML TextFields can delete. Web and desktop list **OSK N/A** (documented), not soft-absent chars — characters still flow when the host keyboard delivers them.
 
-Wire typed text into a focused UiKit [`TextField`](uikit.md#textfield) with [`UiText.poll`](uikit.md#uitext) — call it **once per frame** (a second poll in the same frame would double-apply). Gallery proof: [`samples/uikit-text`](../../samples/uikit-text/).
+Wire typed text into a focused UiKit [`TextField`](uikit.md#textfield) with [`UiText.poll`](uikit.md#uitext) — call it **once per frame** (a second poll in the same frame would double-apply). Optional [`UiKit.update`](uikit.md#optional-update) also drains those chars. Calling `kit.update` and `UiText.poll` in the same frame throws `EngineException`; characters apply once. Gallery proof: [`samples/uikit-text`](../../samples/uikit-text/).
 
 ## Actions API
 
@@ -65,14 +65,14 @@ Engine-seeded UI names:
 | --- | --- |
 | `ui_focus_next` | TAB |
 | `ui_focus_prev` | Shift+TAB |
-| `ui_accept` | Enter / Space |
+| `ui_accept` | Enter / Space / `PadButton.A` |
 | `ui_up` | DPAD_UP **and** keyboard `UP` (no stick) |
 | `ui_down` | DPAD_DOWN **and** keyboard `DOWN` (no stick) |
 | `ui_left` | DPAD_LEFT **and** keyboard `LEFT` |
 | `ui_right` | DPAD_RIGHT **and** keyboard `RIGHT` |
-| `ui_cancel` | keyboard `ESCAPE` **and** `BACK` (Android back; desktop/web do not report `BACK`) |
+| `ui_cancel` | keyboard `ESCAPE` **and** `BACK` (Android back; desktop/web do not report `BACK`) **and** `PadButton.B` |
 
-Wire focus edges into UiKit with [`UiActions.poll`](#uiactions) — see [UiKit](uikit.md). Keyboard arrows seed `ui_up` / `ui_down` as well as the pad DPAD, so a vertical menu moves without a gamepad. `ui_left` / `ui_right` stay on the horizontal arrows so a focused [`Slider`](uikit.md) can step. `ui_cancel` is only a seeded edge: the kit does not dismiss a modal when it fires. The author polls `justPressed("ui_cancel")` and closes the overlay. Modal dismiss copy is [`ModalOverlay.dismissKey`](uikit.md); that key updates the label via `refreshLocalized` and does not subscribe to `ui_cancel`. A label that flips a toggle is [`Toggle.labelledBy`](uikit.md) on pointer release, not an action binding. Wheel over a Scroll is [`UiPointers`](uikit.md) reading `getScrollY` (48 logical px per unit), not an Actions bind.
+Wire focus edges into UiKit with [`UiActions.poll`](#uiactions) or optional [`UiKit.update`](uikit.md#optional-update) — see [UiKit](uikit.md). Keyboard arrows seed `ui_up` / `ui_down` as well as the pad DPAD, so a vertical menu moves without a gamepad. `ui_left` / `ui_right` stay on the horizontal arrows so a focused [`Slider`](uikit.md) can step. Pad A raises `ui_accept`; pad B raises `ui_cancel`, the same edges as Enter/Space and Escape/Android Back. `ui_cancel` is only a seeded edge: the kit does not dismiss a modal when it fires. The author polls `justPressed("ui_cancel")` and closes the overlay. Modal dismiss copy is [`ModalOverlay.dismissKey`](uikit.md); that key updates the label via `refreshLocalized` and does not subscribe to `ui_cancel`. A label that flips a toggle is [`Toggle.labelledBy`](uikit.md) on pointer release, not an action binding. Wheel over a Scroll is [`UiPointers`](uikit.md) reading `getScrollY` (48 logical px per unit), not an Actions bind.
 
 ```java
 public void create(EngineServices services) {
@@ -114,7 +114,7 @@ public void update(float delta) {
 }
 ```
 
-When the overlay includes a [`TextField`](uikit.md#textfield), also call [`UiText.poll`](uikit.md#uitext) **once per frame** and do **not** bare-`activateFocused` on `ui_accept` while that field is focused — Space would dual-fire as accept. `UiText` inserts Space, commits on Enter, and drains `chars()`. See the author loop on [UiKit](uikit.md#uitext).
+When the overlay includes a [`TextField`](uikit.md#textfield), also call [`UiText.poll`](uikit.md#uitext) **once per frame** and do **not** bare-`activateFocused` on `ui_accept` while that field is focused — Space would dual-fire as accept. `UiText` inserts Space, commits on Enter, and drains `chars()`. Optional `kit.update` drains the same chars; do not call both in one frame. See the author loop on [UiKit](uikit.md#uitext).
 
 - Maps `ui_focus_next` / `ui_focus_prev` / `ui_up` / `ui_down` / `ui_left` / `ui_right` `justPressed` → `FocusScope` moves (`focusLeft` / `focusRight` step a focused Slider or move a TextField caret, else move among HBox focusable siblings). Next, previous, and spatial moves skip `enabled == false`.
 - Does **not** call `activateFocused`, does **not** consume `ui_cancel`, and does **not** `tick()` Actions.

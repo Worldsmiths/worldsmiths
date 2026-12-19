@@ -25,6 +25,7 @@ public final class FakeInput implements Input {
     private int deltaY;
     private final StringBuilder frameChars = new StringBuilder();
     private boolean textFocusRequested;
+    private long frameSequence;
 
     public FakeInput() {
         this(new DeviceState());
@@ -98,6 +99,11 @@ public final class FakeInput implements Input {
     }
 
     @Override
+    public long frameSequence() {
+        return frameSequence;
+    }
+
+    @Override
     public void requestTextFocus() {
         textFocusRequested = true;
     }
@@ -125,6 +131,7 @@ public final class FakeInput implements Input {
         deltaX = 0;
         deltaY = 0;
         frameChars.setLength(0);
+        frameSequence++;
     }
 
     /**
