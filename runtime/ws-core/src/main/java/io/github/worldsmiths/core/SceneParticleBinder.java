@@ -56,7 +56,7 @@ public final class SceneParticleBinder {
             return;
         }
         for (Node node : scene.nodes) {
-            walk(node);
+            walk(node, SceneWalk.Pose2D.IDENTITY);
         }
     }
 
@@ -72,7 +72,7 @@ public final class SceneParticleBinder {
             boundScene = scene;
         }
         for (Node node : scene.nodes) {
-            walk(node);
+            walk(node, SceneWalk.Pose2D.IDENTITY);
         }
     }
 
@@ -102,7 +102,7 @@ public final class SceneParticleBinder {
         for (int i = 0; i < roots.size(); i++) {
             Scene scene = roots.get(i);
             for (Node node : scene.nodes) {
-                walk(node);
+                walk(node, SceneWalk.Pose2D.IDENTITY);
             }
         }
     }
@@ -140,21 +140,36 @@ public final class SceneParticleBinder {
         }
     }
 
-    private void walk(Node node) {
-        bindOrRefresh2D(node);
+    private void walk(Node node, SceneWalk.Pose2D parent) {
+        Transform2D transform = node.get(Transform2D.class);
+        if (transform != null && !transform.visible) {
+            hideSubtree(node);
+            return;
+        }
+        SceneWalk.Pose2D world = SceneWalk.compose(parent, transform);
+        bindOrRefresh2D(node, world.x, world.y);
         bindOrRefresh3D(node);
         for (Node child : node.children) {
-            walk(child);
+            walk(child, world);
         }
     }
 
-    private void bindOrRefresh2D(Node node) {
+    private void hideSubtree(Node node) {
+        disposeEmitter2D(node, emitters2D.get(node));
+        disposeEmitter3D(node, emitters3D.get(node));
+        for (Node child : node.children) {
+            hideSubtree(child);
+        }
+    }
+
+    private void bindOrRefresh2D(Node node, float worldX, float worldY) {
         Transform2D transform = node.get(Transform2D.class);
         Emitter2D component = node.get(Emitter2D.class);
         io.github.worldsmiths.core.particles.Emitter2D handle = emitters2D.get(node);
         String texture = component == null ? null : component.texture;
         boolean eligible =
                 transform != null
+                        && transform.visible
                         && component != null
                         && component.visible
                         && texture != null
@@ -180,8 +195,7 @@ public final class SceneParticleBinder {
         } else {
             handle.stop();
         }
-        handle.setPosition(
-                transform.x * SceneWalk.CELL_SIZE, transform.y * SceneWalk.CELL_SIZE);
+        handle.setPosition(worldX * SceneWalk.CELL_SIZE, worldY * SceneWalk.CELL_SIZE);
     }
 
     private void bindOrRefresh3D(Node node) {

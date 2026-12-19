@@ -15,5 +15,15 @@ class Transform2DTest {
         assertEquals(0f, transform.rotation);
         assertEquals(1f, transform.scaleX);
         assertEquals(1f, transform.scaleY);
+        assertEquals(true, transform.visible);
+    }
+
+    @Test
+    void noArgConstructorDefaultsVisibleTrue() {
+        Transform2D transform = new Transform2D();
+
+        assertEquals(true, transform.visible);
+        assertEquals(1f, transform.scaleX);
+        assertEquals(1f, transform.scaleY);
     }
 }

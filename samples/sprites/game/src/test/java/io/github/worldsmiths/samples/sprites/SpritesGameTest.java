@@ -26,8 +26,8 @@ class SpritesGameTest {
     static final String DEMO_SCENE_JSON =
             "{\"schemaVersion\":1,\"name\":\"Sprites\",\"nodes\":["
                     + "{\"name\":\"hero\",\"components\":["
-                    + "{\"type\":\"Transform2D\",\"x\":2.0,\"y\":3.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
-                    + "{\"type\":\"Sprite\",\"texture\":\"hero.png\",\"r\":1.0,\"g\":0.9,\"b\":0.8,\"a\":1.0,\"layer\":0,\"visible\":true}"
+                    + "{\"type\":\"Transform2D\",\"x\":2.0,\"y\":3.0,\"rotation\":90.0,\"scaleX\":1.0,\"scaleY\":1.0},"
+                    + "{\"type\":\"Sprite\",\"texture\":\"hero.png\",\"r\":1.0,\"g\":0.9,\"b\":0.8,\"a\":1.0,\"layer\":1,\"visible\":true,\"width\":2.0,\"height\":1.0,\"originX\":0.0,\"originY\":0.0}"
                     + "],\"children\":[]},"
                     + "{\"name\":\"coin\",\"components\":["
                     + "{\"type\":\"Transform2D\",\"x\":5.0,\"y\":1.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
@@ -109,10 +109,13 @@ class SpritesGameTest {
 
         List<RectDraw> draws = SceneWalk.collectDrawCommands(retained);
         assertEquals(3, draws.size());
-        assertEquals("hero.png", draws.get(0).textureKey);
-        assertEquals("coin.png", draws.get(1).textureKey);
-        assertEquals(null, draws.get(2).textureKey);
-        assertEquals(0.2f, draws.get(2).r, 0.001f);
+        assertEquals("coin.png", draws.get(0).textureKey);
+        assertEquals(null, draws.get(1).textureKey);
+        assertEquals(0.2f, draws.get(1).r, 0.001f);
+        assertEquals("hero.png", draws.get(2).textureKey);
+        assertEquals(2f * SceneWalk.CELL_SIZE, draws.get(2).width, 0.001f);
+        assertEquals(SceneWalk.CELL_SIZE, draws.get(2).height, 0.001f);
+        assertEquals(90f, draws.get(2).rotation, 0.001f);
     }
 
     private static FakeEngineServices seededServices() {

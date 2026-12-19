@@ -91,6 +91,10 @@ public final class SceneShapeRenderer {
      */
     static List<ShapeDrawCommand> collectDrawCommands(Scene scene) {
         List<RectDraw> rects = SceneWalk.collectDrawCommands(scene);
+        return mapCommands(rects);
+    }
+
+    private static List<ShapeDrawCommand> mapCommands(List<RectDraw> rects) {
         List<ShapeDrawCommand> draws = new ArrayList<ShapeDrawCommand>(rects.size());
         for (RectDraw rect : rects) {
             draws.add(
@@ -103,7 +107,11 @@ public final class SceneShapeRenderer {
                             rect.g,
                             rect.b,
                             rect.a,
-                            rect.textureKey));
+                            rect.textureKey,
+                            rect.rotation,
+                            rect.originX,
+                            rect.originY,
+                            rect.layer));
         }
         return draws;
     }
@@ -150,20 +158,8 @@ public final class SceneShapeRenderer {
                 rects.addAll(SceneWalk.collectDrawCommands(roots.get(i)));
             }
         }
-        List<ShapeDrawCommand> draws = new ArrayList<ShapeDrawCommand>(rects.size());
-        for (RectDraw rect : rects) {
-            draws.add(
-                    new ShapeDrawCommand(
-                            rect.x,
-                            rect.y,
-                            rect.width,
-                            rect.height,
-                            rect.r,
-                            rect.g,
-                            rect.b,
-                            rect.a,
-                            rect.textureKey));
-        }
+        SceneWalk.sortByLayerStable(rects);
+        List<ShapeDrawCommand> draws = mapCommands(rects);
         lastDrawCommands = draws;
         if (rects.isEmpty()) {
             return;

@@ -36,6 +36,77 @@ class SceneParticleBinderTest {
     }
 
     @Test
+    void syncUsesComposedParentPoseForNestedEmitter2D() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture(TEXTURE);
+
+        Transform2D parentTx = new Transform2D(1f, 0f);
+        Transform2D childTx = new Transform2D(2f, 0f);
+        Emitter2D emitter = new Emitter2D(TEXTURE);
+        Node parent =
+                new Node("parent")
+                        .add(parentTx)
+                        .addChild(new Node("sparks").add(childTx).add(emitter));
+        Scene scene = new Scene("particles").add(parent);
+        SceneParticleBinder binder = services.sceneParticleBinder();
+
+        binder.sync(scene);
+
+        FakeParticles.Command setPos =
+                findKind(particles.commands(), FakeParticles.Command.Kind.SET_POSITION);
+        assertEquals(96f, setPos.x, 1e-5f);
+        assertEquals(0f, setPos.y, 1e-5f);
+    }
+
+    @Test
+    void syncSkipsNestedEmitter2DWhenAncestorTransformHidden() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture(TEXTURE);
+
+        Transform2D parentTx = new Transform2D(1f, 0f);
+        parentTx.visible = false;
+        Transform2D childTx = new Transform2D(2f, 0f);
+        Emitter2D emitter = new Emitter2D(TEXTURE);
+        Node parent =
+                new Node("parent")
+                        .add(parentTx)
+                        .addChild(new Node("sparks").add(childTx).add(emitter));
+        Scene scene = new Scene("particles").add(parent);
+        SceneParticleBinder binder = services.sceneParticleBinder();
+
+        binder.sync(scene);
+
+        assertEquals(0, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_2D));
+    }
+
+    @Test
+    void syncUsesComposedParentRotationForNestedEmitter2D() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture(TEXTURE);
+
+        Transform2D parentTx = new Transform2D(0f, 0f);
+        parentTx.rotation = 90f;
+        Transform2D childTx = new Transform2D(2f, 0f);
+        Emitter2D emitter = new Emitter2D(TEXTURE);
+        Node parent =
+                new Node("parent")
+                        .add(parentTx)
+                        .addChild(new Node("sparks").add(childTx).add(emitter));
+        Scene scene = new Scene("particles").add(parent);
+        SceneParticleBinder binder = services.sceneParticleBinder();
+
+        binder.sync(scene);
+
+        FakeParticles.Command setPos =
+                findKind(particles.commands(), FakeParticles.Command.Kind.SET_POSITION);
+        assertEquals(0f, setPos.x, 1e-4f);
+        assertEquals(2f * SceneWalk.CELL_SIZE, setPos.y, 1e-4f);
+    }
+
+    @Test
     void syncFailsClosedOnUnknownPassAndLeavesNoLiveEmitter() {
         FakeEngineServices services = new FakeEngineServices();
         FakeParticles particles = services.particles();

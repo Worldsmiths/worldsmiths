@@ -97,6 +97,10 @@ Lifecycle on a successful replace: exit each live root (teardown hooks scoped to
 
 After `unload()`, `current()` is null, `roots()` is empty, and retained SceneWalk / host draw yields no sprite commands.
 
+### Retained 2D parent pose
+
+Child `Transform2D` cells are **parent-relative**. The walk composes ancestor translation, rotation (degrees), and scale. A parent with no `Transform2D` contributes identity. `Transform2D.visible` defaults **true**; a hidden transform skips that node and its subtree. `Sprite.visible = false` still skips only that sprite. Nested JSON that stored absolute child cells shifts — author those cells as local to the parent. Grafted `instance(..., spawn)` sits at the spawn pose plus the prefab's local cells (additive child-count checks stay the same; dest pixels follow the parent).
+
 ## Fail keep previous
 
 Missing file or undecodable JSON throws `EngineException` (message includes the path; cause may wrap codec/files failure). There is **no** exit/swap: live roots stay as they were. Retry by calling again.

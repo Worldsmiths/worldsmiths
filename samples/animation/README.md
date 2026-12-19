@@ -11,7 +11,7 @@ not import `com.badlogic.gdx` — enforced by `AnimationGameNoGdxImportTest` and
 ban-list.
 
 See the author guide: [`docs/guide/animation.md`](../../docs/guide/animation.md). Flipbook/UV
-→ **08b**; retained 2D rotation/scale draw → **08d**; Dynamic physics bodies are not animation
+→ **08b**; retained 2D rotation/scale draw is live. Dynamic physics bodies are not animation
 targets (kinematic → **06d**).
 
 ## Requirements

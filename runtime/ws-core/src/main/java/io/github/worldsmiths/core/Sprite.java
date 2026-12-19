@@ -1,8 +1,9 @@
 package io.github.worldsmiths.core;
 
 /**
- * Built-in sprite component. {@code texture} is a forward-compatible asset key; D2 draws with
- * {@code r}/{@code g}/{@code b}/{@code a} shape colors instead of loading the texture.
+ * Built-in sprite component. {@code texture} is an asset key; null/blank paints a colored rect.
+ * {@link #width}/{@link #height} are cells (0, omitted, or negative = one cell). {@link #originX}/
+ * {@link #originY} default to the dest bottom-left. {@link #layer} is a stable draw order key.
  */
 @WsComponent
 public final class Sprite {
@@ -14,6 +15,14 @@ public final class Sprite {
     public float a = 1f;
     public int layer;
     public boolean visible = true;
+    /** Size in cells. {@code 0}, omitted, or negative means one cell. */
+    public float width;
+    /** Size in cells. {@code 0}, omitted, or negative means one cell. */
+    public float height;
+    /** Pivot in cells from the dest bottom-left. Default {@code 0} is the bottom-left origin. */
+    public float originX;
+    /** Pivot in cells from the dest bottom-left. Default {@code 0} is the bottom-left origin. */
+    public float originY;
 
     public Sprite() {}
 

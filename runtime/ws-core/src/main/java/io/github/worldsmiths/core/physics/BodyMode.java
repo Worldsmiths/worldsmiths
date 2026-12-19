@@ -6,7 +6,7 @@ public enum BodyMode {
     STATIC,
     /**
      * Service owns pose writeback into the bound {@link io.github.worldsmiths.core.Transform2D}.
-     * GDX writes x/y/rotation; Fake writes x/y only (no angular DOF).
+     * GDX writes x/y and rotation in degrees; Fake writes x/y only (no angular DOF).
      */
     DYNAMIC
 }
