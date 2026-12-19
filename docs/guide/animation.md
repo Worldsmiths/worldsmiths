@@ -55,7 +55,7 @@ handle.stop();
 
 | Factory | Target |
 | --- | --- |
-| `tweenTransform2D` / `playTransform2D` | Live `Transform2D` (`Channel2D`: X, Y, ROTATION, SCALE_X, SCALE_Y) |
+| `tweenTransform2D` / `playTransform2D` | Live `Transform2D` (`Channel2D`: X, Y, ROTATION in degrees, SCALE_X, SCALE_Y) |
 | `tweenSpriteAlpha` / `tweenSpriteTint` / `playSprite` | Live `Sprite` (`SpriteChannel`: R, G, B, A) |
 | `tweenTransform3D` / `playTransform3D` | Live `Transform3D` (`Channel3D`: position / rotation / scale / tint) |
 

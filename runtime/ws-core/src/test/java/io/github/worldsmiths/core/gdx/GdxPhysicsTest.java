@@ -107,6 +107,54 @@ class GdxPhysicsTest {
     }
 
     @Test
+    void dynamicWritebackPublishesQuarterTurnAsNinetyDegrees() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        Transform2D pose = new Transform2D(0f, 5f);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f).density(1f), pose);
+        GdxPhysics.SimBody nativeBody = sim.bodyAt(0);
+        float quarterTurnRadians = (float) (Math.PI / 2.0);
+        nativeBody.setTransform(nativeBody.xMeters(), nativeBody.yMeters(), quarterTurnRadians);
+
+        physics.step(Physics.FIXED_DT);
+
+        assertEquals(90f, pose.rotation, 1e-4f);
+        assertEquals(quarterTurnRadians, nativeBody.angleRadians(), 1e-5f);
+    }
+
+    @Test
+    void createConvertsTransformDegreesToBox2dRadians() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        Transform2D pose = new Transform2D(0f, 0f);
+        pose.rotation = 90f;
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f).density(1f), pose);
+
+        assertEquals((float) (Math.PI / 2.0), sim.bodyAt(0).angleRadians(), 1e-5f);
+        assertEquals(90f, pose.rotation, 1e-4f);
+    }
+
+    @Test
+    void staticStepSendsTransformDegreesAsBox2dRadians() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        Transform2D pose = new Transform2D(2f, 0f);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(4f, 1f).density(1f), pose);
+        GdxPhysics.SimBody nativeBody = sim.bodyAt(0);
+
+        pose.rotation = 90f;
+        physics.step(Physics.FIXED_DT);
+
+        assertEquals((float) (Math.PI / 2.0), nativeBody.angleRadians(), 1e-5f);
+        assertEquals(90f, pose.rotation, 1e-4f);
+        assertEquals(2f, pose.x, 1e-5f);
+        assertEquals(0f, pose.y, 1e-5f);
+    }
+
+    @Test
     void staticStepSyncsSimPoseFromTransform() {
         RecordingBox2dSim sim = new RecordingBox2dSim();
         GdxPhysics physics = new GdxPhysics(sim);

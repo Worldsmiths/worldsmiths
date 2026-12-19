@@ -2,12 +2,14 @@ package io.github.worldsmiths.core;
 
 /**
  * Built-in 2D transform component: position, rotation, and scale in scene units.
+ * {@link #rotation} is degrees, matching {@link Transform3D} euler units.
  */
 @WsComponent
 public final class Transform2D {
 
     public float x;
     public float y;
+    /** Rotation in degrees. */
     public float rotation;
     public float scaleX = 1f;
     public float scaleY = 1f;
