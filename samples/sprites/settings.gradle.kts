@@ -42,5 +42,10 @@ worldsmiths {
             width.set(640)
             height.set(480)
         }
+        android {
+            title.set("Sprites")
+            width.set(640)
+            height.set(480)
+        }
     }
 }

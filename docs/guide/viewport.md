@@ -127,8 +127,10 @@ stays a present/remap concern).
 **Breaking (05g / migrate):** With an opt-in scale mode and no `setRenderResolution`, world/post
 **render** size tracks logical/content (not the full window). Retained sprites are no longer
 full-window ortho under those modes — place them in logical/content coordinates (scene cells →
-pixels via `SceneWalk.CELL_SIZE`). Present letterbox / `presentRect` and window↔content remap are
-unchanged. See [`samples/postfx`](../../samples/postfx/README.md) (cyan retained marker under FIT).
+pixels via `SceneWalk.CELL_SIZE`). Omitted sprite size is one cell (32 px); width/height in cells
+and transform scale set dest size. Origin defaults to the dest bottom-left; rotation is degrees.
+Present letterbox / `presentRect` and window↔content remap are unchanged. See
+[`samples/postfx`](../../samples/postfx/README.md) (cyan retained marker under FIT).
 
 ## World-pass particles + author Draw2D
 

@@ -11,6 +11,7 @@ import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.Node;
 import io.github.worldsmiths.core.PadButton;
+import io.github.worldsmiths.core.RectDraw;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.SceneWalk;
 import io.github.worldsmiths.core.Sprite;
@@ -69,6 +70,25 @@ class SnakeGameProjectionTest {
         game.create(services);
         assertNotNull(services.scenes().current());
         assertEquals("Snake — score: 0", services.graphics().lastTitle());
+    }
+
+    @Test
+    void omittedSizeIdentityCellsStayThirtyTwoUnrotated() {
+        FakeEngineServices services = new FakeEngineServices();
+        SnakeGame game = new SnakeGame();
+        game.create(services);
+
+        Scene scene = services.scenes().current();
+        assertNotNull(scene);
+        List<RectDraw> draws = SceneWalk.collectDrawCommands(scene);
+        assertFalse(draws.isEmpty());
+        for (RectDraw draw : draws) {
+            assertEquals(SceneWalk.CELL_SIZE, draw.width, 0.001f);
+            assertEquals(SceneWalk.CELL_SIZE, draw.height, 0.001f);
+            assertEquals(0f, draw.rotation, 0.001f);
+            assertEquals(0f, draw.originX, 0.001f);
+            assertEquals(0f, draw.originY, 0.001f);
+        }
     }
 
     @Test

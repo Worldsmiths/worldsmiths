@@ -18,6 +18,10 @@ final class ShapeDrawCommand {
     final float a;
     /** Non-blank texture key, or null for a colored rect. */
     final String textureKey;
+    final float rotation;
+    final float originX;
+    final float originY;
+    final int layer;
 
     ShapeDrawCommand(
             float x,
@@ -29,6 +33,23 @@ final class ShapeDrawCommand {
             float b,
             float a,
             String textureKey) {
+        this(x, y, width, height, r, g, b, a, textureKey, 0f, 0f, 0f, 0);
+    }
+
+    ShapeDrawCommand(
+            float x,
+            float y,
+            float width,
+            float height,
+            float r,
+            float g,
+            float b,
+            float a,
+            String textureKey,
+            float rotation,
+            float originX,
+            float originY,
+            int layer) {
         this.x = x;
         this.y = y;
         this.width = width;
@@ -38,5 +59,9 @@ final class ShapeDrawCommand {
         this.b = b;
         this.a = a;
         this.textureKey = textureKey;
+        this.rotation = rotation;
+        this.originX = originX;
+        this.originY = originY;
+        this.layer = layer;
     }
 }

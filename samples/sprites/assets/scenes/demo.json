@@ -9,7 +9,7 @@
           "type": "Transform2D",
           "x": 2.0,
           "y": 3.0,
-          "rotation": 0.0,
+          "rotation": 90.0,
           "scaleX": 1.0,
           "scaleY": 1.0
         },
@@ -20,8 +20,12 @@
           "g": 0.9,
           "b": 0.8,
           "a": 1.0,
-          "layer": 0,
-          "visible": true
+          "layer": 1,
+          "visible": true,
+          "width": 2.0,
+          "height": 1.0,
+          "originX": 0.0,
+          "originY": 0.0
         }
       ],
       "children": []

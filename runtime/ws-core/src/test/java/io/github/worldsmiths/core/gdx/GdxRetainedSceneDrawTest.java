@@ -134,6 +134,117 @@ class GdxRetainedSceneDrawTest {
     }
 
     @Test
+    void coloredRotationZeroKeepsAxisAlignedRect() {
+        RecordingShapeBatch shapes = new RecordingShapeBatch();
+        RecordingSpriteBatch sprites = new RecordingSpriteBatch();
+        GdxRetainedSceneDraw drawer =
+                new GdxRetainedSceneDraw(
+                        shapes,
+                        sprites,
+                        new GdxRetainedSceneDraw.TextureLookup() {
+                            @Override
+                            public Texture require(String path) {
+                                fail("null texture key must not hit the cache");
+                                return null;
+                            }
+
+                            @Override
+                            public boolean isAsyncInFlight(String path) {
+                                return false;
+                            }
+                        });
+
+        drawer.draw(
+                Collections.singletonList(
+                        new RectDraw(10f, 20f, 32f, 32f, 0.2f, 0.4f, 0.6f, 0.8f, null, 0f, 0f, 0f, 0)),
+                new Matrix4().setToOrtho2D(0f, 0f, 640f, 480f));
+
+        assertEquals(
+                Arrays.asList(
+                        "setProjection",
+                        "beginFilled",
+                        "setColor:0.2,0.4,0.6,0.8",
+                        "rect:10.0,20.0,32.0,32.0",
+                        "end"),
+                shapes.calls);
+        assertTrue(sprites.calls.isEmpty());
+    }
+
+    @Test
+    void coloredRotationNinetyDrawsRotatedQuad() {
+        RecordingShapeBatch shapes = new RecordingShapeBatch();
+        RecordingSpriteBatch sprites = new RecordingSpriteBatch();
+        GdxRetainedSceneDraw drawer =
+                new GdxRetainedSceneDraw(
+                        shapes,
+                        sprites,
+                        new GdxRetainedSceneDraw.TextureLookup() {
+                            @Override
+                            public Texture require(String path) {
+                                fail("null texture key must not hit the cache");
+                                return null;
+                            }
+
+                            @Override
+                            public boolean isAsyncInFlight(String path) {
+                                return false;
+                            }
+                        });
+
+        drawer.draw(
+                Collections.singletonList(
+                        new RectDraw(64f, 96f, 32f, 32f, 1f, 0f, 0f, 1f, null, 90f, 0f, 0f, 0)),
+                new Matrix4().setToOrtho2D(0f, 0f, 640f, 480f));
+
+        assertEquals(
+                Arrays.asList(
+                        "setProjection",
+                        "beginFilled",
+                        "setColor:1.0,0.0,0.0,1.0",
+                        "rectRotated:64.0,96.0,0.0,0.0,32.0,32.0,90.0",
+                        "end"),
+                shapes.calls);
+        assertTrue(sprites.calls.isEmpty());
+    }
+
+    @Test
+    void texturedRotationNinetyDrawsInDegrees() {
+        RecordingShapeBatch shapes = new RecordingShapeBatch();
+        RecordingSpriteBatch sprites = new RecordingSpriteBatch();
+        GdxRetainedSceneDraw drawer =
+                new GdxRetainedSceneDraw(
+                        shapes,
+                        sprites,
+                        new GdxRetainedSceneDraw.TextureLookup() {
+                            @Override
+                            public Texture require(String path) {
+                                return null;
+                            }
+
+                            @Override
+                            public boolean isAsyncInFlight(String path) {
+                                return false;
+                            }
+                        });
+
+        drawer.draw(
+                Collections.singletonList(
+                        new RectDraw(
+                                64f, 96f, 64f, 32f, 1f, 0.9f, 0.8f, 1f, "hero.png", 90f, 0f, 0f, 0)),
+                new Matrix4().setToOrtho2D(0f, 0f, 640f, 480f));
+
+        assertEquals(
+                Arrays.asList(
+                        "setProjection",
+                        "begin",
+                        "setColor:1.0,0.9,0.8,1.0",
+                        "drawRotated:64.0,96.0,0.0,0.0,64.0,32.0,90.0",
+                        "end"),
+                sprites.calls);
+        assertTrue(shapes.calls.isEmpty());
+    }
+
+    @Test
     void mixedCommandsEndOneBatcherBeforeBeginningTheOther() {
         RecordingShapeBatch shapes = new RecordingShapeBatch();
         RecordingSpriteBatch sprites = new RecordingSpriteBatch();
@@ -212,6 +323,32 @@ class GdxRetainedSceneDrawTest {
         }
 
         @Override
+        public void rect(
+                float x,
+                float y,
+                float originX,
+                float originY,
+                float width,
+                float height,
+                float rotationDegrees) {
+            calls.add(
+                    "rectRotated:"
+                            + x
+                            + ","
+                            + y
+                            + ","
+                            + originX
+                            + ","
+                            + originY
+                            + ","
+                            + width
+                            + ","
+                            + height
+                            + ","
+                            + rotationDegrees);
+        }
+
+        @Override
         public void end() {
             drawing = false;
             calls.add("end");
@@ -251,6 +388,33 @@ class GdxRetainedSceneDrawTest {
         @Override
         public void draw(Texture texture, float x, float y, float width, float height) {
             calls.add("draw:" + x + "," + y + "," + width + "," + height);
+        }
+
+        @Override
+        public void draw(
+                Texture texture,
+                float x,
+                float y,
+                float originX,
+                float originY,
+                float width,
+                float height,
+                float rotationDegrees) {
+            calls.add(
+                    "drawRotated:"
+                            + x
+                            + ","
+                            + y
+                            + ","
+                            + originX
+                            + ","
+                            + originY
+                            + ","
+                            + width
+                            + ","
+                            + height
+                            + ","
+                            + rotationDegrees);
         }
 
         @Override

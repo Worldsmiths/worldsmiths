@@ -127,6 +127,43 @@ class SceneShapeRendererTest {
     }
 
     @Test
+    void renderAllSortsLayersAcrossConcatenatedRoots() {
+        Sprite laterLower = new Sprite("low.png");
+        laterLower.layer = 0;
+        Sprite firstHigher = new Sprite("high.png");
+        firstHigher.layer = 5;
+        Scene first =
+                new Scene("first")
+                        .add(new Node("high").add(new Transform2D(0f, 0f)).add(firstHigher));
+        Scene later =
+                new Scene("later")
+                        .add(new Node("low").add(new Transform2D(1f, 0f)).add(laterLower));
+
+        SceneShapeRenderer renderer = SceneShapeRenderer.recordingOnly();
+        renderer.renderAll(java.util.Arrays.asList(first, later));
+
+        List<ShapeDrawCommand> actual = renderer.lastDrawCommands();
+        assertEquals(2, actual.size());
+        assertEquals("low.png", actual.get(0).textureKey);
+        assertEquals("high.png", actual.get(1).textureKey);
+    }
+
+    @Test
+    void renderMapsRotationDegreesOntoDrawCommand() {
+        Transform2D transform = new Transform2D(2f, 3f);
+        transform.rotation = 90f;
+        Sprite sprite = new Sprite("hero.png");
+        Scene scene = new Scene("test").add(new Node("hero").add(transform).add(sprite));
+
+        SceneShapeRenderer renderer = SceneShapeRenderer.recordingOnly();
+        renderer.render(scene);
+
+        List<ShapeDrawCommand> actual = renderer.lastDrawCommands();
+        assertEquals(1, actual.size());
+        assertEquals(90f, actual.get(0).rotation, 0.001f);
+    }
+
+    @Test
     void renderEmptySceneYieldsEmptyLastDrawCommands() {
         SceneShapeRenderer renderer = SceneShapeRenderer.recordingOnly();
 
