@@ -10,7 +10,9 @@ import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeScenes;
 import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.Node;
+import io.github.worldsmiths.core.RectDraw;
 import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.SceneWalk;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -102,6 +104,7 @@ class AdditiveGameTest {
         assertEquals(2, countKind(scenes.commands(), FakeScenes.Command.Kind.INSTANCE));
         assertEquals(childrenBefore + 2, spawn.children.size());
         assertFalse(containsExitFor(scenes.commands(), base), "base must not EXIT on instance");
+        assertPrefabDestFollowsScale(base);
         scenes.clear();
 
         // Hop 3: thin additive overlay — base stays live
@@ -111,6 +114,7 @@ class AdditiveGameTest {
         assertTrue(hasRootNamed(scenes.roots(), "Overlay"));
         assertTrue(containsKind(scenes.commands(), FakeScenes.Command.Kind.ADD));
         assertFalse(containsExitFor(scenes.commands(), base), "base must not EXIT on overlay");
+        assertBannerDestFollowsScale(scenes.roots());
         scenes.clear();
 
         // Hop 4: selective unload — chunk/instances/overlay gone; base same identity
@@ -132,6 +136,38 @@ class AdditiveGameTest {
         assertTrue(containsExitFor(scenes.commands(), base), "cascade must EXIT base");
         assertTrue(containsLoad(scenes.commands(), AdditiveGame.NEXT_PATH));
         assertTrue(containsEnterNamed(scenes.commands(), "Next"));
+    }
+
+    private static void assertPrefabDestFollowsScale(Scene base) {
+        List<RectDraw> draws = SceneWalk.collectDrawCommands(base);
+        int scaled = 0;
+        for (RectDraw draw : draws) {
+            if (near(draw.r, 0.9f) && near(draw.g, 0.2f) && near(draw.b, 0.55f)) {
+                assertEquals(0.5f * SceneWalk.CELL_SIZE, draw.width, 0.001f);
+                assertEquals(0.5f * SceneWalk.CELL_SIZE, draw.height, 0.001f);
+                scaled++;
+            }
+        }
+        assertEquals(2, scaled, "two grafted prefab bodies should follow scale 0.5");
+    }
+
+    private static void assertBannerDestFollowsScale(List<Scene> roots) {
+        boolean found = false;
+        for (Scene root : roots) {
+            List<RectDraw> draws = SceneWalk.collectDrawCommands(root);
+            for (RectDraw draw : draws) {
+                if (near(draw.r, 0.95f) && near(draw.g, 0.9f) && near(draw.b, 0.2f)) {
+                    assertEquals(2.0f * SceneWalk.CELL_SIZE, draw.width, 0.001f);
+                    assertEquals(0.4f * SceneWalk.CELL_SIZE, draw.height, 0.001f);
+                    found = true;
+                }
+            }
+        }
+        assertTrue(found, "overlay banner dest should follow scale 2.0 x 0.4");
+    }
+
+    private static boolean near(float actual, float expected) {
+        return Math.abs(actual - expected) < 0.001f;
     }
 
     private static void pressAdvance(FakeEngineServices services, AdditiveGame game) {

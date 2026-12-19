@@ -5,6 +5,8 @@
 Multi-root scene proof for ticket 03b: base → additive chunk → pack+instance ×2 → thin overlay →
 selective unload → cascade replace via `services.scenes()`. SPACE / ENTER / touch advances one hop
 per rising edge. Packaged JSON under `assets/scenes/` (base, chunk, prefab, overlay, next).
+Retained 2D honors unused JSON scale: prefab `0.5` dest is half a cell; overlay banner
+`2.0×0.4` dest is 64×12.8 px. Headless child-count checks stay the Done gate.
 
 Desktop, browser (TeaVM / gdx-teavm), and Android share the same `:game` sources. Thin
 `*Backend.start` / `attach` shells drive one shared `GdxEngineHost`, which draws all
@@ -45,7 +47,7 @@ cascade), base survival until cascade, and the no-GDX import gate.
 
 From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat` instead of `./gradlew`.
 
-- [ ] **Desktop:** `./gradlew -p samples/additive :desktop:run` — blue base → SPACE teal chunk → SPACE magenta prefabs → SPACE yellow overlay → SPACE base alone → SPACE orange next → close
+- [ ] **Desktop:** `./gradlew -p samples/additive :desktop:run` — blue base → SPACE teal chunk → SPACE magenta prefabs (half-cell dest from scale 0.5) → SPACE yellow overlay (banner dest 2.0×0.4 cells) → SPACE base alone → SPACE orange next → close
 - [ ] **Web:** `./gradlew -p samples/additive :web:gdx_teavm_web_js_build :web:gdx_teavm_web_wasm_build` then `:web:gdx_teavm_web_js_run` — same hop colors in the browser URL Gradle prints
 - [ ] **Android:** `./gradlew -p samples/additive :android:assembleDebug` then `:android:installDebug` — launch from device/emulator; same hop colors (APK under `.worldsmiths/gen/android/build/outputs/apk/debug/`)
 - [ ] Touch / ENTER also advance one hop per rising edge (same as SPACE)

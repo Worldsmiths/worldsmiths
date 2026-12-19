@@ -133,6 +133,157 @@ class SceneWalkTest {
     }
 
     @Test
+    void omittedSpriteSizeDrawsOneCell() {
+        Sprite sprite = new Sprite("cell.png");
+
+        Scene scene = new Scene("test");
+        scene.add(new Node("cell").add(new Transform2D(0f, 0f)).add(sprite));
+
+        List<RectDraw> draws = SceneWalk.collectDrawCommands(scene);
+
+        assertEquals(1, draws.size());
+        assertEquals(SceneWalk.CELL_SIZE, draws.get(0).width, 0.001f);
+        assertEquals(SceneWalk.CELL_SIZE, draws.get(0).height, 0.001f);
+    }
+
+    @Test
+    void omittedZeroAndNegativeSizeDrawOneCell() {
+        Sprite zero = new Sprite("zero.png");
+        zero.width = 0f;
+        zero.height = 0f;
+        Sprite negative = new Sprite("neg.png");
+        negative.width = -2f;
+        negative.height = -1f;
+
+        Scene scene = new Scene("test");
+        scene.add(new Node("zero").add(new Transform2D(0f, 0f)).add(zero));
+        scene.add(new Node("neg").add(new Transform2D(1f, 0f)).add(negative));
+
+        List<RectDraw> draws = SceneWalk.collectDrawCommands(scene);
+
+        assertEquals(2, draws.size());
+        assertEquals(SceneWalk.CELL_SIZE, draws.get(0).width, 0.001f);
+        assertEquals(SceneWalk.CELL_SIZE, draws.get(0).height, 0.001f);
+        assertEquals(SceneWalk.CELL_SIZE, draws.get(1).width, 0.001f);
+        assertEquals(SceneWalk.CELL_SIZE, draws.get(1).height, 0.001f);
+    }
+
+    @Test
+    void defaultOriginIsBottomLeftZero() {
+        Sprite sprite = new Sprite("hero.png");
+        Scene scene = new Scene("test");
+        scene.add(new Node("hero").add(new Transform2D(2f, 3f)).add(sprite));
+
+        List<RectDraw> draws = SceneWalk.collectDrawCommands(scene);
+
+        assertEquals(1, draws.size());
+        assertEquals(0f, draws.get(0).originX, 0.001f);
+        assertEquals(0f, draws.get(0).originY, 0.001f);
+        assertEquals(2f * SceneWalk.CELL_SIZE, draws.get(0).x, 0.001f);
+        assertEquals(3f * SceneWalk.CELL_SIZE, draws.get(0).y, 0.001f);
+    }
+
+    @Test
+    void equalLayersKeepTreeOrder() {
+        Sprite first = new Sprite("first.png");
+        first.layer = 1;
+        Sprite second = new Sprite("second.png");
+        second.layer = 1;
+
+        Scene scene = new Scene("test");
+        scene.add(new Node("first").add(new Transform2D(0f, 0f)).add(first));
+        scene.add(new Node("second").add(new Transform2D(1f, 0f)).add(second));
+
+        List<RectDraw> draws = SceneWalk.collectDrawCommands(scene);
+
+        assertEquals(2, draws.size());
+        assertEquals("first.png", draws.get(0).textureKey);
+        assertEquals("second.png", draws.get(1).textureKey);
+    }
+
+    @Test
+    void bannerScaleTwoByPointFourChangesDestSize() {
+        Transform2D transform = new Transform2D(0f, 1.5f);
+        transform.scaleX = 2.0f;
+        transform.scaleY = 0.4f;
+        Sprite sprite = new Sprite(null);
+
+        Scene scene = new Scene("test");
+        scene.add(new Node("banner").add(transform).add(sprite));
+
+        List<RectDraw> draws = SceneWalk.collectDrawCommands(scene);
+
+        assertEquals(1, draws.size());
+        assertEquals(2.0f * SceneWalk.CELL_SIZE, draws.get(0).width, 0.001f);
+        assertEquals(0.4f * SceneWalk.CELL_SIZE, draws.get(0).height, 0.001f);
+    }
+
+    @Test
+    void scaleHalfDrawsHalfCellDest() {
+        Transform2D transform = new Transform2D(0f, 0f);
+        transform.scaleX = 0.5f;
+        transform.scaleY = 0.5f;
+        Sprite sprite = new Sprite(null);
+
+        Scene scene = new Scene("test");
+        scene.add(new Node("prefab").add(transform).add(sprite));
+
+        List<RectDraw> draws = SceneWalk.collectDrawCommands(scene);
+
+        assertEquals(1, draws.size());
+        assertEquals(0.5f * SceneWalk.CELL_SIZE, draws.get(0).width, 0.001f);
+        assertEquals(0.5f * SceneWalk.CELL_SIZE, draws.get(0).height, 0.001f);
+    }
+
+    @Test
+    void higherLayerDrawsAfterLowerNeighbor() {
+        Sprite lower = new Sprite("low.png");
+        lower.layer = 0;
+        Sprite higher = new Sprite("high.png");
+        higher.layer = 2;
+
+        Scene scene = new Scene("test");
+        scene.add(new Node("high").add(new Transform2D(1f, 0f)).add(higher));
+        scene.add(new Node("low").add(new Transform2D(0f, 0f)).add(lower));
+
+        List<RectDraw> draws = SceneWalk.collectDrawCommands(scene);
+
+        assertEquals(2, draws.size());
+        assertEquals("low.png", draws.get(0).textureKey);
+        assertEquals("high.png", draws.get(1).textureKey);
+    }
+
+    @Test
+    void rotationNinetyUsesDegreesOnDrawCommand() {
+        Transform2D transform = new Transform2D(2f, 3f);
+        transform.rotation = 90f;
+        Sprite sprite = new Sprite("hero.png");
+
+        Scene scene = new Scene("test");
+        scene.add(new Node("hero").add(transform).add(sprite));
+
+        List<RectDraw> draws = SceneWalk.collectDrawCommands(scene);
+
+        assertEquals(1, draws.size());
+        assertEquals(90f, draws.get(0).rotation, 0.001f);
+    }
+
+    @Test
+    void spriteWidthTwoDrawsTwoCellsWide() {
+        Sprite sprite = new Sprite("wide.png");
+        sprite.width = 2f;
+
+        Scene scene = new Scene("test");
+        scene.add(new Node("wide").add(new Transform2D(0f, 0f)).add(sprite));
+
+        List<RectDraw> draws = SceneWalk.collectDrawCommands(scene);
+
+        assertEquals(1, draws.size());
+        assertEquals(2f * SceneWalk.CELL_SIZE, draws.get(0).width, 0.001f);
+        assertEquals(SceneWalk.CELL_SIZE, draws.get(0).height, 0.001f);
+    }
+
+    @Test
     void cellSizeIsThirtyTwoPixels() {
         assertEquals(32f, SceneWalk.CELL_SIZE, 0.001f);
     }

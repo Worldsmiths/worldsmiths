@@ -5,7 +5,8 @@
 Fuller 2D Snake for D3: a visible grid, head + body segment nodes + food node with `Transform2D` +
 colored `Sprite` (engine-drawn), discrete grid movement on a step timer, grow on eat, wall/self
 collision ends the run, score in the window title (`Snake — score: N`), and restart without
-relaunching.
+relaunching. Identity pose (omitted sprite size, origin bottom-left, rotation 0, scale 1, no 2D
+camera) keeps each cell a 32×32 unrotated square.
 
 Desktop, browser (TeaVM / gdx-teavm), Android, and iOS (RoboVM) share the same `:game` sources.
 
