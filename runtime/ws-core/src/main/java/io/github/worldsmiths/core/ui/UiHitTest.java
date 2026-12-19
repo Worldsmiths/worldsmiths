@@ -1,5 +1,6 @@
 package io.github.worldsmiths.core.ui;
 
+import io.github.worldsmiths.core.EngineException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -108,20 +109,26 @@ final class UiHitTest {
 
   List<HitTarget> collectHitTargets() {
     List<HitTarget> out = new ArrayList<HitTarget>();
-    for (UiSession.SessionRoot root : session.roots) {
-      collectHitTargets(root, out);
-    }
-    // Modal last so reverse iteration hits it first (captures over underlying menu).
-    for (UiSession.SessionRoot root : session.roots) {
-      if (root instanceof UiSession.SessionModal) {
-        UiSession.SessionModal modal = (UiSession.SessionModal) root;
-        if (modal.bounds != null) {
-          out.add(HitTarget.inert(modal.id, modal.bounds));
-          if (modal.dismiss != null && modal.dismiss.bounds != null) {
-            out.add(HitTarget.button(modal.dismiss));
-          }
-        }
+    UiSession.SessionModal capturing = session.capturingModal();
+    if (capturing == null) {
+      for (UiSession.SessionRoot root : session.roots) {
+        collectHitTargets(root, out);
       }
+      return out;
+    }
+    // Full-viewport scrim stops underlay hits; dialog children and dismiss sit above it.
+    out.add(
+        HitTarget.inert(
+            capturing.id,
+            new UiBounds(0f, 0f, session.viewportWidth, session.viewportHeight)));
+    if (capturing.bounds != null) {
+      out.add(HitTarget.inert(capturing.id, capturing.bounds));
+    }
+    for (UiSession.SessionRoot child : capturing.children) {
+      collectHitTargets(child, out);
+    }
+    if (capturing.dismiss != null && capturing.dismiss.bounds != null) {
+      out.add(HitTarget.button(capturing.dismiss));
     }
     return out;
   }
@@ -131,6 +138,9 @@ final class UiHitTest {
   }
 
   void collectHitTargets(UiSession.SessionRoot root, List<HitTarget> out, UiBounds clip) {
+    if (root == null || !root.visible) {
+      return;
+    }
     if (root instanceof UiSession.SessionModal) {
       return;
     }
@@ -205,8 +215,9 @@ final class UiHitTest {
       } else if (label.bounds != null && label.labellingTextField != null) {
         out.add(HitTarget.textFieldLabelFocus(label.labellingTextField, label.bounds, clip));
       }
-    } else if (!UiSession.knownSilentHitKind(root)
-        && !(root instanceof UiSession.SessionModal)) {
+    } else if (root instanceof UiSession.SessionModal) {
+      throw new EngineException("nested Modal is not allowed");
+    } else if (!UiSession.knownSilentHitKind(root)) {
       throw UiSession.unknownChild(root);
     }
   }

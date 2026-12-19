@@ -52,7 +52,7 @@ public final class DefaultActions implements Actions {
                 Controls.key(Key.ENTER),
                 Controls.key(Key.SPACE),
                 Controls.gamepadButton(PadButton.A));
-        // Author polls ui_cancel and wires dismiss. The kit does not auto-dismiss.
+        // kit.update consumes ui_cancel to dismiss a modal when dismissOnCancel is true.
         bind(
                 UI_CANCEL,
                 Controls.key(Key.ESCAPE),

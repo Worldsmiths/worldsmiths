@@ -9,6 +9,9 @@ public interface RadioGroup extends UiNode {
   /** Adds a radio option; only {@link Radio} children are accepted. */
   RadioGroup add(Radio radio);
 
+  /** Unparent {@code radio} and dispose that leaf. */
+  RadioGroup remove(Radio radio);
+
   /** Id of the selected radio, or {@code null} before any selection. */
   String selectedId();
 

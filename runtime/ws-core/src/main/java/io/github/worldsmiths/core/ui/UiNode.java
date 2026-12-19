@@ -6,4 +6,11 @@ public interface UiNode {
   String id();
 
   UiBounds bounds();
+
+  /**
+   * Hide or show this node. Hidden nodes skip layout, hit, draw, and focus. Default is visible.
+   */
+  UiNode visible(boolean visible);
+
+  boolean visible();
 }

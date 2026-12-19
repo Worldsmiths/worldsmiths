@@ -19,6 +19,9 @@ final class UiLayout {
     if (session.measure == null) {
       throw new EngineException("UiKit measure unbound; call bindMeasure(Font) before layout");
     }
+    for (UiSession.SessionRoot root : session.roots) {
+      session.clearBounds(root);
+    }
     float left = session.insets.left;
     float top = session.insets.top;
     float contentW = Math.max(0, session.viewportWidth - session.insets.left - session.insets.right);
@@ -26,7 +29,7 @@ final class UiLayout {
 
     int bareRootButtons = 0;
     for (UiSession.SessionRoot root : session.roots) {
-      if (root instanceof UiSession.SessionButton) {
+      if (root.visible && root instanceof UiSession.SessionButton) {
         bareRootButtons++;
       }
     }
@@ -41,6 +44,9 @@ final class UiLayout {
     UiSession.SessionModal modal = null;
     List<UiSession.SessionRoot> bodyRoots = new ArrayList<UiSession.SessionRoot>();
     for (UiSession.SessionRoot root : session.roots) {
+      if (!root.visible) {
+        continue;
+      }
       if (root instanceof UiSession.SessionPanel) {
         if (panel != null) {
           throw new EngineException("second root Panel is not allowed");
@@ -159,39 +165,18 @@ final class UiLayout {
     }
 
     if (modal != null) {
-      float modalW = Math.min(contentW * 0.85f, 300f * session.uiScale);
-      float modalH = Math.min(contentH * 0.45f, 220f * session.uiScale);
-      modalW = Math.max(modalW, session.minHit());
-      modalH = Math.max(modalH, session.minHit());
-      float mx = left + (contentW - modalW) * 0.5f;
-      float my = top + (contentH - modalH) * 0.5f;
-      modal.bounds = new UiBounds(mx, my, modalW, modalH);
-      session.recorder.onLayout(
-          modal.id, modal.bounds.x, modal.bounds.y, modal.bounds.width, modal.bounds.height);
-      if (modal.dismiss != null) {
-        float dw =
-            Math.max(
-                session.minHit(),
-                session.measure.advance(modal.dismiss.labelText, modal.dismiss.role)
-                    + UiSession.BUTTON_PAD * 2f * session.uiScale);
-        float dh = Math.max(session.minHit(), 48f * session.uiScale);
-        modal.dismiss.ellipsize = false;
-        modal.dismiss.bounds =
-            new UiBounds(mx + (modalW - dw) * 0.5f, my + modalH - dh - 12f * session.uiScale, dw, dh);
-        session.recorder.onLayout(
-            modal.dismiss.id,
-            modal.dismiss.bounds.x,
-            modal.dismiss.bounds.y,
-            modal.dismiss.bounds.width,
-            modal.dismiss.bounds.height);
-      }
+      layoutModal(modal, left, top, contentW, contentH);
     }
 
+    session.focusScope.collectFromLayout();
     session.laidOut = true;
   }
 
   /** Layout one body root at {@code (x,y)}; returns next flow y (after gap). */
   float layoutBodyRoot(UiSession.SessionRoot root, float x, float y, float maxW, float remainingH) {
+    if (root == null || !root.visible) {
+      return y;
+    }
     if (root instanceof UiSession.SessionVBox) {
       UiSession.SessionVBox box = (UiSession.SessionVBox) root;
       return layoutVBox(box, x, y, maxW, remainingH) - session.gapOf(box) + session.flowGap();
@@ -245,8 +230,8 @@ final class UiLayout {
     if (root instanceof UiSession.SessionPanel) {
       return layoutNestedPanel((UiSession.SessionPanel) root, x, y, maxW) + session.flowGap();
     }
-    if (UiSession.knownSilentLayoutKind(root)) {
-      return y;
+    if (root instanceof UiSession.SessionModal) {
+      throw new EngineException("nested Modal is not allowed");
     }
     throw UiSession.unknownChild(root);
   }
@@ -357,6 +342,9 @@ final class UiLayout {
   float measureHBoxHeight(UiSession.SessionHBox box) {
     float h = 0f;
     for (UiSession.SessionRoot child : box.children) {
+      if (!child.visible) {
+        continue;
+      }
       if (child instanceof UiSession.SessionButton) {
         h = Math.max(h, buttonHeight((UiSession.SessionButton) child));
       } else if (child instanceof UiSession.SessionLabel) {
@@ -398,6 +386,9 @@ final class UiLayout {
     float height = 0f;
     boolean any = false;
     for (UiSession.SessionRoot child : box.children) {
+      if (!child.visible) {
+        continue;
+      }
       if (any) {
         height += gap;
       }
@@ -663,8 +654,14 @@ final class UiLayout {
     float[] naturals = new float[n];
     int expandCount = 0;
     float naturalSum = 0f;
+    int visibleCount = 0;
     for (int i = 0; i < n; i++) {
       UiSession.SessionRoot child = box.children.get(i);
+      if (!child.visible) {
+        naturals[i] = 0f;
+        continue;
+      }
+      visibleCount++;
       float h = naturalMainHeight(child, innerW);
       naturals[i] = h;
       naturalSum += h;
@@ -672,7 +669,7 @@ final class UiLayout {
         expandCount++;
       }
     }
-    float gaps = n > 1 ? gap * (n - 1) : 0f;
+    float gaps = visibleCount > 1 ? gap * (visibleCount - 1) : 0f;
     float leftover = 0f;
     if (expandCount > 0 && innerRemainingH > 0f) {
       leftover = Math.max(0f, innerRemainingH - naturalSum - gaps);
@@ -683,6 +680,10 @@ final class UiLayout {
     float maxChildW = 0f;
     for (int i = 0; i < n; i++) {
       UiSession.SessionRoot child = box.children.get(i);
+      if (!child.visible) {
+        child.bounds = null;
+        continue;
+      }
       float main = naturals[i] + (box.expands(child) ? extra : 0f);
       float after = layoutVBoxChild(box, child, innerX, cursor, innerW, main, box.align);
       if (child.bounds != null) {
@@ -690,7 +691,7 @@ final class UiLayout {
       }
       cursor = after;
     }
-    if (n > 0) {
+    if (visibleCount > 0) {
       cursor -= gap;
     }
     float height = Math.max(0f, cursor - innerY);
@@ -849,8 +850,8 @@ final class UiLayout {
       float after = layoutNestedPanel((UiSession.SessionPanel) child, x, y, maxW);
       return after + gap;
     }
-    if (UiSession.knownSilentLayoutKind(child)) {
-      return y + gap;
+    if (child instanceof UiSession.SessionModal) {
+      throw new EngineException("nested Modal is not allowed");
     }
     throw UiSession.unknownChild(child);
   }
@@ -860,6 +861,10 @@ final class UiLayout {
     float gap = UiSession.CHILD_GAP * session.uiScale;
     float maxChildW = 0f;
     for (UiSession.SessionRadio radio : group.radios) {
+      if (!radio.visible) {
+        radio.bounds = null;
+        continue;
+      }
       float natural = radioWidth(radio);
       float rw = Math.min(maxW, natural);
       float rh = radioHeight(radio);
@@ -892,8 +897,14 @@ final class UiLayout {
     float[] naturals = new float[n];
     int expandCount = 0;
     float naturalSum = 0f;
+    int visibleCount = 0;
     for (int i = 0; i < n; i++) {
       UiSession.SessionRoot child = box.children.get(i);
+      if (!child.visible) {
+        naturals[i] = 0f;
+        continue;
+      }
+      visibleCount++;
       float w = naturalMainWidth(child);
       naturals[i] = w;
       naturalSum += w;
@@ -901,20 +912,24 @@ final class UiLayout {
         expandCount++;
       }
     }
-    float gaps = n > 1 ? gap * (n - 1) : 0f;
+    float gaps = visibleCount > 1 ? gap * (visibleCount - 1) : 0f;
     float leftover = expandCount > 0 ? Math.max(0f, innerW - naturalSum - gaps) : 0f;
     float extra = expandCount > 0 ? leftover / expandCount : 0f;
 
     float cursor = innerX;
     for (int i = 0; i < n; i++) {
       UiSession.SessionRoot child = box.children.get(i);
+      if (!child.visible) {
+        child.bounds = null;
+        continue;
+      }
       float main = naturals[i] + (box.expands(child) ? extra : 0f);
       layoutHBoxChild(
           box, child, cursor, innerY, main, rowH, innerW - (cursor - innerX), box.align);
       float used = child.bounds != null ? child.bounds.width : main;
       cursor += used + gap;
     }
-    if (n > 0) {
+    if (visibleCount > 0) {
       cursor -= gap;
     }
     float innerWidth =
@@ -1062,13 +1077,19 @@ final class UiLayout {
           (UiSession.SessionPanel) child, x, y, Math.max(0f, Math.min(nestedMaxW, mainW)));
       return;
     }
-    if (child instanceof UiSession.SessionScroll || UiSession.knownSilentLayoutKind(child)) {
+    if (child instanceof UiSession.SessionScroll) {
       return;
+    }
+    if (child instanceof UiSession.SessionModal) {
+      throw new EngineException("nested Modal is not allowed");
     }
     throw UiSession.unknownChild(child);
   }
 
   float naturalMainWidth(UiSession.SessionRoot child) {
+    if (child == null || !child.visible) {
+      return 0f;
+    }
     if (child instanceof UiSession.SessionButton) {
       return Math.max(session.minHit(), buttonWidth((UiSession.SessionButton) child));
     }
@@ -1120,6 +1141,9 @@ final class UiLayout {
   }
 
   float naturalMainHeight(UiSession.SessionRoot child, float maxW) {
+    if (child == null || !child.visible) {
+      return 0f;
+    }
     if (child instanceof UiSession.SessionButton) {
       return Math.max(session.minHit(), buttonHeight((UiSession.SessionButton) child));
     }
@@ -1278,7 +1302,12 @@ final class UiLayout {
         if (i >= n) {
           break;
         }
-        placeGridChild(grid.children.get(i), cursorX, cursorY, colW[c], rowH[r]);
+        UiSession.SessionRoot gridChild = grid.children.get(i);
+        if (gridChild.visible) {
+          placeGridChild(gridChild, cursorX, cursorY, colW[c], rowH[r]);
+        } else {
+          gridChild.bounds = null;
+        }
         cursorX += colW[c] + gap;
       }
       cursorY += rowH[r] + gap;
@@ -1402,8 +1431,8 @@ final class UiLayout {
       layoutNestedPanel((UiSession.SessionPanel) child, x, y, cellW);
       return;
     }
-    if (UiSession.knownSilentLayoutKind(child)) {
-      return;
+    if (child instanceof UiSession.SessionModal) {
+      throw new EngineException("nested Modal is not allowed");
     }
     throw UiSession.unknownChild(child);
   }
@@ -1561,7 +1590,7 @@ final class UiLayout {
         scroll.id, scroll.bounds.x, scroll.bounds.y, scroll.bounds.width, scroll.bounds.height);
 
     UiSession.SessionRoot child = scroll.child;
-    if (child != null) {
+    if (child != null && child.visible) {
       layoutScrollChild(scroll, x, y, maxW, viewportH, 0f);
       scroll.contentHeight = measureContentHeight(child, maxW);
       clampScrollMainOffset(scroll);
@@ -1662,7 +1691,9 @@ final class UiLayout {
       placeSpacer((UiSession.SessionSpacer) child, x, contentTop, true);
     } else if (child instanceof UiSession.SessionPanel) {
       layoutNestedPanel((UiSession.SessionPanel) child, x, contentTop, maxW);
-    } else if (!UiSession.knownSilentLayoutKind(child)) {
+    } else if (child instanceof UiSession.SessionModal) {
+      throw new EngineException("nested Modal is not allowed");
+    } else {
       throw UiSession.unknownChild(child);
     }
   }
@@ -1706,7 +1737,9 @@ final class UiLayout {
       placeSpacer((UiSession.SessionSpacer) child, contentLeft, y, false);
     } else if (child instanceof UiSession.SessionPanel) {
       layoutNestedPanel((UiSession.SessionPanel) child, contentLeft, y, maxW);
-    } else if (!UiSession.knownSilentLayoutKind(child)) {
+    } else if (child instanceof UiSession.SessionModal) {
+      throw new EngineException("nested Modal is not allowed");
+    } else {
       throw UiSession.unknownChild(child);
     }
   }
@@ -1854,7 +1887,9 @@ final class UiLayout {
       placeSpacer((UiSession.SessionSpacer) child, scroll.bounds.x, contentTop, true);
     } else if (child instanceof UiSession.SessionPanel) {
       layoutNestedPanel((UiSession.SessionPanel) child, scroll.bounds.x, contentTop, maxW);
-    } else if (!UiSession.knownSilentLayoutKind(child)) {
+    } else if (child instanceof UiSession.SessionModal) {
+      throw new EngineException("nested Modal is not allowed");
+    } else {
       throw UiSession.unknownChild(child);
     }
   }
@@ -1916,6 +1951,69 @@ final class UiLayout {
     return null;
   }
 
+  void layoutModal(
+      UiSession.SessionModal modal, float left, float top, float contentW, float contentH) {
+    float pad = 12f * session.uiScale;
+    float modalW = Math.min(contentW * 0.85f, 300f * session.uiScale);
+    float innerW = Math.max(0f, modalW - 2f * pad);
+    float bodyH = 0f;
+    boolean anyBody = false;
+    for (int i = 0; i < modal.children.size(); i++) {
+      UiSession.SessionRoot child = modal.children.get(i);
+      if (!child.visible) {
+        continue;
+      }
+      if (anyBody) {
+        bodyH += session.flowGap();
+      }
+      bodyH += measureBodyRootHeight(child, innerW);
+      anyBody = true;
+    }
+    float dismissH = 0f;
+    if (modal.dismiss != null) {
+      dismissH = Math.max(session.minHit(), 48f * session.uiScale);
+    }
+    float neededH = 2f * pad + bodyH;
+    if (modal.dismiss != null) {
+      neededH += (bodyH > 0f ? session.flowGap() : 0f) + dismissH;
+    }
+    float defaultH = Math.min(contentH * 0.45f, 220f * session.uiScale);
+    float modalH = Math.max(defaultH, neededH);
+    modalH = Math.min(modalH, Math.max(session.minHit(), contentH));
+    modalW = Math.max(modalW, session.minHit());
+    modalH = Math.max(modalH, session.minHit());
+    float mx = left + (contentW - modalW) * 0.5f;
+    float my = top + (contentH - modalH) * 0.5f;
+    modal.bounds = new UiBounds(mx, my, modalW, modalH);
+    session.recorder.onLayout(
+        modal.id, modal.bounds.x, modal.bounds.y, modal.bounds.width, modal.bounds.height);
+    float cursorY = my + pad;
+    for (UiSession.SessionRoot child : modal.children) {
+      if (!child.visible) {
+        session.clearBounds(child);
+        continue;
+      }
+      cursorY = layoutBodyRoot(child, mx + pad, cursorY, innerW, Math.max(0f, modalH - 2f * pad));
+    }
+    if (modal.dismiss != null) {
+      float dw =
+          Math.max(
+              session.minHit(),
+              session.measure.advance(modal.dismiss.labelText, modal.dismiss.role)
+                  + UiSession.BUTTON_PAD * 2f * session.uiScale);
+      float dh = Math.max(session.minHit(), 48f * session.uiScale);
+      modal.dismiss.ellipsize = false;
+      modal.dismiss.bounds =
+          new UiBounds(mx + (modalW - dw) * 0.5f, my + modalH - dh - pad, dw, dh);
+      session.recorder.onLayout(
+          modal.dismiss.id,
+          modal.dismiss.bounds.x,
+          modal.dismiss.bounds.y,
+          modal.dismiss.bounds.width,
+          modal.dismiss.bounds.height);
+    }
+  }
+
   float layoutNestedPanel(UiSession.SessionPanel panel, float x, float y, float maxW) {
     float pad = session.padOf(panel.padLogical, session.uiScale);
     float innerX = x + pad;
@@ -1929,6 +2027,10 @@ final class UiLayout {
     float maxChildW = 0f;
     for (int i = 0; i < panel.children.size(); i++) {
       UiSession.SessionRoot child = panel.children.get(i);
+      if (!child.visible) {
+        session.clearBounds(child);
+        continue;
+      }
       layoutPanelChild(child, innerX, cursor, Math.max(0f, innerW));
       if (child.bounds != null) {
         maxChildW = Math.max(maxChildW, child.bounds.width);
@@ -1984,7 +2086,9 @@ final class UiLayout {
       placeSpacer((UiSession.SessionSpacer) child, x, y, true);
     } else if (child instanceof UiSession.SessionPanel) {
       layoutNestedPanel((UiSession.SessionPanel) child, x, y, maxW);
-    } else if (!UiSession.knownSilentLayoutKind(child)) {
+    } else if (child instanceof UiSession.SessionModal) {
+      throw new EngineException("nested Modal is not allowed");
+    } else {
       throw UiSession.unknownChild(child);
     }
   }

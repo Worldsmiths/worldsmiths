@@ -4,7 +4,7 @@ Session widget toolkit through `EngineServices.uiKit()`. Package: `io.github.wor
 
 Retained containers (`VBox` / `HBox` / `Grid` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Image` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `ProgressBar` / `TextField` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop, full and region `texturedRect`, and `nineSlice` (see [Draw2D](draw2d.md)). Root `dock` and box / Grid / Panel `align` / `expand` / `gap` / `pad` deepen layout without Scene2D.
 
-Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings (music/volume in a `Grid`, Toggle and Slider `labelledBy`, labeled CheckBox, two-option RadioGroup, Image + ProgressBar in a bottom-docked strip, padded HUD `Panel` with Theme nine-slice skin, `dismissKey` locale dismiss) → menu, and Play → gameplay. Overlay passes `graphics.safeInsets()` and `graphics.density()` as `uiScale`. TextField / `UiText.poll` gallery: [`samples/uikit-text`](../../samples/uikit-text/) (same insets + density). Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/); also [`samples/relay`](../../samples/relay/). [`samples/net`](../../samples/net/) passes `safeInsets()` and keeps documented `uiScale ≈ width/360`. See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
+Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings inside `settings-modal` (music/volume in a `Grid`, Toggle and Slider `labelledBy`, labeled CheckBox, two-option RadioGroup, locale control, Image + ProgressBar in a bottom-docked strip, padded HUD `Panel` with Theme nine-slice skin) → menu, and Play → gameplay. Escape, Android Back, and pad B close Settings. Overlay passes `graphics.safeInsets()` and `graphics.density()` as `uiScale`. TextField / `UiText.poll` gallery: [`samples/uikit-text`](../../samples/uikit-text/) (same insets + density). Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/); also [`samples/relay`](../../samples/relay/). [`samples/net`](../../samples/net/) passes `safeInsets()` and keeps documented `uiScale ≈ width/360`. See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
 
 ## Ownership / session
 
@@ -12,7 +12,7 @@ Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settin
 
 **Bind before layout (production):** create a HUD `Font` via [`ui()`](ui.md), then `kit.bindMeasure(hudFont)` before the first `layout()`. Unbound production `layout()` throws `EngineException`. `clear()` drops the tree **and** the bound measure — rebind after rebuild. Rebind also invalidates prior layout. Fake kits may ignore `bindMeasure` and keep seed-based measure. The production bag auto-binds `Input` and `Clock` onto `uiKit()`; `bindMeasure` stays author-owned. Fake kits do not auto-bind: focusing a TextField without `bindInput` still throws.
 
-Call `clear()` to drop all roots, reset focus, and record `DISPOSE` on Fake. Idempotent. Authors do **not** dispose individual leaves. Use `clear()` on scene hops (or mode teardown); do **not** clear just to switch locale on key-bound leaves — use [`refreshLocalized`](#key-bound-leaves--locale).
+Call `clear()` to drop all roots, reset focus, and record `DISPOSE` on Fake. Idempotent. Use `clear()` on scene hops. Container `remove(child)` unparents and disposes that subtree without tearing down the rest of the screen. `UiNode.visible(false)` hides a node without disposing it. Do **not** clear just to switch locale on key-bound leaves — use [`refreshLocalized`](#key-bound-leaves--locale).
 
 Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose()`). Pass a loaded `Font` into `draw(draw2d, font)` alongside `services.draw2d()` (draw Font may be the same instance bound for measure).
 
@@ -78,14 +78,14 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `textField(id)` / `textFieldKey(id, key)` | Focusable single-line TextField — `text` / `caret` / `placeholder` / `enabled`; `labelledBy(Label)` (`Labellable`); min-hit ≥ 48 |
 | `progress(id)` | Non-focusable determinate ProgressBar — `min` / `max` / `value` (finite; min≤max) |
 | `image(id, path)` | Textured icon — required `size(w, h)` logical px; path resolves through `Textures` |
-| `panel(id)` | Nestable card / root HUD band; `add(UiNode)`, `pad(float)`; `panel.label(childId, text)` or `panel.labelKey(childId, key)` for nested labels. A second root Panel throws `EngineException` |
+| `panel(id)` | Nestable card / root HUD band; `add(UiNode)`, `remove(UiNode)`, `pad(float)`; `panel.label(childId, text)` or `panel.labelKey(childId, key)` for nested labels. A second root Panel throws `EngineException` |
 | `vbox(id)` | Vertical stack — `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)` |
 | `hbox(id)` | Horizontal row — `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)` |
 | `grid(id)` | Fixed-column grid — `columns(n)`, `add(UiNode)`, `gap(float)`, `pad(float)`, optional `cellSize(float)` |
 | `spacer(id)` | Empty main-axis child — required `size(logicalPx)` before layout; not focusable |
 | `dock(node, Dock)` | Pin a **root** node to `Dock.TOP` / `BOTTOM` / `LEFT` / `RIGHT`; reserves space for flow in one `layout()`. A second root on the same edge throws |
 | `scroll(id)` | Single-child viewport — `add(UiNode)`, `axis`, `offset`, `followFocus`, optional `viewportHeight` / `viewportWidth` |
-| `modalOverlay(id)` | Modal shell — `dismiss(dismissId, label)` or `dismissKey(dismissId, key)`. A second Modal throws `EngineException` |
+| `modalOverlay(id)` | Content dialog — `add(UiNode)` hosts a body, optional `dismiss` / `dismissKey`, `dismissOnCancel` default true. Full-viewport scrim. A second Modal throws `EngineException`. Nested Modal throws |
 | `refreshLocalized(Localization)` | Re-resolve key-bound leaf text in place (no required clear) |
 | `focusScope()` | Focus ring — see [FocusScope](#focusscope--uiactions) |
 | `layout()` | Assign `UiBounds` in logical space (records `LAYOUT` on Fake); production fails closed if measure unbound |
@@ -96,7 +96,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 
 | Type | Key surface |
 | --- | --- |
-| `UiNode` | Nestable tree node — `id()`, `bounds()`; all containers/leaves implement this |
+| `UiNode` | Nestable tree node — `id()`, `bounds()`, `visible(boolean)` / `visible()`; hidden nodes skip layout, hit, draw, and focus |
 | `Focusable` | Focus-ring leaf — `id()`, `enabled()`; `Button` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `TextField` implement (`ProgressBar` does **not**) |
 | `Labellable` | `labelledBy(Label)` — shared by `Toggle`, `Slider`, and `TextField`; `clear()` drops links |
 | `Button` | `id()`, `label()`, `enabled(boolean)` / `enabled()`, `role(TextStyle.Role)`, `bounds()` |
@@ -109,15 +109,15 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `TextField` | Single-line field — `id()`, `text` / `caret` / `placeholder`, `labelledBy(Label)`, `enabled`, `bounds()` — see [TextField](#textfield); Fake records `Kind.TEXT` and `DRAW_TEXTFIELD` |
 | `ProgressBar` | Determinate bar — `value` / `min` / `max` (finite; min≤max); not focusable; Fake records `DRAW_PROGRESS` (not `DRAW_BUTTON`) |
 | `Panel` | `id()`, `add(UiNode)`, `pad(float)`, `label(labelId, text)`, `labelKey(labelId, key)`, `bounds()` — nestable padded card; a root undocked Panel keeps the HUD band; see [Panel pad + nine-slice skin](#panel-pad--nine-slice-skin) |
-| `VBox` | `id()`, `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children top→bottom |
-| `HBox` | `id()`, `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children left→right |
-| `Grid` | `id()`, `columns(n)`, `add(UiNode)`, `gap(float)`, `pad(float)`, optional `cellSize(float)`, `bounds()` — see [Grid](#grid) |
+| `VBox` | `id()`, `add(UiNode)`, `remove(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children top→bottom |
+| `HBox` | `id()`, `add(UiNode)`, `remove(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children left→right |
+| `Grid` | `id()`, `columns(n)`, `add(UiNode)`, `remove(UiNode)`, `gap(float)`, `pad(float)`, optional `cellSize(float)`, `bounds()` — see [Grid](#grid) |
 | `Spacer` | `kit.spacer(id).size(logicalPx)` — empty main-axis child; not focusable |
 | `Align` | Cross-axis: `START` / `CENTER` / `END` / `STRETCH` (default `STRETCH`) |
 | `Dock` | Root edge: `TOP` / `BOTTOM` / `LEFT` / `RIGHT`; undocked roots keep top-pack; a second root on the same edge throws |
 | `Scroll` | `id()`, `add(UiNode)` (one child), `axis` (`VERTICAL` default), main-axis `offset` / `followFocus`, `viewportHeight` / `viewportWidth`, `bounds()` — see [Scroll honesty](#scroll-honesty) |
-| `ModalOverlay` | `id()`, `dismiss(dismissId, label)`, `dismissKey(dismissId, key)`, `bounds()` |
-| `FocusScope` | `add(Focusable)`, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` — next/prev/spatial skip `enabled == false`; left/right on a focused TextField move the caret (steal) |
+| `ModalOverlay` | `id()`, `add(UiNode)`, `remove(UiNode)`, `dismiss(dismissId, label)`, `dismissKey(dismissId, key)`, `dismissOnCancel(boolean)`, `bounds()` |
+| `FocusScope` | `add(Focusable)` optional reorder, `focus(id)` fails closed on unknown or hidden ids, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` — layout auto-collects the ring; next/prev/spatial skip `enabled == false`; left/right on a focused TextField move the caret (steal) |
 | `UiActions` | Pure helper — `UiActions.poll(Actions, FocusScope)` maps focus edges (incl. left/right); does **not** activate or handle `ui_cancel` |
 | `UiText` | Pure helper — `UiText.poll(Input, Actions, FocusScope)` **once per frame**; drains `chars()`, Space inserts (no activate), Enter commits, Backspace via `isKeyJustPressed(BACKSPACE)` — see [UiText](#uitext) |
 | `UiPointers` | Thin helper — `UiPointers.poll(Input, UiKit)` → `UiHit` for Slider drag, Scroll pan, axis-matched wheel (`getScrollY` or `getScrollX` per `Scroll.axis()`), and same-target release activate (pan / drag-off cancel). Gesture state is per session |
@@ -163,6 +163,7 @@ Illegal trees throw `EngineException` at the authoring call and leave the tree u
 - Reusing a session id (factory, `panel.label` / `labelKey`, or `modal.dismiss` / `dismissKey`)
 - `add` of a node that does not belong to this kit session
 - A second root `Panel` or a second `ModalOverlay`
+- Nesting a `ModalOverlay`
 - Docking two roots on the same edge
 
 Create a nested Panel, `add` it into a container, then create the root HUD Panel if the screen still needs the band.
@@ -320,7 +321,7 @@ handle(pointer);
 
 ### FocusScope + UiActions
 
-Engine-seeded actions: `ui_focus_next` (TAB), `ui_focus_prev` (Shift+TAB), `ui_accept` (Enter / Space / pad A / `PadButton.A`), `ui_up` / `ui_down` (**DPAD + keyboard up/down**), `ui_left` / `ui_right` (**DPAD + keyboard left/right**), `ui_cancel` (**Escape, Android `Key.BACK`, and pad B / `PadButton.B`**). See [Input](input.md). Focus next/previous and spatial moves skip controls with `enabled == false`. `ui_cancel` does not dismiss; the author wires that.
+Engine-seeded actions: `ui_focus_next` (TAB), `ui_focus_prev` (Shift+TAB), `ui_accept` (Enter / Space / pad A / `PadButton.A`), `ui_up` / `ui_down` (**DPAD + keyboard up/down**), `ui_left` / `ui_right` (**DPAD + keyboard left/right**), `ui_cancel` (**Escape, Android `Key.BACK`, and pad B / `PadButton.B`**). See [Input](input.md). Focus next/previous and spatial moves skip controls with `enabled == false`. Layout collects the focus ring from visible tree order; `FocusScope.add` is optional reorder. When a modal is open, Tab stays inside the dialog. `kit.update` consumes `ui_cancel` and dismisses the modal when `dismissOnCancel` is true (default). Authors using helper loops still poll `ui_cancel` if they do not call `update`.
 
 ```java
 // Menu / Settings mode only — do not poll after hopping to gameplay.
@@ -334,7 +335,7 @@ if (services.actions().justPressed("ui_accept") && !nameId.equals(focus.focusedI
 UiHit pointer = UiPointers.poll(services.input(), kit);
 handle(pointer);
 if (services.actions().justPressed("ui_cancel")) {
-  // Author dismiss. The kit does not close the modal for you.
+  // Helper loops: hide or otherwise close the dialog. kit.update consumes this edge when dismissOnCancel is true.
 }
 ```
 
@@ -360,9 +361,9 @@ input.release();          // or move off then release to cancel
 game.update(dt);          // same-target → activated UiHit
 ```
 
-### Modal hit-stack
+### Modal dialog
 
-While a `modalOverlay` is in the tree, hit testing prefers the modal shell and its dismiss control over underlying menu buttons. Clicks on the modal panel (non-activatable shell) do not activate Play underneath. `dismissKey(id, key)` stores an opaque localization key; `refreshLocalized` updates the dismiss label in place. `ui_cancel` does not close the modal — the author polls that edge. Shell Settings uses `dismissKey` as the locale toggle (one activation toggles locale, saves, refreshes, and closes) — see [`samples/shell`](../../samples/shell/).
+`modalOverlay(id).add(body)` hosts ordinary children inside the dialog. A full-viewport scrim covers the underlay. Hits stop at the dialog; underlay clicks do not activate menu controls. Tab stays inside. `dismissOnCancel` defaults to true: Escape, Android Back, and pad B dismiss. Authors may opt out with `dismissOnCancel(false)`. `kit.update` consumes `ui_cancel` for that dismiss and returns a hit for the modal id. `dismissKey(id, key)` still stores an opaque localization key; `refreshLocalized` updates the dismiss label in place. A second Modal throws. Nesting a Modal throws. Shell Settings lives inside `settings-modal`; locale is a body control, not the dismiss button — see [`samples/shell`](../../samples/shell/).
 
 ### Overlay / viewport
 
@@ -463,9 +464,10 @@ Button play = kit.button("play", "Play");
 menu.add(play);
 kit.focusScope().add(play);
 ModalOverlay modal = kit.modalOverlay("settings");
-Button dismiss = modal.dismissKey("ok", "shell.back");
-kit.focusScope().add(dismiss);
-kit.layout();
+VBox body = kit.vbox("settings-rows");
+body.add(kit.toggle("music"));
+modal.add(body);
+kit.layout(); // collects the focus ring; Tab stays in the dialog
 ```
 
 ## Tests

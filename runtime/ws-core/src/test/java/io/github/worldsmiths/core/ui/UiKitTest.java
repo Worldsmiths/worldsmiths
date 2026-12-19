@@ -988,7 +988,7 @@ class UiKitTest {
     assertNoOverlap(playB, settingsB);
 
     kit.clearCommands();
-    assertEquals("play", kit.hit(playB.centerX(), playB.centerY()).id());
+    assertEquals("modal", kit.hit(playB.centerX(), playB.centerY()).id());
     assertEquals("dismiss", kit.hit(dismissB.centerX(), dismissB.centerY()).id());
     assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.HIT));
   }

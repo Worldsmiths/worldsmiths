@@ -18,6 +18,9 @@ public interface Scroll extends UiNode {
    */
   Scroll add(UiNode child);
 
+  /** Unparent the content child and dispose that subtree. */
+  Scroll remove(UiNode child);
+
   Axis axis();
 
   Scroll axis(Axis axis);

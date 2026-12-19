@@ -1,6 +1,7 @@
 package io.github.worldsmiths.core.ui;
 
 import io.github.worldsmiths.core.Draw2D;
+import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
 import java.util.List;
 import java.util.Objects;
@@ -24,16 +25,21 @@ final class UiPaint {
     float flip = session.viewportHeight;
 
     for (UiSession.SessionRoot root : session.roots) {
-      drawNode(draw2d, font, root, flip);
+      if (root.visible) {
+        drawNode(draw2d, font, root, flip);
+      }
     }
     for (UiSession.SessionRoot root : session.roots) {
-      if (root instanceof UiSession.SessionModal) {
+      if (root.visible && root instanceof UiSession.SessionModal) {
         drawModal(draw2d, font, (UiSession.SessionModal) root, flip);
       }
     }
   }
 
   void drawNode(Draw2D draw2d, Font font, UiSession.SessionRoot root, float flipH) {
+    if (root == null || !root.visible) {
+      return;
+    }
     if (root instanceof UiSession.SessionModal) {
       return;
     }
@@ -75,8 +81,11 @@ final class UiPaint {
       drawRadio(draw2d, font, (UiSession.SessionRadio) root, flipH, isFocused(root.id));
     } else if (root instanceof UiSession.SessionScroll) {
       drawScroll(draw2d, font, (UiSession.SessionScroll) root, flipH);
-    } else if (!(root instanceof UiSession.SessionSpacer)
-        && !UiSession.knownSilentLayoutKind(root)) {
+    } else if (root instanceof UiSession.SessionSpacer) {
+      return;
+    } else if (root instanceof UiSession.SessionModal) {
+      throw new EngineException("nested Modal is not allowed");
+    } else {
       throw UiSession.unknownChild(root);
     }
   }
@@ -110,12 +119,19 @@ final class UiPaint {
       return;
     }
     session.recorder.onDraw(UiLeafType.MODAL, modal.id);
+    draw2d.setColor(0f, 0f, 0f, 0.45f);
+    UiGlyphs.beginFilled(draw2d);
+    draw2d.rect(0f, 0f, session.viewportWidth, session.viewportHeight);
+    draw2d.end();
     float x = modal.bounds.x;
     float y = toDrawY(modal.bounds, flipH);
     draw2d.setColor(session.theme.panelR, session.theme.panelG, session.theme.panelB, session.theme.panelA);
     UiGlyphs.beginFilled(draw2d);
     UiGlyphs.roundedPanel(draw2d, x, y, modal.bounds.width, modal.bounds.height, 8f);
     draw2d.end();
+    for (UiSession.SessionRoot child : modal.children) {
+      drawNode(draw2d, font, child, flipH);
+    }
     if (modal.dismiss != null && modal.dismiss.bounds != null) {
       drawButton(draw2d, font, modal.dismiss, flipH, isFocused(modal.dismiss.id));
     }

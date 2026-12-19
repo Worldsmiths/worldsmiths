@@ -9,6 +9,9 @@ public interface Panel extends UiNode {
    */
   Panel add(UiNode child);
 
+  /** Unparent {@code child} and dispose that subtree. */
+  Panel remove(UiNode child);
+
   Label label(String labelId, String text);
 
   /**

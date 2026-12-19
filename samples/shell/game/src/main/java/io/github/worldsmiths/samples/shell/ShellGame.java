@@ -29,14 +29,14 @@ import io.github.worldsmiths.core.ui.VBox;
 
 /**
  * Product-shell sample for ticket <b>11</b> / UiKit basics chrome: menu VBox Play/Settings under a
- * padded skinned HUD {@link Panel}, Settings with music/volume in a {@link Grid}, labeled CheckBox,
- * two-option RadioGroup, determinate ProgressBar beside an Image in a bottom-docked HUD strip, modal
- * locale dismiss via {@code dismissKey} + save + {@link UiKit#refreshLocalized}, music Toggle and
- * volume Slider {@code labelledBy}. Overlay {@code setViewport} passes {@code graphics.safeInsets()}
- * and {@code graphics.density()} as {@code uiScale}.
- * Play → {@code scenes().load} gameplay with UiKit clear on hop. Polls {@link UiActions} and {@link
- * UiPointers} only while the menu (or Settings) is current; draws UiKit from {@link
- * #renderOverlay()} using graphics width/height (not FIT logical).
+ * padded skinned HUD {@link Panel}, Settings hosted inside {@code settings-modal} with music/volume
+ * in a {@link Grid}, labeled CheckBox, two-option RadioGroup, locale toggle, determinate ProgressBar
+ * beside an Image in a bottom-docked HUD strip, save + {@link UiKit#refreshLocalized}, music Toggle
+ * and volume Slider {@code labelledBy}. Overlay {@code setViewport} passes {@code
+ * graphics.safeInsets()} and {@code graphics.density()} as {@code uiScale}. Escape / Android Back /
+ * pad B close Settings. Play → {@code scenes().load} gameplay with UiKit clear on hop. Polls {@link
+ * UiActions} and {@link UiPointers} only while the menu (or Settings) is current; draws UiKit from
+ * {@link #renderOverlay()} using graphics width/height (not FIT logical).
  */
 public final class ShellGame implements WorldsmithsGame {
 
@@ -110,6 +110,7 @@ public final class ShellGame implements WorldsmithsGame {
     private Slider volumeSlider;
     private CheckBox hintsCheckBox;
     private RadioGroup difficultyGroup;
+    private ModalOverlay settingsModal;
 
     @Override
     public void create(EngineServices services) {
@@ -142,6 +143,10 @@ public final class ShellGame implements WorldsmithsGame {
 
         if (services.actions().justPressed("ui_accept")) {
             handleHit(kit.focusScope().activateFocused());
+        }
+
+        if (mode == Mode.SETTINGS && services.actions().justPressed("ui_cancel")) {
+            closeSettings();
         }
 
         if (mode == Mode.SETTINGS) {
@@ -236,7 +241,7 @@ public final class ShellGame implements WorldsmithsGame {
             }
             openSettings();
         } else if (ID_LOCALE_TOGGLE.equals(id)) {
-            toggleLocaleAndCloseSettings();
+            toggleLocale();
         } else if (ID_MUSIC_TOGGLE.equals(id)
                 || ID_HINTS_CHECKBOX.equals(id)
                 || ID_DIFF_EASY.equals(id)
@@ -252,6 +257,7 @@ public final class ShellGame implements WorldsmithsGame {
         volumeSlider = null;
         hintsCheckBox = null;
         difficultyGroup = null;
+        settingsModal = null;
         mode = Mode.GAMEPLAY;
         services.scenes().load(GAMEPLAY_PATH);
         services.log().info("Shell: gameplay — menu UiActions no longer polled");
@@ -259,19 +265,33 @@ public final class ShellGame implements WorldsmithsGame {
 
     private void openSettings() {
         mode = Mode.SETTINGS;
-        buildSettingsUi();
+        if (settingsModal == null) {
+            buildSettingsUi();
+        } else {
+            settingsModal.visible(true);
+            services.uiKit().layout();
+        }
+        persistSettingsStub();
     }
 
-    private void toggleLocaleAndCloseSettings() {
+    private void closeSettings() {
+        persistSettingsStub();
+        if (settingsModal != null) {
+            settingsModal.visible(false);
+        }
+        mode = Mode.MENU;
+        services.uiKit().layout();
+    }
+
+    private void toggleLocale() {
         Localization loc = services.localization();
         String next = "en".equals(loc.locale()) ? "es" : "en";
         loc.setLocale(next);
         Save save = services.save();
         save.putString(KEY_LOCALE, next);
         save.flush();
-        // Rebuild menu so key-bound leaves resolve under the new locale without a stale modal.
-        mode = Mode.MENU;
-        buildMenuUi();
+        services.uiKit().refreshLocalized(loc);
+        services.uiKit().layout();
     }
 
     private void buildMenuUi() {
@@ -281,6 +301,7 @@ public final class ShellGame implements WorldsmithsGame {
         volumeSlider = null;
         hintsCheckBox = null;
         difficultyGroup = null;
+        settingsModal = null;
         applyViewport(kit);
         applyTheme(kit);
         kit.bindMeasure(hudFont);
@@ -301,14 +322,6 @@ public final class ShellGame implements WorldsmithsGame {
 
     private void buildSettingsUi() {
         UiKit kit = services.uiKit();
-        kit.clear();
-        playButton = null;
-        applyViewport(kit);
-        applyTheme(kit);
-        kit.bindMeasure(hudFont);
-
-        buildHudPanel(kit);
-
         boolean musicOn = services.save().getFloat(KEY_MUSIC, 1f) >= 0.5f;
         float volume = services.save().getFloat(KEY_VOLUME, 0.5f);
         boolean hintsOn = services.save().getFloat(KEY_HINTS, 1f) >= 0.5f;
@@ -337,28 +350,16 @@ public final class ShellGame implements WorldsmithsGame {
             difficultyGroup.selected(ID_DIFF_EASY);
         }
 
+        Button localeToggle = kit.buttonKey(ID_LOCALE_TOGGLE, TR_LOCALE_TOGGLE);
         rows.add(settingsGrid);
         rows.add(hintsCheckBox);
         rows.add(difficultyGroup);
+        rows.add(localeToggle);
 
-        VBox menu = kit.vbox(ID_MENU);
-        menu.add(rows);
-
-        ModalOverlay modal = kit.modalOverlay(ID_SETTINGS_MODAL);
-        Button localeToggle = modal.dismissKey(ID_LOCALE_TOGGLE, TR_LOCALE_TOGGLE);
-
-        dockHudStrip(kit);
-
-        // Focus: settings controls first, locale dismiss last.
-        kit.focusScope().add(musicToggle);
-        kit.focusScope().add(volumeSlider);
-        kit.focusScope().add(hintsCheckBox);
-        kit.focusScope().add(easy);
-        kit.focusScope().add(hard);
-        kit.focusScope().add(localeToggle);
+        settingsModal = kit.modalOverlay(ID_SETTINGS_MODAL);
+        settingsModal.add(rows);
         kit.refreshLocalized(services.localization());
         kit.layout();
-        persistSettingsStub();
     }
 
     private void applyTheme(UiKit kit) {

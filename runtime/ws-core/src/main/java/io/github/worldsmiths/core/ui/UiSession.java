@@ -88,9 +88,8 @@ final class UiSession {
     return root instanceof SessionSpacer || root instanceof SessionProgressBar;
   }
 
-  /** Nested Modal stays silent until P5; it is a known kind, not an unknown child. */
   static boolean knownSilentLayoutKind(SessionRoot root) {
-    return root instanceof SessionModal;
+    return false;
   }
 
   UiSession(UiMeasure measure, UiRecorder recorder) {
@@ -189,6 +188,9 @@ final class UiSession {
       }
     } else if (root instanceof SessionModal) {
       SessionModal modal = (SessionModal) root;
+      for (SessionRoot child : modal.children) {
+        disposeTree(child);
+      }
       if (modal.dismiss != null) {
         recorder.onDispose(modal.dismiss.id);
       }
@@ -305,6 +307,7 @@ final class UiSession {
   }
 
   void own(SessionRoot node) {
+    node.owner = this;
     owned.put(node, Boolean.TRUE);
   }
 
@@ -371,10 +374,191 @@ final class UiSession {
       }
     } else if (root instanceof SessionModal) {
       SessionModal modal = (SessionModal) root;
+      for (SessionRoot child : modal.children) {
+        refreshLocalizedNode(child, localization);
+      }
       if (modal.dismiss != null) {
         modal.dismiss.refreshLocalized(localization);
       }
     }
+  }
+
+  void clearBounds(SessionRoot node) {
+    if (node == null) {
+      return;
+    }
+    node.bounds = null;
+    if (node instanceof SessionVBox) {
+      for (SessionRoot child : ((SessionVBox) node).children) {
+        clearBounds(child);
+      }
+    } else if (node instanceof SessionHBox) {
+      for (SessionRoot child : ((SessionHBox) node).children) {
+        clearBounds(child);
+      }
+    } else if (node instanceof SessionGrid) {
+      for (SessionRoot child : ((SessionGrid) node).children) {
+        clearBounds(child);
+      }
+    } else if (node instanceof SessionPanel) {
+      for (SessionRoot child : ((SessionPanel) node).children) {
+        clearBounds(child);
+      }
+    } else if (node instanceof SessionScroll) {
+      SessionRoot child = ((SessionScroll) node).child;
+      if (child != null) {
+        clearBounds(child);
+      }
+    } else if (node instanceof SessionRadioGroup) {
+      for (SessionRadio child : ((SessionRadioGroup) node).radios) {
+        clearBounds(child);
+      }
+    } else if (node instanceof SessionModal) {
+      SessionModal modal = (SessionModal) node;
+      for (SessionRoot child : modal.children) {
+        clearBounds(child);
+      }
+      if (modal.dismiss != null) {
+        modal.dismiss.bounds = null;
+      }
+    }
+  }
+
+  SessionRoot findById(String id) {
+    for (SessionRoot root : roots) {
+      SessionRoot found = findById(root, id);
+      if (found != null) {
+        return found;
+      }
+    }
+    return null;
+  }
+
+  private SessionRoot findById(SessionRoot node, String id) {
+    if (node == null || id == null) {
+      return null;
+    }
+    if (id.equals(node.id)) {
+      return node;
+    }
+    if (node instanceof SessionVBox) {
+      for (SessionRoot child : ((SessionVBox) node).children) {
+        SessionRoot found = findById(child, id);
+        if (found != null) {
+          return found;
+        }
+      }
+    } else if (node instanceof SessionHBox) {
+      for (SessionRoot child : ((SessionHBox) node).children) {
+        SessionRoot found = findById(child, id);
+        if (found != null) {
+          return found;
+        }
+      }
+    } else if (node instanceof SessionGrid) {
+      for (SessionRoot child : ((SessionGrid) node).children) {
+        SessionRoot found = findById(child, id);
+        if (found != null) {
+          return found;
+        }
+      }
+    } else if (node instanceof SessionPanel) {
+      for (SessionRoot child : ((SessionPanel) node).children) {
+        SessionRoot found = findById(child, id);
+        if (found != null) {
+          return found;
+        }
+      }
+    } else if (node instanceof SessionScroll) {
+      SessionRoot child = ((SessionScroll) node).child;
+      return findById(child, id);
+    } else if (node instanceof SessionRadioGroup) {
+      for (SessionRadio child : ((SessionRadioGroup) node).radios) {
+        SessionRoot found = findById(child, id);
+        if (found != null) {
+          return found;
+        }
+      }
+    } else if (node instanceof SessionModal) {
+      SessionModal modal = (SessionModal) node;
+      for (SessionRoot child : modal.children) {
+        SessionRoot found = findById(child, id);
+        if (found != null) {
+          return found;
+        }
+      }
+      if (modal.dismiss != null && id.equals(modal.dismiss.id)) {
+        return modal.dismiss;
+      }
+    }
+    return null;
+  }
+
+  boolean isEffectivelyVisible(SessionRoot node) {
+    SessionRoot cursor = node;
+    while (cursor != null) {
+      if (!cursor.visible) {
+        return false;
+      }
+      cursor = parentOfRoot(cursor);
+    }
+    return node != null;
+  }
+
+  void collectFocusables(SessionRoot node, List<Focusable> out) {
+    if (node == null || !node.visible) {
+      return;
+    }
+    if (node instanceof SessionButton
+        || node instanceof SessionToggle
+        || node instanceof SessionSlider
+        || node instanceof SessionTextField
+        || node instanceof SessionCheckBox
+        || node instanceof SessionRadio) {
+      out.add((Focusable) node);
+      return;
+    }
+    if (node instanceof SessionVBox) {
+      for (SessionRoot child : ((SessionVBox) node).children) {
+        collectFocusables(child, out);
+      }
+    } else if (node instanceof SessionHBox) {
+      for (SessionRoot child : ((SessionHBox) node).children) {
+        collectFocusables(child, out);
+      }
+    } else if (node instanceof SessionGrid) {
+      for (SessionRoot child : ((SessionGrid) node).children) {
+        collectFocusables(child, out);
+      }
+    } else if (node instanceof SessionPanel) {
+      for (SessionRoot child : ((SessionPanel) node).children) {
+        collectFocusables(child, out);
+      }
+    } else if (node instanceof SessionScroll) {
+      SessionRoot child = ((SessionScroll) node).child;
+      collectFocusables(child, out);
+    } else if (node instanceof SessionRadioGroup) {
+      for (SessionRadio child : ((SessionRadioGroup) node).radios) {
+        collectFocusables(child, out);
+      }
+    } else if (node instanceof SessionModal) {
+      SessionModal modal = (SessionModal) node;
+      for (SessionRoot child : modal.children) {
+        collectFocusables(child, out);
+      }
+      if (modal.dismiss != null && modal.dismiss.visible) {
+        out.add(modal.dismiss);
+      }
+    }
+  }
+
+  SessionModal capturingModal() {
+    for (SessionRoot root : roots) {
+      if (root instanceof SessionModal && root.visible) {
+        return (SessionModal) root;
+      }
+    }
+    return null;
   }
 
   boolean hasRootOf(Class<?> type) {
@@ -506,6 +690,9 @@ final class UiSession {
 
   private void addChild(SessionRoot container, List<SessionRoot> children, UiNode node) {
     SessionRoot child = requireOwned(node);
+    if (child instanceof SessionModal) {
+      throw new EngineException("nested Modal is not allowed");
+    }
     if (child instanceof SessionRadio && !(container instanceof SessionRadioGroup)) {
       throw new EngineException("Radio must be added to a RadioGroup");
     }
@@ -627,12 +814,118 @@ final class UiSession {
     }
     rejectIfPollConsumedText(input);
     UiActions.poll(actions, focusScope);
+    UiHit dismissed = consumeCancelDismiss(actions);
+    if (dismissed != null) {
+      return dismissed;
+    }
     UiHit pointer = pollPointers(input);
     if (!alreadyConsumedTextThisFrame(input)) {
       UiText.apply(input, actions, focusScope);
       markTextConsumed(input, true);
     }
     return pointer;
+  }
+
+  UiHit consumeCancelDismiss(Actions actions) {
+    if (actions == null || !actions.justPressed("ui_cancel")) {
+      return null;
+    }
+    SessionModal modal = capturingModal();
+    if (modal == null || !modal.dismissOnCancel) {
+      return null;
+    }
+    modal.visible = false;
+    laidOut = false;
+    recorder.onActivate(modal.id);
+    return new UiHit(modal.id, true);
+  }
+
+  void removeChild(SessionRoot container, List<SessionRoot> children, UiNode node) {
+    SessionRoot child = requireOwned(node);
+    if (!children.remove(child)) {
+      throw new EngineException("remove requires a child of this container");
+    }
+    dropIds(child);
+    clearBounds(child);
+    disposeTree(child);
+    ownedRemove(child);
+    laidOut = false;
+  }
+
+  private void ownedRemove(SessionRoot node) {
+    owned.remove(node);
+    if (node instanceof SessionVBox) {
+      for (SessionRoot child : ((SessionVBox) node).children) {
+        ownedRemove(child);
+      }
+    } else if (node instanceof SessionHBox) {
+      for (SessionRoot child : ((SessionHBox) node).children) {
+        ownedRemove(child);
+      }
+    } else if (node instanceof SessionGrid) {
+      for (SessionRoot child : ((SessionGrid) node).children) {
+        ownedRemove(child);
+      }
+    } else if (node instanceof SessionPanel) {
+      for (SessionRoot child : ((SessionPanel) node).children) {
+        ownedRemove(child);
+      }
+    } else if (node instanceof SessionScroll) {
+      SessionRoot child = ((SessionScroll) node).child;
+      if (child != null) {
+        ownedRemove(child);
+      }
+    } else if (node instanceof SessionRadioGroup) {
+      for (SessionRadio child : ((SessionRadioGroup) node).radios) {
+        ownedRemove(child);
+      }
+    } else if (node instanceof SessionModal) {
+      SessionModal modal = (SessionModal) node;
+      for (SessionRoot child : modal.children) {
+        ownedRemove(child);
+      }
+      if (modal.dismiss != null) {
+        owned.remove(modal.dismiss);
+      }
+    }
+  }
+
+  private void dropIds(SessionRoot node) {
+    if (node == null) {
+      return;
+    }
+    ids.remove(node.id);
+    if (node instanceof SessionVBox) {
+      for (SessionRoot child : ((SessionVBox) node).children) {
+        dropIds(child);
+      }
+    } else if (node instanceof SessionHBox) {
+      for (SessionRoot child : ((SessionHBox) node).children) {
+        dropIds(child);
+      }
+    } else if (node instanceof SessionGrid) {
+      for (SessionRoot child : ((SessionGrid) node).children) {
+        dropIds(child);
+      }
+    } else if (node instanceof SessionPanel) {
+      for (SessionRoot child : ((SessionPanel) node).children) {
+        dropIds(child);
+      }
+    } else if (node instanceof SessionScroll) {
+      dropIds(((SessionScroll) node).child);
+    } else if (node instanceof SessionRadioGroup) {
+      for (SessionRadio child : ((SessionRadioGroup) node).radios) {
+        dropIds(child);
+      }
+    } else if (node instanceof SessionModal) {
+      SessionModal modal = (SessionModal) node;
+      for (SessionRoot child : modal.children) {
+        dropIds(child);
+      }
+      if (modal.dismiss != null) {
+        ids.remove(modal.dismiss.id);
+      }
+    }
   }
 
   boolean alreadyConsumedTextThisFrame(Input candidate) {
@@ -816,6 +1109,8 @@ final class UiSession {
         collectScrolls(((SessionGrid) root).children, out);
       } else if (root instanceof SessionPanel) {
         collectScrolls(((SessionPanel) root).children, out);
+      } else if (root instanceof SessionModal) {
+        collectScrolls(((SessionModal) root).children, out);
       } else if (root instanceof SessionRadioGroup) {
         // RadioGroup holds only radios; no nested scrolls.
       }
@@ -831,6 +1126,8 @@ final class UiSession {
     UiBounds bounds;
     /** Null means undocked top-pack. */
     Dock dock;
+    boolean visible = true;
+    UiSession owner;
 
     SessionRoot(String id) {
       this.id = id;
@@ -844,6 +1141,20 @@ final class UiSession {
     @Override
     public UiBounds bounds() {
       return bounds;
+    }
+
+    @Override
+    public UiNode visible(boolean visible) {
+      this.visible = visible;
+      if (owner != null) {
+        owner.laidOut = false;
+      }
+      return this;
+    }
+
+    @Override
+    public boolean visible() {
+      return visible;
     }
   }
 
@@ -1627,6 +1938,23 @@ final class UiSession {
     }
 
     @Override
+    public RadioGroup remove(Radio radio) {
+      if (!(radio instanceof SessionRadio) || !owned.containsKey((SessionRoot) radio)) {
+        throw new EngineException("RadioGroup.remove accepts only session Radio leaves");
+      }
+      SessionRadio leaf = (SessionRadio) radio;
+      if (!radios.remove(leaf)) {
+        throw new EngineException("remove requires a child of this container");
+      }
+      dropIds(leaf);
+      clearBounds(leaf);
+      disposeTree(leaf);
+      ownedRemove(leaf);
+      laidOut = false;
+      return this;
+    }
+
+    @Override
     public String selectedId() {
       return selectedId;
     }
@@ -1693,6 +2021,12 @@ final class UiSession {
     }
 
     @Override
+    public Panel remove(UiNode child) {
+      removeChild(this, children, child);
+      return this;
+    }
+
+    @Override
     public Label label(String labelId, String text) {
       claimId(labelId);
       SessionLabel child = new SessionLabel(labelId, text == null ? "" : text, null);
@@ -1743,6 +2077,12 @@ final class UiSession {
     @Override
     public VBox add(UiNode child) {
       addChild(this, children, child);
+      return this;
+    }
+
+    @Override
+    public VBox remove(UiNode child) {
+      removeChild(this, children, child);
       return this;
     }
 
@@ -1811,6 +2151,12 @@ final class UiSession {
     }
 
     @Override
+    public HBox remove(UiNode child) {
+      removeChild(this, children, child);
+      return this;
+    }
+
+    @Override
     public HBox gap(float logicalPx) {
       if (Float.isNaN(logicalPx) || Float.isInfinite(logicalPx) || logicalPx < 0f) {
         throw new EngineException("HBox gap must be finite and >= 0");
@@ -1873,6 +2219,12 @@ final class UiSession {
     @Override
     public Grid add(UiNode child) {
       addChild(this, children, child);
+      return this;
+    }
+
+    @Override
+    public Grid remove(UiNode child) {
+      removeChild(this, children, child);
       return this;
     }
 
@@ -1946,11 +2298,29 @@ final class UiSession {
     @Override
     public Scroll add(UiNode node) {
       SessionRoot next = requireOwned(node);
+      if (next instanceof SessionModal) {
+        throw new EngineException("nested Modal is not allowed");
+      }
       if (child != null && child != next) {
         child = null;
       }
       reparent(next, this);
       child = next;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public Scroll remove(UiNode node) {
+      SessionRoot next = requireOwned(node);
+      if (child != next) {
+        throw new EngineException("remove requires a child of this container");
+      }
+      child = null;
+      dropIds(next);
+      clearBounds(next);
+      disposeTree(next);
+      ownedRemove(next);
       laidOut = false;
       return this;
     }
@@ -2020,11 +2390,36 @@ final class UiSession {
   }
 
   final class SessionModal extends SessionRoot implements ModalOverlay {
+    final List<SessionRoot> children = new ArrayList<SessionRoot>();
     SessionButton dismiss;
     SessionRoot parentContainer;
+    boolean dismissOnCancel = true;
 
     SessionModal(String id) {
       super(id);
+    }
+
+    @Override
+    public ModalOverlay add(UiNode child) {
+      addChild(this, children, child);
+      return this;
+    }
+
+    @Override
+    public ModalOverlay remove(UiNode child) {
+      removeChild(this, children, child);
+      return this;
+    }
+
+    @Override
+    public ModalOverlay dismissOnCancel(boolean dismissOnCancel) {
+      this.dismissOnCancel = dismissOnCancel;
+      return this;
+    }
+
+    @Override
+    public boolean dismissOnCancel() {
+      return dismissOnCancel;
     }
 
     @Override
@@ -2048,15 +2443,78 @@ final class UiSession {
 
   final class SessionFocusScope implements FocusScope {
     private final List<Focusable> ring = new ArrayList<Focusable>();
+    private final List<Focusable> authorOrder = new ArrayList<Focusable>();
     private int index = -1;
     private SessionSlider pointerDragSlider;
 
     void reset() {
       Focusable previous = focusedLeaf();
       ring.clear();
+      authorOrder.clear();
       index = -1;
       pointerDragSlider = null;
       syncTextFocus(previous, null);
+    }
+
+    void collectFromLayout() {
+      List<Focusable> collected = new ArrayList<Focusable>();
+      SessionModal capturing = capturingModal();
+      if (capturing != null) {
+        collectFocusables(capturing, collected);
+      } else {
+        for (SessionRoot root : roots) {
+          collectFocusables(root, collected);
+        }
+      }
+      String previousId = focusedId();
+      Focusable previous = focusedLeaf();
+      ring.clear();
+      if (!authorOrder.isEmpty()) {
+        for (Focusable authored : authorOrder) {
+          if (collected.contains(authored) && !ring.contains(authored)) {
+            ring.add(authored);
+          }
+        }
+        for (Focusable leaf : collected) {
+          if (!ring.contains(leaf)) {
+            ring.add(leaf);
+          }
+        }
+      } else {
+        ring.addAll(collected);
+      }
+      index = -1;
+      if (previousId != null) {
+        for (int i = 0; i < ring.size(); i++) {
+          if (previousId.equals(ring.get(i).id())) {
+            index = i;
+            break;
+          }
+        }
+      }
+      if (index < 0 && !ring.isEmpty()) {
+        index = firstFocusableIndex();
+      }
+      Focusable next = focusedLeaf();
+      if (next instanceof SessionTextField && input == null) {
+        index = -1;
+        next = null;
+      }
+      if (previous != next) {
+        if (next != null) {
+          recorder.onFocus(next.id());
+        }
+        syncTextFocus(previous, next);
+      }
+    }
+
+    private int firstFocusableIndex() {
+      for (int i = 0; i < ring.size(); i++) {
+        if (ring.get(i).enabled()) {
+          return i;
+        }
+      }
+      return ring.isEmpty() ? -1 : 0;
     }
 
     void focusLeaf(Focusable leaf) {
@@ -2066,8 +2524,7 @@ final class UiSession {
       Focusable previous = focusedLeaf();
       int at = ring.indexOf(leaf);
       if (at < 0) {
-        ring.add(leaf);
-        at = ring.size() - 1;
+        return;
       }
       if (index != at) {
         index = at;
@@ -2123,6 +2580,9 @@ final class UiSession {
           && !(focusable instanceof SessionRadio)) {
         return;
       }
+      if (!authorOrder.contains(focusable)) {
+        authorOrder.add(focusable);
+      }
       if (!ring.contains(focusable)) {
         Focusable previous = focusedLeaf();
         ring.add(focusable);
@@ -2131,7 +2591,29 @@ final class UiSession {
           recorder.onFocus(focusable.id());
           syncTextFocus(previous, focusable);
         }
+      } else {
+        ring.remove(focusable);
+        ring.add(focusable);
       }
+    }
+
+    @Override
+    public void focus(String id) {
+      if (!laidOut) {
+        layout();
+      }
+      SessionRoot node = findById(id);
+      if (node == null || !(node instanceof Focusable)) {
+        throw new EngineException("unknown focus id: " + id);
+      }
+      if (!isEffectivelyVisible(node)) {
+        throw new EngineException("hidden focus id: " + id);
+      }
+      Focusable leaf = (Focusable) node;
+      if (!ring.contains(leaf)) {
+        throw new EngineException("unknown focus id: " + id);
+      }
+      focusLeaf(leaf);
     }
 
     @Override

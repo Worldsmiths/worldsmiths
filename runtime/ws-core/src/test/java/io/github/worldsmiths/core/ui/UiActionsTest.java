@@ -165,7 +165,7 @@ class UiActionsTest {
     focus.add(play);
     focus.add(dismiss);
     kit.layout();
-    assertEquals("play", focus.focusedId());
+    assertEquals("dismiss", focus.focusedId(), "modal trap keeps focus inside the dialog");
     assertNotNull(modal.bounds());
     assertNotNull(dismiss.bounds());
 
@@ -177,7 +177,7 @@ class UiActionsTest {
     UiActions.poll(actions, focus);
     UiPointers.poll(services.input(), kit);
 
-    assertEquals("play", focus.focusedId());
+    assertEquals("dismiss", focus.focusedId());
     assertNotNull(modal.bounds());
     assertNotNull(dismiss.bounds());
     for (FakeUiKit.Command cmd : kit.commands()) {
