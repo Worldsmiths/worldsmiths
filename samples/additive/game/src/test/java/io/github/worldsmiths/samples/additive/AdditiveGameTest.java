@@ -143,6 +143,8 @@ class AdditiveGameTest {
         int scaled = 0;
         for (RectDraw draw : draws) {
             if (near(draw.r, 0.9f) && near(draw.g, 0.2f) && near(draw.b, 0.55f)) {
+                assertEquals(1.0f * SceneWalk.CELL_SIZE, draw.x, 0.001f);
+                assertEquals(0.5f * SceneWalk.CELL_SIZE, draw.y, 0.001f);
                 assertEquals(0.5f * SceneWalk.CELL_SIZE, draw.width, 0.001f);
                 assertEquals(0.5f * SceneWalk.CELL_SIZE, draw.height, 0.001f);
                 scaled++;

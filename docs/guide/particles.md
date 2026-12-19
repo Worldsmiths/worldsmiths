@@ -77,9 +77,14 @@ Place `@WsComponent` `Emitter2D` / `Emitter3D` (`io.github.worldsmiths.core`) be
 the bag binder create-once / pose / emit into `particles()` — no author handles and no per-node
 `createEmitter*`. Prefer FQCN at seams that also import `core.particles` handles.
 
-**Pose:** 2D uses `Transform2D` cell coords × `SceneWalk.CELL_SIZE` (**32**) → particle pixels.
-3D uses `Transform3D` xyz. Transform **rotation / scale are ignored** until ticket **05v**.
-`pass` `"OVERLAY"` round-trips and binds; a scene OVERLAY visual sample is ticket **05w**.
+**Pose:** 2D uses the **composed** ancestor `Transform2D` (translation, rotation degrees, and
+scale) × `SceneWalk.CELL_SIZE` (**32**) → particle pixels. Child cells are parent-relative. A
+missing parent `Transform2D` is identity. Hidden ancestor `Transform2D.visible` skips the
+subtree (WORLD and OVERLAY). OVERLAY projection stays display-sized. Emitter-local rotation /
+scale still do not tilt or resize the particle effect until ticket **05v**; they do participate
+in the composed world position of nested emitters. 3D still uses local `Transform3D` xyz
+until parent `Transform3D` composition lands. `pass` `"OVERLAY"` round-trips and binds; a
+scene OVERLAY visual sample is ticket **05w**.
 
 **Ownership:** scene replace / unload disposes **binder-owned** emitters only. Imperative emitters
 created via `particles().createEmitter*` survive until the author `dispose()`s them (or bag GPU

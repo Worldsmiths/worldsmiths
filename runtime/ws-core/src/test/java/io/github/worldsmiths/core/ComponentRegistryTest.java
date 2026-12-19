@@ -103,6 +103,10 @@ class ComponentRegistryTest {
         assertEquals("Sprite", types.get(3).tag());
         assertEquals("Transform2D", types.get(4).tag());
         assertEquals("Transform3D", types.get(5).tag());
+        Transform2D created = (Transform2D) types.get(4).create();
+        assertTrue(created.visible);
+        assertEquals(1f, created.scaleX);
+        assertEquals(1f, created.scaleY);
     }
 
     @Test

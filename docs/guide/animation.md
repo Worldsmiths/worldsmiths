@@ -77,11 +77,11 @@ instance.setTranslationAndScaling(tx.x, tx.y, tx.z, tx.scale, tx.scale, tx.scale
 
 ## Retained 2D pose
 
-Retained 2D draws `Transform2D` position, **rotation in degrees**, and scale, plus `Sprite`
-width/height in cells (0, omitted, or negative = one cell), origin (default bottom-left), and
-stable `layer` order. Identity Snake scenes with omitted size, origin 0, rotation 0, and scale 1
-keep 32×32 unrotated cells. Human smoke of a rotation or scale tween should show spin and dest
-size change.
+Retained 2D draws composed `Transform2D` position, **rotation in degrees**, and scale, plus
+`Sprite` width/height in cells (0, omitted, or negative = one cell), origin (default
+bottom-left), and stable `layer` order. Child cells are parent-relative. Identity Snake scenes
+with omitted size, origin 0, rotation 0, and scale 1 keep 32×32 unrotated cells. Human smoke of
+a rotation or scale tween should show spin and dest size change.
 
 ## Visible UAT limits
 
