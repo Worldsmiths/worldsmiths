@@ -6,9 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Matrix4;
 import io.github.worldsmiths.core.Draw2D;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -58,6 +60,84 @@ class GdxDraw2DScissorTest {
         assertBackBufferScissor(scissors.get(0), 10, 20, 30, 40);
         assertBackBufferScissor(scissors.get(1), 12, 22, 8, 10);
         assertBackBufferScissor(scissors.get(2), 10, 20, 30, 40);
+    }
+
+    @Test
+    void pushScissorFlushesOpenTexturedBatchBeforeClipChanges() {
+        HdpiUtils.setMode(HdpiMode.Logical);
+        Gdx.graphics = logicalGraphics(100, 80, 100, 80);
+        List<int[]> scissors = new ArrayList<int[]>();
+        Gdx.gl = recordingGl(scissors);
+
+        GdxTextures textures =
+                new GdxTextures(
+                        new GdxTextures.TextureOpener() {
+                            @Override
+                            public GdxTextures.LoadedTexture open(String path) {
+                                return stubTexture();
+                            }
+                        });
+        RecordingBlitter blitter = new RecordingBlitter();
+        GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null, blitter, textures);
+
+        draw2d.texturedRect("ui/heart.png", 10f, 20f, 32f, 32f);
+        assertEquals(java.util.Arrays.asList("projection", "begin", "color"), blitter.calls);
+
+        draw2d.pushScissor(4f, 8f, 16f, 16f);
+
+        assertEquals(
+                java.util.Arrays.asList("projection", "begin", "color", "end"), blitter.calls);
+        assertEquals(1, scissors.size());
+    }
+
+    @Test
+    void popScissorFlushesOpenTexturedBatchBeforeClipChanges() {
+        HdpiUtils.setMode(HdpiMode.Logical);
+        Gdx.graphics = logicalGraphics(100, 80, 100, 80);
+        List<int[]> scissors = new ArrayList<int[]>();
+        Gdx.gl = recordingGl(scissors);
+
+        GdxTextures textures =
+                new GdxTextures(
+                        new GdxTextures.TextureOpener() {
+                            @Override
+                            public GdxTextures.LoadedTexture open(String path) {
+                                return stubTexture();
+                            }
+                        });
+        RecordingBlitter blitter = new RecordingBlitter();
+        GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null, blitter, textures);
+
+        draw2d.pushScissor(4f, 8f, 16f, 16f);
+        draw2d.texturedRect("ui/heart.png", 10f, 20f, 32f, 32f);
+        assertEquals(java.util.Arrays.asList("projection", "begin", "color"), blitter.calls);
+
+        draw2d.popScissor();
+
+        assertEquals(
+                java.util.Arrays.asList("projection", "begin", "color", "end"), blitter.calls);
+    }
+
+    private static GdxTextures.LoadedTexture stubTexture() {
+        return new GdxTextures.LoadedTexture() {
+            @Override
+            public Texture gdxTexture() {
+                return null;
+            }
+
+            @Override
+            public int width() {
+                return 1;
+            }
+
+            @Override
+            public int height() {
+                return 1;
+            }
+
+            @Override
+            public void dispose() {}
+        };
     }
 
     private static void assertBackBufferScissor(int[] actual, int x, int y, int width, int height) {
@@ -140,5 +220,49 @@ class GdxDraw2DScissorTest {
                             }
                             return null;
                         });
+    }
+
+    private static final class RecordingBlitter implements GdxDraw2D.SpriteBlitter {
+        final List<String> calls = new ArrayList<String>();
+
+        @Override
+        public void setProjectionMatrix(Matrix4 matrix) {
+            calls.add("projection");
+        }
+
+        @Override
+        public void begin() {
+            calls.add("begin");
+        }
+
+        @Override
+        public void setColor(float r, float g, float b, float a) {
+            calls.add("color");
+        }
+
+        @Override
+        public void draw(Texture texture, float x, float y, float width, float height) {}
+
+        @Override
+        public void draw(
+                Texture texture,
+                float x,
+                float y,
+                float width,
+                float height,
+                int srcX,
+                int srcY,
+                int srcWidth,
+                int srcHeight) {}
+
+        @Override
+        public void end() {
+            calls.add("end");
+        }
+
+        @Override
+        public void dispose() {
+            calls.add("dispose");
+        }
     }
 }

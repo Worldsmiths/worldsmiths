@@ -42,11 +42,14 @@ pose deltas the same way.
 Gravity defaults to `(0, -20)` cell units / s² (`setGravity`). Forces, impulses, and linear
 velocity on `Body2D` are also in author cell space.
 
+`Transform2D.rotation` is **degrees**. GDX converts to Box2D radians at body create, STATIC
+sync, and DYNAMIC writeback. Fake has no angular DOF and leaves rotation unchanged.
+
 ## Ownership (DYNAMIC vs STATIC)
 
 | Mode | Pose ownership |
 | --- | --- |
-| `DYNAMIC` | Service owns pose after each step. **GDX** writes `Transform2D` x/y/**rotation**; **Fake** has no angular DOF and writes **x/y only**. |
+| `DYNAMIC` | Service owns pose after each step. **GDX** writes `Transform2D` x/y and **rotation in degrees**; **Fake** has no angular DOF and writes **x/y only**. |
 | `STATIC` | Author owns pose — both Fake and GDX re-read the bound transform into the sim before each fixed step (floors / walls) |
 
 Do **not** dual-write DYNAMIC transforms every frame. Apply forces / impulses / velocity in

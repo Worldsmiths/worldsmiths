@@ -14,7 +14,7 @@ Package: `io.github.worldsmiths.core`.
 | `actions()` | [`Actions`](input.md#actions-api) | Named digital binds / poll / remap (key, pad, pointer button) |
 | `clock()` | [`Clock`](clock.md) | Frame `delta()` + `total()` |
 | `graphics()` | [`Graphics`](graphics.md) | Size + best-effort `setTitle` |
-| `draw2d()` | [`Draw2D`](draw2d.md) | Immediate-mode lines/rects; author `setOrtho2D` (no engine auto-ortho) |
+| `draw2d()` | [`Draw2D`](draw2d.md) | Immediate-mode lines/rects; author `setOrtho2D` (no engine auto-ortho). `applyCamera2D()` applies the resolved 2D camera |
 | `files()` | [`Files`](files.md) | Sync packaged internal text/bytes |
 | `d3()` | [`D3`](d3.md) | Camera, lights, primitives + file mesh bind, batch, instance materials |
 | `audio()` | [`Audio`](audio.md) | One-shot `Sound`; streaming `Music` after MUSIC `COMPLETE` (`createMusicFromLoaded`) |
@@ -34,6 +34,7 @@ Package: `io.github.worldsmiths.core`.
 | `net()` | [`Net`](net.md) | Listen-server host/join + host-authoritative int channels; pump before `update` — **12**; sample [`samples/net`](../../samples/net/) |
 | `isPaused()` | `boolean` | Host freeze active — OS/app pause (**05f**); see [Lifecycle](lifecycle.md) |
 | `worldCamera()` | [`Camera`](d3.md) | Bag world perspective camera for retained 3D + particles active camera (**05o**); defaults on construct (mesh3d-equivalent pose; ≠ Godot preview) |
+| `worldCamera2D()` | [`Camera2DView`](camera.md) | Resolved scene 2D camera snapshot (composed pose in cells, zoom, active). No current camera → identity / inactive. Read of the live scene, not a setter |
 | `worldEnvironment()` | [`Environment`](d3.md) | Bag world lights/env for retained 3D (**05o**); defaults on construct |
 | `extensions()` | `EngineServices.Extensions` | Empty stub; unused in D9 |
 

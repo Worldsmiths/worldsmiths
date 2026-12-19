@@ -55,7 +55,7 @@ handle.stop();
 
 | Factory | Target |
 | --- | --- |
-| `tweenTransform2D` / `playTransform2D` | Live `Transform2D` (`Channel2D`: X, Y, ROTATION, SCALE_X, SCALE_Y) |
+| `tweenTransform2D` / `playTransform2D` | Live `Transform2D` (`Channel2D`: X, Y, ROTATION in degrees, SCALE_X, SCALE_Y) |
 | `tweenSpriteAlpha` / `tweenSpriteTint` / `playSprite` | Live `Sprite` (`SpriteChannel`: R, G, B, A) |
 | `tweenTransform3D` / `playTransform3D` | Live `Transform3D` (`Channel3D`: position / rotation / scale / tint) |
 
@@ -75,11 +75,18 @@ authors) copy `Transform3D` into a `ModelInstance` each `render` after animation
 instance.setTranslationAndScaling(tx.x, tx.y, tx.z, tx.scale, tx.scale, tx.scale);
 ```
 
+## Retained 2D pose
+
+Retained 2D draws composed `Transform2D` position, **rotation in degrees**, and scale, plus
+`Sprite` width/height in cells (0, omitted, or negative = one cell), origin (default
+bottom-left), and stable `layer` order. Child cells are parent-relative. Identity Snake scenes
+with omitted size, origin 0, rotation 0, and scale 1 keep 32×32 unrotated cells. Human smoke of
+a rotation or scale tween should show spin and dest size change.
+
 ## Visible UAT limits
 
-Human smoke uses **position and/or tint**. Rotation / scale fields are writable in Fake and the
-API, but retained 2D spin/scale draw is backlog **08d** — do not treat missing spin as a broken
-tween.
+Human smoke may still focus on **position and/or tint** for the animation sample. Rotation and
+scale writebacks are visible on retained 2D after this increment.
 
 ## Backlog
 
@@ -87,7 +94,6 @@ tween.
 | --- | --- |
 | **08b** | Sprite region / UV / flipbook |
 | **08c** | SceneCodec animation components |
-| **08d** | Retained 2D rotation / scale draw |
 | **08e** | Path / spline / camera follow |
 | **06d** | Kinematic physics handoff (safe animate ↔ physics) |
 

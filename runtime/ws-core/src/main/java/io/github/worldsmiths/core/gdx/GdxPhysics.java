@@ -17,8 +17,9 @@ import java.util.Set;
 /**
  * GDX-backed {@link Physics} wrapping classic Box2D ({@code gdx-box2d:1.14.2}). Fixed-step
  * accumulator (~1/60), DYNAMIC writeback into bound {@link Transform2D}, STATIC pose from
- * transform. Unit tests inject {@link Box2dSim} so default CI never constructs or steps a real
- * {@link com.badlogic.gdx.physics.box2d.World}.
+ * transform. Author {@link Transform2D#rotation} is degrees; Box2D angles stay radians at
+ * create, STATIC sync, and DYNAMIC writeback. Unit tests inject {@link Box2dSim} so default CI
+ * never constructs or steps a real {@link com.badlogic.gdx.physics.box2d.World}.
  */
 final class GdxPhysics implements Physics {
     private static final int VELOCITY_ITERATIONS = 6;
@@ -59,7 +60,7 @@ final class GdxPhysics implements Physics {
         float halfH = config.boxHeight() * 0.5f * metersPerCell;
         float xM = transform.x * metersPerCell;
         float yM = transform.y * metersPerCell;
-        float angle = transform.rotation;
+        float angle = degreesToRadians(transform.rotation);
         SimBody simBody;
         try {
             simBody =
@@ -206,6 +207,14 @@ final class GdxPhysics implements Physics {
         sim.setGravity(gravityX * metersPerCell, gravityY * metersPerCell);
     }
 
+    private static float degreesToRadians(float degrees) {
+        return (float) Math.toRadians(degrees);
+    }
+
+    private static float radiansToDegrees(float radians) {
+        return (float) Math.toDegrees(radians);
+    }
+
     private void syncStaticFromTransforms() {
         for (int i = 0; i < live.size(); i++) {
             GdxBody2D body = live.get(i);
@@ -213,7 +222,7 @@ final class GdxPhysics implements Physics {
                 body.simBody.setTransform(
                         body.transform.x * metersPerCell,
                         body.transform.y * metersPerCell,
-                        body.transform.rotation);
+                        degreesToRadians(body.transform.rotation));
             }
         }
     }
@@ -224,7 +233,7 @@ final class GdxPhysics implements Physics {
             if (body.mode == BodyMode.DYNAMIC && !body.disposed) {
                 body.transform.x = body.simBody.xMeters() / metersPerCell;
                 body.transform.y = body.simBody.yMeters() / metersPerCell;
-                body.transform.rotation = body.simBody.angleRadians();
+                body.transform.rotation = radiansToDegrees(body.simBody.angleRadians());
             }
         }
     }

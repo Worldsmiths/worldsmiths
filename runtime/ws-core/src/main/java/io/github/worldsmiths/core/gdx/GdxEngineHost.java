@@ -199,7 +199,8 @@ public final class GdxEngineHost implements ApplicationListener {
                     new SceneShapeRenderer(
                             GdxRetainedSceneDraw.fromEngineServices(services),
                             retainedOrthoWidth(services),
-                            retainedOrthoHeight(services));
+                            retainedOrthoHeight(services),
+                            services);
         }
     }
 
@@ -236,7 +237,7 @@ public final class GdxEngineHost implements ApplicationListener {
      */
     static SceneShapeRenderer recordingRetainedOrtho(EngineServices services) {
         return new SceneShapeRenderer(
-                null, retainedOrthoWidth(services), retainedOrthoHeight(services));
+                null, retainedOrthoWidth(services), retainedOrthoHeight(services), services);
     }
 
     /**

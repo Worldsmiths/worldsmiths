@@ -33,6 +33,7 @@ class SceneCodecTest {
         assertEquals(90f, t.rotation);
         assertEquals(1f, t.scaleX);
         assertEquals(1f, t.scaleY);
+        assertTrue(t.visible);
         Sprite s = player.get(Sprite.class);
         assertEquals("hero.png", s.texture);
         assertEquals(2, s.layer);
@@ -48,6 +49,59 @@ class SceneCodecTest {
         assertEquals("Ground", ground.name);
         assertEquals(4f, ground.get(Transform2D.class).scaleX);
         assertEquals(1, ground.components.size());
+        assertTrue(ground.get(Transform2D.class).visible);
+    }
+
+    @Test
+    void transform2DVisibleRoundTripsAndOmittedKeepsTrue() {
+        Transform2D hidden = new Transform2D(1f, 2f);
+        hidden.visible = false;
+        Scene original =
+                new Scene("Visible")
+                        .add(new Node("hidden").add(hidden).add(new Sprite("hero.png")));
+        SceneCodec codec = SceneCodec.create(ComponentRegistries.builtins());
+
+        String text = codec.toJson(original);
+        assertTrue(text.contains("\"visible\":false"), text);
+        Scene copy = codec.fromJson(text);
+        assertFalse(copy.nodes.get(0).get(Transform2D.class).visible);
+
+        String omitted =
+                "{\"schemaVersion\":1,\"name\":\"Omitted\",\"nodes\":[{\"name\":\"n\",\"components\":["
+                        + "{\"type\":\"Transform2D\",\"x\":1.0,\"y\":2.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0}"
+                        + "],\"children\":[]}]}";
+        Scene legacy = codec.fromJson(omitted);
+        assertTrue(legacy.nodes.get(0).get(Transform2D.class).visible);
+    }
+
+    @Test
+    void camera2DRoundTripsAndOmittedKeepsDefaults() {
+        Camera2D camera = new Camera2D();
+        camera.zoom = 2f;
+        camera.current = true;
+        camera.visible = false;
+        Scene original =
+                new Scene("Cam")
+                        .add(new Node("cam").add(new Transform2D(4f, 5f)).add(camera));
+        SceneCodec codec = SceneCodec.create(ComponentRegistries.builtins());
+
+        String text = codec.toJson(original);
+        assertTrue(text.contains("\"type\":\"Camera2D\""), text);
+        Scene copy = codec.fromJson(text);
+        Camera2D decoded = copy.nodes.get(0).get(Camera2D.class);
+        assertEquals(2f, decoded.zoom);
+        assertTrue(decoded.current);
+        assertFalse(decoded.visible);
+
+        String omitted =
+                "{\"schemaVersion\":1,\"name\":\"Omitted\",\"nodes\":[{\"name\":\"n\",\"components\":["
+                        + "{\"type\":\"Transform2D\",\"x\":1.0,\"y\":2.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
+                        + "{\"type\":\"Camera2D\"}"
+                        + "],\"children\":[]}]}";
+        Camera2D defaults = codec.fromJson(omitted).nodes.get(0).get(Camera2D.class);
+        assertEquals(1f, defaults.zoom);
+        assertFalse(defaults.current);
+        assertTrue(defaults.visible);
     }
 
     @Test

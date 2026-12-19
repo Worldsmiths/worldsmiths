@@ -5,8 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.Font;
+import io.github.worldsmiths.core.TextMetrics;
 
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Matrix4;
 import java.io.IOException;
@@ -15,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -22,7 +26,7 @@ import org.junit.jupiter.api.Test;
 class GdxDraw2DTexturedRectTest {
 
     @Test
-    void texturedRectBlitsResolvedTextureAtTheRequestedRectAndTint() {
+    void eightConsecutiveSameTextureBlitsShareOneBeginEndPair() {
         final AtomicInteger opens = new AtomicInteger();
         GdxTextures textures =
                 new GdxTextures(
@@ -38,10 +42,13 @@ class GdxDraw2DTexturedRectTest {
         GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null, blitter, textures);
 
         draw2d.setColor(0.1f, 0.2f, 0.3f, 0.4f);
-        draw2d.texturedRect("ui/heart.png", 10f, 20f, 32f, 48f);
+        for (int i = 0; i < 8; i++) {
+            draw2d.texturedRect("ui/heart.png", 10f, 20f, 32f, 48f);
+        }
+        draw2d.end();
 
         assertEquals(1, opens.get());
-        assertEquals(1, blitter.draws.size());
+        assertEquals(8, blitter.draws.size());
         RecordingBlitter.Draw draw = blitter.draws.get(0);
         assertEquals(10f, draw.x, 0f);
         assertEquals(20f, draw.y, 0f);
@@ -51,8 +58,8 @@ class GdxDraw2DTexturedRectTest {
         assertEquals(0.2f, draw.g, 0f);
         assertEquals(0.3f, draw.b, 0f);
         assertEquals(0.4f, draw.a, 0f);
-        assertTrue(blitter.calls.contains("begin"));
-        assertTrue(blitter.calls.contains("end"));
+        assertEquals(1, countCalls(blitter, "begin"));
+        assertEquals(1, countCalls(blitter, "end"));
     }
 
     @Test
@@ -71,6 +78,7 @@ class GdxDraw2DTexturedRectTest {
 
         draw2d.setColor(0.5f, 0.6f, 0.7f, 0.8f);
         draw2d.texturedRect("ui/panel.png", 10f, 20f, 100f, 40f, 2f, 4f, 16f, 8f);
+        draw2d.end();
 
         assertEquals(1, blitter.draws.size());
         RecordingBlitter.Draw draw = blitter.draws.get(0);
@@ -105,9 +113,12 @@ class GdxDraw2DTexturedRectTest {
         GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null, blitter, textures);
 
         draw2d.nineSlice("ui/panel.png", 10f, 20f, 100f, 60f, 8f, 8f, 8f, 8f);
+        draw2d.end();
 
         assertTrue(blitter.draws.size() <= 9);
         assertEquals(9, blitter.draws.size());
+        assertEquals(1, countCalls(blitter, "begin"));
+        assertEquals(1, countCalls(blitter, "end"));
         RecordingBlitter.Draw center = blitter.draws.get(4);
         assertEquals(18f, center.x, 0f);
         assertEquals(28f, center.y, 0f);
@@ -143,6 +154,141 @@ class GdxDraw2DTexturedRectTest {
     }
 
     @Test
+    void textureSwitchFlushesTheOpenBatchBeforeTheNextBlit() {
+        GdxTextures textures =
+                new GdxTextures(
+                        new GdxTextures.TextureOpener() {
+                            @Override
+                            public GdxTextures.LoadedTexture open(String path) {
+                                return stubTexture();
+                            }
+                        });
+        RecordingBlitter blitter = new RecordingBlitter();
+        GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null, blitter, textures);
+
+        draw2d.texturedRect("ui/heart.png", 10f, 20f, 32f, 48f);
+        draw2d.texturedRect("ui/panel.png", 12f, 22f, 16f, 16f);
+        draw2d.end();
+
+        assertEquals(2, blitter.draws.size());
+        assertEquals(2, countCalls(blitter, "begin"));
+        assertEquals(2, countCalls(blitter, "end"));
+    }
+
+    @Test
+    void fontDrawThenTexturedRectFlushesTheOpenFontBatch() {
+        GdxTextures textures =
+                new GdxTextures(
+                        new GdxTextures.TextureOpener() {
+                            @Override
+                            public GdxTextures.LoadedTexture open(String path) {
+                                return stubTexture();
+                            }
+                        });
+        RecordingBlitter blitter = new RecordingBlitter();
+        GdxDraw2D draw2d = new GdxDraw2D((ShapeRenderer) null, blitter, textures);
+        final List<String> fontCalls = new ArrayList<String>();
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return new GdxUi.LoadedBitmapFont() {
+                                    @Override
+                                    public void draw(String text, float x, float y) {}
+
+                                    @Override
+                                    public void drawTruncated(
+                                            String text, float x, float y, float maxWidth) {}
+
+                                    @Override
+                                    public float faceSizePx() {
+                                        return 15f;
+                                    }
+
+                                    @Override
+                                    public float getScaleX() {
+                                        return 1f;
+                                    }
+
+                                    @Override
+                                    public float getScaleY() {
+                                        return 1f;
+                                    }
+
+                                    @Override
+                                    public void setScale(float scaleX, float scaleY) {}
+
+                                    @Override
+                                    public void setColor(float r, float g, float b, float a) {}
+
+                                    @Override
+                                    public TextMetrics measureGlyphs(String text) {
+                                        return new TextMetrics(0f, 0f);
+                                    }
+
+                                    @Override
+                                    public void dispose() {}
+                                };
+                            }
+                        },
+                        new GdxUi.FontBatchFactory() {
+                            @Override
+                            public GdxUi.FontBatch create() {
+                                return new GdxUi.FontBatch() {
+                                    @Override
+                                    public void begin() {
+                                        fontCalls.add("begin");
+                                    }
+
+                                    @Override
+                                    public void end() {
+                                        fontCalls.add("end");
+                                    }
+
+                                    @Override
+                                    public void setProjectionMatrix(Matrix4 matrix) {}
+
+                                    @Override
+                                    public void dispose() {
+                                        fontCalls.add("dispose");
+                                    }
+
+                                    @Override
+                                    public Batch gdxBatch() {
+                                        return null;
+                                    }
+                                };
+                            }
+                        });
+        draw2d.bindFlushFonts(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        ui.flushOpenFontBatches();
+                    }
+                });
+        ui.bindFlushDraw2d(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        draw2d.flushSprites();
+                    }
+                });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        font.drawString("HUD", 4f, 8f);
+        assertEquals(Arrays.asList("begin"), fontCalls);
+
+        draw2d.texturedRect("ui/heart.png", 10f, 20f, 32f, 32f);
+
+        assertEquals(Arrays.asList("begin", "end"), fontCalls);
+        draw2d.end();
+        assertTrue(blitter.calls.contains("end"));
+    }
+
+    @Test
     void bagWiresDraw2DToItsGdxTextures() throws IOException {
         String source =
                 new String(
@@ -154,6 +300,16 @@ class GdxDraw2DTexturedRectTest {
         assertTrue(
                 source.contains("new GdxDraw2D(textures)"),
                 "GdxDraw2D must resolve through the bag GdxTextures");
+    }
+
+    private static int countCalls(RecordingBlitter blitter, String name) {
+        int count = 0;
+        for (int i = 0; i < blitter.calls.size(); i++) {
+            if (name.equals(blitter.calls.get(i))) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private static Path repoRoot() {

@@ -26,9 +26,9 @@ import io.github.worldsmiths.core.viewport.Viewport;
  * motion with a sample mesh bridge. {@code update} must not lerp driven fields — {@code
  * animation()} owns writeback after physics.
  *
- * <p>Game sources stay free of LibGDX. Visible retained 2D spin is backlog <strong>08d</strong>;
- * flipbook/UV <strong>08b</strong>; Dynamic physics bodies are not animation targets
- * (kinematic → <strong>06d</strong>).
+ * <p>Game sources stay free of LibGDX. Retained 2D draws rotation and scale. Flipbook/UV
+ * <strong>08b</strong>; Dynamic physics bodies are not animation targets (kinematic →
+ * <strong>06d</strong>).
  */
 public final class AnimationGame implements WorldsmithsGame {
 

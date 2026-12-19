@@ -22,7 +22,9 @@ import com.badlogic.gdx.graphics.g3d.particles.renderers.BillboardRenderer;
 import com.badlogic.gdx.graphics.g3d.particles.values.PointSpawnShapeValue;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.Array;
+import io.github.worldsmiths.core.Camera2DProjection;
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.d3.Camera;
 import io.github.worldsmiths.core.particles.Emitter2D;
 import io.github.worldsmiths.core.particles.Emitter2DConfig;
@@ -64,6 +66,11 @@ final class GdxParticles implements Particles {
     private ParticleSystem particleSystem;
     private com.badlogic.gdx.graphics.g3d.ModelBatch modelBatch;
     private Camera activeCamera;
+    private EngineServices cameraServices;
+
+    void bindCameraServices(EngineServices cameraServices) {
+        this.cameraServices = cameraServices;
+    }
     private int maxParticles = DEFAULT_MAX_PARTICLES;
     private int maxEmitters = DEFAULT_MAX_EMITTERS;
     private int liveParticleCount;
@@ -286,14 +293,24 @@ final class GdxParticles implements Particles {
         SpriteBatch spriteBatch = ensureBatch();
         float width;
         float height;
+        float originX = 0f;
+        float originY = 0f;
         if (pass == ParticlePass.WORLD) {
             width = positiveOrDefault(worldOrthoWidth.getAsInt(), 800);
             height = positiveOrDefault(worldOrthoHeight.getAsInt(), 600);
+            Camera2DProjection projection =
+                    cameraServices == null
+                            ? Camera2DProjection.of(null, width, height)
+                            : Camera2DProjection.of(cameraServices.worldCamera2D(), width, height);
+            originX = projection.x;
+            originY = projection.y;
+            width = projection.width;
+            height = projection.height;
         } else {
             width = positiveOrDefault(overlayOrthoWidth.getAsInt(), 800);
             height = positiveOrDefault(overlayOrthoHeight.getAsInt(), 600);
         }
-        spriteBatch.setProjectionMatrix(new Matrix4().setToOrtho2D(0f, 0f, width, height));
+        spriteBatch.setProjectionMatrix(new Matrix4().setToOrtho2D(originX, originY, width, height));
         spriteBatch.begin();
         for (int i = 0; i < live.size(); i++) {
             LiveEmitter emitter = live.get(i);

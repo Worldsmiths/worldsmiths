@@ -148,6 +148,12 @@ public interface EngineServices {
     Camera worldCamera();
 
     /**
+     * Resolved scene {@link Camera2D} snapshot (composed pose in cells, zoom, active). No current
+     * camera → identity / inactive. This is a read of the live scene, not an author setter.
+     */
+    Camera2DView worldCamera2D();
+
+    /**
      * Replaces the bag world camera and forwards the same instance to {@link
      * Particles#setActiveCamera}.
      */

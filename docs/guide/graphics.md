@@ -32,6 +32,8 @@ Keyboard occlusion stays off `safeInsets()`. When the on-screen keyboard opens, 
 
 `setTitle` may be applied on desktop/web and **ignored on Android** (and other platforms without a window title). It never throws for an unsupported platform — treat it as fire-and-forget UI chrome, not a required side effect.
 
+Ship samples keep publishing the title so Playwright and title tests stay green. Draw the score as overlay text in `renderOverlay`, inset by `safeInsets()`, so Android still shows the HUD when the title is ignored. Overlay Font stays display-ortho.
+
 ## Usage
 
 ```java
@@ -45,7 +47,14 @@ public void update(float delta) {
   Graphics g = services.graphics();
   int w = g.getWidth();
   int h = g.getHeight();
-  g.setTitle("Score: " + score); // best-effort
+  g.setTitle("Score: " + score); // best-effort; Android may ignore
+}
+
+public void renderOverlay() {
+  // hud is the Font created from services.ui(); overlay stays display-ortho.
+  Insets insets = services.graphics().safeInsets();
+  hud.setColor(1f, 1f, 1f, 1f);
+  hud.drawString("Score: " + score, insets.left + 8f, services.graphics().getHeight() - insets.top - 24f, 18f);
 }
 ```
 

@@ -1,6 +1,8 @@
 package io.github.worldsmiths.core.particles;
 
+import io.github.worldsmiths.core.Camera2DProjection;
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeScheduleSeq;
 import io.github.worldsmiths.core.FakeTextures;
 import io.github.worldsmiths.core.d3.Camera;
@@ -26,6 +28,7 @@ public final class FakeParticles implements Particles {
     private final List<Command> commands = new ArrayList<Command>();
     private final List<LiveEmitter> live = new ArrayList<LiveEmitter>();
     private Camera activeCamera;
+    private EngineServices cameraServices;
     private int maxParticles = DEFAULT_MAX_PARTICLES;
     private int maxEmitters = DEFAULT_MAX_EMITTERS;
     private int liveParticleCount;
@@ -186,15 +189,32 @@ public final class FakeParticles implements Particles {
         recordDraw(ParticlePass.OVERLAY, Command.Kind.DRAW_OVERLAY);
     }
 
+    /** Bag wiring so WORLD 2D draw records the resolved camera projection. */
+    public void bindCameraServices(EngineServices cameraServices) {
+        this.cameraServices = cameraServices;
+    }
+
     private void recordDraw(ParticlePass pass, Command.Kind kind) {
-        int orthoW =
-                pass == ParticlePass.WORLD
-                        ? worldOrthoWidth.getAsInt()
-                        : overlayOrthoWidth.getAsInt();
-        int orthoH =
-                pass == ParticlePass.WORLD
-                        ? worldOrthoHeight.getAsInt()
-                        : overlayOrthoHeight.getAsInt();
+        int orthoX = 0;
+        int orthoY = 0;
+        int orthoW;
+        int orthoH;
+        if (pass == ParticlePass.WORLD) {
+            int logicalW = worldOrthoWidth.getAsInt();
+            int logicalH = worldOrthoHeight.getAsInt();
+            Camera2DProjection projection =
+                    cameraServices == null
+                            ? Camera2DProjection.of(null, logicalW, logicalH)
+                            : Camera2DProjection.of(
+                                    cameraServices.worldCamera2D(), logicalW, logicalH);
+            orthoX = Math.round(projection.x);
+            orthoY = Math.round(projection.y);
+            orthoW = Math.round(projection.width);
+            orthoH = Math.round(projection.height);
+        } else {
+            orthoW = overlayOrthoWidth.getAsInt();
+            orthoH = overlayOrthoHeight.getAsInt();
+        }
         for (int i = 0; i < live.size(); i++) {
             LiveEmitter emitter = live.get(i);
             if (emitter.isEmitting() && emitter.pass() == pass) {
@@ -205,10 +225,20 @@ public final class FakeParticles implements Particles {
                                     Command.Kind.DRAW_3D,
                                     emitter.texturePath(),
                                     pass,
+                                    orthoX,
+                                    orthoY,
                                     orthoW,
                                     orthoH));
                 } else {
-                    commands.add(Command.draw(kind, emitter.texturePath(), pass, orthoW, orthoH));
+                    commands.add(
+                            Command.draw(
+                                    kind,
+                                    emitter.texturePath(),
+                                    pass,
+                                    orthoX,
+                                    orthoY,
+                                    orthoW,
+                                    orthoH));
                 }
             }
         }
@@ -447,6 +477,10 @@ public final class FakeParticles implements Particles {
         public final String path;
         public final ParticlePass pass;
         public final float delta;
+        /** Ortho origin X for DRAW_* commands; {@code 0} for non-draw kinds. */
+        public final int orthoX;
+        /** Ortho origin Y for DRAW_* commands; {@code 0} for non-draw kinds. */
+        public final int orthoY;
         /** Ortho width for DRAW_* commands; {@code 0} for non-draw kinds. */
         public final int orthoWidth;
         /** Ortho height for DRAW_* commands; {@code 0} for non-draw kinds. */
@@ -468,7 +502,7 @@ public final class FakeParticles implements Particles {
                 int orthoWidth,
                 int orthoHeight,
                 int scheduleIndex) {
-            this(kind, path, pass, delta, orthoWidth, orthoHeight, scheduleIndex, 0f, 0f, 0f);
+            this(kind, path, pass, delta, 0, 0, orthoWidth, orthoHeight, scheduleIndex, 0f, 0f, 0f);
         }
 
         private Command(
@@ -482,10 +516,40 @@ public final class FakeParticles implements Particles {
                 float x,
                 float y,
                 float z) {
+            this(
+                    kind,
+                    path,
+                    pass,
+                    delta,
+                    0,
+                    0,
+                    orthoWidth,
+                    orthoHeight,
+                    scheduleIndex,
+                    x,
+                    y,
+                    z);
+        }
+
+        private Command(
+                Kind kind,
+                String path,
+                ParticlePass pass,
+                float delta,
+                int orthoX,
+                int orthoY,
+                int orthoWidth,
+                int orthoHeight,
+                int scheduleIndex,
+                float x,
+                float y,
+                float z) {
             this.kind = kind;
             this.path = path;
             this.pass = pass;
             this.delta = delta;
+            this.orthoX = orthoX;
+            this.orthoY = orthoY;
             this.orthoWidth = orthoWidth;
             this.orthoHeight = orthoHeight;
             this.scheduleIndex = scheduleIndex;
@@ -524,7 +588,19 @@ public final class FakeParticles implements Particles {
 
         static Command draw(
                 Kind kind, String path, ParticlePass pass, int orthoWidth, int orthoHeight) {
-            return new Command(kind, path, pass, 0f, orthoWidth, orthoHeight, -1);
+            return draw(kind, path, pass, 0, 0, orthoWidth, orthoHeight);
+        }
+
+        static Command draw(
+                Kind kind,
+                String path,
+                ParticlePass pass,
+                int orthoX,
+                int orthoY,
+                int orthoWidth,
+                int orthoHeight) {
+            return new Command(
+                    kind, path, pass, 0f, orthoX, orthoY, orthoWidth, orthoHeight, -1, 0f, 0f, 0f);
         }
 
         static Command setPosition(String path, float x, float y) {

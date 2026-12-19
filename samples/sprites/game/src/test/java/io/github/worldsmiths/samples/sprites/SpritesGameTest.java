@@ -8,10 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeLog;
 import io.github.worldsmiths.core.FakeTextures;
+import io.github.worldsmiths.core.FakeUi;
+import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.RectDraw;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.SceneWalk;
 import io.github.worldsmiths.core.Sprite;
+import io.github.worldsmiths.core.Transform2D;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -26,8 +29,8 @@ class SpritesGameTest {
     static final String DEMO_SCENE_JSON =
             "{\"schemaVersion\":1,\"name\":\"Sprites\",\"nodes\":["
                     + "{\"name\":\"hero\",\"components\":["
-                    + "{\"type\":\"Transform2D\",\"x\":2.0,\"y\":3.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
-                    + "{\"type\":\"Sprite\",\"texture\":\"hero.png\",\"r\":1.0,\"g\":0.9,\"b\":0.8,\"a\":1.0,\"layer\":0,\"visible\":true}"
+                    + "{\"type\":\"Transform2D\",\"x\":2.0,\"y\":3.0,\"rotation\":90.0,\"scaleX\":1.0,\"scaleY\":1.0},"
+                    + "{\"type\":\"Sprite\",\"texture\":\"hero.png\",\"r\":1.0,\"g\":0.9,\"b\":0.8,\"a\":1.0,\"layer\":1,\"visible\":true,\"width\":2.0,\"height\":1.0,\"originX\":0.0,\"originY\":0.0}"
                     + "],\"children\":[]},"
                     + "{\"name\":\"coin\",\"components\":["
                     + "{\"type\":\"Transform2D\",\"x\":5.0,\"y\":1.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
@@ -36,6 +39,14 @@ class SpritesGameTest {
                     + "{\"name\":\"plain\",\"components\":["
                     + "{\"type\":\"Transform2D\",\"x\":0.0,\"y\":0.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
                     + "{\"type\":\"Sprite\",\"texture\":null,\"r\":0.2,\"g\":0.4,\"b\":0.8,\"a\":1.0,\"layer\":0,\"visible\":true}"
+                    + "],\"children\":[]},"
+                    + "{\"name\":\"sparks\",\"components\":["
+                    + "{\"type\":\"Transform2D\",\"x\":4.0,\"y\":4.0,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0},"
+                    + "{\"type\":\"Emitter2D\",\"texture\":\"hero.png\",\"pass\":\"WORLD\",\"maxParticles\":32,\"emitting\":true,\"visible\":true}"
+                    + "],\"children\":[]},"
+                    + "{\"name\":\"cam\",\"components\":["
+                    + "{\"type\":\"Transform2D\",\"x\":10.0,\"y\":7.5,\"rotation\":0.0,\"scaleX\":1.0,\"scaleY\":1.0,\"visible\":true},"
+                    + "{\"type\":\"Camera2D\",\"zoom\":1.0,\"current\":true,\"visible\":true}"
                     + "],\"children\":[]}"
                     + "]}";
 
@@ -49,7 +60,8 @@ class SpritesGameTest {
         Scene retained = services.scenes().current();
         assertNotNull(retained);
         assertEquals("Sprites", retained.name);
-        assertEquals(3, retained.nodes.size());
+        assertEquals(5, retained.nodes.size());
+        assertNotNull(retained.nodes.get(4).get(io.github.worldsmiths.core.Camera2D.class));
 
         Sprite hero = retained.nodes.get(0).get(Sprite.class);
         assertNotNull(hero);
@@ -109,10 +121,45 @@ class SpritesGameTest {
 
         List<RectDraw> draws = SceneWalk.collectDrawCommands(retained);
         assertEquals(3, draws.size());
-        assertEquals("hero.png", draws.get(0).textureKey);
-        assertEquals("coin.png", draws.get(1).textureKey);
-        assertEquals(null, draws.get(2).textureKey);
-        assertEquals(0.2f, draws.get(2).r, 0.001f);
+        assertEquals("coin.png", draws.get(0).textureKey);
+        assertEquals(null, draws.get(1).textureKey);
+        assertEquals(0.2f, draws.get(1).r, 0.001f);
+        assertEquals("hero.png", draws.get(2).textureKey);
+        assertEquals(2f * SceneWalk.CELL_SIZE, draws.get(2).width, 0.001f);
+        assertEquals(SceneWalk.CELL_SIZE, draws.get(2).height, 0.001f);
+        assertEquals(90f, draws.get(2).rotation, 0.001f);
+    }
+
+    @Test
+    void rightArrowPansCameraOneCellAndOverlayHudStaysRecorded() {
+        FakeEngineServices services = seededServices();
+        services.graphics().setSize(640, 480);
+        SpritesGame game = new SpritesGame();
+        game.create(services);
+
+        Transform2D cam = services.scenes().current().nodes.get(4).get(Transform2D.class);
+        assertEquals(10f, cam.x, 0.001f);
+        services.input().setKeyDown(Key.RIGHT, true);
+        game.update(0.016f);
+        assertEquals(11f, cam.x, 0.001f);
+        assertTrue(services.worldCamera2D().active);
+        assertEquals(11f, services.worldCamera2D().x, 0.001f);
+
+        game.renderOverlay();
+        FakeUi.Command draw = lastDrawString(services.ui().commands());
+        assertNotNull(draw, "overlay HUD must draw");
+        assertTrue(draw.text != null && draw.text.contains("Cam"), draw.text);
+        game.dispose();
+    }
+
+    private static FakeUi.Command lastDrawString(List<FakeUi.Command> commands) {
+        FakeUi.Command found = null;
+        for (FakeUi.Command command : commands) {
+            if (command.kind == FakeUi.Command.Kind.DRAW_STRING) {
+                found = command;
+            }
+        }
+        return found;
     }
 
     private static FakeEngineServices seededServices() {
@@ -120,6 +167,7 @@ class SpritesGameTest {
         services.files().putInternal("scenes/demo.json", DEMO_SCENE_JSON);
         services.textures().putTexture("hero.png");
         services.textures().putTexture("coin.png");
+        services.ui().putFont(SpritesGame.HUD_FONT);
         return services;
     }
 

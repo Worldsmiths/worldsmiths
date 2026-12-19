@@ -5,6 +5,7 @@ import io.github.worldsmiths.core.Controls;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.DrawMode;
 import io.github.worldsmiths.core.EngineServices;
+import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.Node;
@@ -14,6 +15,7 @@ import io.github.worldsmiths.core.SceneWalk;
 import io.github.worldsmiths.core.Sprite;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.ui.Insets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,14 +23,19 @@ import java.util.List;
  * Fuller Snake for D3: grid drawn in {@link #render()} via engine {@link Draw2D}, head + body
  * segment + food nodes built in {@link #create(EngineServices)} with {@link Transform2D} + colored
  * {@link Sprite}, discrete grid move on a step timer, turns via named {@link Actions} (key + pad
- * defaults) while alive, restart via the {@code restart} action when dead, score in the window
- * title. Touch: swipe to turn while alive; tap (or swipe) to restart when dead — still raw {@link
- * EngineServices#input()} getX/Y / touch. Retained sprites still draw through {@link SceneWalk}.
+ * defaults) while alive, restart via the {@code restart} action when dead, score in {@link
+ * #renderOverlay()} and the window title. Touch: swipe to turn while alive; tap (or swipe) to
+ * restart when dead — still raw {@link EngineServices#input()} getX/Y / touch. Retained sprites
+ * still draw through {@link SceneWalk}.
  */
 public final class SnakeGame implements WorldsmithsGame {
 
     static final int GRID_WIDTH = 20;
     static final int GRID_HEIGHT = 15;
+    static final String HUD_FONT = "fonts/hud.fnt";
+    static final float HUD_SIZE_PX = 18f;
+    static final float HUD_PAD = 8f;
+    static final float HUD_BASELINE = 24f;
     /** Public cell size from {@link SceneWalk}; grid and sprite scale agree. */
     static final float CELL_SIZE = SceneWalk.CELL_SIZE;
 
@@ -48,6 +55,7 @@ public final class SnakeGame implements WorldsmithsGame {
     private Transform2D headTransform;
     private Transform2D foodTransform;
     private final List<Node> bodyNodes = new ArrayList<Node>();
+    private Font hudFont;
     private int lastTitleScore = Integer.MIN_VALUE;
     private boolean trackingTouch;
     private float touchDownX;
@@ -77,6 +85,7 @@ public final class SnakeGame implements WorldsmithsGame {
         scene.add(new Node("food").add(foodTransform).add(coloredSprite(FOOD_R, FOOD_G, FOOD_B)));
         syncScene();
         services.scenes().switchTo(scene);
+        hudFont = services.ui().createFont(HUD_FONT);
         publishTitle(controller.score());
     }
 
@@ -130,6 +139,11 @@ public final class SnakeGame implements WorldsmithsGame {
         return "Snake — score: " + score;
     }
 
+    /** Overlay HUD score string. Package-visible test seam. */
+    static String formatScoreOverlay(int score) {
+        return "Score: " + score;
+    }
+
     @Override
     public void render() {
         if (services == null) {
@@ -148,6 +162,29 @@ public final class SnakeGame implements WorldsmithsGame {
             g.line(0f, py, GRID_WIDTH * CELL_SIZE, py);
         }
         g.end();
+    }
+
+    @Override
+    public void renderOverlay() {
+        if (services == null || hudFont == null) {
+            return;
+        }
+        Insets insets = services.graphics().safeInsets();
+        float height = services.graphics().getHeight();
+        hudFont.setColor(1f, 1f, 1f, 1f);
+        hudFont.drawString(
+                formatScoreOverlay(controller.score()),
+                insets.left + HUD_PAD,
+                height - insets.top - HUD_BASELINE,
+                HUD_SIZE_PX);
+    }
+
+    @Override
+    public void dispose() {
+        if (hudFont != null) {
+            hudFont.dispose();
+            hudFont = null;
+        }
     }
 
     private static void bindDefaultActions(Actions actions) {

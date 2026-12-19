@@ -68,7 +68,18 @@ public final class GdxRetainedSceneDraw {
                         shapesOpen = true;
                     }
                     shapes.setColor(command.r, command.g, command.b, command.a);
-                    shapes.rect(command.x, command.y, command.width, command.height);
+                    if (needsPose(command)) {
+                        shapes.rect(
+                                command.x,
+                                command.y,
+                                command.originX,
+                                command.originY,
+                                command.width,
+                                command.height,
+                                command.rotation);
+                    } else {
+                        shapes.rect(command.x, command.y, command.width, command.height);
+                    }
                 } else {
                     // In-flight async keys: skip textured draw — never sync-require / opener.open.
                     if (textures.isAsyncInFlight(command.textureKey)) {
@@ -85,7 +96,19 @@ public final class GdxRetainedSceneDraw {
                     }
                     Texture texture = textures.require(command.textureKey);
                     sprites.setColor(command.r, command.g, command.b, command.a);
-                    sprites.draw(texture, command.x, command.y, command.width, command.height);
+                    if (needsPose(command)) {
+                        sprites.draw(
+                                texture,
+                                command.x,
+                                command.y,
+                                command.originX,
+                                command.originY,
+                                command.width,
+                                command.height,
+                                command.rotation);
+                    } else {
+                        sprites.draw(texture, command.x, command.y, command.width, command.height);
+                    }
                 }
             }
         } finally {
@@ -96,6 +119,10 @@ public final class GdxRetainedSceneDraw {
                 sprites.end();
             }
         }
+    }
+
+    static boolean needsPose(RectDraw command) {
+        return command.rotation != 0f || command.originX != 0f || command.originY != 0f;
     }
 
     public void dispose() {
@@ -117,6 +144,15 @@ public final class GdxRetainedSceneDraw {
 
         void rect(float x, float y, float width, float height);
 
+        void rect(
+                float x,
+                float y,
+                float originX,
+                float originY,
+                float width,
+                float height,
+                float rotationDegrees);
+
         void end();
 
         void dispose();
@@ -133,6 +169,16 @@ public final class GdxRetainedSceneDraw {
         void setColor(float r, float g, float b, float a);
 
         void draw(Texture texture, float x, float y, float width, float height);
+
+        void draw(
+                Texture texture,
+                float x,
+                float y,
+                float originX,
+                float originY,
+                float width,
+                float height,
+                float rotationDegrees);
 
         void end();
 
@@ -194,6 +240,18 @@ public final class GdxRetainedSceneDraw {
         }
 
         @Override
+        public void rect(
+                float x,
+                float y,
+                float originX,
+                float originY,
+                float width,
+                float height,
+                float rotationDegrees) {
+            shapes.rect(x, y, originX, originY, width, height, 1f, 1f, rotationDegrees);
+        }
+
+        @Override
         public void end() {
             shapes.end();
         }
@@ -234,6 +292,35 @@ public final class GdxRetainedSceneDraw {
         @Override
         public void draw(Texture texture, float x, float y, float width, float height) {
             batch.draw(texture, x, y, width, height);
+        }
+
+        @Override
+        public void draw(
+                Texture texture,
+                float x,
+                float y,
+                float originX,
+                float originY,
+                float width,
+                float height,
+                float rotationDegrees) {
+            batch.draw(
+                    texture,
+                    x,
+                    y,
+                    originX,
+                    originY,
+                    width,
+                    height,
+                    1f,
+                    1f,
+                    rotationDegrees,
+                    0,
+                    0,
+                    texture.getWidth(),
+                    texture.getHeight(),
+                    false,
+                    false);
         }
 
         @Override

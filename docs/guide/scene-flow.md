@@ -11,6 +11,7 @@ Demos:
 - [`samples/shell`](../../samples/shell/) — product-shell menu → gameplay via UiKit focus / activate (`ui_accept` or pointer) and `scenes().load`; clears UiKit on hop. See [UiKit](uikit.md) and [Input](input.md#uiactions).
 - [`samples/mesh3d`](../../samples/mesh3d/) — SceneCodec **MeshInstance3D** (05k/05o): path `load` requests MESH; bag world camera/env + host retained 3D draw (empty author `render()`).
 - [`samples/particles-scene`](../../samples/particles-scene/) — SceneCodec **Emitter2D** / **Emitter3D** (05l): path `load` preloads emitter textures; bag particle binder syncs after animation (empty author `render()`). Imperative bridge remains [`samples/particles`](../../samples/particles/).
+- [`samples/sprites`](../../samples/sprites/) — SceneCodec **Camera2D** + posed sprites; arrows pan, Q/E zoom, C toggles current. See [2D camera](camera.md).
 
 ## Five jobs
 
@@ -96,6 +97,10 @@ public void update(float delta) {
 Lifecycle on a successful replace: exit each live root (teardown hooks scoped to leaving) → clear `roots()` / `current()` → cascade-end hooks (empty live set) → set sole current → enter new. No-arg `unload()` uses the same exit → clear → cascade-end ordering. Outstanding `SceneInstance` handles are invalidated on cascade so later `dispose()` is a no-op. Enter completes before `load` / `switchTo` returns. Loading the same path again is a full cascade replace (exit + enter), not a cached no-op.
 
 After `unload()`, `current()` is null, `roots()` is empty, and retained SceneWalk / host draw yields no sprite commands.
+
+### Retained 2D parent pose
+
+Child `Transform2D` cells are **parent-relative**. The walk composes ancestor translation, rotation (degrees), and scale. A parent with no `Transform2D` contributes identity. `Transform2D.visible` defaults **true**; a hidden transform skips that node and its subtree. `Sprite.visible = false` still skips only that sprite. Nested JSON that stored absolute child cells shifts — author those cells as local to the parent. Grafted `instance(..., spawn)` sits at the spawn pose plus the prefab's local cells (additive child-count checks stay the same; dest pixels follow the parent).
 
 ## Fail keep previous
 

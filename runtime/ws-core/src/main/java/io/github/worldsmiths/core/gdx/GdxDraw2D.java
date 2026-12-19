@@ -7,9 +7,12 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Matrix4;
+import io.github.worldsmiths.core.Camera2DProjection;
+import io.github.worldsmiths.core.Camera2DView;
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.DrawMode;
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.NineSlice;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -26,7 +29,9 @@ import java.util.Deque;
  * viewport when the backbuffer scale is not 1. Nested
  * {@link #pushScissor} intersects with the active rect. Mid-batch ShapeRenderer is flushed around
  * scissor state changes. Textured rects resolve through the bag {@link GdxTextures} cache and
- * flush an open ShapeRenderer batch around the sprite blit.
+ * flush an open ShapeRenderer batch around the sprite blit. Consecutive same-texture blits keep
+ * the SpriteBatch open; it flushes on texture switch, scissor, shapes, {@link #setOrtho2D} /
+ * {@link #applyCamera2D}, {@link #end}, dispose, and host pass end.
  */
 final class GdxDraw2D implements Draw2D {
     private final ShapeRenderer shapes;
@@ -39,6 +44,10 @@ final class GdxDraw2D implements Draw2D {
     private float colorA = 1f;
     private boolean disposed;
     private DrawMode activeMode;
+    private boolean spritesDrawing;
+    private String openTexturePath;
+    private Runnable flushFonts;
+    private EngineServices cameraServices;
     private final Deque<int[]> scissorStack = new ArrayDeque<int[]>();
 
     /** Production path: owns ShapeRenderer + SpriteBatch and resolves via {@code textures}. */
@@ -58,12 +67,49 @@ final class GdxDraw2D implements Draw2D {
         this.textures = textures;
     }
 
+    /** Package-visible bag wiring: Draw2D GPU work must submit leftover Font batches first. */
+    void bindFlushFonts(Runnable flushFonts) {
+        this.flushFonts = flushFonts;
+    }
+
     @Override
     public void setOrtho2D(float x, float y, float width, float height) {
+        flushFonts();
+        flushSprites();
         projection.setToOrtho2D(x, y, width, height);
         if (shapes != null) {
             shapes.setProjectionMatrix(projection);
         }
+    }
+
+    void bindCameraServices(EngineServices cameraServices) {
+        this.cameraServices = cameraServices;
+    }
+
+    @Override
+    public void applyCamera2D() {
+        float logicalW = 0f;
+        float logicalH = 0f;
+        Camera2DView view = Camera2DView.IDENTITY;
+        if (cameraServices != null) {
+            int vw = cameraServices.viewport().logicalWidth();
+            int vh = cameraServices.viewport().logicalHeight();
+            logicalW =
+                    vw > 0
+                            ? vw
+                            : (Gdx.graphics != null
+                                    ? Gdx.graphics.getWidth()
+                                    : cameraServices.graphics().getWidth());
+            logicalH =
+                    vh > 0
+                            ? vh
+                            : (Gdx.graphics != null
+                                    ? Gdx.graphics.getHeight()
+                                    : cameraServices.graphics().getHeight());
+            view = cameraServices.worldCamera2D();
+        }
+        Camera2DProjection world = Camera2DProjection.of(view, logicalW, logicalH);
+        setOrtho2D(world.x, world.y, world.width, world.height);
     }
 
     @Override
@@ -79,6 +125,8 @@ final class GdxDraw2D implements Draw2D {
 
     @Override
     public void begin(DrawMode mode) {
+        flushFonts();
+        flushSprites();
         activeMode = mode;
         shapes.begin(toShapeType(mode));
     }
@@ -99,15 +147,14 @@ final class GdxDraw2D implements Draw2D {
             throw new EngineException("Draw2D textures are not wired");
         }
         final Texture texture = textures.require(internalPath);
+        flushFonts();
         withFlushedShapes(
                 new Runnable() {
                     @Override
                     public void run() {
-                        sprites.setProjectionMatrix(projection);
-                        sprites.begin();
+                        ensureSpriteBatch(internalPath);
                         sprites.setColor(colorR, colorG, colorB, colorA);
                         sprites.draw(texture, x, y, width, height);
-                        sprites.end();
                     }
                 });
     }
@@ -127,6 +174,7 @@ final class GdxDraw2D implements Draw2D {
             throw new EngineException("Draw2D textures are not wired");
         }
         final Texture texture = textures.require(internalPath);
+        flushFonts();
         final int regionX = Math.round(srcX);
         final int regionY = Math.round(srcY);
         final int regionWidth = Math.round(srcWidth);
@@ -135,8 +183,7 @@ final class GdxDraw2D implements Draw2D {
                 new Runnable() {
                     @Override
                     public void run() {
-                        sprites.setProjectionMatrix(projection);
-                        sprites.begin();
+                        ensureSpriteBatch(internalPath);
                         sprites.setColor(colorR, colorG, colorB, colorA);
                         sprites.draw(
                                 texture,
@@ -148,7 +195,6 @@ final class GdxDraw2D implements Draw2D {
                                 regionY,
                                 regionWidth,
                                 regionHeight);
-                        sprites.end();
                     }
                 });
     }
@@ -185,12 +231,18 @@ final class GdxDraw2D implements Draw2D {
 
     @Override
     public void end() {
-        shapes.end();
+        flushFonts();
+        flushSprites();
+        if (shapes != null) {
+            shapes.end();
+        }
         activeMode = null;
     }
 
     @Override
     public void pushScissor(float x, float y, float width, float height) {
+        flushFonts();
+        flushSprites();
         withFlushedShapes(
                 new Runnable() {
                     @Override
@@ -214,6 +266,8 @@ final class GdxDraw2D implements Draw2D {
 
     @Override
     public void popScissor() {
+        flushFonts();
+        flushSprites();
         withFlushedShapes(
                 new Runnable() {
                     @Override
@@ -237,12 +291,46 @@ final class GdxDraw2D implements Draw2D {
             return;
         }
         disposed = true;
+        flushFonts();
         if (shapes != null) {
             shapes.dispose();
         }
+        flushSprites();
         if (sprites != null) {
             sprites.dispose();
         }
+    }
+
+    private void flushFonts() {
+        if (flushFonts != null) {
+            flushFonts.run();
+        }
+    }
+
+    private void ensureSpriteBatch(String internalPath) {
+        if (spritesDrawing
+                && openTexturePath != null
+                && !openTexturePath.equals(internalPath)) {
+            flushSprites();
+        }
+        if (!spritesDrawing) {
+            sprites.setProjectionMatrix(projection);
+            sprites.begin();
+            spritesDrawing = true;
+            openTexturePath = internalPath;
+        }
+    }
+
+    /** Ends an open textured SpriteBatch. Package-visible for host pass-end flush. */
+    void flushSprites() {
+        if (!spritesDrawing || sprites == null) {
+            spritesDrawing = false;
+            openTexturePath = null;
+            return;
+        }
+        sprites.end();
+        spritesDrawing = false;
+        openTexturePath = null;
     }
 
     private void withFlushedShapes(Runnable change) {

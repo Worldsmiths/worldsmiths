@@ -59,6 +59,45 @@ class GdxUiTest {
     }
 
     @Test
+    void twoDrawStringsKeepOneOpenBatchUntilOverlayPassEnd() {
+        RecordingFont gdxFont = new RecordingFont();
+        Map<String, GdxUi.LoadedBitmapFont> catalog =
+                new HashMap<String, GdxUi.LoadedBitmapFont>();
+        catalog.put("fonts/hud.fnt", gdxFont);
+        RecordingFontBatch batch = new RecordingFontBatch();
+
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return catalog.get(path);
+                            }
+                        },
+                        new GdxUi.FontBatchFactory() {
+                            @Override
+                            public GdxUi.FontBatch create() {
+                                return batch;
+                            }
+                        });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        font.drawString("Score: 0", 8f, 24f);
+        font.drawString("Score: 1", 8f, 48f);
+
+        assertEquals(java.util.Arrays.asList("begin"), batch.calls);
+        assertEquals(
+                java.util.Arrays.asList(
+                        "draw:Score: 0@8.0,24.0#scale=1.0", "draw:Score: 1@8.0,48.0#scale=1.0"),
+                gdxFont.calls);
+
+        ui.flushOpenFontBatches();
+
+        assertEquals(java.util.Arrays.asList("begin", "end"), batch.calls);
+    }
+
+    @Test
     void missingInternalPathThrowsEngineException() {
         GdxUi ui =
                 new GdxUi(
@@ -91,6 +130,24 @@ class GdxUiTest {
                 assertThrows(EngineException.class, () -> ui.createFont("bad.fnt"));
         assertTrue(thrown.getMessage().contains("bad.fnt"));
         assertTrue(thrown.getCause() instanceof IllegalStateException);
+    }
+
+    @Test
+    void drawStringAfterDisposeStaysBestEffort() {
+        RecordingFont gdxFont = new RecordingFont();
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return gdxFont;
+                            }
+                        });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        font.dispose();
+        font.drawString("gone", 0f, 0f);
     }
 
     @Test
@@ -248,6 +305,31 @@ class GdxUiTest {
     }
 
     @Test
+    void setColorAppliesToSubsequentDraw() {
+        RecordingFont gdxFont = new RecordingFont();
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return gdxFont;
+                            }
+                        });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        font.setColor(0.2f, 0.4f, 0.6f, 0.8f);
+        font.drawString("Score: 0", 8f, 24f, 18f);
+
+        assertTrue(
+                gdxFont.calls.contains("setColor:0.2,0.4,0.6,0.8"),
+                "setColor must reach the loaded font: " + gdxFont.calls);
+        assertTrue(
+                gdxFont.calls.contains("draw:Score: 0@8.0,24.0#scale=1.2"),
+                "sized draw must still paint after setColor: " + gdxFont.calls);
+    }
+
+    @Test
     void disposeIsIdempotentAndDisposesFontThenBatchOnce() {
         RecordingFont gdxFont = new RecordingFont();
         RecordingFontBatch batch = new RecordingFontBatch();
@@ -318,6 +400,11 @@ class GdxUiTest {
         }
 
         @Override
+        public void setColor(float r, float g, float b, float a) {
+            calls.add("setColor:" + r + "," + g + "," + b + "," + a);
+        }
+
+        @Override
         public void dispose() {
             calls.add("dispose");
         }
@@ -362,6 +449,9 @@ class GdxUiTest {
         }
 
         @Override
+        public void setColor(float r, float g, float b, float a) {}
+
+        @Override
         public void dispose() {}
     }
 
@@ -402,6 +492,9 @@ class GdxUiTest {
         public TextMetrics measureGlyphs(String text) {
             return new TextMetrics(width, lineHeight);
         }
+
+        @Override
+        public void setColor(float r, float g, float b, float a) {}
 
         @Override
         public void dispose() {}

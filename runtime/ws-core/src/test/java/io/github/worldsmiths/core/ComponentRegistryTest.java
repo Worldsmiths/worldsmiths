@@ -1,6 +1,7 @@
 package io.github.worldsmiths.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -96,13 +97,22 @@ class ComponentRegistryTest {
         ComponentRegistry builtins = ComponentRegistries.builtins();
         assertSame(GeneratedComponentRegistry.INSTANCE, builtins);
         List<ComponentType<?>> types = builtins.types();
-        assertEquals(6, types.size());
-        assertEquals("Emitter2D", types.get(0).tag());
-        assertEquals("Emitter3D", types.get(1).tag());
-        assertEquals("MeshInstance3D", types.get(2).tag());
-        assertEquals("Sprite", types.get(3).tag());
-        assertEquals("Transform2D", types.get(4).tag());
-        assertEquals("Transform3D", types.get(5).tag());
+        assertEquals(7, types.size());
+        assertEquals("Camera2D", types.get(0).tag());
+        assertEquals("Emitter2D", types.get(1).tag());
+        assertEquals("Emitter3D", types.get(2).tag());
+        assertEquals("MeshInstance3D", types.get(3).tag());
+        assertEquals("Sprite", types.get(4).tag());
+        assertEquals("Transform2D", types.get(5).tag());
+        assertEquals("Transform3D", types.get(6).tag());
+        Transform2D created = (Transform2D) types.get(5).create();
+        assertTrue(created.visible);
+        assertEquals(1f, created.scaleX);
+        assertEquals(1f, created.scaleY);
+        Camera2D camera = (Camera2D) types.get(0).create();
+        assertEquals(1f, camera.zoom);
+        assertFalse(camera.current);
+        assertTrue(camera.visible);
     }
 
     @Test

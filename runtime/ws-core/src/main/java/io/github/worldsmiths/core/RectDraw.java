@@ -16,6 +16,14 @@ public final class RectDraw {
     public final float a;
     /** Non-blank sprite texture key, or null for a colored rect. */
     public final String textureKey;
+    /** Rotation in degrees about {@link #originX}/{@link #originY}. */
+    public final float rotation;
+    /** Pivot X in pixels from dest bottom-left. */
+    public final float originX;
+    /** Pivot Y in pixels from dest bottom-left. */
+    public final float originY;
+    /** Draw layer; higher draws after lower. */
+    public final int layer;
 
     /** Colored-rect command with no texture key (compatible with existing callers). */
     public RectDraw(
@@ -33,6 +41,23 @@ public final class RectDraw {
             float b,
             float a,
             String textureKey) {
+        this(x, y, width, height, r, g, b, a, textureKey, 0f, 0f, 0f, 0);
+    }
+
+    public RectDraw(
+            float x,
+            float y,
+            float width,
+            float height,
+            float r,
+            float g,
+            float b,
+            float a,
+            String textureKey,
+            float rotation,
+            float originX,
+            float originY,
+            int layer) {
         this.x = x;
         this.y = y;
         this.width = width;
@@ -42,5 +67,9 @@ public final class RectDraw {
         this.b = b;
         this.a = a;
         this.textureKey = textureKey;
+        this.rotation = rotation;
+        this.originX = originX;
+        this.originY = originY;
+        this.layer = layer;
     }
 }
