@@ -4,8 +4,8 @@
 
 D8 3D probe: roll a ball on a pad, collect pickups, win or fall/bounds-fail, restart without
 relaunching. Uses engine `D3` (camera / lights / primitive meshes / batch); scene wiring uses
-`Transform3D` → ModelInstance sync each frame. Score / WIN / FAIL appear in the window title
-(`Rollball — score: N`).
+`Transform3D` → ModelInstance sync each frame. Score / WIN / FAIL draw as overlay text inside the
+safe area and still appear in the window title (`Rollball — score: N`).
 
 Desktop, browser (TeaVM / gdx-teavm), Android, and iOS (RoboVM) share the same `:game` sources.
 
@@ -35,9 +35,9 @@ From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat` instead 
 ./gradlew -p samples/rollball :desktop:run
 ```
 
-Smoke: window opens → WASD/arrows move the ball → collect gold pickups → title score increments →
-collect all 8 → title shows `WIN` → (or drive off the pad / leave arena → `FAIL`) → `R`/Space
-restarts → close window (dispose frees Models / ModelBatch).
+Smoke: window opens → WASD/arrows move the ball → collect gold pickups → overlay and title score
+increment → collect all 8 → overlay and title show `WIN` → (or drive off the pad / leave arena →
+`FAIL`) → `R`/Space restarts → close window (dispose frees Models / ModelBatch / Font).
 
 Compile-only (no window): `./gradlew -p samples/rollball :desktop:compileJava`
 
@@ -128,7 +128,7 @@ on a real device or emulator is a **manual founder gate**, not automated:
 1. Start an emulator or connect a device with USB debugging.
 2. `./gradlew -p samples/rollball :android:installDebug` (or `adb install -r` the debug APK).
 3. Launch Rollball; drag to steer, tap after WIN/FAIL to restart.
-4. Confirm score / WIN / FAIL updates in the title the same as desktop.
+4. Confirm score / WIN / FAIL updates as overlay text inside the safe area (Android may ignore the window title).
 
 Do not treat a green rollball Android ship job as device play evidence. **CI ≠ play.**
 

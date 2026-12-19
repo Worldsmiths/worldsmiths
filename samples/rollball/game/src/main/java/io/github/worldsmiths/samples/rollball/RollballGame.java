@@ -1,12 +1,14 @@
 package io.github.worldsmiths.samples.rollball;
 
 import io.github.worldsmiths.core.EngineServices;
+import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.Node;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Transform3D;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.ui.Insets;
 import io.github.worldsmiths.core.d3.Environment;
 import io.github.worldsmiths.core.d3.Model;
 import io.github.worldsmiths.core.d3.ModelBatch;
@@ -18,10 +20,15 @@ import io.github.worldsmiths.core.d3.D3;
 /**
  * D8 roll-a-ball: sample-owned ModelBatch + follow camera via engine {@link D3}; controller →
  * {@link Transform3D} → ModelInstance transform each frame. Keyboard WASD/arrows + touch drag-stick;
- * R/Space or tap to restart when terminal.
+ * R/Space or tap to restart when terminal. Score / WIN / FAIL draw in {@link #renderOverlay()} and
+ * the window title.
  */
 public final class RollballGame implements WorldsmithsGame {
 
+    static final String HUD_FONT = "fonts/hud.fnt";
+    static final float HUD_SIZE_PX = 18f;
+    static final float HUD_PAD = 8f;
+    static final float HUD_BASELINE = 24f;
     private static final float PICKUP_Y = 0.4f;
     private static final float FLOOR_THICKNESS = 0.2f;
 
@@ -48,6 +55,7 @@ public final class RollballGame implements WorldsmithsGame {
     private float touchLastX;
     private float touchLastY;
 
+    private Font hudFont;
     private String lastTitle = "";
 
     public RollballGame() {
@@ -121,6 +129,7 @@ public final class RollballGame implements WorldsmithsGame {
         camera.setNear(0.1f);
         camera.setFar(100f);
         updateCamera();
+        hudFont = services.ui().createFont(HUD_FONT);
         publishTitle();
     }
 
@@ -152,7 +161,26 @@ public final class RollballGame implements WorldsmithsGame {
     }
 
     @Override
+    public void renderOverlay() {
+        if (services == null || hudFont == null) {
+            return;
+        }
+        Insets insets = services.graphics().safeInsets();
+        float height = services.graphics().getHeight();
+        hudFont.setColor(1f, 1f, 1f, 1f);
+        hudFont.drawString(
+                formatTitle(controller.score(), controller.won(), controller.failed()),
+                insets.left + HUD_PAD,
+                height - insets.top - HUD_BASELINE,
+                HUD_SIZE_PX);
+    }
+
+    @Override
     public void dispose() {
+        if (hudFont != null) {
+            hudFont.dispose();
+            hudFont = null;
+        }
         if (modelBatch != null) {
             modelBatch.dispose();
             modelBatch = null;

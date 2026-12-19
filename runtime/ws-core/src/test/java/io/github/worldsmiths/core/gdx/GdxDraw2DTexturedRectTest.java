@@ -273,6 +273,9 @@ class GdxDraw2DTexturedRectTest {
                                     public void setScale(float scaleX, float scaleY) {}
 
                                     @Override
+                                    public void setColor(float r, float g, float b, float a) {}
+
+                                    @Override
                                     public TextMetrics measureGlyphs(String text) {
                                         return new TextMetrics(0f, 0f);
                                     }

@@ -8,6 +8,12 @@ package io.github.worldsmiths.core;
 public interface Font {
 
     /**
+     * Sets the color for subsequent {@link #drawString} calls. Best-effort — must not throw to fail
+     * the game. Default is white. Overlay Font stays display-ortho.
+     */
+    void setColor(float r, float g, float b, float a);
+
+    /**
      * Draws {@code text} at ({@code x}, {@code y}) at the font's default face scale. Best-effort —
      * must not throw to fail the game. Coordinate system / ortho are backend-defined.
      */

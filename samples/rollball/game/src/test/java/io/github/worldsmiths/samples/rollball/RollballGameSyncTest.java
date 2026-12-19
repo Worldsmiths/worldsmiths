@@ -17,7 +17,7 @@ class RollballGameSyncTest {
     void createPlacesBallAndPickupNodesWithTransform3D() {
         RollballController controller = new RollballController();
         RollballGame game = new RollballGame(controller);
-        FakeEngineServices services = new FakeEngineServices();
+        FakeEngineServices services = hudServices();
         game.create(services);
 
         Scene scene = services.scenes().current();
@@ -47,7 +47,7 @@ class RollballGameSyncTest {
     void syncSceneWritesBallAndHidesCollectedPickups() {
         RollballController controller = new RollballController();
         RollballGame game = new RollballGame(controller);
-        FakeEngineServices services = new FakeEngineServices();
+        FakeEngineServices services = hudServices();
         game.create(services);
         Scene scene = services.scenes().current();
 
@@ -69,6 +69,12 @@ class RollballGameSyncTest {
         assertEquals("Rollball — score: 0", RollballGame.formatTitle(0, false, false));
         assertEquals("Rollball — score: 3 — WIN", RollballGame.formatTitle(3, true, false));
         assertEquals("Rollball — score: 2 — FAIL", RollballGame.formatTitle(2, false, true));
+    }
+
+    private static FakeEngineServices hudServices() {
+        FakeEngineServices services = new FakeEngineServices();
+        services.ui().putFont(RollballGame.HUD_FONT);
+        return services;
     }
 
     private static Node findNode(Scene scene, String name) {
