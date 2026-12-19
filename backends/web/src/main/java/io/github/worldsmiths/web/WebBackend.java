@@ -5,6 +5,7 @@ import com.github.xpenatan.gdx.teavm.backends.web.WebApplicationConfiguration;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.gdx.GdxEngineHost;
 import io.github.worldsmiths.core.gdx.GdxEngineServices;
+import io.github.worldsmiths.core.gdx.GdxWebCssSafeArea;
 
 /**
  * Entry point for the TeaVM / gdx-teavm web application.
@@ -34,6 +35,7 @@ public final class WebBackend {
             throw new NullPointerException("config");
         }
 
+        GdxWebCssSafeArea.install(WebCssSafeArea::safeInsets);
         new WebApplication(
                 new GdxEngineHost(game, GdxEngineServices::createCooperative), toWebConfig(config));
     }

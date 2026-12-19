@@ -63,8 +63,22 @@ public final class WebPlugin implements Plugin<Project> {
         teavm.wasm(wasm -> wasm.getPreservedClasses().addAll(GltfDataTeaVmPreservedClasses.ALL));
 
         Provider<Directory> webappDir = project.getLayout().getBuildDirectory().dir("dist/js/webapp");
+        Provider<Directory> wasmWebappDir = project.getLayout().getBuildDirectory().dir("dist/wasm/webapp");
+        TaskProvider<PatchWebIndexHtml> patchJsHtml = project.getTasks()
+                .register("wsPatchWebIndexHtml", PatchWebIndexHtml.class, task -> {
+                    task.setGroup("worldsmiths");
+                    task.setDescription("Add viewport-fit=cover to the generated JS web index.html");
+                    task.dependsOn(TEA_VM_JS_BUILD);
+                    task.getIndexHtml().set(webappDir.map(dir -> dir.file("index.html")));
+                });
+        project.getTasks().register("wsPatchWebWasmIndexHtml", PatchWebIndexHtml.class, task -> {
+            task.setGroup("worldsmiths");
+            task.setDescription("Add viewport-fit=cover to the generated Wasm web index.html");
+            task.dependsOn("gdx_teavm_web_wasm_build");
+            task.getIndexHtml().set(wasmWebappDir.map(dir -> dir.file("index.html")));
+        });
         project.getTasks().register(WsItchWebZip.TASK_NAME, WsItchWebZip.class, task -> {
-            task.dependsOn(TEA_VM_JS_BUILD);
+            task.dependsOn(patchJsHtml);
             task.getWebappDirectory().set(webappDir);
             task.getDestinationDirectory().set(project.getLayout().getBuildDirectory().dir("distributions"));
         });
