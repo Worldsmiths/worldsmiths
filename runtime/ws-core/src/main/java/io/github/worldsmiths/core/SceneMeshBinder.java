@@ -64,7 +64,7 @@ public final class SceneMeshBinder {
             return ready();
         }
         for (Node node : scene.nodes) {
-            walk(node, d3);
+            walk(node, d3, ScenePose3D.IDENTITY);
         }
         return ready();
     }
@@ -85,7 +85,7 @@ public final class SceneMeshBinder {
         }
         ready.clear();
         for (Node node : scene.nodes) {
-            walk(node, d3);
+            walk(node, d3, ScenePose3D.IDENTITY);
         }
         return ready();
     }
@@ -118,7 +118,7 @@ public final class SceneMeshBinder {
         for (int i = 0; i < roots.size(); i++) {
             Scene scene = roots.get(i);
             for (Node node : scene.nodes) {
-                walk(node, d3);
+                walk(node, d3, ScenePose3D.IDENTITY);
             }
         }
         return ready();
@@ -176,8 +176,12 @@ public final class SceneMeshBinder {
         }
     }
 
-    private void walk(Node node, D3 d3) {
+    private void walk(Node node, D3 d3, ScenePose3D parent) {
         Transform3D transform = node.get(Transform3D.class);
+        if (transform != null && !transform.visible) {
+            return;
+        }
+        ScenePose3D world = ScenePose3D.compose(parent, transform);
         MeshInstance3D mesh = node.get(MeshInstance3D.class);
         if (transform != null
                 && mesh != null
@@ -185,14 +189,14 @@ public final class SceneMeshBinder {
                 && mesh.visible
                 && mesh.mesh != null
                 && !mesh.mesh.trim().isEmpty()) {
-            bindOrRefresh(node, transform, mesh, d3);
+            bindOrRefresh(node, world, mesh, d3);
         }
         for (Node child : node.children) {
-            walk(child, d3);
+            walk(child, d3, world);
         }
     }
 
-    private void bindOrRefresh(Node node, Transform3D transform, MeshInstance3D mesh, D3 d3) {
+    private void bindOrRefresh(Node node, ScenePose3D pose, MeshInstance3D mesh, D3 d3) {
         String path = mesh.mesh;
         LoadHandle handle = assets.request(path, AssetKind.MESH);
         if (handle.state() != LoadState.COMPLETE) {
@@ -209,20 +213,20 @@ public final class SceneMeshBinder {
             instancesByNode.put(node, instance);
             meshPathByNode.put(node, path);
         }
-        applyPoseAndMaterials(instance, transform, mesh);
+        applyPoseAndMaterials(instance, pose, mesh);
         ready.add(instance);
     }
 
     private static void applyPoseAndMaterials(
-            ModelInstance instance, Transform3D transform, MeshInstance3D mesh) {
-        float scale = transform.scale;
+            ModelInstance instance, ScenePose3D pose, MeshInstance3D mesh) {
+        float scale = pose.scale;
         instance.setTranslationRotationScaling(
-                transform.x,
-                transform.y,
-                transform.z,
-                transform.rotationX,
-                transform.rotationY,
-                transform.rotationZ,
+                pose.x,
+                pose.y,
+                pose.z,
+                pose.rotationX,
+                pose.rotationY,
+                pose.rotationZ,
                 scale,
                 scale,
                 scale);

@@ -142,8 +142,9 @@ public interface EngineServices {
 
     /**
      * Active world camera for retained 3D draw and particles. Bags construct a default perspective
-     * camera (mesh3d-equivalent pose; runtime defaults ≠ Godot editor preview — scene Camera3D is
-     * 05q). {@link #setWorldCamera} also forwards into {@link Particles#setActiveCamera}.
+     * camera (mesh3d-equivalent pose; runtime defaults ≠ Godot editor preview). A current scene
+     * {@link Camera3D} feeds this seat. {@link #setWorldCamera} also forwards into {@link
+     * Particles#setActiveCamera}.
      */
     Camera worldCamera();
 
@@ -161,8 +162,8 @@ public interface EngineServices {
 
     /**
      * Active world lighting environment for retained 3D draw. Bags construct default ambient +
-     * directional lights matching the prior mesh3d sample (runtime defaults ≠ Godot editor preview
-     * — scene Environment is 05q).
+     * directional lights matching the prior mesh3d sample (runtime defaults ≠ Godot editor preview).
+     * A visible scene {@link SceneEnvironment} replaces this instance each resolve.
      */
     Environment worldEnvironment();
 

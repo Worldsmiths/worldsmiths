@@ -8,8 +8,9 @@ import io.github.worldsmiths.core.d3.PerspectiveCamera;
  * Shared bag world-camera / environment defaults (ticket 05o). Pose and lights match the prior
  * mesh3d sample seat so empty-author retained 3D is not black-by-omission.
  *
- * <p>These runtime defaults are <strong>not</strong> the Godot editor preview camera; scene
- * Camera3D / Environment components arrive later (05q).
+ * <p>These runtime defaults are <strong>not</strong> the Godot editor preview camera. A current
+ * scene {@link Camera3D} / {@link SceneEnvironment} feeds the bag seats; no scene camera keeps
+ * these defaults.
  */
 /** Package helper used by Fake and GDX bags; not an author-facing type. */
 public final class WorldSeats {

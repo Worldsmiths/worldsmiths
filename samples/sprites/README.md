@@ -97,6 +97,15 @@ desktop/web; Android FIT AT needs a window whose size differs from 640×480 afte
 
 There is no `android:run` task.
 
+### M12 human AT checklist (2D sprites)
+
+Human AT only — CI does not measure this. Run on a mid Android device and in Chrome Android.
+
+1. Put about 200 2D sprites on screen.
+2. Hold that load for 60 seconds.
+3. Record the device and Chrome version.
+4. Pass: the run stays at 60 fps without hitching current samples.
+
 ## Build / compile (no window)
 
 ```bash

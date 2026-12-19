@@ -14,7 +14,7 @@ How-to pages for engine facades. ADRs under [`../adr/`](../adr/) record decision
 | [Draw2D](draw2d.md) | D9a-S2 |
 | [2D camera](camera.md) | Scene Camera2D, world projection, pointer unproject |
 | [Files](files.md) | D9a-S3 |
-| [D3](d3.md) | D9b + glTF bind / instance materials |
+| [D3](d3.md) | D9b + glTF bind / scene Camera3D / nested Transform3D |
 | [Audio](audio.md) | One-shot Sound + async Music bind (`createMusicFromLoaded`) |
 | [Ui](ui.md) | Jam facade (relay) |
 | [Textures](textures.md) | Sync texture cache (textured sprites) |

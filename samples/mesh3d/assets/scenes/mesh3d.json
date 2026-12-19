@@ -31,6 +31,83 @@
           "visible": true
         }
       ],
+      "children": [
+        {
+          "name": "child",
+          "components": [
+            {
+              "type": "Transform3D",
+              "x": 1.5,
+              "y": 0.0,
+              "z": 0.0,
+              "rotationX": 0.0,
+              "rotationY": 0.0,
+              "rotationZ": 0.0,
+              "scale": 0.4,
+              "visible": true
+            },
+            {
+              "type": "MeshInstance3D",
+              "mesh": "meshes/demo.gltf",
+              "albedoR": 0.85,
+              "albedoG": 0.9,
+              "albedoB": 1.0,
+              "albedoA": 1.0,
+              "albedoMap": "meshes/demo_basecolor.png",
+              "emissiveR": 0.0,
+              "emissiveG": 0.0,
+              "emissiveB": 0.0,
+              "emissiveA": 1.0,
+              "visible": true
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "name": "cam",
+      "components": [
+        {
+          "type": "Transform3D",
+          "x": 0.0,
+          "y": 0.8,
+          "z": 2.2,
+          "rotationX": -20.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scale": 1.0,
+          "visible": true
+        },
+        {
+          "type": "Camera3D",
+          "current": true,
+          "visible": true,
+          "fov": 55.0,
+          "near": 0.1,
+          "far": 100.0
+        }
+      ],
+      "children": []
+    },
+    {
+      "name": "lights",
+      "components": [
+        {
+          "type": "SceneEnvironment",
+          "visible": true,
+          "ambientR": 0.55,
+          "ambientG": 0.55,
+          "ambientB": 0.6,
+          "ambientA": 1.0,
+          "dirR": 0.9,
+          "dirG": 0.9,
+          "dirB": 0.85,
+          "dirX": -0.4,
+          "dirY": -1.0,
+          "dirZ": -0.2
+        }
+      ],
       "children": []
     }
   ]

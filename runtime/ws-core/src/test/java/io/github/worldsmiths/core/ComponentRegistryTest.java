@@ -97,15 +97,17 @@ class ComponentRegistryTest {
         ComponentRegistry builtins = ComponentRegistries.builtins();
         assertSame(GeneratedComponentRegistry.INSTANCE, builtins);
         List<ComponentType<?>> types = builtins.types();
-        assertEquals(7, types.size());
+        assertEquals(9, types.size());
         assertEquals("Camera2D", types.get(0).tag());
-        assertEquals("Emitter2D", types.get(1).tag());
-        assertEquals("Emitter3D", types.get(2).tag());
-        assertEquals("MeshInstance3D", types.get(3).tag());
-        assertEquals("Sprite", types.get(4).tag());
-        assertEquals("Transform2D", types.get(5).tag());
-        assertEquals("Transform3D", types.get(6).tag());
-        Transform2D created = (Transform2D) types.get(5).create();
+        assertEquals("Camera3D", types.get(1).tag());
+        assertEquals("Emitter2D", types.get(2).tag());
+        assertEquals("Emitter3D", types.get(3).tag());
+        assertEquals("MeshInstance3D", types.get(4).tag());
+        assertEquals("SceneEnvironment", types.get(5).tag());
+        assertEquals("Sprite", types.get(6).tag());
+        assertEquals("Transform2D", types.get(7).tag());
+        assertEquals("Transform3D", types.get(8).tag());
+        Transform2D created = (Transform2D) types.get(7).create();
         assertTrue(created.visible);
         assertEquals(1f, created.scaleX);
         assertEquals(1f, created.scaleY);
@@ -113,6 +115,16 @@ class ComponentRegistryTest {
         assertEquals(1f, camera.zoom);
         assertFalse(camera.current);
         assertTrue(camera.visible);
+        Camera3D camera3D = (Camera3D) types.get(1).create();
+        assertFalse(camera3D.current);
+        assertTrue(camera3D.visible);
+        assertEquals(55f, camera3D.fov);
+        assertEquals(0.1f, camera3D.near);
+        assertEquals(100f, camera3D.far);
+        SceneEnvironment environment = (SceneEnvironment) types.get(5).create();
+        assertTrue(environment.visible);
+        assertEquals(0.55f, environment.ambientR);
+        assertEquals(-1f, environment.dirY);
     }
 
     @Test

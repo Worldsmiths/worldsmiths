@@ -54,6 +54,9 @@ JSON keys keep Java defaults (`0`). Draw treats width/height `0` or negative as 
 `(0, 0)` is the dest bottom-left. `Transform2D.rotation` is degrees. `Transform2D.visible`
 defaults **true**; omitted JSON keys keep that default. `Camera2D.zoom` defaults **1**,
 `current` defaults **false**, `visible` defaults **true**. Pose lives on a sibling `Transform2D`.
+`Camera3D` defaults: `current` false, `visible` true, `fov` 55, `near` 0.1, `far` 100. Pose lives
+on a sibling `Transform3D`. `SceneEnvironment` defaults match the bag WorldSeats lights;
+`visible` defaults **true**. The type tag is `SceneEnvironment`, not `Environment`.
 
 ## Skipped fields
 

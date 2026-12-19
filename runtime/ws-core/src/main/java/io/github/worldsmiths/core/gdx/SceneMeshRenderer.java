@@ -3,6 +3,7 @@ package io.github.worldsmiths.core.gdx;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.SceneMeshBagSupport;
+import io.github.worldsmiths.core.SceneSeatFeed;
 import io.github.worldsmiths.core.d3.D3;
 import io.github.worldsmiths.core.d3.ModelBatch;
 import io.github.worldsmiths.core.d3.ModelInstance;
@@ -68,10 +69,12 @@ public final class SceneMeshRenderer {
         }
         D3 d3 = services.d3();
         if (roots == null || roots.isEmpty()) {
+            SceneSeatFeed.applyLogicalViewport(services);
             SceneMeshBagSupport.syncAll(services, Collections.<Scene>emptyList(), d3);
             lastDrawnCount = 0;
             return;
         }
+        SceneSeatFeed.apply(roots, services);
         Iterable<ModelInstance> ready = SceneMeshBagSupport.syncAll(services, roots, d3);
         ModelBatch mb = ensureBatch(d3);
         int drawn = 0;
