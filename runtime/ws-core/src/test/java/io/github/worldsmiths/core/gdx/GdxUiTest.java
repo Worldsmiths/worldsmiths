@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.math.Matrix4;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Font;
@@ -13,10 +15,13 @@ import io.github.worldsmiths.core.ui.DefaultUiKit;
 import io.github.worldsmiths.core.ui.Insets;
 import io.github.worldsmiths.core.ui.Label;
 import io.github.worldsmiths.core.ui.TextStyle;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -24,6 +29,16 @@ import org.junit.jupiter.api.Test;
  * no Application / display required, and no LibGDX {@code Batch} stub.
  */
 class GdxUiTest {
+
+    @BeforeEach
+    void clearGraphicsBefore() {
+        Gdx.graphics = null;
+    }
+
+    @AfterEach
+    void clearGraphicsAfter() {
+        Gdx.graphics = null;
+    }
 
     @Test
     void createsDrawsAndDisposesViaInjectedOpener() {
@@ -95,6 +110,45 @@ class GdxUiTest {
         ui.flushOpenFontBatches();
 
         assertEquals(java.util.Arrays.asList("begin", "end"), batch.calls);
+    }
+
+    @Test
+    void consecutiveDrawStringsDoNotSetProjectionWhileBatchIsOpen() {
+        Gdx.graphics = logicalGraphics(800, 600);
+        RecordingFont gdxFont = new RecordingFont();
+        Map<String, GdxUi.LoadedBitmapFont> catalog =
+                new HashMap<String, GdxUi.LoadedBitmapFont>();
+        catalog.put("fonts/hud.fnt", gdxFont);
+        RecordingFontBatch batch = new RecordingFontBatch();
+
+        GdxUi ui =
+                new GdxUi(
+                        new GdxUi.FontOpener() {
+                            @Override
+                            public GdxUi.LoadedBitmapFont open(
+                                    String path, GdxUi.FontBatch ignored) {
+                                return catalog.get(path);
+                            }
+                        },
+                        new GdxUi.FontBatchFactory() {
+                            @Override
+                            public GdxUi.FontBatch create() {
+                                return batch;
+                            }
+                        });
+
+        Font font = ui.createFont("fonts/hud.fnt");
+        font.drawString("Score: 0", 8f, 24f);
+        font.drawString("Score: 1", 8f, 48f);
+
+        assertEquals(
+                java.util.Arrays.asList("setProjectionMatrix", "begin"),
+                batch.calls,
+                "second drawString while the Font batch is open must not setProjectionMatrix");
+        assertEquals(
+                java.util.Arrays.asList(
+                        "draw:Score: 0@8.0,24.0#scale=1.0", "draw:Score: 1@8.0,48.0#scale=1.0"),
+                gdxFont.calls);
     }
 
     @Test
@@ -478,7 +532,9 @@ class GdxUiTest {
         }
 
         @Override
-        public void setProjectionMatrix(Matrix4 matrix) {}
+        public void setProjectionMatrix(Matrix4 matrix) {
+            calls.add("setProjectionMatrix");
+        }
 
         @Override
         public void dispose() {
@@ -489,5 +545,38 @@ class GdxUiTest {
         public com.badlogic.gdx.graphics.g2d.Batch gdxBatch() {
             return null;
         }
+    }
+
+    private static Graphics logicalGraphics(int width, int height) {
+        return (Graphics)
+                Proxy.newProxyInstance(
+                        Graphics.class.getClassLoader(),
+                        new Class<?>[] {Graphics.class},
+                        (proxy, method, args) -> {
+                            String name = method.getName();
+                            if ("getWidth".equals(name)) {
+                                return Integer.valueOf(width);
+                            }
+                            if ("getHeight".equals(name)) {
+                                return Integer.valueOf(height);
+                            }
+                            Class<?> type = method.getReturnType();
+                            if (type == boolean.class) {
+                                return Boolean.FALSE;
+                            }
+                            if (type == int.class) {
+                                return Integer.valueOf(0);
+                            }
+                            if (type == float.class) {
+                                return Float.valueOf(0f);
+                            }
+                            if (type == long.class) {
+                                return Long.valueOf(0L);
+                            }
+                            if (type == double.class) {
+                                return Double.valueOf(0d);
+                            }
+                            return null;
+                        });
     }
 }
