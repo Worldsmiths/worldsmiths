@@ -9,10 +9,12 @@ import io.github.worldsmiths.core.Input;
 import io.github.worldsmiths.core.Localization;
 import io.github.worldsmiths.core.Textures;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /** Shared retained-tree session: layout, hit, focus, and draw for Default and Fake kits. */
 final class UiSession {
@@ -64,6 +66,8 @@ final class UiSession {
   float uiScale = 1f;
 
   final List<SessionRoot> roots = new ArrayList<SessionRoot>();
+  final Set<String> ids = new HashSet<String>();
+  final IdentityHashMap<SessionRoot, Boolean> owned = new IdentityHashMap<SessionRoot, Boolean>();
   boolean laidOut;
 
   Input textConsumeInput;
@@ -81,14 +85,12 @@ final class UiSession {
   }
 
   static boolean knownSilentHitKind(SessionRoot root) {
-    return root instanceof SessionPanel
-        || root instanceof SessionSpacer
-        || root instanceof SessionProgressBar;
+    return root instanceof SessionSpacer || root instanceof SessionProgressBar;
   }
 
-  /** Nested Panel/Modal stay silent until P4/P5; they are known kinds, not unknown children. */
+  /** Nested Modal stays silent until P5; it is a known kind, not an unknown child. */
   static boolean knownSilentLayoutKind(SessionRoot root) {
-    return root instanceof SessionPanel || root instanceof SessionModal;
+    return root instanceof SessionModal;
   }
 
   UiSession(UiMeasure measure, UiRecorder recorder) {
@@ -156,6 +158,8 @@ final class UiSession {
       disposeTree(root);
     }
     roots.clear();
+    ids.clear();
+    owned.clear();
     focusScope.reset();
     resetPointerGesture();
     laidOut = false;
@@ -180,8 +184,8 @@ final class UiSession {
         disposeTree(child);
       }
     } else if (root instanceof SessionPanel) {
-      for (SessionLabel child : ((SessionPanel) root).labels) {
-        recorder.onDispose(child.id);
+      for (SessionRoot child : ((SessionPanel) root).children) {
+        disposeTree(child);
       }
     } else if (root instanceof SessionModal) {
       SessionModal modal = (SessionModal) root;
@@ -291,8 +295,31 @@ final class UiSession {
     return leaf;
   }
 
+  void claimId(String id) {
+    if (id == null || id.isEmpty()) {
+      throw new EngineException("UiKit id must be non-empty");
+    }
+    if (!ids.add(id)) {
+      throw new EngineException("duplicate UiKit id: " + id);
+    }
+  }
+
+  void own(SessionRoot node) {
+    owned.put(node, Boolean.TRUE);
+  }
+
+  /** Test-only: register a package-private unknown child so add() can place it. */
+  void adoptTestNode(SessionRoot node) {
+    claimId(node.id);
+    own(node);
+    roots.add(node);
+    laidOut = false;
+  }
+
   /** New roots are not in the last layout, so the next draw/hit must lay out again. */
   private void addRoot(SessionRoot root, UiLeafType type) {
+    claimId(root.id);
+    own(root);
     roots.add(root);
     recorder.onCreate(root.id, type);
     laidOut = false;
@@ -339,8 +366,8 @@ final class UiSession {
         refreshLocalizedNode(child, localization);
       }
     } else if (root instanceof SessionPanel) {
-      for (SessionLabel child : ((SessionPanel) root).labels) {
-        child.refreshLocalized(localization);
+      for (SessionRoot child : ((SessionPanel) root).children) {
+        refreshLocalizedNode(child, localization);
       }
     } else if (root instanceof SessionModal) {
       SessionModal modal = (SessionModal) root;
@@ -350,7 +377,19 @@ final class UiSession {
     }
   }
 
+  boolean hasRootOf(Class<?> type) {
+    for (SessionRoot root : roots) {
+      if (type.isInstance(root)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   SessionPanel panel(String id) {
+    if (hasRootOf(SessionPanel.class)) {
+      throw new EngineException("second root Panel is not allowed");
+    }
     SessionPanel panel = new SessionPanel(id);
     addRoot(panel, UiLeafType.PANEL);
     return panel;
@@ -376,8 +415,11 @@ final class UiSession {
 
   SessionSpacer spacer(String id) {
     SessionSpacer leaf = new SessionSpacer(id);
+    claimId(id);
+    own(leaf);
     roots.add(leaf);
     recorder.onCreate(id, UiLeafType.SPACER);
+    laidOut = false;
     return leaf;
   }
 
@@ -388,6 +430,9 @@ final class UiSession {
   }
 
   SessionModal modalOverlay(String id) {
+    if (hasRootOf(SessionModal.class)) {
+      throw new EngineException("second Modal is not allowed");
+    }
     SessionModal modal = new SessionModal(id);
     addRoot(modal, UiLeafType.MODAL);
     return modal;
@@ -402,6 +447,11 @@ final class UiSession {
     SessionRoot root = (SessionRoot) node;
     if (!roots.contains(root)) {
       throw new EngineException("dock requires a root node; nested children cannot be docked");
+    }
+    for (SessionRoot other : roots) {
+      if (other != root && other.dock == dock) {
+        throw new EngineException("same-edge dock is already used by " + other.id);
+      }
     }
     root.dock = dock;
     laidOut = false;
@@ -438,16 +488,24 @@ final class UiSession {
       ((SessionGrid) child).parentContainer = container;
     } else if (child instanceof SessionScroll) {
       ((SessionScroll) child).parentContainer = container;
-    } else if (child instanceof SessionSpacer) {
+    } else     if (child instanceof SessionSpacer) {
       ((SessionSpacer) child).parentContainer = container;
+    } else if (child instanceof SessionPanel) {
+      ((SessionPanel) child).parentContainer = container;
+    } else if (child instanceof SessionModal) {
+      ((SessionModal) child).parentContainer = container;
     }
   }
 
-  private void addChild(SessionRoot container, List<SessionRoot> children, UiNode node) {
-    if (!(node instanceof SessionRoot)) {
-      return;
+  SessionRoot requireOwned(UiNode node) {
+    if (!(node instanceof SessionRoot) || !owned.containsKey((SessionRoot) node)) {
+      throw new EngineException("add requires a node from this UiKit session");
     }
-    SessionRoot child = (SessionRoot) node;
+    return (SessionRoot) node;
+  }
+
+  private void addChild(SessionRoot container, List<SessionRoot> children, UiNode node) {
+    SessionRoot child = requireOwned(node);
     if (child instanceof SessionRadio && !(container instanceof SessionRadioGroup)) {
       throw new EngineException("Radio must be added to a RadioGroup");
     }
@@ -515,6 +573,12 @@ final class UiSession {
     }
     if (node instanceof SessionSpacer) {
       return ((SessionSpacer) node).parentContainer;
+    }
+    if (node instanceof SessionPanel) {
+      return ((SessionPanel) node).parentContainer;
+    }
+    if (node instanceof SessionModal) {
+      return ((SessionModal) node).parentContainer;
     }
     return null;
   }
@@ -750,6 +814,8 @@ final class UiSession {
         collectScrolls(((SessionHBox) root).children, out);
       } else if (root instanceof SessionGrid) {
         collectScrolls(((SessionGrid) root).children, out);
+      } else if (root instanceof SessionPanel) {
+        collectScrolls(((SessionPanel) root).children, out);
       } else if (root instanceof SessionRadioGroup) {
         // RadioGroup holds only radios; no nested scrolls.
       }
@@ -1543,7 +1609,7 @@ final class UiSession {
 
     @Override
     public RadioGroup add(Radio radio) {
-      if (!(radio instanceof SessionRadio)) {
+      if (!(radio instanceof SessionRadio) || !owned.containsKey((SessionRoot) radio)) {
         throw new EngineException("RadioGroup.add accepts only session Radio leaves");
       }
       SessionRadio leaf = (SessionRadio) radio;
@@ -1612,24 +1678,40 @@ final class UiSession {
 
   final class SessionPanel extends SessionRoot implements Panel {
     final List<SessionLabel> labels = new ArrayList<SessionLabel>();
+    final List<SessionRoot> children = new ArrayList<SessionRoot>();
     float padLogical;
+    SessionRoot parentContainer;
 
     SessionPanel(String id) {
       super(id);
     }
 
     @Override
+    public Panel add(UiNode child) {
+      addChild(this, children, child);
+      return this;
+    }
+
+    @Override
     public Label label(String labelId, String text) {
+      claimId(labelId);
       SessionLabel child = new SessionLabel(labelId, text == null ? "" : text, null);
+      own(child);
+      child.parentContainer = this;
       labels.add(child);
+      children.add(child);
       recorder.onCreate(labelId, UiLeafType.LABEL);
       return child;
     }
 
     @Override
     public Label labelKey(String labelId, String key) {
+      claimId(labelId);
       SessionLabel child = new SessionLabel(labelId, "", key == null ? "" : key);
+      own(child);
+      child.parentContainer = this;
       labels.add(child);
+      children.add(child);
       recorder.onCreate(labelId, UiLeafType.LABEL);
       return child;
     }
@@ -1863,10 +1945,7 @@ final class UiSession {
 
     @Override
     public Scroll add(UiNode node) {
-      if (!(node instanceof SessionRoot)) {
-        return this;
-      }
-      SessionRoot next = (SessionRoot) node;
+      SessionRoot next = requireOwned(node);
       if (child != null && child != next) {
         child = null;
       }
@@ -1942,6 +2021,7 @@ final class UiSession {
 
   final class SessionModal extends SessionRoot implements ModalOverlay {
     SessionButton dismiss;
+    SessionRoot parentContainer;
 
     SessionModal(String id) {
       super(id);
@@ -1949,14 +2029,18 @@ final class UiSession {
 
     @Override
     public Button dismiss(String dismissId, String label) {
+      claimId(dismissId);
       dismiss = new SessionButton(dismissId, label == null ? "" : label, null);
+      own(dismiss);
       recorder.onCreate(dismissId, UiLeafType.BUTTON);
       return dismiss;
     }
 
     @Override
     public Button dismissKey(String dismissId, String key) {
+      claimId(dismissId);
       dismiss = new SessionButton(dismissId, "", key == null ? "" : key);
+      own(dismiss);
       recorder.onCreate(dismissId, UiLeafType.BUTTON);
       return dismiss;
     }

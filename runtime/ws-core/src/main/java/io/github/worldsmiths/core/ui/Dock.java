@@ -12,8 +12,8 @@ package io.github.worldsmiths.core.ui;
  * <p>This replaces the earlier overlay-style dock for TOP/BOTTOM: docked chrome now shrinks the
  * flow area instead of painting on top of it. Re-layout call sites that assumed overlay behaviour.
  *
- * <p>Multi-root same-edge dock is last-wins: only the latest root docked to a given edge pins to
- * that edge; earlier same-edge docks fall back to undocked top-pack.
+ * <p>A second root docked to the same edge throws {@link
+ * io.github.worldsmiths.core.EngineException}; the first dock stays.
  *
  * <p>Prismatrix bottom chrome may keep the inset double-layout hack until a later migration onto
  * {@link UiKit#dock(UiNode, Dock)}.

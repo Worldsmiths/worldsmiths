@@ -317,12 +317,14 @@ class UiKitTest {
 
     kit.clear();
     HBox rebuilt = kit.hbox("music-row-2");
-    rebuilt.add(musicLabel);
-    rebuilt.add(music);
+    Label rebuiltLabel = kit.label("music-lbl", "Music");
+    Toggle rebuiltMusic = kit.toggle("music").checked(false);
+    rebuilt.add(rebuiltLabel);
+    rebuilt.add(rebuiltMusic);
     kit.layout();
     kit.clearCommands();
 
-    UiBounds labelB = musicLabel.bounds();
+    UiBounds labelB = rebuiltLabel.bounds();
     FakeInput input = new FakeInput();
     input.tap((int) labelB.centerX(), (int) labelB.centerY());
     UiPointers.poll(input, kit);
@@ -330,7 +332,7 @@ class UiKitTest {
     input.release();
     UiHit released = UiPointers.poll(input, kit);
 
-    assertFalse(music.checked());
+    assertFalse(rebuiltMusic.checked());
     assertFalse(released.activated());
     assertFalse(containsActivate(kit.commands(), "music"));
     assertFalse(containsKind(kit.commands(), FakeUiKit.Command.Kind.VALUE));
@@ -412,16 +414,18 @@ class UiKitTest {
     kit.clear();
     Button play2 = kit.button("play", "Play");
     HBox rebuilt = kit.hbox("volume-row-2");
-    rebuilt.add(volumeLabel);
-    rebuilt.add(volume);
+    Label rebuiltLabel = kit.label("volume-lbl", "Volume");
+    Slider rebuiltVolume = kit.slider("volume").min(0f).max(1f).step(0.1f).value(0.5f);
+    rebuilt.add(rebuiltLabel);
+    rebuilt.add(rebuiltVolume);
     FocusScope focus2 = kit.focusScope();
     focus2.add(play2);
-    focus2.add(volume);
+    focus2.add(rebuiltVolume);
     kit.layout();
     kit.clearCommands();
 
     assertEquals("play", focus2.focusedId());
-    UiBounds labelB = volumeLabel.bounds();
+    UiBounds labelB = rebuiltLabel.bounds();
     FakeInput input = new FakeInput();
     input.tap((int) labelB.centerX(), (int) labelB.centerY());
     UiPointers.poll(input, kit);
@@ -429,7 +433,7 @@ class UiKitTest {
     input.release();
     UiHit released = UiPointers.poll(input, kit);
 
-    assertEquals(0.5f, volume.value(), 0.0001f);
+    assertEquals(0.5f, rebuiltVolume.value(), 0.0001f);
     assertFalse(released.activated());
     assertEquals("play", focus2.focusedId());
     assertFalse(containsFocus(kit.commands(), "volume"));
@@ -1293,6 +1297,16 @@ class UiKitTest {
     return false;
   }
 
+  private static boolean containsDraw(
+      List<FakeUiKit.Command> commands, FakeUiKit.Command.Kind kind, String id) {
+    for (FakeUiKit.Command cmd : commands) {
+      if (cmd.kind == kind && id.equals(cmd.id)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   @Test
   void defaultUiKitUnboundLayoutThrowsEngineException() {
     DefaultUiKit kit = new DefaultUiKit();
@@ -1767,7 +1781,7 @@ class UiKitTest {
   }
 
   @Test
-  void multiRootSameEdgeLeftDockLastWinsEarlierFallsBackToTopPack() {
+  void multiRootSameEdgeLeftDockThrowsAndLeavesTheFirstDock() {
     FakeUiKit kit = new FakeUiKit();
     kit.setTheme(Theme.defaults());
     kit.setViewport(360, 640, Insets.ZERO, 1f);
@@ -1778,12 +1792,15 @@ class UiKitTest {
     VBox second = kit.vbox("second-rail");
     second.add(kit.label("second-label", "Second"));
     kit.dock(first, Dock.LEFT);
-    kit.dock(second, Dock.LEFT);
+
+    EngineException thrown = assertThrows(EngineException.class, () -> kit.dock(second, Dock.LEFT));
+    assertTrue(
+        thrown.getMessage() != null && thrown.getMessage().toLowerCase().contains("dock"),
+        "same-edge dock should fail closed: " + thrown.getMessage());
 
     VBox menu = kit.vbox("menu");
     Button flow = kit.button("flow", "Flow");
     menu.add(flow);
-
     kit.layout();
 
     UiBounds firstB = first.bounds();
@@ -1792,16 +1809,17 @@ class UiKitTest {
     assertNotNull(firstB);
     assertNotNull(secondB);
     assertNotNull(flowB);
+    assertTrue(firstB.x <= 0.01f + 16f, "first LEFT dock stays pinned to the content left");
     assertTrue(
-        flowB.x >= secondB.x + secondB.width - 0.01f,
-        "last-wins LEFT dock pins the band; flow respects winner");
+        flowB.x >= firstB.x + firstB.width - 0.01f,
+        "flow respects the first LEFT dock band");
     assertTrue(
-        firstB.x >= secondB.x + secondB.width - 0.01f,
-        "earlier same-edge LEFT dock falls back to flow, not the reserved band");
+        secondB.x >= firstB.x + firstB.width - 0.01f,
+        "second rail stays in flow because the same-edge dock threw");
   }
 
   @Test
-  void multiRootSameEdgeDockLastWinsEarlierFallsBackToTopPack() {
+  void multiRootSameEdgeDockThrowsAndLeavesTheFirstDock() {
     FakeUiKit kit = new FakeUiKit();
     kit.setTheme(Theme.defaults());
     int viewportH = 640;
@@ -1812,7 +1830,11 @@ class UiKitTest {
     HBox second = kit.hbox("second-chrome");
     second.add(kit.progress("second-bar").min(0f).max(1f).value(0.8f));
     kit.dock(first, Dock.BOTTOM);
-    kit.dock(second, Dock.BOTTOM);
+
+    EngineException thrown = assertThrows(EngineException.class, () -> kit.dock(second, Dock.BOTTOM));
+    assertTrue(
+        thrown.getMessage() != null && thrown.getMessage().toLowerCase().contains("dock"),
+        "same-edge dock should fail closed: " + thrown.getMessage());
 
     kit.layout();
 
@@ -1821,12 +1843,10 @@ class UiKitTest {
     assertNotNull(firstB);
     assertNotNull(secondB);
     float contentBottom = viewportH;
-    // Last-wins: only the later same-edge dock sits on the edge; earlier falls back to top-pack.
-    assertEquals(contentBottom, secondB.y + secondB.height, 0.01f);
+    assertEquals(contentBottom, firstB.y + firstB.height, 0.01f, "first BOTTOM dock stays pinned");
     assertTrue(
-        firstB.y + firstB.height < contentBottom - 1f,
-        "earlier same-edge dock must not also pin to BOTTOM");
-    assertTrue(firstB.y < secondB.y, "earlier demoted dock packs from the top");
+        secondB.y + secondB.height < contentBottom - 1f,
+        "second chrome stays in flow because the same-edge dock threw");
   }
 
   @ParameterizedTest
@@ -2100,8 +2120,8 @@ class UiKitTest {
     FakeUiKit kit = new FakeUiKit();
     Panel panel = kit.panel("hud");
     assertThrows(EngineException.class, () -> panel.pad(-1f));
-    assertThrows(EngineException.class, () -> kit.panel("hud2").pad(Float.NaN));
-    assertThrows(EngineException.class, () -> kit.panel("hud3").pad(Float.POSITIVE_INFINITY));
+    assertThrows(EngineException.class, () -> panel.pad(Float.NaN));
+    assertThrows(EngineException.class, () -> panel.pad(Float.POSITIVE_INFINITY));
   }
 
   @Test
@@ -2711,7 +2731,9 @@ class UiKitTest {
     FakeUiKit layoutKit = new FakeUiKit();
     layoutKit.setViewport(400, 600, Insets.ZERO, 1f);
     VBox layoutBox = layoutKit.vbox("layout_box");
-    layoutBox.add(new UnknownChild("mystery_layout"));
+    UnknownChild layoutMystery = new UnknownChild("mystery_layout");
+    layoutKit.session.adoptTestNode(layoutMystery);
+    layoutBox.add(layoutMystery);
     EngineException layoutThrown = assertThrows(EngineException.class, layoutKit::layout);
     assertTrue(
         layoutThrown.getMessage() != null
@@ -2725,7 +2747,9 @@ class UiKitTest {
     Button play = hitKit.button("play", "Play");
     hitBox.add(play);
     hitKit.layout();
-    hitBox.add(new UnknownChild("mystery_hit"));
+    UnknownChild hitMystery = new UnknownChild("mystery_hit");
+    hitKit.session.adoptTestNode(hitMystery);
+    hitBox.add(hitMystery);
     hitKit.session.laidOut = true;
     EngineException hitThrown =
         assertThrows(
@@ -2742,7 +2766,9 @@ class UiKitTest {
     Button paintPlay = paintKit.button("paint_play", "Play");
     paintBox.add(paintPlay);
     paintKit.layout();
-    paintBox.add(new UnknownChild("mystery_paint"));
+    UnknownChild paintMystery = new UnknownChild("mystery_paint");
+    paintKit.session.adoptTestNode(paintMystery);
+    paintBox.add(paintMystery);
     paintKit.session.laidOut = true;
     FakeUi ui = new FakeUi();
     ui.putFont("fonts/hud.fnt");
@@ -2753,5 +2779,218 @@ class UiKitTest {
         paintThrown.getMessage() != null
             && paintThrown.getMessage().toLowerCase().contains("unknown"),
         "paint should name the unknown child: " + paintThrown.getMessage());
+  }
+
+  @Test
+  void duplicateSessionIdThrowsAndLeavesTheFirstNode() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "A");
+    Label first = kit.label("title", "A");
+
+    EngineException thrown = assertThrows(EngineException.class, () -> kit.label("title", "A"));
+    assertTrue(
+        thrown.getMessage() != null && thrown.getMessage().toLowerCase().contains("duplicate"),
+        "duplicate id should fail closed: " + thrown.getMessage());
+
+    kit.layout();
+    assertNotNull(first.bounds(), "first node with that id stays in the tree");
+  }
+
+  @Test
+  void foreignAddOnVBoxThrowsAndLeavesBothTreesUnchanged() {
+    FakeUiKit kitA = new FakeUiKit();
+    FakeUiKit kitB = new FakeUiKit();
+    kitA.setViewport(400, 600, Insets.ZERO, 1f);
+    kitB.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kitA, "Play");
+    seedAllText(kitB, "Other");
+    VBox menu = kitA.vbox("menu");
+    Button local = kitA.button("play", "Play");
+    menu.add(local);
+    Button foreign = kitB.button("other", "Other");
+
+    EngineException thrown = assertThrows(EngineException.class, () -> menu.add(foreign));
+    assertTrue(
+        thrown.getMessage() != null && thrown.getMessage().toLowerCase().contains("session"),
+        "foreign add should fail closed: " + thrown.getMessage());
+
+    kitA.layout();
+    kitB.layout();
+    assertNotNull(local.bounds(), "local child stays in kit A");
+    assertNotNull(foreign.bounds(), "foreign node stays a root on kit B");
+    assertEquals(0f, foreign.bounds().x, 40f);
+    UiHit hitLocal = kitA.hit(local.bounds().centerX(), local.bounds().centerY());
+    assertEquals("play", hitLocal.id());
+  }
+
+  @Test
+  void secondRootPanelThrowsAndLeavesTheFirstPanel() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    Panel first = kit.panel("hud");
+
+    EngineException thrown = assertThrows(EngineException.class, () -> kit.panel("other"));
+    assertTrue(
+        thrown.getMessage() != null && thrown.getMessage().toLowerCase().contains("panel"),
+        "second root Panel should fail closed: " + thrown.getMessage());
+
+    kit.layout();
+    assertNotNull(first.bounds(), "first root Panel stays in the tree");
+    assertEquals(40f, first.bounds().height, 0.01f, "first Panel keeps the HUD band");
+  }
+
+  @Test
+  void secondModalThrowsAndLeavesTheFirstModal() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    ModalOverlay first = kit.modalOverlay("settings");
+
+    EngineException thrown = assertThrows(EngineException.class, () -> kit.modalOverlay("other"));
+    assertTrue(
+        thrown.getMessage() != null && thrown.getMessage().toLowerCase().contains("modal"),
+        "second Modal should fail closed: " + thrown.getMessage());
+
+    kit.layout();
+    assertNotNull(first.bounds(), "first Modal stays in the tree");
+  }
+
+  @Test
+  void nestedPanelLaysOutAButtonInsidePad() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play");
+    VBox menu = kit.vbox("menu");
+    Panel card = kit.panel("card").pad(8f);
+    Button play = kit.button("play", "Play");
+    card.add(play);
+    menu.add(card);
+    kit.layout();
+
+    assertNotNull(card.bounds(), "nested Panel must receive bounds");
+    assertNotNull(play.bounds(), "nested Panel must lay out its Button");
+    assertEquals(card.bounds().x + 8f, play.bounds().x, 0.01f, "pad insets the Button from the card");
+    assertEquals(card.bounds().y + 8f, play.bounds().y, 0.01f, "pad insets the Button from the card");
+    assertTrue(
+        play.bounds().y + play.bounds().height <= card.bounds().y + card.bounds().height + 0.01f,
+        "Button stays inside the padded card");
+  }
+
+  @Test
+  void nestedPanelHitReachesTheNestedButton() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play");
+    VBox menu = kit.vbox("menu");
+    Panel card = kit.panel("card").pad(8f);
+    Button play = kit.button("play", "Play");
+    card.add(play);
+    menu.add(card);
+    kit.focusScope().add(play);
+    kit.layout();
+
+    UiHit hit = kit.hit(play.bounds().centerX(), play.bounds().centerY());
+    assertEquals("play", hit.id());
+    assertTrue(hit.activated());
+  }
+
+  @Test
+  void nestedPanelPaintsCardAndNestedButton() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play");
+    VBox menu = kit.vbox("menu");
+    Panel card = kit.panel("card").pad(8f);
+    Button play = kit.button("play", "Play");
+    card.add(play);
+    menu.add(card);
+    kit.layout();
+    kit.clearCommands();
+
+    FakeUi ui = new FakeUi();
+    ui.putFont("fonts/hud.fnt");
+    Font font = ui.createFont("fonts/hud.fnt");
+    kit.draw(new FakeDraw2D(), font);
+
+    assertTrue(containsDraw(kit.commands(), FakeUiKit.Command.Kind.DRAW_PANEL, "card"));
+    assertTrue(containsDraw(kit.commands(), FakeUiKit.Command.Kind.DRAW_BUTTON, "play"));
+  }
+
+  @Test
+  void nestedPanelIsNotASilentGapInAVBox() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Play", "Next");
+    VBox menu = kit.vbox("menu");
+    Panel card = kit.panel("card").pad(8f);
+    card.add(kit.button("play", "Play"));
+    Button next = kit.button("next", "Next");
+    menu.add(card);
+    menu.add(next);
+    kit.layout();
+
+    assertNotNull(card.bounds());
+    assertNotNull(next.bounds());
+    assertTrue(
+        next.bounds().y >= card.bounds().y + card.bounds().height - 0.01f,
+        "sibling after nested Panel must sit below the card, not in a silent gap");
+  }
+
+  @Test
+  void nestedPanelKeepsPanelLabelAndAllowsARootHudPanel() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Card", "Title");
+    VBox menu = kit.vbox("menu");
+    Panel card = kit.panel("card").pad(4f);
+    Label cardLabel = card.label("card-title", "Card");
+    menu.add(card);
+    Panel hud = kit.panel("hud").pad(8f);
+    Label title = hud.label("title", "Title");
+    kit.layout();
+
+    assertNotNull(cardLabel.bounds(), "nested panel.label still lays out");
+    assertEquals(40f, hud.bounds().height, 0.01f, "root undocked Panel keeps the HUD band");
+    assertEquals(hud.bounds().x + 8f, title.bounds().x, 0.01f);
+    assertEquals(hud.bounds().y + 8f, title.bounds().y, 0.01f);
+  }
+
+  @Test
+  void foreignAddOnPanelThrowsAndLeavesTheTreeUnchanged() {
+    FakeUiKit kitA = new FakeUiKit();
+    FakeUiKit kitB = new FakeUiKit();
+    kitA.setViewport(400, 600, Insets.ZERO, 1f);
+    kitB.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kitB, "Other");
+    VBox menu = kitA.vbox("menu");
+    Panel card = kitA.panel("card");
+    menu.add(card);
+    Button foreign = kitB.button("other", "Other");
+
+    EngineException thrown = assertThrows(EngineException.class, () -> card.add(foreign));
+    assertTrue(
+        thrown.getMessage() != null && thrown.getMessage().toLowerCase().contains("session"),
+        "foreign Panel add should fail closed: " + thrown.getMessage());
+
+    kitA.layout();
+    kitB.layout();
+    assertNotNull(card.bounds());
+    assertNotNull(foreign.bounds(), "foreign node stays a root on kit B");
+  }
+
+  @Test
+  void rootPanelAddLaysOutAButtonInsideTheHudBand() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Go");
+    Panel hud = kit.panel("hud").pad(4f);
+    Button go = kit.button("go", "Go");
+    hud.add(go);
+    kit.layout();
+
+    assertEquals(40f, hud.bounds().height, 0.01f, "root undocked Panel keeps the HUD band");
+    assertNotNull(go.bounds(), "root Panel.add must lay out the Button");
+    assertEquals(hud.bounds().x + 4f, go.bounds().x, 0.01f);
+    assertEquals(hud.bounds().y + 4f, go.bounds().y, 0.01f);
   }
 }

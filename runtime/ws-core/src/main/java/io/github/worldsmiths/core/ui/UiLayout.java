@@ -42,15 +42,20 @@ final class UiLayout {
     List<UiSession.SessionRoot> bodyRoots = new ArrayList<UiSession.SessionRoot>();
     for (UiSession.SessionRoot root : session.roots) {
       if (root instanceof UiSession.SessionPanel) {
+        if (panel != null) {
+          throw new EngineException("second root Panel is not allowed");
+        }
         panel = (UiSession.SessionPanel) root;
       } else if (root instanceof UiSession.SessionModal) {
+        if (modal != null) {
+          throw new EngineException("second Modal is not allowed");
+        }
         modal = (UiSession.SessionModal) root;
       } else {
         bodyRoots.add(root);
       }
     }
 
-    // Multi-root same-edge: last-wins — earlier same-edge docks fall back to undocked top-pack.
     UiSession.SessionRoot topDocked = null;
     UiSession.SessionRoot bottomDocked = null;
     UiSession.SessionRoot leftDocked = null;
@@ -59,22 +64,22 @@ final class UiLayout {
     for (UiSession.SessionRoot root : bodyRoots) {
       if (root.dock == Dock.TOP) {
         if (topDocked != null) {
-          flowRoots.add(topDocked);
+          throw new EngineException("same-edge dock is already used");
         }
         topDocked = root;
       } else if (root.dock == Dock.BOTTOM) {
         if (bottomDocked != null) {
-          flowRoots.add(bottomDocked);
+          throw new EngineException("same-edge dock is already used");
         }
         bottomDocked = root;
       } else if (root.dock == Dock.LEFT) {
         if (leftDocked != null) {
-          flowRoots.add(leftDocked);
+          throw new EngineException("same-edge dock is already used");
         }
         leftDocked = root;
       } else if (root.dock == Dock.RIGHT) {
         if (rightDocked != null) {
-          flowRoots.add(rightDocked);
+          throw new EngineException("same-edge dock is already used");
         }
         rightDocked = root;
       } else {
@@ -99,6 +104,15 @@ final class UiLayout {
                 ch);
         session.recorder.onLayout(
             child.id, child.bounds.x, child.bounds.y, child.bounds.width, child.bounds.height);
+      }
+      for (UiSession.SessionRoot child : panel.children) {
+        if (child.bounds == null) {
+          layoutPanelChild(
+              child,
+              panel.bounds.x + panelPad,
+              panel.bounds.y + panelPad,
+              Math.max(0f, contentW - 2f * panelPad));
+        }
       }
       yCursor += h + UiSession.CHILD_GAP * session.uiScale;
     }
@@ -228,6 +242,9 @@ final class UiLayout {
     if (root instanceof UiSession.SessionSpacer) {
       return placeSpacer((UiSession.SessionSpacer) root, x, y, true) + session.flowGap();
     }
+    if (root instanceof UiSession.SessionPanel) {
+      return layoutNestedPanel((UiSession.SessionPanel) root, x, y, maxW) + session.flowGap();
+    }
     if (UiSession.knownSilentLayoutKind(root)) {
       return y;
     }
@@ -279,6 +296,9 @@ final class UiLayout {
     }
     if (root instanceof UiSession.SessionSpacer) {
       return ((UiSession.SessionSpacer) root).mainPx();
+    }
+    if (root instanceof UiSession.SessionPanel) {
+      return measureNestedPanelHeight((UiSession.SessionPanel) root, maxW);
     }
     return 0f;
   }
@@ -364,6 +384,8 @@ final class UiLayout {
       } else if (child instanceof UiSession.SessionScroll) {
         UiSession.SessionScroll scroll = (UiSession.SessionScroll) child;
         h = Math.max(h, scroll.bounds != null ? scroll.bounds.height : session.minHit());
+      } else if (child instanceof UiSession.SessionPanel) {
+        h = Math.max(h, measureNestedPanelHeight((UiSession.SessionPanel) child, Float.POSITIVE_INFINITY));
       }
     }
     return h;
@@ -409,6 +431,8 @@ final class UiLayout {
         height += scroll.bounds != null ? scroll.bounds.height : session.minHit();
       } else if (child instanceof UiSession.SessionSpacer) {
         height += ((UiSession.SessionSpacer) child).mainPx();
+      } else if (child instanceof UiSession.SessionPanel) {
+        height += measureNestedPanelHeight((UiSession.SessionPanel) child, innerW);
       }
       any = true;
     }
@@ -821,6 +845,10 @@ final class UiLayout {
           spacer.id, spacer.bounds.x, spacer.bounds.y, spacer.bounds.width, spacer.bounds.height);
       return y + h + gap;
     }
+    if (child instanceof UiSession.SessionPanel) {
+      float after = layoutNestedPanel((UiSession.SessionPanel) child, x, y, maxW);
+      return after + gap;
+    }
     if (UiSession.knownSilentLayoutKind(child)) {
       return y + gap;
     }
@@ -1029,6 +1057,11 @@ final class UiLayout {
           spacer.id, spacer.bounds.x, spacer.bounds.y, spacer.bounds.width, spacer.bounds.height);
       return;
     }
+    if (child instanceof UiSession.SessionPanel) {
+      layoutNestedPanel(
+          (UiSession.SessionPanel) child, x, y, Math.max(0f, Math.min(nestedMaxW, mainW)));
+      return;
+    }
     if (child instanceof UiSession.SessionScroll || UiSession.knownSilentLayoutKind(child)) {
       return;
     }
@@ -1079,6 +1112,9 @@ final class UiLayout {
     }
     if (child instanceof UiSession.SessionSpacer) {
       return ((UiSession.SessionSpacer) child).mainPx();
+    }
+    if (child instanceof UiSession.SessionPanel) {
+      return measureNestedPanelWidth((UiSession.SessionPanel) child);
     }
     return session.minHit();
   }
@@ -1133,6 +1169,9 @@ final class UiLayout {
     }
     if (child instanceof UiSession.SessionSpacer) {
       return ((UiSession.SessionSpacer) child).mainPx();
+    }
+    if (child instanceof UiSession.SessionPanel) {
+      return measureNestedPanelHeight((UiSession.SessionPanel) child, maxW);
     }
     return session.minHit();
   }
@@ -1357,6 +1396,10 @@ final class UiLayout {
       spacer.bounds = new UiBounds(x, y, cellW, cellH);
       session.recorder.onLayout(
           spacer.id, spacer.bounds.x, spacer.bounds.y, spacer.bounds.width, spacer.bounds.height);
+      return;
+    }
+    if (child instanceof UiSession.SessionPanel) {
+      layoutNestedPanel((UiSession.SessionPanel) child, x, y, cellW);
       return;
     }
     if (UiSession.knownSilentLayoutKind(child)) {
@@ -1617,6 +1660,8 @@ final class UiLayout {
       layoutScroll((UiSession.SessionScroll) child, x, contentTop, maxW, viewportH);
     } else if (child instanceof UiSession.SessionSpacer) {
       placeSpacer((UiSession.SessionSpacer) child, x, contentTop, true);
+    } else if (child instanceof UiSession.SessionPanel) {
+      layoutNestedPanel((UiSession.SessionPanel) child, x, contentTop, maxW);
     } else if (!UiSession.knownSilentLayoutKind(child)) {
       throw UiSession.unknownChild(child);
     }
@@ -1659,6 +1704,8 @@ final class UiLayout {
       layoutScroll((UiSession.SessionScroll) child, contentLeft, y, maxW, viewportH);
     } else if (child instanceof UiSession.SessionSpacer) {
       placeSpacer((UiSession.SessionSpacer) child, contentLeft, y, false);
+    } else if (child instanceof UiSession.SessionPanel) {
+      layoutNestedPanel((UiSession.SessionPanel) child, contentLeft, y, maxW);
     } else if (!UiSession.knownSilentLayoutKind(child)) {
       throw UiSession.unknownChild(child);
     }
@@ -1708,6 +1755,9 @@ final class UiLayout {
     if (node instanceof UiSession.SessionSpacer) {
       return ((UiSession.SessionSpacer) node).mainPx();
     }
+    if (node instanceof UiSession.SessionPanel) {
+      return measureNestedPanelHeight((UiSession.SessionPanel) node, maxW);
+    }
     return 0f;
   }
 
@@ -1733,6 +1783,9 @@ final class UiLayout {
     if (node instanceof UiSession.SessionScroll) {
       UiSession.SessionScroll nested = (UiSession.SessionScroll) node;
       return nested.bounds != null ? nested.bounds.width : session.minHit();
+    }
+    if (node instanceof UiSession.SessionPanel) {
+      return measureNestedPanelWidth((UiSession.SessionPanel) node);
     }
     return naturalMainWidth(node);
   }
@@ -1799,6 +1852,8 @@ final class UiLayout {
       layoutScroll((UiSession.SessionScroll) child, scroll.bounds.x, contentTop, maxW, scroll.bounds.height);
     } else if (child instanceof UiSession.SessionSpacer) {
       placeSpacer((UiSession.SessionSpacer) child, scroll.bounds.x, contentTop, true);
+    } else if (child instanceof UiSession.SessionPanel) {
+      layoutNestedPanel((UiSession.SessionPanel) child, scroll.bounds.x, contentTop, maxW);
     } else if (!UiSession.knownSilentLayoutKind(child)) {
       throw UiSession.unknownChild(child);
     }
@@ -1859,6 +1914,103 @@ final class UiLayout {
       cursor = session.parentOfRoot(cursor);
     }
     return null;
+  }
+
+  float layoutNestedPanel(UiSession.SessionPanel panel, float x, float y, float maxW) {
+    float pad = session.padOf(panel.padLogical, session.uiScale);
+    float innerX = x + pad;
+    float innerY = y + pad;
+    float innerW = Math.max(0f, (maxW > 0f && maxW < Float.POSITIVE_INFINITY ? maxW : 0f) - 2f * pad);
+    if (!(maxW > 0f) || maxW == Float.POSITIVE_INFINITY) {
+      innerW = Math.max(innerW, measureNestedPanelWidth(panel) - 2f * pad);
+    }
+    float gap = session.flowGap();
+    float cursor = innerY;
+    float maxChildW = 0f;
+    for (int i = 0; i < panel.children.size(); i++) {
+      UiSession.SessionRoot child = panel.children.get(i);
+      layoutPanelChild(child, innerX, cursor, Math.max(0f, innerW));
+      if (child.bounds != null) {
+        maxChildW = Math.max(maxChildW, child.bounds.width);
+        cursor = child.bounds.y + child.bounds.height;
+      }
+      if (i < panel.children.size() - 1) {
+        cursor += gap;
+      }
+    }
+    float width = maxW;
+    if (!(maxW > 0f) || maxW == Float.POSITIVE_INFINITY) {
+      width = Math.max(session.minHit(), maxChildW + 2f * pad);
+    } else {
+      width = Math.max(session.minHit(), maxW);
+    }
+    float height = Math.max(2f * pad, cursor - y + pad);
+    panel.bounds = new UiBounds(x, y, width, height);
+    session.recorder.onLayout(
+        panel.id, panel.bounds.x, panel.bounds.y, panel.bounds.width, panel.bounds.height);
+    return y + panel.bounds.height;
+  }
+
+  void layoutPanelChild(UiSession.SessionRoot child, float x, float y, float maxW) {
+    if (child instanceof UiSession.SessionButton) {
+      layoutButton((UiSession.SessionButton) child, x, y);
+    } else if (child instanceof UiSession.SessionLabel) {
+      layoutLabel((UiSession.SessionLabel) child, x, y);
+    } else if (child instanceof UiSession.SessionToggle) {
+      layoutToggle((UiSession.SessionToggle) child, x, y);
+    } else if (child instanceof UiSession.SessionSlider) {
+      layoutSlider((UiSession.SessionSlider) child, x, y);
+    } else if (child instanceof UiSession.SessionTextField) {
+      layoutTextField((UiSession.SessionTextField) child, x, y);
+    } else if (child instanceof UiSession.SessionProgressBar) {
+      layoutProgress((UiSession.SessionProgressBar) child, x, y);
+    } else if (child instanceof UiSession.SessionImage) {
+      placeImage((UiSession.SessionImage) child, x, y);
+    } else if (child instanceof UiSession.SessionCheckBox) {
+      layoutCheckBox((UiSession.SessionCheckBox) child, x, y);
+    } else if (child instanceof UiSession.SessionRadioGroup) {
+      layoutRadioGroup((UiSession.SessionRadioGroup) child, x, y, maxW);
+    } else if (child instanceof UiSession.SessionRadio) {
+      throw new EngineException("Radio must be under a RadioGroup");
+    } else if (child instanceof UiSession.SessionVBox) {
+      layoutVBox((UiSession.SessionVBox) child, x, y, maxW);
+    } else if (child instanceof UiSession.SessionHBox) {
+      layoutHBox((UiSession.SessionHBox) child, x, y, maxW);
+    } else if (child instanceof UiSession.SessionGrid) {
+      layoutGrid((UiSession.SessionGrid) child, x, y, maxW);
+    } else if (child instanceof UiSession.SessionScroll) {
+      layoutScroll((UiSession.SessionScroll) child, x, y, maxW, session.minHit());
+    } else if (child instanceof UiSession.SessionSpacer) {
+      placeSpacer((UiSession.SessionSpacer) child, x, y, true);
+    } else if (child instanceof UiSession.SessionPanel) {
+      layoutNestedPanel((UiSession.SessionPanel) child, x, y, maxW);
+    } else if (!UiSession.knownSilentLayoutKind(child)) {
+      throw UiSession.unknownChild(child);
+    }
+  }
+
+  float measureNestedPanelHeight(UiSession.SessionPanel panel, float maxW) {
+    float pad = session.padOf(panel.padLogical, session.uiScale);
+    float innerW = Math.max(0f, maxW - 2f * pad);
+    float gap = session.flowGap();
+    float height = 0f;
+    boolean any = false;
+    for (UiSession.SessionRoot child : panel.children) {
+      if (any) {
+        height += gap;
+      }
+      height += naturalMainHeight(child, innerW);
+      any = true;
+    }
+    return height + 2f * pad;
+  }
+
+  float measureNestedPanelWidth(UiSession.SessionPanel panel) {
+    float w = 0f;
+    for (UiSession.SessionRoot child : panel.children) {
+      w = Math.max(w, naturalMainWidth(child));
+    }
+    return Math.max(session.minHit(), w + 2f * session.padOf(panel.padLogical, session.uiScale));
   }
 
 }

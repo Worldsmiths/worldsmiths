@@ -143,8 +143,8 @@ public interface UiKit {
    * the remaining flow rectangle (no overlay).
    *
    * <p>Breaking change from overlay-style TOP/BOTTOM dock: flow geometry shrinks when chrome is
-   * docked. Nested (non-root) nodes are refused. Multi-root same-edge dock is last-wins — earlier
-   * same-edge docks fall back to top-pack.
+   * docked. Nested (non-root) nodes are refused. A second root on the same edge throws {@link
+   * io.github.worldsmiths.core.EngineException} and leaves the first dock unchanged.
    */
   void dock(UiNode node, Dock dock);
 

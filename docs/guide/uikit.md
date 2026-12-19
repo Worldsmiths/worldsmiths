@@ -78,14 +78,14 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `textField(id)` / `textFieldKey(id, key)` | Focusable single-line TextField — `text` / `caret` / `placeholder` / `enabled`; `labelledBy(Label)` (`Labellable`); min-hit ≥ 48 |
 | `progress(id)` | Non-focusable determinate ProgressBar — `min` / `max` / `value` (finite; min≤max) |
 | `image(id, path)` | Textured icon — required `size(w, h)` logical px; path resolves through `Textures` |
-| `panel(id)` | HUD band; `pad(float)`; `panel.label(childId, text)` or `panel.labelKey(childId, key)` for nested labels |
+| `panel(id)` | Nestable card / root HUD band; `add(UiNode)`, `pad(float)`; `panel.label(childId, text)` or `panel.labelKey(childId, key)` for nested labels. A second root Panel throws `EngineException` |
 | `vbox(id)` | Vertical stack — `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)` |
 | `hbox(id)` | Horizontal row — `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)` |
 | `grid(id)` | Fixed-column grid — `columns(n)`, `add(UiNode)`, `gap(float)`, `pad(float)`, optional `cellSize(float)` |
 | `spacer(id)` | Empty main-axis child — required `size(logicalPx)` before layout; not focusable |
-| `dock(node, Dock)` | Pin a **root** node to `Dock.TOP` / `BOTTOM` / `LEFT` / `RIGHT`; reserves space for flow in one `layout()` |
+| `dock(node, Dock)` | Pin a **root** node to `Dock.TOP` / `BOTTOM` / `LEFT` / `RIGHT`; reserves space for flow in one `layout()`. A second root on the same edge throws |
 | `scroll(id)` | Single-child viewport — `add(UiNode)`, `axis`, `offset`, `followFocus`, optional `viewportHeight` / `viewportWidth` |
-| `modalOverlay(id)` | Modal shell — `dismiss(dismissId, label)` or `dismissKey(dismissId, key)` |
+| `modalOverlay(id)` | Modal shell — `dismiss(dismissId, label)` or `dismissKey(dismissId, key)`. A second Modal throws `EngineException` |
 | `refreshLocalized(Localization)` | Re-resolve key-bound leaf text in place (no required clear) |
 | `focusScope()` | Focus ring — see [FocusScope](#focusscope--uiactions) |
 | `layout()` | Assign `UiBounds` in logical space (records `LAYOUT` on Fake); production fails closed if measure unbound |
@@ -108,13 +108,13 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `Slider` | `id()`, `value` / `min` / `max` / `step` (finite; min≤max or `EngineException`), `labelledBy(Label)`, `enabled`, `bounds()` — steps via `ui_left` / `ui_right`; drag via `UiPointers.poll`; label release focuses for drag and does **not** change value |
 | `TextField` | Single-line field — `id()`, `text` / `caret` / `placeholder`, `labelledBy(Label)`, `enabled`, `bounds()` — see [TextField](#textfield); Fake records `Kind.TEXT` and `DRAW_TEXTFIELD` |
 | `ProgressBar` | Determinate bar — `value` / `min` / `max` (finite; min≤max); not focusable; Fake records `DRAW_PROGRESS` (not `DRAW_BUTTON`) |
-| `Panel` | `id()`, `pad(float)`, `label(labelId, text)`, `labelKey(labelId, key)`, `bounds()` — root HUD band; see [Panel pad + nine-slice skin](#panel-pad--nine-slice-skin) |
+| `Panel` | `id()`, `add(UiNode)`, `pad(float)`, `label(labelId, text)`, `labelKey(labelId, key)`, `bounds()` — nestable padded card; a root undocked Panel keeps the HUD band; see [Panel pad + nine-slice skin](#panel-pad--nine-slice-skin) |
 | `VBox` | `id()`, `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children top→bottom |
 | `HBox` | `id()`, `add(UiNode)`, `gap(float)`, `pad(float)`, `align(Align)`, `expand(UiNode)`, `bounds()` — children left→right |
 | `Grid` | `id()`, `columns(n)`, `add(UiNode)`, `gap(float)`, `pad(float)`, optional `cellSize(float)`, `bounds()` — see [Grid](#grid) |
 | `Spacer` | `kit.spacer(id).size(logicalPx)` — empty main-axis child; not focusable |
 | `Align` | Cross-axis: `START` / `CENTER` / `END` / `STRETCH` (default `STRETCH`) |
-| `Dock` | Root edge: `TOP` / `BOTTOM` / `LEFT` / `RIGHT`; undocked roots keep top-pack |
+| `Dock` | Root edge: `TOP` / `BOTTOM` / `LEFT` / `RIGHT`; undocked roots keep top-pack; a second root on the same edge throws |
 | `Scroll` | `id()`, `add(UiNode)` (one child), `axis` (`VERTICAL` default), main-axis `offset` / `followFocus`, `viewportHeight` / `viewportWidth`, `bounds()` — see [Scroll honesty](#scroll-honesty) |
 | `ModalOverlay` | `id()`, `dismiss(dismissId, label)`, `dismissKey(dismissId, key)`, `bounds()` |
 | `FocusScope` | `add(Focusable)`, `focusNext` / `focusPrev`, `focusUp` / `focusDown`, `focusLeft` / `focusRight`, `activateFocused` → `UiHit`, `focusedId()` — next/prev/spatial skip `enabled == false`; left/right on a focused TextField move the caret (steal) |
@@ -154,7 +154,18 @@ kit.draw(services.draw2d(), hud); // draw uses the same role size × uiScale
 
 ### Containers and nested settings rows
 
-Place multiple actions inside a `VBox`, `HBox`, or `Grid` — do **not** pile bare root buttons and expect a tray or last-wins band. Nest freely: `VBox` → `Grid` / `HBox(Label, Toggle)` / `HBox(Label, Slider)` / labeled `CheckBox` / `RadioGroup` is the settings-row pattern. Shell Settings packs music/volume into a two-column `Grid`.
+Place multiple actions inside a `VBox`, `HBox`, `Grid`, or nested `Panel` — do **not** pile bare root buttons and expect a tray band. Nest freely: `VBox` → `Grid` / `HBox(Label, Toggle)` / `HBox(Label, Slider)` / labeled `CheckBox` / `RadioGroup` / nested `Panel` is the settings-row pattern. Shell Settings packs music/volume into a two-column `Grid`.
+
+### Fail-closed authoring
+
+Illegal trees throw `EngineException` at the authoring call and leave the tree unchanged:
+
+- Reusing a session id (factory, `panel.label` / `labelKey`, or `modal.dismiss` / `dismissKey`)
+- `add` of a node that does not belong to this kit session
+- A second root `Panel` or a second `ModalOverlay`
+- Docking two roots on the same edge
+
+Create a nested Panel, `add` it into a container, then create the root HUD Panel if the screen still needs the band.
 
 - Two or more **bare root** `button()` leaves without a container **fail closed** at `layout()` (`EngineException` mentioning container).
 - Interactive targets (Button / Toggle / CheckBox / Radio / Slider / TextField / dismiss) expand to at least **48×48 × uiScale** logical px; Labels, Images, and ProgressBar do not enter the focus ring.
@@ -177,9 +188,9 @@ inv.add(a).add(b).add(c).add(d).add(e).add(f);
 
 ### Panel pad + nine-slice skin
 
-`panel(id)` is a **root HUD band** (not a general nestable container). Nested labels via `label` / `labelKey` sit inside the band.
+`panel(id)` is a nestable padded card. `panel.add(UiNode)` nests any child from this session. Nested labels via `label` / `labelKey` still work. A **root undocked** Panel keeps the top HUD band this slice so existing HUD titles do not jump. A nested Panel lays out, hits, and paints as a padded card; it is not a silent gap.
 
-`panel.pad(logicalPx)` insets nested labels from the Panel content edge on all sides (default `0`, × `uiScale` once). Negative or non-finite pad fails closed like VBox (`EngineException` at set). With non-zero viewport insets, padded Panel content stays inside the inset content area.
+`panel.pad(logicalPx)` insets nested children from the Panel content edge on all sides (default `0`, × `uiScale` once). Negative or non-finite pad fails closed like VBox (`EngineException` at set). With non-zero viewport insets, padded Panel content stays inside the inset content area. One root Panel is allowed; a second root Panel throws.
 
 **Theme Panel skin:** `Theme.withPanelNine(path, left, right, top, bottom)` sets an optional nine-slice frame. Border units are **texels** on the source texture (not logical UI px) — convert if your art is authored at a different density than the draw scale. When set, Panel draw keeps Fake `DRAW_PANEL` and paints via [`Draw2D.nineSlice`](draw2d.md) (region patches). When unset (null/blank path), procedural `UiGlyphs` chrome is unchanged. A missing or unloadable skin path fails closed (`EngineException`) — the kit does **not** stretch the full texture as a substitute nine-slice. Shell uses `ui/panel.png` with 8-texel borders.
 
@@ -224,7 +235,7 @@ kit.layout();
 - **Reserve-space (breaking vs overlay):** docked roots **subtract** a band from the content rect before undocked roots lay out. Flow and undocked roots pack only in the **remaining** rect — they do not extend under reserved chrome. (Earlier TOP/BOTTOM versions pinned chrome on the edge but still let flow use the full height; upgrade callers that relied on overlay overlap.)
 - Reserve order when multiple edges are used: **TOP → BOTTOM → LEFT → RIGHT**. Corner cells at the intersection of TOP/BOTTOM with LEFT/RIGHT belong to the vertical (TOP/BOTTOM) docks.
 - Undocked roots keep top-pack in the remaining rect.
-- Multi-root same-edge dock is **last-wins**: only the latest root pins to that edge; earlier same-edge docks fall back to undocked top-pack.
+- A second root docked to the same edge throws `EngineException`; the first dock stays.
 - `VBox` / `HBox` `expand(child)` stretches leftover main-axis space; `align(Align)` sets cross-axis placement (`STRETCH` default).
 
 ### Scroll honesty

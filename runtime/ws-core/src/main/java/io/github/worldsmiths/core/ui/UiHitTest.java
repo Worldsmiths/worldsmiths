@@ -151,6 +151,10 @@ final class UiHitTest {
       for (UiSession.SessionRoot child : ((UiSession.SessionGrid) root).children) {
         collectHitTargets(child, out, clip);
       }
+    } else if (root instanceof UiSession.SessionPanel) {
+      for (UiSession.SessionRoot child : ((UiSession.SessionPanel) root).children) {
+        collectHitTargets(child, out, clip);
+      }
     } else if (root instanceof UiSession.SessionRadioGroup) {
       for (UiSession.SessionRadio child : ((UiSession.SessionRadioGroup) root).radios) {
         collectHitTargets(child, out, clip);

@@ -148,8 +148,8 @@ final class UiPaint {
       UiGlyphs.roundedPanel(draw2d, x, y, panel.bounds.width, panel.bounds.height, 6f);
       draw2d.end();
     }
-    for (UiSession.SessionLabel child : panel.labels) {
-      drawLabel(draw2d, font, child, flipH);
+    for (UiSession.SessionRoot child : panel.children) {
+      drawNode(draw2d, font, child, flipH);
     }
   }
 

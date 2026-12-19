@@ -1,7 +1,13 @@
 package io.github.worldsmiths.core.ui;
 
-/** Container leaf for HUD regions. */
+/** Container leaf for HUD regions and nested cards. */
 public interface Panel extends UiNode {
+
+  /**
+   * Nest {@code child} in this Panel. Nested Panels lay out as padded cards. A root undocked Panel
+   * keeps the HUD band this slice.
+   */
+  Panel add(UiNode child);
 
   Label label(String labelId, String text);
 
