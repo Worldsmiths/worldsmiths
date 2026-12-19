@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.WorldsmithsGame;
+import io.github.worldsmiths.core.d3.Camera;
+import io.github.worldsmiths.core.d3.PerspectiveCamera;
+import io.github.worldsmiths.core.d3.Ray;
 import io.github.worldsmiths.core.pipeline.FakePipeline;
 import io.github.worldsmiths.core.viewport.FakeViewport;
 import io.github.worldsmiths.core.viewport.ScaleMode;
@@ -87,6 +90,36 @@ class GdxViewportResizeTest {
         assertEquals(800, pipeline.commands().get(0).width);
         assertEquals(600, pipeline.commands().get(0).height);
         assertEquals(Arrays.asList("resize:1280x720"), game.calls);
+    }
+
+    @Test
+    void resizeWritesLogicalSizeIntoEngineOwnedCameraOnly() {
+        FakeEngineServices services = new FakeEngineServices();
+        RecordingGame game = new RecordingGame();
+        services.viewport().setScaleMode(ScaleMode.FIT);
+        services.viewport().setLogicalResolution(800, 600);
+        PerspectiveCamera author =
+                services.d3().createPerspectiveCamera(67f, 800f, 600f);
+        author.setViewportSize(12f, 12f);
+        author.update();
+        Camera engineOwned = services.worldCamera();
+        engineOwned.setViewportSize(12f, 12f);
+        engineOwned.update();
+
+        GdxViewportResize.resize(services, game, 1280, 720);
+
+        assertEquals(800, services.viewport().logicalWidth());
+        assertEquals(600, services.viewport().logicalHeight());
+        Ray engineCentre = engineOwned.getPickRay(400f, 300f);
+        assertEquals(0f, engineCentre.origin.x, 1e-3f);
+        assertEquals(0f, engineCentre.origin.y, 1e-3f);
+        Ray engineRight = engineOwned.getPickRay(800f, 300f);
+        assertEquals(400f, engineRight.origin.x, 0.05f);
+
+        Ray authorRight = author.getPickRay(12f, 6f);
+        assertEquals(6f, authorRight.origin.x, 0.05f);
+        Ray authorCentre = author.getPickRay(6f, 6f);
+        assertEquals(0f, authorCentre.origin.x, 1e-3f);
     }
 
     @Test

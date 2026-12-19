@@ -170,6 +170,48 @@ class SceneParticleBinderTest {
     }
 
     @Test
+    void syncUsesComposedParentPoseForNestedEmitter3D() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture(TEXTURE);
+
+        Transform3D parentTx = new Transform3D(1f, 0f, 0f);
+        Transform3D childTx = new Transform3D(2f, 0.5f, 0.25f);
+        Emitter3D emitter = new Emitter3D(TEXTURE);
+        Node parent = new Node("parent").add(parentTx);
+        parent.children.add(new Node("smoke").add(childTx).add(emitter));
+        Scene scene = new Scene("particles").add(parent);
+        SceneParticleBinder binder = services.sceneParticleBinder();
+
+        binder.sync(scene);
+
+        FakeParticles.Command setPos =
+                findKind(particles.commands(), FakeParticles.Command.Kind.SET_POSITION);
+        assertEquals(3f, setPos.x, 1e-5f);
+        assertEquals(0.5f, setPos.y, 1e-5f);
+        assertEquals(0.25f, setPos.z, 1e-5f);
+    }
+
+    @Test
+    void hiddenParentTransform3DSkipsChildEmitter() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeParticles particles = services.particles();
+        particles.putTexture(TEXTURE);
+
+        Transform3D parentTx = new Transform3D(1f, 0f, 0f);
+        parentTx.visible = false;
+        Node parent = new Node("parent").add(parentTx);
+        parent.children.add(
+                new Node("smoke").add(new Transform3D(2f, 0f, 0f)).add(new Emitter3D(TEXTURE)));
+        Scene scene = new Scene("particles").add(parent);
+        SceneParticleBinder binder = services.sceneParticleBinder();
+
+        binder.sync(scene);
+
+        assertEquals(0, countKind(particles.commands(), FakeParticles.Command.Kind.CREATE_EMITTER_3D));
+    }
+
+    @Test
     void syncSkipsInvisibleEmitter3DWithoutCreate() {
         FakeEngineServices services = new FakeEngineServices();
         FakeParticles particles = services.particles();

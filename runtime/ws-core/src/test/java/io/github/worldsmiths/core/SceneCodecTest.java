@@ -105,6 +105,59 @@ class SceneCodecTest {
     }
 
     @Test
+    void camera3DAndSceneEnvironmentRoundTripAndOmittedKeepDefaults() {
+        Camera3D camera = new Camera3D();
+        camera.current = true;
+        camera.fov = 40f;
+        camera.near = 0.2f;
+        camera.far = 80f;
+        SceneEnvironment environment = new SceneEnvironment();
+        environment.ambientR = 0.1f;
+        environment.dirY = -0.5f;
+        environment.visible = false;
+        Scene original =
+                new Scene("Seats")
+                        .add(new Node("cam").add(new Transform3D(0f, 0.8f, 2.2f)).add(camera))
+                        .add(new Node("lights").add(environment));
+        SceneCodec codec = SceneCodec.create(ComponentRegistries.builtins());
+
+        String text = codec.toJson(original);
+        assertTrue(text.contains("\"type\":\"Camera3D\""), text);
+        assertTrue(text.contains("\"type\":\"SceneEnvironment\""), text);
+        assertFalse(text.contains("\"type\":\"Environment\""), text);
+        Scene copy = codec.fromJson(text);
+        Camera3D decodedCam = copy.nodes.get(0).get(Camera3D.class);
+        assertTrue(decodedCam.current);
+        assertEquals(40f, decodedCam.fov);
+        assertEquals(0.2f, decodedCam.near);
+        assertEquals(80f, decodedCam.far);
+        SceneEnvironment decodedEnv = copy.nodes.get(1).get(SceneEnvironment.class);
+        assertEquals(0.1f, decodedEnv.ambientR);
+        assertEquals(-0.5f, decodedEnv.dirY);
+        assertFalse(decodedEnv.visible);
+
+        String omitted =
+                "{\"schemaVersion\":1,\"name\":\"Omitted\",\"nodes\":[{\"name\":\"n\",\"components\":["
+                        + "{\"type\":\"Transform3D\"},"
+                        + "{\"type\":\"Camera3D\"},"
+                        + "{\"type\":\"SceneEnvironment\"}"
+                        + "],\"children\":[]}]}";
+        Node omittedNode = codec.fromJson(omitted).nodes.get(0);
+        Camera3D camDefaults = omittedNode.get(Camera3D.class);
+        assertFalse(camDefaults.current);
+        assertTrue(camDefaults.visible);
+        assertEquals(55f, camDefaults.fov);
+        assertEquals(0.1f, camDefaults.near);
+        assertEquals(100f, camDefaults.far);
+        SceneEnvironment envDefaults = omittedNode.get(SceneEnvironment.class);
+        assertTrue(envDefaults.visible);
+        assertEquals(0.55f, envDefaults.ambientR);
+        assertEquals(0.6f, envDefaults.ambientB);
+        assertEquals(0.9f, envDefaults.dirR);
+        assertEquals(-0.4f, envDefaults.dirX);
+    }
+
+    @Test
     void componentsAreTaggedWithRegistryTagsNotClassNames() {
         String text = SceneCodec.create(ComponentRegistries.builtins()).toJson(buildDemoScene());
         assertTrue(text.contains("\"type\":\"Transform2D\""), text);

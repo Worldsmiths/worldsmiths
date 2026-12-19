@@ -141,7 +141,7 @@ adapters never set LibGDX effect `ownsTexture`.
 3D GPU submit. Prefer `services.setWorldCamera(...)` (05o) so retained 3D and particles share one
 instance — avoid borrowing the last author `ModelBatch.begin` camera. Cameras come from
 [`d3()`](d3.md) (`createPerspectiveCamera` / `createOrthographicCamera`). Bag construct installs a
-default world camera; scene Camera3D components are **05q**.
+default world camera; a current scene `Camera3D` feeds that seat (**05q**). Scene `Emitter3D` uses the composed parent `Transform3D` pose and honors ancestor hide.
 
 ## Dispose
 

@@ -144,6 +144,56 @@ class SceneMeshBinderTest {
     }
 
     @Test
+    void nestedChildUsesComposedParentPose() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAssets assets = services.assets();
+        FakeD3 d3 = services.d3();
+        assets.putMesh(MESH_PATH);
+        assets.request(MESH_PATH, AssetKind.MESH);
+        assets.pump();
+
+        Transform3D parentTx = new Transform3D(1f, 0f, 0f);
+        Transform3D childTx = new Transform3D(2f, 0f, 0f);
+        MeshInstance3D childMesh = new MeshInstance3D(MESH_PATH);
+        Node parent = new Node("parent").add(parentTx);
+        parent.children.add(new Node("child").add(childTx).add(childMesh));
+        Scene scene = new Scene("mesh").add(parent);
+        SceneMeshBinder binder = services.sceneMeshBinder();
+
+        binder.sync(scene, d3);
+
+        FakeD3.Command trs = findKind(d3.commands(), FakeD3.Command.Kind.INSTANCE_TRS);
+        assertEquals(3f, trs.x, 1e-5f, "child local (2,0,0) under parent (1,0,0) composes to x=3");
+        assertEquals(0f, trs.y, 1e-5f);
+        assertEquals(0f, trs.z, 1e-5f);
+        assertEquals(1, toList(binder.ready()).size());
+    }
+
+    @Test
+    void hiddenParentTransformSkipsChildMesh() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeAssets assets = services.assets();
+        FakeD3 d3 = services.d3();
+        assets.putMesh(MESH_PATH);
+        assets.request(MESH_PATH, AssetKind.MESH);
+        assets.pump();
+
+        Transform3D parentTx = new Transform3D(1f, 0f, 0f);
+        parentTx.visible = false;
+        Node parent = new Node("parent").add(parentTx);
+        parent.children.add(
+                new Node("child").add(new Transform3D(2f, 0f, 0f)).add(new MeshInstance3D(MESH_PATH)));
+        Scene scene = new Scene("mesh").add(parent);
+        SceneMeshBinder binder = services.sceneMeshBinder();
+
+        binder.sync(scene, d3);
+
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_MODEL_FROM_LOADED));
+        assertFalse(containsKind(d3.commands(), FakeD3.Command.Kind.CREATE_INSTANCE));
+        assertFalse(binder.ready().iterator().hasNext());
+    }
+
+    @Test
     void syncSkipsInvisibleTransformWithoutCreateCommands() {
         FakeEngineServices services = new FakeEngineServices();
         FakeAssets assets = services.assets();

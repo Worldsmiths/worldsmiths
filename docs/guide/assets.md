@@ -39,7 +39,7 @@ Re-requesting the same `(kind, path)` is idempotent: shares an in-flight handle 
 ### MESH packaging honesty
 
 - Prefer **`.gltf` with external image files`** packaged beside the glTF under `assets/` — portable desktop **and** web; **embedded GLB is not required** (and is not the portable AC path).
-- **SceneCodec mesh (05k/05o):** packaged `MeshInstance3D` + [`Scenes.load`](scene-flow.md) MESH request; host retained 3D binds and draws with bag world camera/env. Engine-owned Models release on scene teardown — do not dispose them as author Models. Author `Material` / per-surface is **05p**; scene Camera/Env **05q**; ancestor visibility **05r**.
+- **SceneCodec mesh (05k/05o):** packaged `MeshInstance3D` + [`Scenes.load`](scene-flow.md) MESH request; host retained 3D binds and draws with bag world camera/env. Engine-owned Models release on scene teardown — do not dispose them as author Models. Author `Material` / per-surface is **05p**. Scene `Camera3D` / `SceneEnvironment` (**05q**) and nested `Transform3D` pose / ancestor hide (**05r**) ship with the host retained path.
 - **Shader sources (05e):** packaged `assets/.../*.vert` and `*.frag` read synchronously by [`d3().createShaderMaterial`](d3.md) (path-pair only — no `AssetKind.SHADER` registry).
 - **Out of this slice:** `.obj` / `.mtl` (05i), embedded-only GLB workflows, PBR beyond albedo color×map (05h leftovers), procedural mesh generation (05d).
 

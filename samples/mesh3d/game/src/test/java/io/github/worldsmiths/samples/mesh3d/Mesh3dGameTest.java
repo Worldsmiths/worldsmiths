@@ -103,10 +103,21 @@ class Mesh3dGameTest {
                 services.worldCamera(),
                 findKind(frame, FakeD3.Command.Kind.BATCH_BEGIN).camera,
                 "BATCH_BEGIN must use bag worldCamera");
+        FakeD3.Command sceneCam = lastKind(frame, FakeD3.Command.Kind.CAMERA_POSITION);
+        assertEquals(0f, sceneCam.x, 1e-5f);
+        assertEquals(0.8f, sceneCam.y, 1e-5f);
+        assertEquals(2.2f, sceneCam.z, 1e-5f);
+        FakeD3.Command sceneAmbient = lastKind(frame, FakeD3.Command.Kind.AMBIENT_LIGHT);
+        assertEquals(0.55f, sceneAmbient.r, 1e-5f);
+        assertEquals(0.55f, sceneAmbient.g, 1e-5f);
+        assertEquals(0.6f, sceneAmbient.b, 1e-5f);
         assertTrue(
                 containsAlbedoMapPath(frame, Mesh3dGame.ALBEDO_MAP_A),
                 "host sync should record SET_ALBEDO_MAP for map A");
         assertTrue(host.lastRetainedMeshDrawCount() >= 1, "host should submit at least one mesh");
+        assertTrue(
+                host.lastRetainedMeshDrawCount() >= 2,
+                "nested child mesh should draw at the composed parent pose");
 
         d3.clear();
         io.github.worldsmiths.core.d3.PerspectiveCamera override =
@@ -118,9 +129,9 @@ class Mesh3dGameTest {
         assertTrue(containsKind(swapFrame, FakeD3.Command.Kind.BATCH_RENDER));
         assertTrue(containsKind(swapFrame, FakeD3.Command.Kind.BATCH_END));
         assertSame(
-                override,
+                services.worldCamera(),
                 findKind(swapFrame, FakeD3.Command.Kind.BATCH_BEGIN).camera,
-                "BATCH_BEGIN must use setWorldCamera override");
+                "BATCH_BEGIN must use bag worldCamera after the scene camera reclaims the seat");
         assertTrue(
                 containsAlbedoMapPath(swapFrame, Mesh3dGame.ALBEDO_MAP_B),
                 "map swap via MeshInstance3D fields should record SET_ALBEDO_MAP for map B");
@@ -156,6 +167,19 @@ class Mesh3dGameTest {
             }
         }
         return false;
+    }
+
+    private static FakeD3.Command lastKind(List<FakeD3.Command> commands, FakeD3.Command.Kind kind) {
+        FakeD3.Command found = null;
+        for (FakeD3.Command command : commands) {
+            if (command.kind == kind) {
+                found = command;
+            }
+        }
+        if (found == null) {
+            throw new AssertionError("missing command kind " + kind);
+        }
+        return found;
     }
 
     private static FakeD3.Command findKind(List<FakeD3.Command> commands, FakeD3.Command.Kind kind) {

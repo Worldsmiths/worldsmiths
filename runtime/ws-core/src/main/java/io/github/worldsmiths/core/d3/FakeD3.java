@@ -321,6 +321,11 @@ public final class FakeD3 implements D3 {
         FakePerspectiveCamera(float viewportWidth, float viewportHeight) {
             super(viewportWidth, viewportHeight);
         }
+
+        @Override
+        public void setFieldOfView(float fieldOfViewY) {
+            commands.add(Command.scalar(Command.Kind.CAMERA_FOV, fieldOfViewY));
+        }
     }
 
     private final class FakeOrthographicCamera extends FakeCameraBase implements OrthographicCamera {
@@ -641,6 +646,7 @@ public final class FakeD3 implements D3 {
         public enum Kind {
             CREATE_CAMERA,
             CREATE_ORTHO_CAMERA,
+            CAMERA_FOV,
             CAMERA_NEAR,
             CAMERA_FAR,
             CAMERA_POSITION,

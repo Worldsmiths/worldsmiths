@@ -9,7 +9,7 @@ Demos:
 - [`samples/additive`](../../samples/additive/) — base → additive chunk → pack+instance ×2 → thin overlay → selective unload → cascade replace. SPACE / ENTER / touch advances one hop per rising edge. Five packaged SceneCodec JSONs under `assets/scenes/`.
 - [`samples/flow`](../../samples/flow/) — replace-only regression: stub menu → gameplay → room_b via three packaged SceneCodec JSONs. SPACE / ENTER / touch advances one hop per rising edge.
 - [`samples/shell`](../../samples/shell/) — product-shell menu → gameplay via UiKit focus / activate (`ui_accept` or pointer) and `scenes().load`; clears UiKit on hop. See [UiKit](uikit.md) and [Input](input.md#uiactions).
-- [`samples/mesh3d`](../../samples/mesh3d/) — SceneCodec **MeshInstance3D** (05k/05o): path `load` requests MESH; bag world camera/env + host retained 3D draw (empty author `render()`).
+- [`samples/mesh3d`](../../samples/mesh3d/) — SceneCodec **MeshInstance3D** (05k/05o) plus scene **Camera3D** / **SceneEnvironment** (05q): path `load` requests MESH; host retained 3D draw (empty author `render()`).
 - [`samples/particles-scene`](../../samples/particles-scene/) — SceneCodec **Emitter2D** / **Emitter3D** (05l): path `load` preloads emitter textures; bag particle binder syncs after animation (empty author `render()`). Imperative bridge remains [`samples/particles`](../../samples/particles/).
 - [`samples/sprites`](../../samples/sprites/) — SceneCodec **Camera2D** + posed sprites; arrows pan, Q/E zoom, C toggles current. See [2D camera](camera.md).
 
@@ -128,7 +128,7 @@ MESH stays async: ops do not wait for `COMPLETE`. Binders / draw paths skip node
 
 ### Retained 3D mesh draw (05o)
 
-The host retained world pass binds `Transform3D` + `MeshInstance3D` when MESH is `COMPLETE`, refreshes pose / flat material overrides, and draws with the bag [`worldCamera` / `worldEnvironment`](d3.md#retained-scene-meshes-05o) (defaults prevent black-by-omission). **Engine-owned Models** release on cascade replace/unload, and scoped release on selective dispose — authors do not construct a sync helper or dispose those Models. Empty author `render()` still shows scene meshes. Scene Camera3D / Environment components are **05q**; Transform3D ancestor visibility is **05r**; author nested `Material` is **05p**.
+The host retained world pass binds `Transform3D` + `MeshInstance3D` when MESH is `COMPLETE`, refreshes composed pose / flat material overrides, and draws with the bag [`worldCamera` / `worldEnvironment`](d3.md#retained-scene-meshes-05o) (defaults prevent black-by-omission). Child `Transform3D` is parent-relative. A hidden `Transform3D` skips that node and its subtree. A missing parent transform is identity. **Engine-owned Models** release on cascade replace/unload, and scoped release on selective dispose — authors do not construct a sync helper or dispose those Models. Empty author `render()` still shows scene meshes. Scene `Camera3D` / `SceneEnvironment` feed the bag seats (**05q**); ancestor visibility ships with **05r**; author nested `Material` is **05p**.
 
 ```java
 services.scenes().load("scenes/mesh3d.json");

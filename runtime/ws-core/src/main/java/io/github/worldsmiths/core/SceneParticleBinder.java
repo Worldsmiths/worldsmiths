@@ -56,7 +56,7 @@ public final class SceneParticleBinder {
             return;
         }
         for (Node node : scene.nodes) {
-            walk(node, SceneWalk.Pose2D.IDENTITY);
+            walk(node, SceneWalk.Pose2D.IDENTITY, ScenePose3D.IDENTITY);
         }
     }
 
@@ -72,7 +72,7 @@ public final class SceneParticleBinder {
             boundScene = scene;
         }
         for (Node node : scene.nodes) {
-            walk(node, SceneWalk.Pose2D.IDENTITY);
+            walk(node, SceneWalk.Pose2D.IDENTITY, ScenePose3D.IDENTITY);
         }
     }
 
@@ -102,7 +102,7 @@ public final class SceneParticleBinder {
         for (int i = 0; i < roots.size(); i++) {
             Scene scene = roots.get(i);
             for (Node node : scene.nodes) {
-                walk(node, SceneWalk.Pose2D.IDENTITY);
+                walk(node, SceneWalk.Pose2D.IDENTITY, ScenePose3D.IDENTITY);
             }
         }
     }
@@ -140,17 +140,23 @@ public final class SceneParticleBinder {
         }
     }
 
-    private void walk(Node node, SceneWalk.Pose2D parent) {
+    private void walk(Node node, SceneWalk.Pose2D parent2D, ScenePose3D parent3D) {
         Transform2D transform = node.get(Transform2D.class);
+        Transform3D transform3D = node.get(Transform3D.class);
         if (transform != null && !transform.visible) {
             hideSubtree(node);
             return;
         }
-        SceneWalk.Pose2D world = SceneWalk.compose(parent, transform);
-        bindOrRefresh2D(node, world.x, world.y);
-        bindOrRefresh3D(node);
+        if (transform3D != null && !transform3D.visible) {
+            hideSubtree(node);
+            return;
+        }
+        SceneWalk.Pose2D world2D = SceneWalk.compose(parent2D, transform);
+        ScenePose3D world3D = ScenePose3D.compose(parent3D, transform3D);
+        bindOrRefresh2D(node, world2D.x, world2D.y);
+        bindOrRefresh3D(node, world3D);
         for (Node child : node.children) {
-            walk(child, world);
+            walk(child, world2D, world3D);
         }
     }
 
@@ -198,7 +204,7 @@ public final class SceneParticleBinder {
         handle.setPosition(worldX * SceneWalk.CELL_SIZE, worldY * SceneWalk.CELL_SIZE);
     }
 
-    private void bindOrRefresh3D(Node node) {
+    private void bindOrRefresh3D(Node node, ScenePose3D world) {
         Transform3D transform = node.get(Transform3D.class);
         Emitter3D component = node.get(Emitter3D.class);
         io.github.worldsmiths.core.particles.Emitter3D handle = emitters3D.get(node);
@@ -233,7 +239,7 @@ public final class SceneParticleBinder {
         } else {
             handle.stop();
         }
-        handle.setPosition(transform.x, transform.y, transform.z);
+        handle.setPosition(world.x, world.y, world.z);
     }
 
     private void disposeEmitter2D(

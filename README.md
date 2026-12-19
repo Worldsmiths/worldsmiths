@@ -1,6 +1,6 @@
 # Worldsmiths
 
-Hobby **0.x** 2D game engine (unpublished). You write game logic against a small Java 8 API (`ws-core`); desktop and web use LibGDX-backed backends, with optional Android (and iOS scaffolding for later). A Gradle settings plugin (`io.github.worldsmiths.engine`) generates `:desktop`, `:web`, and `:android` modules for your game.
+Hobby **0.x** 2D and 3D game engine (unpublished). You write game logic against a small Java 8 API (`ws-core`); desktop and web use LibGDX-backed backends, with optional Android (and iOS scaffolding for later). A Gradle settings plugin (`io.github.worldsmiths.engine`) generates `:desktop`, `:web`, and `:android` modules for your game.
 
 This repository is the **engine monorepo**: runtime, Gradle plugin, golden samples, and reusable GitHub Actions for shipping. License and publishing posture live in [`docs/adr/`](docs/adr/).
 

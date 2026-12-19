@@ -2,6 +2,7 @@ package io.github.worldsmiths.core.gdx;
 
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeGraphics;
+import io.github.worldsmiths.core.SceneSeatFeed;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.viewport.Viewport;
 
@@ -17,9 +18,10 @@ public final class GdxViewportResize {
      * Applies a <strong>window</strong> resize (platform logical-pixel width/height). Non-positive
      * width or height is ignored (no fan-out). On success: {@link Viewport#onWindowResize} → {@link
      * FakeGraphics#setSize} when graphics is Fake → {@code pipeline().onResize(renderW, renderH)}
-     * with policy <em>render</em> size → {@link WorldsmithsGame#resize}(windowW, windowH). Under
-     * EXTEND, world size is {@link Viewport#logicalWidth()}/{@link Viewport#logicalHeight()} after
-     * the policy step — not these window ints.
+     * with policy <em>render</em> size → engine-owned bag {@code worldCamera()} logical viewport
+     * + {@code update()} → {@link WorldsmithsGame#resize}(windowW, windowH). Author-created
+     * cameras are not resized. Under EXTEND, world size is {@link Viewport#logicalWidth()}/{@link
+     * Viewport#logicalHeight()} after the policy step — not these window ints.
      */
     public static void resize(
             EngineServices services, WorldsmithsGame game, int windowWidth, int windowHeight) {
@@ -35,6 +37,7 @@ public final class GdxViewportResize {
             ((FakeGraphics) services.graphics()).setSize(windowWidth, windowHeight);
         }
         services.pipeline().onResize(viewport.renderWidth(), viewport.renderHeight());
+        SceneSeatFeed.applyLogicalViewport(services);
         game.resize(windowWidth, windowHeight);
     }
 }

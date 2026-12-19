@@ -19,6 +19,11 @@ final class GdxPerspectiveCamera implements PerspectiveCamera {
     }
 
     @Override
+    public void setFieldOfView(float fieldOfViewY) {
+        camera.fieldOfView = fieldOfViewY;
+    }
+
+    @Override
     public void setNear(float near) {
         camera.near = near;
     }

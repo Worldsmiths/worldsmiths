@@ -33,9 +33,9 @@ Package: `io.github.worldsmiths.core`.
 | `save()` | [`Save`](save.md) | Preferences-shaped KV put/get + `flush`; missing keys → defaults; flush fail → `EngineException`; pause flush seat — **10** |
 | `net()` | [`Net`](net.md) | Listen-server host/join + host-authoritative int channels; pump before `update` — **12**; sample [`samples/net`](../../samples/net/) |
 | `isPaused()` | `boolean` | Host freeze active — OS/app pause (**05f**); see [Lifecycle](lifecycle.md) |
-| `worldCamera()` | [`Camera`](d3.md) | Bag world perspective camera for retained 3D + particles active camera (**05o**); defaults on construct (mesh3d-equivalent pose; ≠ Godot preview) |
+| `worldCamera()` | [`Camera`](d3.md) | Bag world perspective camera for retained 3D + particles active camera (**05o**); defaults on construct; a current scene `Camera3D` feeds this seat (**05q**) |
 | `worldCamera2D()` | [`Camera2DView`](camera.md) | Resolved scene 2D camera snapshot (composed pose in cells, zoom, active). No current camera → identity / inactive. Read of the live scene, not a setter |
-| `worldEnvironment()` | [`Environment`](d3.md) | Bag world lights/env for retained 3D (**05o**); defaults on construct |
+| `worldEnvironment()` | [`Environment`](d3.md) | Bag world lights/env for retained 3D (**05o**); defaults on construct; a visible scene `SceneEnvironment` replaces this instance each resolve (**05q**) |
 | `extensions()` | `EngineServices.Extensions` | Empty stub; unused in D9 |
 
 ## Setters (shipped)

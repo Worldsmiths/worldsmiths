@@ -2,11 +2,13 @@
 
 # Mesh3d sample
 
-SceneCodec **MeshInstance3D** proof for tickets **05k** / **05o**: packaged `assets/scenes/mesh3d.json`
-places `meshes/demo.gltf` with flat albedo overrides. `Scenes.load` requests MESH and preloads the
-scene `albedoMap`; the bag default world camera/environment and host retained 3D pass draw the mesh
-(author `render()` is empty). The sample swaps two packaged albedo maps every two seconds by
-mutating `MeshInstance3D.albedoMap` (A ↔ B) at a fixed neutral albedo.
+SceneCodec **MeshInstance3D** proof for tickets **05k** / **05o** / **05q** / **05r**: packaged `assets/scenes/mesh3d.json`
+places `meshes/demo.gltf` with flat albedo overrides, a current `Camera3D`, WorldSeats-matching
+`SceneEnvironment` lights, and a nested child mesh. `Scenes.load` requests MESH and preloads the
+scene `albedoMap`; the host retained 3D pass draws the meshes with the scene camera/lights
+(author `render()` is empty). No scene camera would keep the bag default lit seat. The sample
+swaps two packaged albedo maps every two seconds by mutating `MeshInstance3D.albedoMap` (A ↔ B)
+at a fixed neutral albedo.
 
 Desktop, browser (TeaVM / gdx-teavm), Android, and iOS share the same `:game` sources. Game sources must not import
 `com.badlogic.gdx` or `net.mgsx.gltf`, must not call `createModelFromLoaded` / `createInstance`, and
@@ -25,7 +27,7 @@ This sample is a nested Gradle project with bare `includeBuild` of the monorepo 
 
 | Path | Role |
 | --- | --- |
-| `assets/scenes/mesh3d.json` | Scene with Transform3D + MeshInstance3D |
+| `assets/scenes/mesh3d.json` | Scene with Transform3D + MeshInstance3D, nested child, Camera3D, SceneEnvironment |
 | `assets/meshes/demo.gltf` | Async MESH key `meshes/demo.gltf`; references external image + bin |
 | `assets/meshes/demo_basecolor.png` | Albedo map A (scene default / glTF external base color) |
 | `assets/meshes/demo_checker.png` | Albedo map B (distinct checker for A↔B swap UAT) |
@@ -46,7 +48,7 @@ scene packaging contract.
 
 From the monorepo root (`worldsmiths/`). On Windows use `.\gradlew.bat` instead of `./gradlew`.
 
-The visible mesh must come from packaged `assets/scenes/mesh3d.json` (`Transform3D` + `MeshInstance3D`) via `Scenes.load` + host retained 3D — not from hand `createModelFromLoaded` / `createInstance` or author batch in the game main. Map A is warmed by `Scenes.load`; map B is preloaded at create so the ~2 s swap does not cold-open. Scene Camera/Env components are **05q**; ancestor visibility **05r**.
+The visible mesh must come from packaged `assets/scenes/mesh3d.json` (`Transform3D` + `MeshInstance3D`, current `Camera3D`, `SceneEnvironment`, nested child) via `Scenes.load` + host retained 3D — not from hand `createModelFromLoaded` / `createInstance` or author batch in the game main. Map A is warmed by `Scenes.load`; map B is preloaded at create so the ~2 s swap does not cold-open. After resize or rotate, the engine-owned camera viewport matches logical size.
 
 ### Desktop
 
