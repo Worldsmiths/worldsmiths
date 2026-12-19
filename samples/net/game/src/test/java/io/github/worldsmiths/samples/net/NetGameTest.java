@@ -167,6 +167,34 @@ class NetGameTest {
         assertEquals(titleAtZero.x + 9f, title.x, 0.01f, "left inset comes from Graphics.safeInsets");
     }
 
+    @Test
+    void overlayUiScaleFollowsWidthOver360NotDensity() {
+        FakeEngineServices atDesign = seededServices(FakeNet.sharedBus(), FakeNet.Role.HOST);
+        atDesign.graphics().setSize(360, 640);
+        atDesign.graphics().setDensity(2f);
+        NetGame designGame = new NetGame();
+        designGame.create(atDesign);
+        designGame.renderOverlay();
+        FakeUiKit.Command hostAtDesign =
+                lastLayout(atDesign.uiKit().commands(), NetGame.KIT_HOST_ID);
+        assertNotNull(hostAtDesign);
+
+        FakeEngineServices atPhone = seededServices(FakeNet.sharedBus(), FakeNet.Role.HOST);
+        atPhone.graphics().setSize(1080, 1920);
+        atPhone.graphics().setDensity(1f);
+        NetGame phoneGame = new NetGame();
+        phoneGame.create(atPhone);
+        phoneGame.renderOverlay();
+        FakeUiKit.Command hostAtPhone = lastLayout(atPhone.uiKit().commands(), NetGame.KIT_HOST_ID);
+        assertNotNull(hostAtPhone);
+
+        assertEquals(
+                hostAtDesign.height * 3f,
+                hostAtPhone.height,
+                0.5f,
+                "Host height must follow documented uiScale ≈ width/360, not graphics.density()");
+    }
+
     private static FakeUiKit.Command lastLayout(List<FakeUiKit.Command> commands, String id) {
         FakeUiKit.Command last = null;
         for (FakeUiKit.Command command : commands) {

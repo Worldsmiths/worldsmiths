@@ -28,7 +28,7 @@ Phone-first layout: FIT logical `360×640`, larger UiKit type, safe-area insets,
 | **+1 Score** / **P** | Host bumps replicated score (+1) |
 | **Disconnect** / **X** | `disconnect()` once — peer reaches terminal session on next pump |
 
-UiKit uses **graphics pixels** with `uiScale ≈ width/360` so phone density (~1080px) gets readable chrome; desktop 400×720 stays ~1×. Title is pinned above a scrollable control column; score/session/join lines sit in the bottom HUD band.
+UiKit uses **graphics pixels**, `graphics.safeInsets()`, and documented `uiScale ≈ width/360` (not `graphics.density()`) so phone width (~1080px) gets readable chrome; desktop 400×720 stays ~1×. Title is pinned above a scrollable control column; score/session/join lines sit in the bottom HUD band.
 
 ## Headless tests
 

@@ -10,6 +10,7 @@ import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeUi;
 import io.github.worldsmiths.core.ui.FakeUiKit;
+import io.github.worldsmiths.core.ui.Insets;
 import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.d3.FakeD3;
 import java.util.List;
@@ -310,6 +311,55 @@ class RelayGameD3Test {
     }
 
     @Test
+    void overlayViewportUsesGraphicsSafeInsets() {
+        FakeEngineServices services = seededServices();
+        RelayGame game = new RelayGame();
+        game.create(services);
+        game.renderOverlay();
+
+        FakeUiKit kit = services.uiKit();
+        FakeUiKit.Command goAtZero = lastLayout(kit.commands(), RelayGame.KIT_GO_ID);
+        assertNotNull(goAtZero);
+
+        services.graphics().setSafeInsets(new Insets(40, 24, 12, 8));
+        game.renderOverlay();
+        FakeUiKit.Command go = lastLayout(kit.commands(), RelayGame.KIT_GO_ID);
+        assertNotNull(go);
+        assertEquals(goAtZero.y + 40f, go.y, 0.01f, "top inset comes from Graphics.safeInsets");
+        assertEquals(goAtZero.x + 24f, go.x, 0.01f, "left inset comes from Graphics.safeInsets");
+
+        game.dispose();
+    }
+
+    @Test
+    void overlayViewportUsesGraphicsDensityAsUiScale() {
+        FakeEngineServices atOne = seededServices();
+        atOne.graphics().setDensity(1f);
+        RelayGame gameOne = new RelayGame();
+        gameOne.create(atOne);
+        gameOne.renderOverlay();
+
+        FakeEngineServices atTwo = seededServices();
+        atTwo.graphics().setDensity(2f);
+        RelayGame gameTwo = new RelayGame();
+        gameTwo.create(atTwo);
+        gameTwo.renderOverlay();
+
+        FakeUiKit.Command goOne = lastLayout(atOne.uiKit().commands(), RelayGame.KIT_GO_ID);
+        FakeUiKit.Command goTwo = lastLayout(atTwo.uiKit().commands(), RelayGame.KIT_GO_ID);
+        assertNotNull(goOne);
+        assertNotNull(goTwo);
+        assertEquals(
+                goOne.height * 2f,
+                goTwo.height,
+                0.5f,
+                "Go height must follow graphics.density() as uiScale");
+
+        gameOne.dispose();
+        gameTwo.dispose();
+    }
+
+    @Test
     void afterLeg1AdvanceActiveCenterAndTransformMatchLeg2() {
         FakeEngineServices services = seededServices();
         RelayController controller = new RelayController();
@@ -439,6 +489,16 @@ class RelayGameD3Test {
             }
         }
         return false;
+    }
+
+    private static FakeUiKit.Command lastLayout(List<FakeUiKit.Command> commands, String id) {
+        FakeUiKit.Command last = null;
+        for (FakeUiKit.Command command : commands) {
+            if (command.kind == FakeUiKit.Command.Kind.LAYOUT && id.equals(command.id)) {
+                last = command;
+            }
+        }
+        return last;
     }
 
     private static boolean containsDraw2dKind(

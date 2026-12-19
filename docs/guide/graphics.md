@@ -15,7 +15,7 @@ Physical backbuffer size is not this facade. LibGDX `Graphics.getBackBufferWidth
 
 ## Safe insets
 
-Pass `graphics.safeInsets()` into [`UiKit.setViewport`](uikit.md). Do not replace them with a height-based notch or status-bar heuristic. [`samples/net`](../../samples/net/) and [`samples/shell`](../../samples/shell/) both do this.
+Pass `graphics.safeInsets()` into [`UiKit.setViewport`](uikit.md). Do not replace them with a height-based notch or status-bar heuristic. [`samples/shell`](../../samples/shell/), [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/), [`samples/net`](../../samples/net/), [`samples/relay`](../../samples/relay/), and [`samples/uikit-text`](../../samples/uikit-text/) all do this. Those samples pass [`density()`](#api) as `uiScale`, except [`samples/net`](../../samples/net/), whose documented scale is `uiScale ≈ width/360`.
 
 | Platform | `safeInsets()` |
 | --- | --- |

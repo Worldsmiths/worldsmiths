@@ -53,7 +53,7 @@ public final class NetGame implements WorldsmithsGame {
     public static final String DEFAULT_JOIN_HOST = "127.0.0.1";
     public static final String JOIN_HOST_PROP = "ws.net.joinHost";
 
-    /** Phone-oriented FIT design size (portrait). UiKit uses graphics pixels + density uiScale. */
+    /** Phone-oriented FIT design size (portrait). UiKit uses graphics pixels + width/360 uiScale. */
     static final int DESIGN_W = 360;
 
     static final int DESIGN_H = 640;

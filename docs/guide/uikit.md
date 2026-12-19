@@ -4,7 +4,7 @@ Session widget toolkit through `EngineServices.uiKit()`. Package: `io.github.wor
 
 Retained containers (`VBox` / `HBox` / `Grid` / `Panel` / `Scroll`) and leaves (`Button` / `Label` / `Image` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `ProgressBar` / `TextField` / `ModalOverlay`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop, full and region `texturedRect`, and `nineSlice` (see [Draw2D](draw2d.md)). Root `dock` and box / Grid / Panel `align` / `expand` / `gap` / `pad` deepen layout without Scene2D.
 
-Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings (music/volume in a `Grid`, Toggle and Slider `labelledBy`, labeled CheckBox, two-option RadioGroup, Image + ProgressBar in a bottom-docked strip, padded HUD `Panel` with Theme nine-slice skin, `dismissKey` locale dismiss) → menu, and Play → gameplay. Overlay passes `graphics.safeInsets()`. TextField / `UiText.poll` gallery: [`samples/uikit-text`](../../samples/uikit-text/). Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/). See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
+Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings (music/volume in a `Grid`, Toggle and Slider `labelledBy`, labeled CheckBox, two-option RadioGroup, Image + ProgressBar in a bottom-docked strip, padded HUD `Panel` with Theme nine-slice skin, `dismissKey` locale dismiss) → menu, and Play → gameplay. Overlay passes `graphics.safeInsets()` and `graphics.density()` as `uiScale`. TextField / `UiText.poll` gallery: [`samples/uikit-text`](../../samples/uikit-text/) (same insets + density). Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/); also [`samples/relay`](../../samples/relay/). [`samples/net`](../../samples/net/) passes `safeInsets()` and keeps documented `uiScale ≈ width/360`. See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
 
 ## Ownership / session
 
@@ -45,7 +45,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 ### Safe insets
 
-Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overlay layout. Desktop and web are zero. Android can be non-zero when cutout drawing is on and the device reports a cutout. Samples must not substitute a height-based notch heuristic.
+Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overlay layout. Pass `graphics.density()` as `uiScale`, except [`samples/net`](../../samples/net/), whose documented scale is `uiScale ≈ width/360`. Desktop and web are zero. Android can be non-zero when cutout drawing is on and the device reports a cutout. Samples must not substitute a height-based notch heuristic.
 
 | Platform | `Graphics.safeInsets()` |
 | --- | --- |
@@ -144,7 +144,7 @@ UiKit kit = services.uiKit();
 kit.setTheme(
     Theme.defaults().withPanelNine("ui/panel.png", 8f, 8f, 8f, 8f)); // optional Panel skin
 kit.bindMeasure(hud);
-kit.setViewport(w, h, services.graphics().safeInsets(), 1f);
+kit.setViewport(w, h, services.graphics().safeInsets(), services.graphics().density());
 Panel chrome = kit.panel("hud").pad(8f);
 chrome.labelKey("shell-title", "shell.title").role(TextStyle.Role.TITLE);
 // build tree…
@@ -340,7 +340,7 @@ While a `modalOverlay` is in the tree, hit testing prefers the modal shell and i
 
 ### Overlay / viewport
 
-Sharp shell UI draws from `WorldsmithsGame.renderOverlay()` with `setViewport(graphicsWidth, graphicsHeight, graphics.safeInsets(), …)` — **window / display size**, not FIT logical world size, and host insets rather than a sample heuristic. With stock tint on, UiKit in `render()` is tinted; use overlay. See [Pipeline](pipeline.md), [Graphics](graphics.md), and [Viewport](viewport.md).
+Sharp shell UI draws from `WorldsmithsGame.renderOverlay()` with `setViewport(graphicsWidth, graphicsHeight, graphics.safeInsets(), graphics.density())` — **window / display size**, not FIT logical world size, host insets rather than a sample heuristic, and density as `uiScale`. [`samples/net`](../../samples/net/) keeps documented `uiScale ≈ width/360`. With stock tint on, UiKit in `render()` is tinted; use overlay. See [Pipeline](pipeline.md), [Graphics](graphics.md), and [Viewport](viewport.md).
 
 ## Coordinates: hit vs draw
 
@@ -375,7 +375,7 @@ public void create(EngineServices services) {
       services.graphics().getWidth(),
       services.graphics().getHeight(),
       services.graphics().safeInsets(),
-      1f);
+      services.graphics().density());
 
   VBox menu = kit.vbox("menu");
   Button play = kit.buttonKey("play", "shell.play");
@@ -402,7 +402,7 @@ public void renderOverlay() {
   UiKit kit = services.uiKit();
   int w = services.graphics().getWidth();
   int h = services.graphics().getHeight();
-  kit.setViewport(w, h, services.graphics().safeInsets(), 1f);
+  kit.setViewport(w, h, services.graphics().safeInsets(), services.graphics().density());
   kit.layout();
   kit.draw(services.draw2d(), hudFont);
 }
@@ -431,7 +431,7 @@ Hold leaves for the session they belong to; call `kit.clear()` when tearing down
 
 ```java
 UiKit kit = services.uiKit();
-kit.setViewport(w, h, services.graphics().safeInsets(), 1f);
+kit.setViewport(w, h, services.graphics().safeInsets(), services.graphics().density());
 VBox menu = kit.vbox("menu");
 Button play = kit.button("play", "Play");
 menu.add(play);

@@ -16,6 +16,7 @@ while the on-screen HUD is the source of truth.
 
 Desktop, browser (TeaVM / gdx-teavm), Android, and iOS (RoboVM) share the same `:game` sources.
 P2 CI only runs desktop compile + `:game:test` — no relay ship / android / ios archive jobs yet.
+Overlay UiKit `setViewport` passes `graphics.safeInsets()` and `graphics.density()` as `uiScale`.
 
 ## Controls
 

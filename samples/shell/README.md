@@ -2,7 +2,7 @@
 
 # Shell sample
 
-**Product-shell** proof for ticket **11** / UiKit basics chrome: padded skinned HUD Panel title, menu VBox (Play / Settings), Settings with music/volume in a two-column Grid (Toggle + Slider `labelledBy`, stub save floats) plus CheckBox / RadioGroup, bottom-docked Image+ProgressBar, modal locale dismiss → `setLocale` → `save` put/flush → `refreshLocalized`, Play → `scenes().load` gameplay with UiKit clear on hop. `UiActions.poll` runs only in menu/Settings mode. UiKit draws from `renderOverlay` using graphics width/height (not FIT logical).
+**Product-shell** proof for ticket **11** / UiKit basics chrome: padded skinned HUD Panel title, menu VBox (Play / Settings), Settings with music/volume in a two-column Grid (Toggle + Slider `labelledBy`, stub save floats) plus CheckBox / RadioGroup, bottom-docked Image+ProgressBar, modal locale dismiss → `setLocale` → `save` put/flush → `refreshLocalized`, Play → `scenes().load` gameplay with UiKit clear on hop. `UiActions.poll` runs only in menu/Settings mode. UiKit draws from `renderOverlay` using graphics width/height (not FIT logical), `graphics.safeInsets()`, and `graphics.density()` as `uiScale`.
 
 Author guides: [`docs/guide/uikit.md`](../../docs/guide/uikit.md), [`localization.md`](../../docs/guide/localization.md), [`input.md`](../../docs/guide/input.md), [`scene-flow.md`](../../docs/guide/scene-flow.md). Game sources must not import `com.badlogic.gdx` — enforced by `ShellGameNoGdxImportTest` and the monorepo `SamplesBackendsImportGateTest`.
 

@@ -384,6 +384,38 @@ class ShellGameTest {
     }
 
     @Test
+    void overlayViewportUsesGraphicsDensityAsUiScale() {
+        FakeEngineServices atOne = seededServices(new HashMap<String, Object>());
+        atOne.graphics().setDensity(1f);
+        ShellGame gameOne = new ShellGame();
+        gameOne.create(atOne);
+        gameOne.renderOverlay();
+
+        FakeEngineServices atTwo = seededServices(new HashMap<String, Object>());
+        atTwo.graphics().setDensity(2f);
+        ShellGame gameTwo = new ShellGame();
+        gameTwo.create(atTwo);
+        gameTwo.renderOverlay();
+
+        FakeUiKit.Command playOne = lastLayout(atOne.uiKit().commands(), ShellGame.ID_PLAY);
+        FakeUiKit.Command playTwo = lastLayout(atTwo.uiKit().commands(), ShellGame.ID_PLAY);
+        assertNotNull(playOne);
+        assertNotNull(playTwo);
+        assertEquals(
+                playOne.height * 2f,
+                playTwo.height,
+                0.5f,
+                "Play height must follow graphics.density() as uiScale");
+        FakeUiKit.Command panelTwo = lastLayout(atTwo.uiKit().commands(), ShellGame.ID_HUD_PANEL);
+        assertNotNull(panelTwo);
+        assertEquals(
+                800f,
+                panelTwo.width,
+                0.5f,
+                "HUD panel canvas stays graphics width at density 2");
+    }
+
+    @Test
     void menuShowsSkinnedHudPanelWithPad() {
         FakeEngineServices services = seededServices(new HashMap<String, Object>());
         ShellGame game = new ShellGame();

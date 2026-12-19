@@ -32,7 +32,8 @@ import io.github.worldsmiths.core.ui.VBox;
  * padded skinned HUD {@link Panel}, Settings with music/volume in a {@link Grid}, labeled CheckBox,
  * two-option RadioGroup, determinate ProgressBar beside an Image in a bottom-docked HUD strip, modal
  * locale dismiss via {@code dismissKey} + save + {@link UiKit#refreshLocalized}, music Toggle and
- * volume Slider {@code labelledBy}. Overlay {@code setViewport} passes {@code graphics.safeInsets()}.
+ * volume Slider {@code labelledBy}. Overlay {@code setViewport} passes {@code graphics.safeInsets()}
+ * and {@code graphics.density()} as {@code uiScale}.
  * Play → {@code scenes().load} gameplay with UiKit clear on hop. Polls {@link UiActions} and {@link
  * UiPointers} only while the menu (or Settings) is current; draws UiKit from {@link
  * #renderOverlay()} using graphics width/height (not FIT logical).
@@ -170,7 +171,10 @@ public final class ShellGame implements WorldsmithsGame {
         lastOverlayH = (int) h;
         UiKit kit = services.uiKit();
         kit.setViewport(
-                lastOverlayW, lastOverlayH, services.graphics().safeInsets(), 1f);
+                lastOverlayW,
+                lastOverlayH,
+                services.graphics().safeInsets(),
+                overlayUiScale());
         kit.layout();
         kit.draw(services.draw2d(), hudFont);
     }
@@ -416,6 +420,12 @@ public final class ShellGame implements WorldsmithsGame {
         if (h <= 0f) {
             h = 600f;
         }
-        kit.setViewport((int) w, (int) h, services.graphics().safeInsets(), 1f);
+        kit.setViewport(
+                (int) w, (int) h, services.graphics().safeInsets(), overlayUiScale());
+    }
+
+    /** Density relative to mdpi so overlay leaves keep a similar physical size across hosts. */
+    private float overlayUiScale() {
+        return services.graphics().density();
     }
 }

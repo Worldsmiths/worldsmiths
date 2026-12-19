@@ -2,7 +2,7 @@
 
 # Save sample
 
-**Save facade** proof for ticket **10**: packaged `assets/i18n/strings.csv` (`en` + `es`), restore `locale` + `progress` from `EngineServices.save()` on create, mutate with **L** (locale) / **P** (progress), flush with **S** (Save) and `pause()`. Game-owned keys only: `locale`, `progress`. Payload stays Preferences-small (one string + one int).
+**Save facade** proof for ticket **10**: packaged `assets/i18n/strings.csv` (`en` + `es`), restore `locale` + `progress` from `EngineServices.save()` on create, mutate with **L** (locale) / **P** (progress), flush with **S** (Save) and `pause()`. Game-owned keys only: `locale`, `progress`. Payload stays Preferences-small (one string + one int). Overlay `setViewport` passes `graphics.safeInsets()` and `graphics.density()` as `uiScale`.
 
 Author guide: [`docs/guide/save.md`](../../docs/guide/save.md). Game sources must not import `com.badlogic.gdx` — enforced by `SaveGameNoGdxImportTest` and the monorepo `SamplesBackendsImportGateTest`.
 

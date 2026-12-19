@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeLocalization;
 import io.github.worldsmiths.core.ui.FakeUiKit;
+import io.github.worldsmiths.core.ui.Insets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -119,6 +120,25 @@ class UiKitTextGameTest {
         assertHeightScaledTwice(kitOne, kitTwo, UiKitTextGame.ID_HINTS_CHECKBOX);
         assertHeightScaledTwice(kitOne, kitTwo, UiKitTextGame.ID_DIFF_EASY);
         assertHeightScaledTwice(kitOne, kitTwo, UiKitTextGame.ID_LOAD_PROGRESS);
+    }
+
+    @Test
+    void overlayViewportUsesGraphicsSafeInsets() {
+        FakeEngineServices services = seededServices();
+        UiKitTextGame game = new UiKitTextGame();
+        game.create(services);
+        game.renderOverlay();
+
+        FakeUiKit kit = services.uiKit();
+        FakeUiKit.Command panelAtZero = layoutOf(kit, UiKitTextGame.ID_HUD_PANEL);
+        assertEquals(0f, panelAtZero.y, 0.01f, "zero host insets do not pad the HUD panel");
+        assertEquals(0f, panelAtZero.x, 0.01f, "zero host insets do not pad the HUD panel");
+
+        services.graphics().setSafeInsets(new Insets(40, 24, 12, 8));
+        game.renderOverlay();
+        FakeUiKit.Command panel = layoutOf(kit, UiKitTextGame.ID_HUD_PANEL);
+        assertEquals(40f, panel.y, 0.01f, "top inset comes from Graphics.safeInsets");
+        assertEquals(24f, panel.x, 0.01f, "left inset comes from Graphics.safeInsets");
     }
 
     private static void assertHeightScaledTwice(FakeUiKit kitOne, FakeUiKit kitTwo, String id) {

@@ -17,7 +17,6 @@ import io.github.worldsmiths.core.d3.ModelInstance;
 import io.github.worldsmiths.core.d3.PerspectiveCamera;
 import io.github.worldsmiths.core.d3.D3;
 import io.github.worldsmiths.core.ui.Button;
-import io.github.worldsmiths.core.ui.Insets;
 import io.github.worldsmiths.core.ui.Label;
 import io.github.worldsmiths.core.ui.Theme;
 import io.github.worldsmiths.core.ui.UiKit;
@@ -27,7 +26,8 @@ import io.github.worldsmiths.core.ui.VBox;
  * P2 relay: ordered two-leg race (+X then −X), hard run-par FAIL, freeze-on-terminal. Keyboard
  * WASD/arrows + touch drag-stick; R or tap restarts when terminal. Plays a packaged one-shot cue on
  * rising CLEAR via {@code services.audio()}. Draws elapsed + live {@code N/M} (+ CLEAR/FAIL) via
- * {@code services.ui()} ({@link Font}); window title dual-writes thinly.
+ * {@code services.ui()} ({@link Font}); window title dual-writes thinly. Overlay {@code setViewport}
+ * passes {@code graphics.safeInsets()} and {@code graphics.density()} as {@code uiScale}.
  */
 public final class RelayGame implements WorldsmithsGame {
 
@@ -327,7 +327,7 @@ public final class RelayGame implements WorldsmithsGame {
         }
         UiKit kit = services.uiKit();
         kit.setTheme(Theme.defaults());
-        kit.setViewport(width, height, Insets.ZERO, 1f);
+        kit.setViewport(width, height, services.graphics().safeInsets(), overlayUiScale());
         kit.clear();
         if (hudFont != null) {
             kit.bindMeasure(hudFont);
@@ -355,9 +355,14 @@ public final class RelayGame implements WorldsmithsGame {
             h = 600f;
         }
         UiKit kit = services.uiKit();
-        kit.setViewport((int) w, (int) h, Insets.ZERO, 1f);
+        kit.setViewport((int) w, (int) h, services.graphics().safeInsets(), overlayUiScale());
         kit.layout();
         kit.draw(services.draw2d(), hudFont);
+    }
+
+    /** Density relative to mdpi so overlay leaves keep a similar physical size across hosts. */
+    private float overlayUiScale() {
+        return services.graphics().density();
     }
 
     private RelayMoveIntent pollTouchIntent(boolean terminal) {
