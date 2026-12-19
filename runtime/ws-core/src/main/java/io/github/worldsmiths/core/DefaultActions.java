@@ -47,9 +47,17 @@ public final class DefaultActions implements Actions {
                 UI_FOCUS_PREV,
                 Controls.keys(Key.SHIFT_LEFT, Key.TAB),
                 Controls.keys(Key.SHIFT_RIGHT, Key.TAB));
-        bind(UI_ACCEPT, Controls.key(Key.ENTER), Controls.key(Key.SPACE));
-        // Author polls ui_cancel and wires dismiss. The kit does not auto-dismiss.
-        bind(UI_CANCEL, Controls.key(Key.ESCAPE), Controls.key(Key.BACK));
+        bind(
+                UI_ACCEPT,
+                Controls.key(Key.ENTER),
+                Controls.key(Key.SPACE),
+                Controls.gamepadButton(PadButton.A));
+        // kit.update consumes ui_cancel to dismiss a modal when dismissOnCancel is true.
+        bind(
+                UI_CANCEL,
+                Controls.key(Key.ESCAPE),
+                Controls.key(Key.BACK),
+                Controls.gamepadButton(PadButton.B));
         // DPAD + keyboard arrows for vertical focus. No stick thresholds.
         bind(UI_UP, Controls.gamepadButton(PadButton.DPAD_UP), Controls.key(Key.UP));
         bind(UI_DOWN, Controls.gamepadButton(PadButton.DPAD_DOWN), Controls.key(Key.DOWN));

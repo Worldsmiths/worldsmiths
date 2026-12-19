@@ -2,7 +2,7 @@
 
 # Shell sample
 
-**Product-shell** proof for ticket **11** / UiKit basics chrome: padded skinned HUD Panel title, menu VBox (Play / Settings), Settings with music/volume in a two-column Grid (Toggle + Slider `labelledBy`, stub save floats) plus CheckBox / RadioGroup, bottom-docked Image+ProgressBar, modal locale dismiss → `setLocale` → `save` put/flush → `refreshLocalized`, Play → `scenes().load` gameplay with UiKit clear on hop. `UiActions.poll` runs only in menu/Settings mode. UiKit draws from `renderOverlay` using graphics width/height (not FIT logical).
+**Product-shell** proof for ticket **11** / UiKit basics chrome: padded skinned HUD Panel title, menu VBox (Play / Settings), Settings inside `settings-modal` with music/volume in a two-column Grid (Toggle + Slider `labelledBy`, stub save floats) plus CheckBox / difficulty Dropdown / locale control, bottom-docked Image+ProgressBar. Locale toggle → `setLocale` → `save` put/flush → `refreshLocalized`. Escape / Android Back / pad B close an open dropdown first, then Settings. Play → `scenes().load` gameplay with UiKit clear on hop. `UiActions.poll` runs only in menu/Settings mode. UiKit draws from `renderOverlay` using graphics width/height (not FIT logical), `graphics.safeInsets()`, and `graphics.density()` as `uiScale`.
 
 Author guides: [`docs/guide/uikit.md`](../../docs/guide/uikit.md), [`localization.md`](../../docs/guide/localization.md), [`input.md`](../../docs/guide/input.md), [`scene-flow.md`](../../docs/guide/scene-flow.md). Game sources must not import `com.badlogic.gdx` — enforced by `ShellGameNoGdxImportTest` and the monorepo `SamplesBackendsImportGateTest`.
 
@@ -60,14 +60,14 @@ Preferences store: LibGDX Preferences name used by the engine Save seat (locale 
 
 ### M2: Settings locale persists across relaunch
 
-1. Focus **Settings**, activate — modal opens with locale toggle (**Español** when English); music/volume sit in a two-column Grid under the skinned HUD Panel.
-2. Activate the toggle — strings switch (e.g. **Jugar** / **Ajustes**), modal closes, locale is flushed.
+1. Focus **Settings**, activate — dialog opens with Settings controls inside `settings-modal`; locale toggle shows **Español** when English; music/volume sit in a two-column Grid.
+2. Activate the locale toggle — strings switch (e.g. **Jugar** / **Ajustes**) and locale is flushed. Escape, Android Back, or pad B closes the dialog.
 3. Quit and relaunch — menu shows the restored locale before interaction.
 
 ### M3: Pointer Play and modal capture
 
-1. Open Settings; click the modal panel (not the toggle) — Play underneath must not start gameplay.
-2. Dismiss via the locale toggle (or reopen menu), then click **Play** — gameplay becomes current.
+1. Open Settings; click the dimmed menu Play — Play underneath must not start gameplay. Tab stays inside the dialog.
+2. Close Settings with Escape / Back / pad B, then click **Play** — gameplay becomes current.
 
 ### M13: Skinned Panel visual smoke (human)
 

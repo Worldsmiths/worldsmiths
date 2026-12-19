@@ -59,6 +59,15 @@ public interface Input {
     CharSequence chars();
 
     /**
+     * Author-frame stamp. Increments when the bag or {@code FakeInput} starts a new frame.
+     * UiKit uses this so committed characters apply once when {@code update} and {@code
+     * UiText.poll} would otherwise both run.
+     */
+    default long frameSequence() {
+        return 0L;
+    }
+
+    /**
      * Request host text focus (soft keyboard on Android when wired). Fail-closed with {@link
      * EngineException} when the text sink is missing on a supported host.
      */

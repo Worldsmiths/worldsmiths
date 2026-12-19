@@ -9,7 +9,6 @@ import io.github.worldsmiths.core.Save;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.ui.Button;
-import io.github.worldsmiths.core.ui.Insets;
 import io.github.worldsmiths.core.ui.Label;
 import io.github.worldsmiths.core.ui.Theme;
 import io.github.worldsmiths.core.ui.UiKit;
@@ -18,7 +17,9 @@ import io.github.worldsmiths.core.ui.VBox;
 /**
  * Save facade proof for ticket **10** (ported for ticket **11**): load i18n tables, restore {@code
  * locale} + {@code progress} from {@link EngineServices#save()}, mutate via L/P, flush on S and
- * {@link #pause()}. Locale toggle uses key-bound {@link UiKit#refreshLocalized}.
+ * {@link #pause()}. Locale toggle uses key-bound {@link UiKit#refreshLocalized}. Overlay
+ * {@code setViewport} passes {@code graphics.safeInsets()} and {@code graphics.density()} as
+ * {@code uiScale}.
  */
 public final class SaveGame implements WorldsmithsGame {
 
@@ -170,7 +171,8 @@ public final class SaveGame implements WorldsmithsGame {
             h = 600f;
         }
         kit.setTheme(Theme.defaults());
-        kit.setViewport((int) w, (int) h, Insets.ZERO, 1f);
+        kit.setViewport(
+                (int) w, (int) h, services.graphics().safeInsets(), overlayUiScale());
         if (hudFont != null) {
             kit.bindMeasure(hudFont);
         }
@@ -207,8 +209,14 @@ public final class SaveGame implements WorldsmithsGame {
             h = 600f;
         }
         UiKit kit = services.uiKit();
-        kit.setViewport((int) w, (int) h, Insets.ZERO, 1f);
+        kit.setViewport(
+                (int) w, (int) h, services.graphics().safeInsets(), overlayUiScale());
         kit.layout();
         kit.draw(services.draw2d(), hudFont);
+    }
+
+    /** Density relative to mdpi so overlay leaves keep a similar physical size across hosts. */
+    private float overlayUiScale() {
+        return services.graphics().density();
     }
 }

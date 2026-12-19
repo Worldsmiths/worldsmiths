@@ -7,7 +7,6 @@ import io.github.worldsmiths.core.Localization;
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.ui.Button;
-import io.github.worldsmiths.core.ui.Insets;
 import io.github.worldsmiths.core.ui.Label;
 import io.github.worldsmiths.core.ui.Theme;
 import io.github.worldsmiths.core.ui.UiKit;
@@ -18,7 +17,8 @@ import io.github.worldsmiths.core.ui.VBox;
  * key-bound UiKit leaves + one HUD {@link Font#drawString}, locale toggle via {@code L} → {@link
  * Localization#setLocale} → {@link UiKit#refreshLocalized}. Widget ids stay stable and differ from
  * translation keys. The {@code demo.missing} key is deliberately absent from the CSV to show the
- * {@code ???key???} sentinel on a label leaf.
+ * {@code ???key???} sentinel on a label leaf. Overlay {@code setViewport} passes
+ * {@code graphics.safeInsets()} and {@code graphics.density()} as {@code uiScale}.
  */
 public final class I18nGame implements WorldsmithsGame {
 
@@ -120,7 +120,8 @@ public final class I18nGame implements WorldsmithsGame {
             h = 600f;
         }
         kit.setTheme(Theme.defaults());
-        kit.setViewport((int) w, (int) h, Insets.ZERO, 1f);
+        kit.setViewport(
+                (int) w, (int) h, services.graphics().safeInsets(), overlayUiScale());
         if (hudFont != null) {
             kit.bindMeasure(hudFont);
         }
@@ -157,8 +158,14 @@ public final class I18nGame implements WorldsmithsGame {
             h = 600f;
         }
         UiKit kit = services.uiKit();
-        kit.setViewport((int) w, (int) h, Insets.ZERO, 1f);
+        kit.setViewport(
+                (int) w, (int) h, services.graphics().safeInsets(), overlayUiScale());
         kit.layout();
         kit.draw(services.draw2d(), hudFont);
+    }
+
+    /** Density relative to mdpi so overlay leaves keep a similar physical size across hosts. */
+    private float overlayUiScale() {
+        return services.graphics().density();
     }
 }

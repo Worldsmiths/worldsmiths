@@ -5,6 +5,9 @@ public interface VBox extends UiNode {
 
   VBox add(UiNode child);
 
+  /** Unparent {@code child} and dispose that subtree. */
+  VBox remove(UiNode child);
+
   /**
    * Inter-child spacing in logical px, multiplied by {@code uiScale} at layout. Default is 8.
    * {@code 0} packs children flush. Negative or non-finite values fail closed with {@code

@@ -31,6 +31,7 @@ final class GdxInput implements Input {
     private int deltaY;
     private CharSequence frameChars = "";
     private boolean frameBackspaceJustPressed;
+    private long frameSequence;
 
     /** Headless / host soft-keyboard seam (Android OSK; no-op elsewhere). */
     @FunctionalInterface
@@ -124,6 +125,7 @@ final class GdxInput implements Input {
         deltaY = frameDeltaY;
         frameChars = textEdges.consume();
         frameBackspaceJustPressed = textEdges.consumeBackspaceJustPressed();
+        frameSequence++;
         if (primaryRise) {
             // TeaVM click-away can drop BACKSPACE keyUp (DEL never sets pressedKeys / blur keyUp).
             textEdges.clearBackspaceHold();
@@ -200,6 +202,11 @@ final class GdxInput implements Input {
     @Override
     public CharSequence chars() {
         return frameChars;
+    }
+
+    @Override
+    public long frameSequence() {
+        return frameSequence;
     }
 
     @Override

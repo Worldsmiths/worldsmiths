@@ -46,4 +46,10 @@ public interface FocusScope {
   UiHit activateFocused();
 
   String focusedId();
+
+  /**
+   * Move focus to {@code id}. Unknown or hidden ids throw {@link
+   * io.github.worldsmiths.core.EngineException} and leave the current focus unchanged.
+   */
+  void focus(String id);
 }

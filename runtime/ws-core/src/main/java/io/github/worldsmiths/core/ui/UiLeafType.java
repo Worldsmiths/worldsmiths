@@ -18,5 +18,9 @@ enum UiLeafType {
   RADIO,
   RADIO_GROUP,
   SPACER,
-  TEXTFIELD
+  TEXTFIELD,
+  DROPDOWN,
+  LIST,
+  TABS,
+  TOOLTIP
 }

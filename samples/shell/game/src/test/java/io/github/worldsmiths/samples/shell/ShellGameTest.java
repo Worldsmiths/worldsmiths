@@ -384,6 +384,38 @@ class ShellGameTest {
     }
 
     @Test
+    void overlayViewportUsesGraphicsDensityAsUiScale() {
+        FakeEngineServices atOne = seededServices(new HashMap<String, Object>());
+        atOne.graphics().setDensity(1f);
+        ShellGame gameOne = new ShellGame();
+        gameOne.create(atOne);
+        gameOne.renderOverlay();
+
+        FakeEngineServices atTwo = seededServices(new HashMap<String, Object>());
+        atTwo.graphics().setDensity(2f);
+        ShellGame gameTwo = new ShellGame();
+        gameTwo.create(atTwo);
+        gameTwo.renderOverlay();
+
+        FakeUiKit.Command playOne = lastLayout(atOne.uiKit().commands(), ShellGame.ID_PLAY);
+        FakeUiKit.Command playTwo = lastLayout(atTwo.uiKit().commands(), ShellGame.ID_PLAY);
+        assertNotNull(playOne);
+        assertNotNull(playTwo);
+        assertEquals(
+                playOne.height * 2f,
+                playTwo.height,
+                0.5f,
+                "Play height must follow graphics.density() as uiScale");
+        FakeUiKit.Command panelTwo = lastLayout(atTwo.uiKit().commands(), ShellGame.ID_HUD_PANEL);
+        assertNotNull(panelTwo);
+        assertEquals(
+                800f,
+                panelTwo.width,
+                0.5f,
+                "HUD panel canvas stays graphics width at density 2");
+    }
+
+    @Test
     void menuShowsSkinnedHudPanelWithPad() {
         FakeEngineServices services = seededServices(new HashMap<String, Object>());
         ShellGame game = new ShellGame();
@@ -515,7 +547,7 @@ class ShellGameTest {
         game.renderOverlay();
         assertTrue(
                 containsDrawnText(services.ui().commands(), "Español"),
-                "dismissKey must paint the active locale string");
+                "locale control must paint the active locale string");
         assertTrue(
                 containsUiKitCreate(services.uiKit().commands(), ShellGame.ID_HUD_ICON),
                 "settings keeps the HUD image strip");
@@ -528,9 +560,10 @@ class ShellGameTest {
             services.actions().tick();
         }
         pressAccept(services, game);
+        assertEquals("es", services.localization().locale());
+        pressCancel(services, game);
         assertFalse(game.settingsOpen());
         assertTrue(game.menuMode());
-        assertEquals("es", services.localization().locale());
 
         game.renderOverlay();
         FakeUiKit.Command icon = lastLayout(services.uiKit().commands(), ShellGame.ID_HUD_ICON);
@@ -564,7 +597,7 @@ class ShellGameTest {
     }
 
     @Test
-    void settingsShowsProgressCheckBoxRadioAndBottomDock() {
+    void settingsShowsProgressCheckBoxDropdownAndBottomDock() {
         FakeEngineServices services = seededServices(new HashMap<String, Object>());
         ShellGame game = new ShellGame();
         game.create(services);
@@ -583,21 +616,21 @@ class ShellGameTest {
                 containsUiKitCreate(kit.commands(), ShellGame.ID_HINTS_CHECKBOX),
                 "Settings must CREATE labeled CheckBox");
         assertTrue(
-                containsUiKitCreate(kit.commands(), ShellGame.ID_DIFFICULTY_GROUP),
-                "Settings must CREATE RadioGroup");
+                containsUiKitCreate(kit.commands(), ShellGame.ID_DIFFICULTY),
+                "Settings must CREATE difficulty Dropdown");
         assertTrue(
                 containsUiKitCreate(kit.commands(), ShellGame.ID_DIFF_EASY),
-                "RadioGroup needs Easy Radio");
+                "Dropdown needs Easy item");
         assertTrue(
                 containsUiKitCreate(kit.commands(), ShellGame.ID_DIFF_HARD),
-                "RadioGroup needs Hard Radio");
+                "Dropdown needs Hard item");
         assertTrue(
                 containsUiKitCreate(kit.commands(), ShellGame.ID_BOTTOM_CHROME),
                 "Settings must CREATE bottom chrome strip");
 
         assertNotNull(lastLayout(kit.commands(), ShellGame.ID_LOAD_PROGRESS));
         assertNotNull(lastLayout(kit.commands(), ShellGame.ID_HINTS_CHECKBOX));
-        assertNotNull(lastLayout(kit.commands(), ShellGame.ID_DIFF_EASY));
+        assertNotNull(lastLayout(kit.commands(), ShellGame.ID_DIFFICULTY));
         assertNotNull(lastLayout(kit.commands(), ShellGame.ID_BOTTOM_CHROME));
 
         FakeUiKit.Command chromeLayout = lastLayout(kit.commands(), ShellGame.ID_BOTTOM_CHROME);
@@ -621,7 +654,34 @@ class ShellGameTest {
                 containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_PROGRESS),
                 "ProgressBar must DRAW_PROGRESS (not DRAW_BUTTON fallback)");
         assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_CHECKBOX));
-        assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_RADIO));
+        assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_DROPDOWN));
+    }
+
+    @Test
+    void settingsDropdownNestsCancelInsideTheModal() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        openSettings(services, game);
+        game.renderOverlay();
+
+        while (!ShellGame.ID_DIFFICULTY.equals(services.uiKit().focusScope().focusedId())) {
+            services.actions().setKeyDown(Key.TAB, true);
+            services.actions().tick();
+            game.update(0.016f);
+            services.actions().setKeyDown(Key.TAB, false);
+            services.actions().tick();
+        }
+        pressAccept(services, game);
+        game.renderOverlay();
+        assertTrue(game.settingsOpen(), "opening the dropdown must not close Settings");
+
+        pressCancel(services, game);
+        assertTrue(game.settingsOpen(), "first cancel pops only the dropdown popup");
+
+        pressCancel(services, game);
+        assertFalse(game.settingsOpen(), "second cancel pops the modal");
+        assertTrue(game.menuMode());
     }
 
     @Test
@@ -642,7 +702,7 @@ class ShellGameTest {
                 "Settings must CREATE volume Slider");
         assertTrue(
                 containsUiKitCreate(kit.commands(), ShellGame.ID_LOCALE_TOGGLE),
-                "Settings keeps locale dismiss Button");
+                "Settings keeps locale control inside the dialog");
         assertNotNull(lastLayout(kit.commands(), ShellGame.ID_MUSIC_TOGGLE));
         assertNotNull(lastLayout(kit.commands(), ShellGame.ID_VOLUME_SLIDER));
 
@@ -697,12 +757,17 @@ class ShellGameTest {
 
         FakeUiKit kit = services.uiKit();
         kit.layout();
-        // Hit modal shell center — must not load gameplay.
-        UiHit shellHit = kit.hit(400f, 300f);
-        assertEquals(ShellGame.ID_SETTINGS_MODAL, shellHit.id());
-        assertFalse(shellHit.activated());
+        // Dimmed menu Play must not load gameplay.
+        FakeUiKit.Command playLayout = lastLayout(kit.commands(), ShellGame.ID_PLAY);
+        assertNotNull(playLayout);
+        UiHit underlay =
+                kit.hit(playLayout.x + playLayout.width * 0.5f, playLayout.y + playLayout.height * 0.5f);
+        assertFalse(underlay.activated() && ShellGame.ID_PLAY.equals(underlay.id()));
+        assertEquals(ShellGame.ID_SETTINGS_MODAL, underlay.id());
 
-        services.input().tap(400, 300);
+        services.input().tap(
+                (int) (playLayout.x + playLayout.width * 0.5f),
+                (int) (playLayout.y + playLayout.height * 0.5f));
         game.update(0.016f);
         services.input().beginFrame();
         services.input().release();
@@ -710,6 +775,53 @@ class ShellGameTest {
 
         assertEquals("Menu", services.scenes().current().name);
         assertTrue(game.menuMode());
+        assertTrue(game.settingsOpen());
+    }
+
+    @Test
+    void settingsControlsLiveInsideTheModalAndTabWraps() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        openSettings(services, game);
+        game.renderOverlay();
+
+        FakeUiKit kit = services.uiKit();
+        FakeUiKit.Command modal = lastLayout(kit.commands(), ShellGame.ID_SETTINGS_MODAL);
+        FakeUiKit.Command music = lastLayout(kit.commands(), ShellGame.ID_MUSIC_TOGGLE);
+        FakeUiKit.Command locale = lastLayout(kit.commands(), ShellGame.ID_LOCALE_TOGGLE);
+        assertNotNull(modal);
+        assertNotNull(music);
+        assertNotNull(locale);
+        assertTrue(
+                music.x >= modal.x - 0.01f && music.y >= modal.y - 0.01f,
+                "music toggle is inside settings_modal");
+        assertTrue(
+                locale.x >= modal.x - 0.01f && locale.y >= modal.y - 0.01f,
+                "locale control is inside settings_modal");
+        assertNotNull(lastLayout(kit.commands(), ShellGame.ID_PLAY), "menu tree stays live");
+
+        assertEquals(ShellGame.ID_MUSIC_TOGGLE, kit.focusScope().focusedId());
+        String first = kit.focusScope().focusedId();
+        java.util.HashSet<String> seen = new java.util.HashSet<String>();
+        for (int i = 0; i < 12; i++) {
+            seen.add(kit.focusScope().focusedId());
+            services.actions().setKeyDown(Key.TAB, true);
+            services.actions().tick();
+            game.update(0.016f);
+            services.actions().setKeyDown(Key.TAB, false);
+            services.actions().tick();
+            assertFalse(
+                    ShellGame.ID_PLAY.equals(kit.focusScope().focusedId()),
+                    "Tab must stay inside the dialog");
+            assertFalse(
+                    ShellGame.ID_SETTINGS.equals(kit.focusScope().focusedId()),
+                    "Tab must stay inside the dialog");
+        }
+        assertTrue(seen.contains(first));
+        pressCancel(services, game);
+        assertFalse(game.settingsOpen());
+        assertEquals(ShellGame.ID_PLAY, kit.focusScope().focusedId());
     }
 
     private static void openSettings(FakeEngineServices services, ShellGame game) {
@@ -725,7 +837,6 @@ class ShellGameTest {
     private static void openSettingsAndToggleLocale(FakeEngineServices services, ShellGame game) {
         openSettings(services, game);
 
-        // Locale toggle remains the modal dismiss control — focus it then accept.
         while (!ShellGame.ID_LOCALE_TOGGLE.equals(services.uiKit().focusScope().focusedId())) {
             services.actions().setKeyDown(Key.TAB, true);
             services.actions().tick();
@@ -734,8 +845,18 @@ class ShellGameTest {
             services.actions().tick();
         }
         pressAccept(services, game);
-        assertFalse(game.settingsOpen());
         assertEquals("es", services.localization().locale());
+        pressCancel(services, game);
+        assertFalse(game.settingsOpen());
+    }
+
+    private static void pressCancel(FakeEngineServices services, ShellGame game) {
+        services.actions().setKeyDown(Key.ESCAPE, true);
+        services.actions().tick();
+        game.update(0.016f);
+        services.actions().setKeyDown(Key.ESCAPE, false);
+        services.actions().tick();
+        game.update(0.016f);
     }
 
     private static void pressAccept(FakeEngineServices services, ShellGame game) {

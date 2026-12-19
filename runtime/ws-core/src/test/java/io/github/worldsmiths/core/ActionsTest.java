@@ -93,6 +93,57 @@ class ActionsTest {
     }
 
     @Test
+    void uiAcceptFiresFromPadAAndKeepsEnterAndSpace() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeActions actions = services.actions();
+
+        actions.setPadButtonDown(PadButton.A, true);
+        actions.tick();
+        assertTrue(actions.justPressed("ui_accept"), "Pad A must seed ui_accept");
+        assertTrue(actions.isDown("ui_accept"));
+
+        actions.setPadButtonDown(PadButton.A, false);
+        actions.tick();
+        assertFalse(actions.isDown("ui_accept"));
+
+        actions.setKeyDown(Key.ENTER, true);
+        actions.tick();
+        assertTrue(actions.justPressed("ui_accept"), "Enter must still seed ui_accept");
+
+        actions.setKeyDown(Key.ENTER, false);
+        actions.tick();
+        actions.setKeyDown(Key.SPACE, true);
+        actions.tick();
+        assertTrue(actions.isDown("ui_accept"), "Space must still seed ui_accept");
+    }
+
+    @Test
+    void uiCancelFiresFromPadBAndKeepsEscapeAndBack() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakeActions actions = services.actions();
+
+        actions.setPadButtonDown(PadButton.B, true);
+        actions.tick();
+        assertTrue(actions.justPressed("ui_cancel"), "Pad B must seed ui_cancel");
+        assertTrue(actions.isDown("ui_cancel"));
+        assertFalse(actions.justPressed("ui_accept"));
+
+        actions.setPadButtonDown(PadButton.B, false);
+        actions.tick();
+        assertFalse(actions.isDown("ui_cancel"));
+
+        actions.setKeyDown(Key.ESCAPE, true);
+        actions.tick();
+        assertTrue(actions.justPressed("ui_cancel"), "Escape must still seed ui_cancel");
+
+        actions.setKeyDown(Key.ESCAPE, false);
+        actions.tick();
+        actions.setKeyDown(Key.BACK, true);
+        actions.tick();
+        assertTrue(actions.justPressed("ui_cancel"), "Android Back must still seed ui_cancel");
+    }
+
+    @Test
     void uiUpDownRespondViaFakePadDevicePath() {
         FakeEngineServices services = new FakeEngineServices();
         FakeActions actions = services.actions();

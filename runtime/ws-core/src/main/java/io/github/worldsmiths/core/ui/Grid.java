@@ -11,6 +11,9 @@ public interface Grid extends UiNode {
 
   Grid add(UiNode child);
 
+  /** Unparent {@code child} and dispose that subtree. */
+  Grid remove(UiNode child);
+
   /**
    * Column count for row-major packing. Required before {@code layout}; unset or {@code n < 1}
    * fails closed with {@code EngineException} ({@code n < 1} at set, unset at layout).

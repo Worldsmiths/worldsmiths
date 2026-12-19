@@ -1,6 +1,7 @@
 package io.github.worldsmiths.samples.i18n;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.worldsmiths.core.FakeEngineServices;
@@ -8,6 +9,7 @@ import io.github.worldsmiths.core.FakeLocalization;
 import io.github.worldsmiths.core.FakeUi;
 import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.ui.FakeUiKit;
+import io.github.worldsmiths.core.ui.Insets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -125,6 +127,52 @@ class I18nGameTest {
                 "missing-key UiKit label should paint sentinel text");
     }
 
+    @Test
+    void overlayViewportUsesGraphicsSafeInsets() {
+        FakeEngineServices services = seededServices();
+        I18nGame game = new I18nGame();
+        game.create(services);
+        game.renderOverlay();
+
+        FakeUiKit kit = services.uiKit();
+        FakeUiKit.Command titleAtZero = lastLayout(kit.commands(), I18nGame.KIT_TITLE_ID);
+        assertNotNull(titleAtZero);
+
+        services.graphics().setSafeInsets(new Insets(40, 24, 12, 8));
+        game.renderOverlay();
+        FakeUiKit.Command title = lastLayout(kit.commands(), I18nGame.KIT_TITLE_ID);
+        assertNotNull(title);
+        assertEquals(
+                titleAtZero.y + 40f, title.y, 0.01f, "top inset comes from Graphics.safeInsets");
+        assertEquals(
+                titleAtZero.x + 24f, title.x, 0.01f, "left inset comes from Graphics.safeInsets");
+    }
+
+    @Test
+    void overlayViewportUsesGraphicsDensityAsUiScale() {
+        FakeEngineServices atOne = seededServices();
+        atOne.graphics().setDensity(1f);
+        I18nGame gameOne = new I18nGame();
+        gameOne.create(atOne);
+        gameOne.renderOverlay();
+
+        FakeEngineServices atTwo = seededServices();
+        atTwo.graphics().setDensity(2f);
+        I18nGame gameTwo = new I18nGame();
+        gameTwo.create(atTwo);
+        gameTwo.renderOverlay();
+
+        FakeUiKit.Command toggleOne = lastLayout(atOne.uiKit().commands(), I18nGame.KIT_TOGGLE_ID);
+        FakeUiKit.Command toggleTwo = lastLayout(atTwo.uiKit().commands(), I18nGame.KIT_TOGGLE_ID);
+        assertNotNull(toggleOne);
+        assertNotNull(toggleTwo);
+        assertEquals(
+                toggleOne.height * 2f,
+                toggleTwo.height,
+                0.5f,
+                "toggle height must follow graphics.density() as uiScale");
+    }
+
     private static FakeEngineServices seededServices() {
         FakeEngineServices services = new FakeEngineServices();
         services.graphics().setSize(800, 600);
@@ -216,6 +264,16 @@ class I18nGameTest {
             }
         }
         return false;
+    }
+
+    private static FakeUiKit.Command lastLayout(List<FakeUiKit.Command> commands, String id) {
+        FakeUiKit.Command last = null;
+        for (FakeUiKit.Command command : commands) {
+            if (command.kind == FakeUiKit.Command.Kind.LAYOUT && id.equals(command.id)) {
+                last = command;
+            }
+        }
+        return last;
     }
 
     private static boolean containsDrawnText(List<FakeUi.Command> commands, String text) {
