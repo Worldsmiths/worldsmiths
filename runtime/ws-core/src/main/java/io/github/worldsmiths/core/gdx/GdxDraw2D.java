@@ -128,7 +128,9 @@ final class GdxDraw2D implements Draw2D {
         flushFonts();
         flushSprites();
         activeMode = mode;
-        shapes.begin(toShapeType(mode));
+        if (shapes != null) {
+            shapes.begin(toShapeType(mode));
+        }
     }
 
     @Override
