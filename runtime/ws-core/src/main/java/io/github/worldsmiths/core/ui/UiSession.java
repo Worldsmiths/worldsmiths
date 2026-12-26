@@ -844,7 +844,58 @@ final class UiSession {
   }
 
   void layout() {
+    requireKnownButtonVariations();
     layout.layout();
+  }
+
+  void requireKnownButtonVariations() {
+    for (SessionRoot root : roots) {
+      requireKnownButtonVariations(root);
+    }
+  }
+
+  private void requireKnownButtonVariations(SessionRoot node) {
+    if (node == null) {
+      return;
+    }
+    if (node instanceof SessionButton) {
+      theme.requireButtonVariation(((SessionButton) node).variation);
+      return;
+    }
+    if (node instanceof SessionVBox) {
+      for (SessionRoot child : ((SessionVBox) node).children) {
+        requireKnownButtonVariations(child);
+      }
+    } else if (node instanceof SessionHBox) {
+      for (SessionRoot child : ((SessionHBox) node).children) {
+        requireKnownButtonVariations(child);
+      }
+    } else if (node instanceof SessionGrid) {
+      for (SessionRoot child : ((SessionGrid) node).children) {
+        requireKnownButtonVariations(child);
+      }
+    } else if (node instanceof SessionPanel) {
+      for (SessionRoot child : ((SessionPanel) node).children) {
+        requireKnownButtonVariations(child);
+      }
+    } else if (node instanceof SessionScroll) {
+      requireKnownButtonVariations(((SessionScroll) node).child);
+    } else if (node instanceof SessionModal) {
+      SessionModal modal = (SessionModal) node;
+      for (SessionRoot child : modal.children) {
+        requireKnownButtonVariations(child);
+      }
+      if (modal.dismiss != null) {
+        theme.requireButtonVariation(modal.dismiss.variation);
+      }
+    } else if (node instanceof SessionTabs) {
+      SessionTabs tabs = (SessionTabs) node;
+      for (SessionTab tab : tabs.tabs) {
+        if (tab.page != null) {
+          requireKnownButtonVariations(tab.page);
+        }
+      }
+    }
   }
 
   void applyScrollOffset(SessionScroll scroll) {
@@ -1496,6 +1547,9 @@ final class UiSession {
     String localizationKey;
     boolean enabled = true;
     TextStyle.Role role = TextStyle.Role.BODY;
+    /** Named Theme Button variation; {@code null} keeps the session {@code button*} fill. */
+    String variation;
+    boolean selected;
     /** True when VBox (or similar) assigned width &lt; natural advance + pad. */
     boolean ellipsize;
     SessionRoot parentContainer;
@@ -1549,6 +1603,29 @@ final class UiSession {
       this.role = next == null ? TextStyle.Role.BODY : next;
       laidOut = false;
       return this;
+    }
+
+    @Override
+    public Button variation(String name) {
+      this.variation = name == null || name.isEmpty() ? null : name;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public String variation() {
+      return variation;
+    }
+
+    @Override
+    public Button selected(boolean value) {
+      this.selected = value;
+      return this;
+    }
+
+    @Override
+    public boolean selected() {
+      return selected;
     }
 
     @Override

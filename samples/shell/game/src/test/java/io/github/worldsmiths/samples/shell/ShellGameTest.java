@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.worldsmiths.core.DrawMode;
 import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeLocalization;
@@ -14,6 +15,7 @@ import io.github.worldsmiths.core.Key;
 import io.github.worldsmiths.core.FakeUi;
 import io.github.worldsmiths.core.ui.FakeUiKit;
 import io.github.worldsmiths.core.ui.Insets;
+import io.github.worldsmiths.core.ui.Theme;
 import io.github.worldsmiths.core.ui.UiHit;
 import io.github.worldsmiths.core.viewport.ScaleMode;
 import java.util.HashMap;
@@ -304,6 +306,50 @@ class ShellGameTest {
                 countUiKitKind(kit.commands(), FakeUiKit.Command.Kind.DISPOSE) >= 1,
                 "Play hop must clear UiKit (DISPOSE)");
         assertEquals("Gameplay", services.scenes().current().name);
+    }
+
+    @Test
+    void menuAndSettingsShowDefaultGhostAndSelectedButtons() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        openSettings(services, game);
+        game.renderOverlay();
+
+        FakeUiKit kit = services.uiKit();
+        assertTrue(containsUiKitCreate(kit.commands(), ShellGame.ID_PLAY));
+        assertTrue(containsUiKitCreate(kit.commands(), ShellGame.ID_SETTINGS));
+        assertTrue(containsUiKitCreate(kit.commands(), ShellGame.ID_LOCALE_TOGGLE));
+
+        kit.clearCommands();
+        services.draw2d().clear();
+        kit.draw(services.draw2d(), services.ui().createFont(ShellGame.HUD_FONT));
+
+        Theme defaults = Theme.defaults();
+        assertTrue(
+                containsFilledColor(
+                        services.draw2d(),
+                        defaults.buttonR,
+                        defaults.buttonG,
+                        defaults.buttonB,
+                        defaults.buttonA),
+                "Play stays the default Button fill");
+        assertTrue(
+                containsFilledColor(
+                        services.draw2d(),
+                        ShellGame.GHOST_FILL_R,
+                        ShellGame.GHOST_FILL_G,
+                        ShellGame.GHOST_FILL_B,
+                        ShellGame.GHOST_FILL_A),
+                "Settings uses the ghost Button fill");
+        assertTrue(
+                containsFilledColor(
+                        services.draw2d(),
+                        defaults.selectedR,
+                        defaults.selectedG,
+                        defaults.selectedB,
+                        defaults.selectedA),
+                "locale control paints selected chrome");
     }
 
     @Test
@@ -984,6 +1030,26 @@ class ShellGameTest {
     private static boolean containsKind(List<FakeUiKit.Command> commands, FakeUiKit.Command.Kind kind) {
         for (FakeUiKit.Command command : commands) {
             if (command.kind == kind) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsFilledColor(
+            FakeDraw2D draw2d, float r, float g, float b, float a) {
+        DrawMode mode = null;
+        for (FakeDraw2D.Command cmd : draw2d.commands()) {
+            if (cmd.kind == FakeDraw2D.Command.Kind.BEGIN) {
+                mode = cmd.mode;
+            } else if (cmd.kind == FakeDraw2D.Command.Kind.END) {
+                mode = null;
+            } else if (cmd.kind == FakeDraw2D.Command.Kind.RECT
+                    && mode == DrawMode.FILLED
+                    && Math.abs(cmd.r - r) < 0.0001f
+                    && Math.abs(cmd.g - g) < 0.0001f
+                    && Math.abs(cmd.b - b) < 0.0001f
+                    && Math.abs(cmd.alpha - a) < 0.0001f) {
                 return true;
             }
         }

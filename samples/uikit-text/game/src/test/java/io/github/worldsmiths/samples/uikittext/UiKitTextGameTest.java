@@ -60,6 +60,11 @@ class UiKitTextGameTest {
         assertTrue(
                 containsCreate(kit.commands(), UiKitTextGame.ID_DIFF_EASY),
                 "gallery must CREATE Radio beside TextField");
+        FakeUiKit.Command easy = layoutOf(kit, UiKitTextGame.ID_DIFF_EASY);
+        FakeUiKit.Command hard = layoutOf(kit, UiKitTextGame.ID_DIFF_HARD);
+        assertNotNull(easy);
+        assertNotNull(hard);
+        assertTrue(easy.y < hard.y, "Easy and Hard radios stay stacked vertically");
         assertTrue(
                 containsCreate(kit.commands(), UiKitTextGame.ID_LOAD_PROGRESS),
                 "gallery must CREATE Progress beside TextField");

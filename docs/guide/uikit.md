@@ -31,7 +31,6 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 - Semantic accessibility roles and OS accessibility bridges (TalkBack, ARIA, desktop AT). Nodes can publish an accessible name string for tests and a later bridge
 - iOS as a required host
 - Theme UI sounds and custom shaders
-- Button/leaf Theme skins beyond Panel
 - Full engine parity
 - `TraySlot` / `Swatch` — removed from the stock API
 
@@ -39,7 +38,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 | Type | Role |
 | --- | --- |
-| `Theme` | Panel / button / focus / toggle / slider / progress / checkbox / scroll-track / TextField field / hover / pressed RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography. Existing constructors keep default hover `0.32/0.55/0.95` and pressed `0.18/0.35/0.75`. Authors set hover/pressed with `Theme.withHoverPressed(...)` or the full constructor. Optional Panel nine-slice via `Theme.withPanelNine(path, left, right, top, bottom)` — borders are **texels** on the source texture (see [Panel](#panel-pad--nine-slice-skin)) |
+| `Theme` | Panel / button / focus / toggle / slider / progress / checkbox / scroll-track / TextField field / hover / pressed / selected RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography. Existing constructors keep default hover `0.32/0.55/0.95` and pressed `0.18/0.35/0.75`, and default selected fill `0.18/0.62/0.48`. Authors set hover/pressed with `Theme.withHoverPressed(...)` or the full constructor. Optional Panel nine-slice via `Theme.withPanelNine(path, left, right, top, bottom)` — borders are **texels** on the source texture (see [Panel](#panel-pad--nine-slice-skin)). Named Button variations via `Theme.withButtonVariation(name, fillRGBA, selectedRGBA)` — see [Button variations](#button-variations-and-selected) |
 | `TextStyle` | Absolute logical px size; factories `body()` (14) and `title()` (22); leaf `role(TITLE\|BODY)` (default body) |
 | `Insets` | `top` / `left` / `bottom` / `right` logical px subtracted from the viewport. Pass [`Graphics.safeInsets()`](graphics.md); do not invent padding |
 | `uiScale` | Multiplier on glyph `sizePx` (`role.size × uiScale`), chrome pads, gaps, and the 48 logical-px min-hit floor. The layout canvas stays the viewport size in graphics pixels so hits and Draw2D ortho match `Input` coords. Values `<= 0` clamp to `1`. Pass [`Graphics.density()`](graphics.md) for similar physical size across desktop and Android |
@@ -104,7 +103,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `UiNode` | Nestable tree node — `id()`, `bounds()`, `visible(boolean)` / `visible()`, `tooltip(text)` / `tooltipKey(key)`, `accessibleName()` / `accessibleName(text)` / `accessibleNameKey(key)`; hidden nodes skip layout, hit, draw, and focus |
 | `Focusable` | Focus-ring leaf — `id()`, `enabled()`; `Button` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `TextField` implement (`ProgressBar` does **not**) |
 | `Labellable` | `labelledBy(Label)` — shared by `Toggle`, `Slider`, and `TextField`; `clear()` drops links |
-| `Button` | `id()`, `label()` / `label(String)` / `labelKey(String)`, `enabled(boolean)` / `enabled()`, `role(TextStyle.Role)`, `bounds()` |
+| `Button` | `id()`, `label()` / `label(String)` / `labelKey(String)`, `enabled(boolean)` / `enabled()`, `role(TextStyle.Role)`, `variation(String)` / `variation()`, `selected(boolean)` / `selected()`, `bounds()` |
 | `Label` | `id()`, `text()` / `text(String)` / `textKey(String)`, `role(TextStyle.Role)`, `wrap(boolean)`, `bounds()` |
 | `Toggle` | Unlabeled switch — `id()`, `checked()` / `checked(boolean)`, `labelledBy(Label)`, `enabled`, `bounds()` — flips on accept, edged pointer hit, or a release on the linked label. The label is not focusable |
 | `Image` | `kit.image(id, path).size(w, h)` — textured icon, not focusable; bounds stay `size × uiScale` |
@@ -178,6 +177,7 @@ Illegal trees throw `EngineException` at the authoring call and leave the tree u
 Create a nested Panel, `add` it into a container, then create the root HUD Panel if the screen still needs the band.
 
 - Two or more **bare root** `button()` leaves without a container **fail closed** at `layout()` (`EngineException` mentioning container).
+- A `Button` whose `variation(name)` is not on the session Theme fails closed at `layout()` or `draw()` (`EngineException`); the kit does not silently paint the default fill for that unknown name. Blank or null `variation` clears back to the session `button*` fill.
 - Interactive targets (Button / Toggle / CheckBox / Radio / Slider / TextField / dismiss) expand to at least **48×48 × uiScale** logical px; Labels, Images, and ProgressBar do not enter the focus ring.
 - `focusUp` / `focusDown` walk sibling focusables in parent `VBox`, `RadioGroup`, or `Grid` cell neighbors when applicable (walking through `Scroll`); otherwise FocusScope add-order.
 - `focusLeft` / `focusRight` step a focused enabled `Slider` by `step`; otherwise move among `HBox` siblings or `Grid` cell neighbors.
@@ -203,6 +203,16 @@ inv.add(a).add(b).add(c).add(d).add(e).add(f);
 `panel.pad(logicalPx)` insets nested children from the Panel content edge on all sides (default `0`, × `uiScale` once). Negative or non-finite pad fails closed like VBox (`EngineException` at set). With non-zero viewport insets, padded Panel content stays inside the inset content area. One root Panel is allowed; a second root Panel throws.
 
 **Theme Panel skin:** `Theme.withPanelNine(path, left, right, top, bottom)` sets an optional nine-slice frame. Border units are **texels** on the source texture (not logical UI px) — convert if your art is authored at a different density than the draw scale. When set, Panel draw keeps Fake `DRAW_PANEL` and paints via [`Draw2D.nineSlice`](draw2d.md) (region patches). When unset (null/blank path), procedural `UiGlyphs` chrome is unchanged. A missing or unloadable skin path fails closed (`EngineException`) — the kit does **not** stretch the full texture as a substitute nine-slice. Shell uses `ui/panel.png` with 8-texel borders.
+
+### Button variations and selected
+
+Unset Buttons keep today’s session `button*` fill (plus hover / pressed). `Theme.defaults()` does not change that paint. Authors add named looks with `Theme.withButtonVariation(name, fillR, fillG, fillB, fillA, selectedR, selectedG, selectedB, selectedA)`. Names are author-owned strings (`ghost` is a sample name, not a closed enum). `withPanelNine` and `withHoverPressed` copy the variation map.
+
+`button.variation("ghost")` paints that Theme fill. `button.variation(null)` or `variation("")` clears the name. `Button.role` stays typography: `role(TITLE)` changes text size and does not pick a variation. `button.selected(true)` paints the selected chrome for that variation (or Theme `selected*` when the variation is unset). Selected chrome is distinct from the kit focus ring — the ring stays the kit-owned stroked rect in Theme `focus*`. Disabled Buttons still paint at **0.4** of the enabled fill alpha and do not activate.
+
+An unknown variation name fails closed at `layout()` or `draw()` with `EngineException`. Fake still records `DRAW_BUTTON`.
+
+Shell authors a distinct ghost fill and shows Play as the default Button, Settings as ghost, and the locale control as selected.
 
 ### Labellable (Toggle + Slider)
 

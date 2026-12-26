@@ -18,6 +18,8 @@ final class UiPaint {
   void draw(Draw2D draw2d, Font font) {
     if (!session.laidOut) {
       session.layout();
+    } else {
+      session.requireKnownButtonVariations();
     }
     Objects.requireNonNull(draw2d, "draw2d");
     Objects.requireNonNull(font, "font");
@@ -189,10 +191,39 @@ final class UiPaint {
     if (button.bounds == null) {
       return;
     }
+    session.theme.requireButtonVariation(button.variation);
     session.recorder.onDraw(UiLeafType.BUTTON, button.id);
     float x = button.bounds.x;
     float y = toDrawY(button.bounds, flipH);
-    float alpha = button.enabled ? session.theme.buttonA : session.theme.buttonA * 0.4f;
+    float fillR;
+    float fillG;
+    float fillB;
+    float fillA;
+    Theme.ButtonVariation variation = session.theme.buttonVariation(button.variation);
+    if (button.selected) {
+      if (variation != null) {
+        fillR = variation.selectedR;
+        fillG = variation.selectedG;
+        fillB = variation.selectedB;
+        fillA = variation.selectedA;
+      } else {
+        fillR = session.theme.selectedR;
+        fillG = session.theme.selectedG;
+        fillB = session.theme.selectedB;
+        fillA = session.theme.selectedA;
+      }
+    } else if (variation != null) {
+      fillR = variation.fillR;
+      fillG = variation.fillG;
+      fillB = variation.fillB;
+      fillA = variation.fillA;
+    } else {
+      fillR = session.theme.buttonR;
+      fillG = session.theme.buttonG;
+      fillB = session.theme.buttonB;
+      fillA = session.theme.buttonA;
+    }
+    float alpha = button.enabled ? fillA : fillA * 0.4f;
     boolean pressed = session.pointerPressed && button.id.equals(session.hoverId);
     boolean hovered = button.id.equals(session.hoverId);
     if (pressed) {
@@ -202,7 +233,7 @@ final class UiPaint {
       draw2d.setColor(
           session.theme.hoverR, session.theme.hoverG, session.theme.hoverB, session.theme.hoverA * (button.enabled ? 1f : 0.4f));
     } else {
-      draw2d.setColor(session.theme.buttonR, session.theme.buttonG, session.theme.buttonB, alpha);
+      draw2d.setColor(fillR, fillG, fillB, alpha);
     }
     UiGlyphs.beginFilled(draw2d);
     UiGlyphs.roundedPanel(draw2d, x, y, button.bounds.width, button.bounds.height, 6f);

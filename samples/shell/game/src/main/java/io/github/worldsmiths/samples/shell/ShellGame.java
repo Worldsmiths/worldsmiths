@@ -84,6 +84,15 @@ public final class ShellGame implements WorldsmithsGame {
     public static final float HUD_PANEL_PAD = 8f;
     /** Nine-slice border insets in texels for {@link #PANEL_SKIN}. */
     public static final float PANEL_NINE_BORDER = 8f;
+    /** Ghost Button rest fill authored on the shell Theme. */
+    public static final float GHOST_FILL_R = 0.10f;
+    public static final float GHOST_FILL_G = 0.12f;
+    public static final float GHOST_FILL_B = 0.16f;
+    public static final float GHOST_FILL_A = 0.45f;
+    public static final float GHOST_SELECTED_R = 0.22f;
+    public static final float GHOST_SELECTED_G = 0.55f;
+    public static final float GHOST_SELECTED_B = 0.40f;
+    public static final float GHOST_SELECTED_A = 1f;
 
     public static final String TR_TITLE = "shell.title";
     public static final String TR_PLAY = "shell.play";
@@ -318,7 +327,7 @@ public final class ShellGame implements WorldsmithsGame {
 
         VBox menu = kit.vbox(ID_MENU);
         playButton = kit.buttonKey(ID_PLAY, TR_PLAY);
-        Button settings = kit.buttonKey(ID_SETTINGS, TR_SETTINGS);
+        Button settings = kit.buttonKey(ID_SETTINGS, TR_SETTINGS).variation("ghost");
         menu.add(playButton);
         menu.add(settings);
         kit.focusScope().add(playButton);
@@ -356,7 +365,7 @@ public final class ShellGame implements WorldsmithsGame {
             difficultyDropdown.selected(ID_DIFF_EASY);
         }
 
-        Button localeToggle = kit.buttonKey(ID_LOCALE_TOGGLE, TR_LOCALE_TOGGLE);
+        Button localeToggle = kit.buttonKey(ID_LOCALE_TOGGLE, TR_LOCALE_TOGGLE).selected(true);
         rows.add(settingsGrid);
         rows.add(hintsCheckBox);
         rows.add(difficultyDropdown);
@@ -376,7 +385,17 @@ public final class ShellGame implements WorldsmithsGame {
                                 PANEL_NINE_BORDER,
                                 PANEL_NINE_BORDER,
                                 PANEL_NINE_BORDER,
-                                PANEL_NINE_BORDER));
+                                PANEL_NINE_BORDER)
+                        .withButtonVariation(
+                                "ghost",
+                                GHOST_FILL_R,
+                                GHOST_FILL_G,
+                                GHOST_FILL_B,
+                                GHOST_FILL_A,
+                                GHOST_SELECTED_R,
+                                GHOST_SELECTED_G,
+                                GHOST_SELECTED_B,
+                                GHOST_SELECTED_A));
     }
 
     /** Top HUD band: padded Panel title with Theme nine-slice skin. */

@@ -1,5 +1,10 @@
 package io.github.worldsmiths.core.ui;
 
+import io.github.worldsmiths.core.EngineException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /** Color and typography roles for a {@link UiKit} session. */
 public final class Theme {
 
@@ -100,6 +105,47 @@ public final class Theme {
   public final float pressedG;
   public final float pressedB;
   public final float pressedA;
+  /**
+   * Selected fill for an unset {@link Button} with {@code selected true}. Distinct from {@link
+   * #buttonR} rest fill and from the kit-owned focus ring.
+   */
+  public final float selectedR;
+  public final float selectedG;
+  public final float selectedB;
+  public final float selectedA;
+
+  private final Map<String, ButtonVariation> buttonVariations;
+
+  /** Named Button fill and selected chrome authored through {@link #withButtonVariation}. */
+  public static final class ButtonVariation {
+    public final float fillR;
+    public final float fillG;
+    public final float fillB;
+    public final float fillA;
+    public final float selectedR;
+    public final float selectedG;
+    public final float selectedB;
+    public final float selectedA;
+
+    ButtonVariation(
+        float fillR,
+        float fillG,
+        float fillB,
+        float fillA,
+        float selectedR,
+        float selectedG,
+        float selectedB,
+        float selectedA) {
+      this.fillR = fillR;
+      this.fillG = fillG;
+      this.fillB = fillB;
+      this.fillA = fillA;
+      this.selectedR = selectedR;
+      this.selectedG = selectedG;
+      this.selectedB = selectedB;
+      this.selectedA = selectedA;
+    }
+  }
 
   public static Theme defaults() {
     return new Theme(
@@ -244,7 +290,12 @@ public final class Theme {
         pressedR,
         pressedG,
         pressedB,
-        pressedA);
+        pressedA,
+        selectedR,
+        selectedG,
+        selectedB,
+        selectedA,
+        buttonVariations);
   }
 
   /**
@@ -339,7 +390,123 @@ public final class Theme {
         pressedR,
         pressedG,
         pressedB,
-        pressedA);
+        pressedA,
+        selectedR,
+        selectedG,
+        selectedB,
+        selectedA,
+        buttonVariations);
+  }
+
+  /**
+   * Returns a copy of this theme with a named Button variation. Names are author-owned strings, not
+   * a closed enum. Blank or null {@code name} fails closed. Unknown names on a Button fail at {@code
+   * layout()} / {@code draw()}.
+   */
+  public Theme withButtonVariation(
+      String name,
+      float fillR,
+      float fillG,
+      float fillB,
+      float fillA,
+      float selectedR,
+      float selectedG,
+      float selectedB,
+      float selectedA) {
+    if (name == null || name.isEmpty()) {
+      throw new EngineException("Button variation name must be non-empty");
+    }
+    Map<String, ButtonVariation> next =
+        new LinkedHashMap<String, ButtonVariation>(buttonVariations);
+    next.put(
+        name,
+        new ButtonVariation(
+            fillR, fillG, fillB, fillA, selectedR, selectedG, selectedB, selectedA));
+    return new Theme(
+        panelR,
+        panelG,
+        panelB,
+        panelA,
+        buttonR,
+        buttonG,
+        buttonB,
+        buttonA,
+        focusR,
+        focusG,
+        focusB,
+        focusA,
+        toggleOnR,
+        toggleOnG,
+        toggleOnB,
+        toggleOnA,
+        toggleOffR,
+        toggleOffG,
+        toggleOffB,
+        toggleOffA,
+        sliderTrackR,
+        sliderTrackG,
+        sliderTrackB,
+        sliderTrackA,
+        sliderFillR,
+        sliderFillG,
+        sliderFillB,
+        sliderFillA,
+        sliderThumbR,
+        sliderThumbG,
+        sliderThumbB,
+        sliderThumbA,
+        scrollTrackR,
+        scrollTrackG,
+        scrollTrackB,
+        scrollTrackA,
+        progressTrackR,
+        progressTrackG,
+        progressTrackB,
+        progressTrackA,
+        progressFillR,
+        progressFillG,
+        progressFillB,
+        progressFillA,
+        checkboxBoxR,
+        checkboxBoxG,
+        checkboxBoxB,
+        checkboxBoxA,
+        checkboxMarkR,
+        checkboxMarkG,
+        checkboxMarkB,
+        checkboxMarkA,
+        fieldFillR,
+        fieldFillG,
+        fieldFillB,
+        fieldFillA,
+        fieldCaretR,
+        fieldCaretG,
+        fieldCaretB,
+        fieldCaretA,
+        fieldPlaceholderR,
+        fieldPlaceholderG,
+        fieldPlaceholderB,
+        fieldPlaceholderA,
+        body,
+        title,
+        panelNinePath,
+        panelNineLeft,
+        panelNineRight,
+        panelNineTop,
+        panelNineBottom,
+        hoverR,
+        hoverG,
+        hoverB,
+        hoverA,
+        pressedR,
+        pressedG,
+        pressedB,
+        pressedA,
+        this.selectedR,
+        this.selectedG,
+        this.selectedB,
+        this.selectedA,
+        next);
   }
 
   /** Panel / button / focus roles; toggle, slider, scroll, progress, and typography use defaults. */
@@ -1310,6 +1477,178 @@ public final class Theme {
       float pressedG,
       float pressedB,
       float pressedA) {
+    this(
+        panelR,
+        panelG,
+        panelB,
+        panelA,
+        buttonR,
+        buttonG,
+        buttonB,
+        buttonA,
+        focusR,
+        focusG,
+        focusB,
+        focusA,
+        toggleOnR,
+        toggleOnG,
+        toggleOnB,
+        toggleOnA,
+        toggleOffR,
+        toggleOffG,
+        toggleOffB,
+        toggleOffA,
+        sliderTrackR,
+        sliderTrackG,
+        sliderTrackB,
+        sliderTrackA,
+        sliderFillR,
+        sliderFillG,
+        sliderFillB,
+        sliderFillA,
+        sliderThumbR,
+        sliderThumbG,
+        sliderThumbB,
+        sliderThumbA,
+        scrollTrackR,
+        scrollTrackG,
+        scrollTrackB,
+        scrollTrackA,
+        progressTrackR,
+        progressTrackG,
+        progressTrackB,
+        progressTrackA,
+        progressFillR,
+        progressFillG,
+        progressFillB,
+        progressFillA,
+        checkboxBoxR,
+        checkboxBoxG,
+        checkboxBoxB,
+        checkboxBoxA,
+        checkboxMarkR,
+        checkboxMarkG,
+        checkboxMarkB,
+        checkboxMarkA,
+        fieldFillR,
+        fieldFillG,
+        fieldFillB,
+        fieldFillA,
+        fieldCaretR,
+        fieldCaretG,
+        fieldCaretB,
+        fieldCaretA,
+        fieldPlaceholderR,
+        fieldPlaceholderG,
+        fieldPlaceholderB,
+        fieldPlaceholderA,
+        body,
+        title,
+        panelNinePath,
+        panelNineLeft,
+        panelNineRight,
+        panelNineTop,
+        panelNineBottom,
+        hoverR,
+        hoverG,
+        hoverB,
+        hoverA,
+        pressedR,
+        pressedG,
+        pressedB,
+        pressedA,
+        0.18f,
+        0.62f,
+        0.48f,
+        1f,
+        Collections.<String, ButtonVariation>emptyMap());
+  }
+
+  private Theme(
+      float panelR,
+      float panelG,
+      float panelB,
+      float panelA,
+      float buttonR,
+      float buttonG,
+      float buttonB,
+      float buttonA,
+      float focusR,
+      float focusG,
+      float focusB,
+      float focusA,
+      float toggleOnR,
+      float toggleOnG,
+      float toggleOnB,
+      float toggleOnA,
+      float toggleOffR,
+      float toggleOffG,
+      float toggleOffB,
+      float toggleOffA,
+      float sliderTrackR,
+      float sliderTrackG,
+      float sliderTrackB,
+      float sliderTrackA,
+      float sliderFillR,
+      float sliderFillG,
+      float sliderFillB,
+      float sliderFillA,
+      float sliderThumbR,
+      float sliderThumbG,
+      float sliderThumbB,
+      float sliderThumbA,
+      float scrollTrackR,
+      float scrollTrackG,
+      float scrollTrackB,
+      float scrollTrackA,
+      float progressTrackR,
+      float progressTrackG,
+      float progressTrackB,
+      float progressTrackA,
+      float progressFillR,
+      float progressFillG,
+      float progressFillB,
+      float progressFillA,
+      float checkboxBoxR,
+      float checkboxBoxG,
+      float checkboxBoxB,
+      float checkboxBoxA,
+      float checkboxMarkR,
+      float checkboxMarkG,
+      float checkboxMarkB,
+      float checkboxMarkA,
+      float fieldFillR,
+      float fieldFillG,
+      float fieldFillB,
+      float fieldFillA,
+      float fieldCaretR,
+      float fieldCaretG,
+      float fieldCaretB,
+      float fieldCaretA,
+      float fieldPlaceholderR,
+      float fieldPlaceholderG,
+      float fieldPlaceholderB,
+      float fieldPlaceholderA,
+      TextStyle body,
+      TextStyle title,
+      String panelNinePath,
+      float panelNineLeft,
+      float panelNineRight,
+      float panelNineTop,
+      float panelNineBottom,
+      float hoverR,
+      float hoverG,
+      float hoverB,
+      float hoverA,
+      float pressedR,
+      float pressedG,
+      float pressedB,
+      float pressedA,
+      float selectedR,
+      float selectedG,
+      float selectedB,
+      float selectedA,
+      Map<String, ButtonVariation> buttonVariations) {
     this.panelR = panelR;
     this.panelG = panelG;
     this.panelB = panelB;
@@ -1390,11 +1729,37 @@ public final class Theme {
     this.pressedG = pressedG;
     this.pressedB = pressedB;
     this.pressedA = pressedA;
+    this.selectedR = selectedR;
+    this.selectedG = selectedG;
+    this.selectedB = selectedB;
+    this.selectedA = selectedA;
+    this.buttonVariations =
+        buttonVariations == null || buttonVariations.isEmpty()
+            ? Collections.<String, ButtonVariation>emptyMap()
+            : Collections.unmodifiableMap(
+                new LinkedHashMap<String, ButtonVariation>(buttonVariations));
   }
 
   /** True when Panel draw should use nine-slice instead of procedural chrome. */
   public boolean hasPanelNine() {
     return panelNinePath != null && !panelNinePath.isEmpty();
+  }
+
+  /** Authored Button variation, or {@code null} when {@code name} is unset or unknown. */
+  public ButtonVariation buttonVariation(String name) {
+    if (name == null || name.isEmpty()) {
+      return null;
+    }
+    return buttonVariations.get(name);
+  }
+
+  void requireButtonVariation(String name) {
+    if (name == null || name.isEmpty()) {
+      return;
+    }
+    if (!buttonVariations.containsKey(name)) {
+      throw new EngineException("unknown Button variation: " + name);
+    }
   }
 
   TextStyle styleFor(TextStyle.Role role) {

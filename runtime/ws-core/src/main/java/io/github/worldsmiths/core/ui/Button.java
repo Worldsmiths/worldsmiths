@@ -21,4 +21,21 @@ public interface Button extends Focusable {
 
   /** Sets typography role; default is {@link TextStyle.Role#BODY}. */
   Button role(TextStyle.Role role);
+
+  /**
+   * Named Theme Button variation. Blank or null clears to the session {@code button*} fill. Unknown
+   * names fail closed at {@code layout()} / {@code draw()}.
+   */
+  Button variation(String name);
+
+  /** Current variation name, or {@code null} when unset. */
+  String variation();
+
+  /**
+   * Selected chrome for this Button. Distinct from the kit-owned focus ring. Default is {@code
+   * false}.
+   */
+  Button selected(boolean selected);
+
+  boolean selected();
 }
