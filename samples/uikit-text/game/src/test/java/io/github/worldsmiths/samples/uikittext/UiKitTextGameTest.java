@@ -30,7 +30,55 @@ class UiKitTextGameTest {
                     + "uikit_text.hints,Hints\n"
                     + "uikit_text.diff_easy,Easy\n"
                     + "uikit_text.diff_hard,Hard\n"
-                    + "uikit_text.progress,Load\n";
+                    + "uikit_text.progress,Load\n"
+                    + "uikit_text.section_buttons,Buttons\n"
+                    + "uikit_text.btn_default,Default\n"
+                    + "uikit_text.btn_ghost,Ghost\n"
+                    + "uikit_text.btn_selected,Selected\n"
+                    + "uikit_text.btn_disabled,Disabled\n"
+                    + "uikit_text.btn_icon,Icon\n"
+                    + "uikit_text.btn_icon_tint,Icon tint\n"
+                    + "uikit_text.section_images,Images\n"
+                    + "uikit_text.image_default,Default white tint\n"
+                    + "uikit_text.image_tinted,Explicit tint\n"
+                    + "uikit_text.section_color_rects,ColorRects\n"
+                    + "uikit_text.color_rect,Rectangle\n"
+                    + "uikit_text.color_circle,Circle\n"
+                    + "uikit_text.section_radios,Wrap chips\n"
+                    + "uikit_text.chip_fire,Fire\n"
+                    + "uikit_text.chip_ice,Ice\n"
+                    + "uikit_text.chip_volt,Volt\n"
+                    + "uikit_text.chip_wind,Wind\n"
+                    + "uikit_text.chip_earth,Earth\n"
+                    + "uikit_text.chip_light,Light\n"
+                    + "uikit_text.chip_dark,Dark\n"
+                    + "uikit_text.chip_aqua,Aqua\n"
+                    + "uikit_text.chip_metal,Metal\n"
+                    + "uikit_text.chip_wood,Wood\n"
+                    + "uikit_text.chip_sand,Sand\n"
+                    + "uikit_text.chip_mist,Mist\n"
+                    + "uikit_text.section_labels,Labels\n"
+                    + "uikit_text.label_unset,Unset white label\n"
+                    + "uikit_text.label_caption,Caption\n"
+                    + "uikit_text.label_banner,Banner\n"
+                    + "uikit_text.label_practice,Practice\n"
+                    + "uikit_text.label_explicit,Explicit color and fill\n"
+                    + "uikit_text.section_widgets,Kit widgets\n"
+                    + "uikit_text.hbox_left,HBox left\n"
+                    + "uikit_text.hbox_right,HBox right\n"
+                    + "uikit_text.drop_easy,Easy\n"
+                    + "uikit_text.drop_hard,Hard\n"
+                    + "uikit_text.list_alpha,Alpha\n"
+                    + "uikit_text.list_beta,Beta\n"
+                    + "uikit_text.list_gamma,Gamma\n"
+                    + "uikit_text.tab_one,One\n"
+                    + "uikit_text.tab_two,Two\n"
+                    + "uikit_text.tab_one_body,Tab one page\n"
+                    + "uikit_text.tab_two_body,Tab two page\n"
+                    + "uikit_text.modal_open,Open modal\n"
+                    + "uikit_text.modal_body,Modal overlay body\n"
+                    + "uikit_text.modal_dismiss,Close\n"
+                    + "uikit_text.dock_label,Docked strip\n";
 
     @Test
     void focusNameFieldFakeTypeAssertsTextValueDrawAndSiblingWidgets() {
@@ -68,6 +116,7 @@ class UiKitTextGameTest {
         assertTrue(
                 containsCreate(kit.commands(), UiKitTextGame.ID_LOAD_PROGRESS),
                 "gallery must CREATE Progress beside TextField");
+        assertGallerySkinAndWidgetCreates(kit);
 
         assertEquals(
                 UiKitTextGame.ID_PLAYER_NAME,
@@ -168,6 +217,41 @@ class UiKitTextGameTest {
     }
 
     @Test
+    void galleryCreatesSkinSectionsAndPreviouslyMissingWidgets() {
+        FakeEngineServices services = seededServices();
+        UiKitTextGame game = new UiKitTextGame();
+        game.create(services);
+        FakeUiKit kit = services.uiKit();
+
+        assertGallerySkinAndWidgetCreates(kit);
+        assertEquals(
+                UiKitTextGame.ID_PLAYER_NAME,
+                kit.focusScope().focusedId(),
+                "name TextField should start focused");
+
+        FakeUiKit.Command easy = layoutOf(kit, UiKitTextGame.ID_DIFF_EASY);
+        FakeUiKit.Command hard = layoutOf(kit, UiKitTextGame.ID_DIFF_HARD);
+        assertTrue(easy.y < hard.y, "Easy and Hard radios stay stacked vertically");
+
+        FakeUiKit.Command firstChip = layoutOf(kit, UiKitTextGame.ID_CHIP_FIRE);
+        FakeUiKit.Command lastChip = layoutOf(kit, UiKitTextGame.ID_CHIP_MIST);
+        assertTrue(
+                lastChip.y > firstChip.y,
+                "wrap chip RadioGroup must pack onto more than one row at gallery width");
+
+        FakeUiKit.Command dock = layoutOf(kit, UiKitTextGame.ID_DOCK_STRIP);
+        FakeUiKit.Command scroll = layoutOf(kit, UiKitTextGame.ID_SCROLL);
+        assertTrue(
+                dock.y >= scroll.y + scroll.height - 0.5f,
+                "docked strip is a root band under the gallery Scroll");
+
+        kit.clearCommands();
+        services.input().type("café");
+        game.update(0.016f);
+        assertEquals("café", game.nameField().text());
+    }
+
+    @Test
     void densityTwoScalesGalleryLeavesAndKeepsPanelOnGraphicsSize() {
         FakeEngineServices atOne = seededServices();
         atOne.graphics().setDensity(1f);
@@ -215,6 +299,58 @@ class UiKitTextGameTest {
         assertEquals(24f, panel.x, 0.01f, "left inset comes from Graphics.safeInsets");
     }
 
+    private static void assertGallerySkinAndWidgetCreates(FakeUiKit kit) {
+        String[] ids =
+                new String[] {
+                    UiKitTextGame.ID_SECTION_BUTTONS,
+                    UiKitTextGame.ID_BTN_DEFAULT,
+                    UiKitTextGame.ID_BTN_GHOST,
+                    UiKitTextGame.ID_BTN_SELECTED,
+                    UiKitTextGame.ID_BTN_DISABLED,
+                    UiKitTextGame.ID_BTN_ICON,
+                    UiKitTextGame.ID_BTN_ICON_TINT,
+                    UiKitTextGame.ID_SECTION_IMAGES,
+                    UiKitTextGame.ID_IMAGE_DEFAULT,
+                    UiKitTextGame.ID_IMAGE_TINTED,
+                    UiKitTextGame.ID_SECTION_COLOR_RECTS,
+                    UiKitTextGame.ID_COLOR_RECT,
+                    UiKitTextGame.ID_COLOR_CIRCLE,
+                    UiKitTextGame.ID_SECTION_RADIOS,
+                    UiKitTextGame.ID_CHIP_GROUP,
+                    UiKitTextGame.ID_CHIP_FIRE,
+                    UiKitTextGame.ID_CHIP_ICE,
+                    UiKitTextGame.ID_CHIP_VOLT,
+                    UiKitTextGame.ID_CHIP_WIND,
+                    UiKitTextGame.ID_CHIP_EARTH,
+                    UiKitTextGame.ID_CHIP_LIGHT,
+                    UiKitTextGame.ID_CHIP_DARK,
+                    UiKitTextGame.ID_CHIP_AQUA,
+                    UiKitTextGame.ID_CHIP_METAL,
+                    UiKitTextGame.ID_CHIP_WOOD,
+                    UiKitTextGame.ID_CHIP_SAND,
+                    UiKitTextGame.ID_CHIP_MIST,
+                    UiKitTextGame.ID_SECTION_LABELS,
+                    UiKitTextGame.ID_LABEL_UNSET,
+                    UiKitTextGame.ID_LABEL_CAPTION,
+                    UiKitTextGame.ID_LABEL_BANNER,
+                    UiKitTextGame.ID_LABEL_PRACTICE,
+                    UiKitTextGame.ID_LABEL_EXPLICIT,
+                    UiKitTextGame.ID_SECTION_WIDGETS,
+                    UiKitTextGame.ID_HBOX_SPACER,
+                    UiKitTextGame.ID_SPACER,
+                    UiKitTextGame.ID_DROPDOWN,
+                    UiKitTextGame.ID_LIST,
+                    UiKitTextGame.ID_TABS,
+                    UiKitTextGame.ID_MODAL_OPEN,
+                    UiKitTextGame.ID_MODAL,
+                    UiKitTextGame.ID_DOCK_STRIP,
+                    UiKitTextGame.ID_DOCK_FILL
+                };
+        for (String id : ids) {
+            assertTrue(containsCreate(kit.commands(), id), "gallery must CREATE " + id);
+        }
+    }
+
     private static void assertHeightScaledTwice(FakeUiKit kitOne, FakeUiKit kitTwo, String id) {
         FakeUiKit.Command one = layoutOf(kitOne, id);
         FakeUiKit.Command two = layoutOf(kitTwo, id);
@@ -238,17 +374,10 @@ class UiKitTextGameTest {
         services.files().putInternal(UiKitTextGame.STRINGS_PATH, PACKAGED_CSV);
         services.ui().putFont(UiKitTextGame.HUD_FONT);
         services.textures().putTexture(UiKitTextGame.PANEL_SKIN, 32, 32);
+        services.textures().putTexture(UiKitTextGame.GALLERY_ICON);
 
         FakeLocalization loc = services.localization();
-        Map<String, String> en = new HashMap<String, String>();
-        en.put("uikit_text.title", "UiKit Text");
-        en.put("uikit_text.name", "Name");
-        en.put("uikit_text.music", "Music");
-        en.put("uikit_text.volume", "Volume");
-        en.put("uikit_text.hints", "Hints");
-        en.put("uikit_text.diff_easy", "Easy");
-        en.put("uikit_text.diff_hard", "Hard");
-        en.put("uikit_text.progress", "Load");
+        Map<String, String> en = galleryEnglish();
         loc.putTable("en", en);
 
         FakeUiKit uiKit = services.uiKit();
@@ -262,9 +391,116 @@ class UiKitTextGameTest {
                 "Easy",
                 "Hard",
                 "Load",
+                "Buttons",
+                "Default",
+                "Ghost",
+                "Selected",
+                "Disabled",
+                "Icon",
+                "Icon tint",
+                "Images",
+                "Default white tint",
+                "Explicit tint",
+                "ColorRects",
+                "Rectangle",
+                "Circle",
+                "Wrap chips",
+                "Fire",
+                "Ice",
+                "Volt",
+                "Wind",
+                "Earth",
+                "Light",
+                "Dark",
+                "Aqua",
+                "Metal",
+                "Wood",
+                "Sand",
+                "Mist",
+                "Labels",
+                "Unset white label",
+                "Caption",
+                "Banner",
+                "Practice",
+                "Explicit color and fill",
+                "Kit widgets",
+                "HBox left",
+                "HBox right",
+                "Alpha",
+                "Beta",
+                "Gamma",
+                "One",
+                "Two",
+                "Tab one page",
+                "Tab two page",
+                "Open modal",
+                "Modal overlay body",
+                "Close",
+                "Docked strip",
                 "café",
                 "");
         return services;
+    }
+
+    private static Map<String, String> galleryEnglish() {
+        Map<String, String> en = new HashMap<String, String>();
+        en.put("uikit_text.title", "UiKit Text");
+        en.put("uikit_text.name", "Name");
+        en.put("uikit_text.music", "Music");
+        en.put("uikit_text.volume", "Volume");
+        en.put("uikit_text.hints", "Hints");
+        en.put("uikit_text.diff_easy", "Easy");
+        en.put("uikit_text.diff_hard", "Hard");
+        en.put("uikit_text.progress", "Load");
+        en.put("uikit_text.section_buttons", "Buttons");
+        en.put("uikit_text.btn_default", "Default");
+        en.put("uikit_text.btn_ghost", "Ghost");
+        en.put("uikit_text.btn_selected", "Selected");
+        en.put("uikit_text.btn_disabled", "Disabled");
+        en.put("uikit_text.btn_icon", "Icon");
+        en.put("uikit_text.btn_icon_tint", "Icon tint");
+        en.put("uikit_text.section_images", "Images");
+        en.put("uikit_text.image_default", "Default white tint");
+        en.put("uikit_text.image_tinted", "Explicit tint");
+        en.put("uikit_text.section_color_rects", "ColorRects");
+        en.put("uikit_text.color_rect", "Rectangle");
+        en.put("uikit_text.color_circle", "Circle");
+        en.put("uikit_text.section_radios", "Wrap chips");
+        en.put("uikit_text.chip_fire", "Fire");
+        en.put("uikit_text.chip_ice", "Ice");
+        en.put("uikit_text.chip_volt", "Volt");
+        en.put("uikit_text.chip_wind", "Wind");
+        en.put("uikit_text.chip_earth", "Earth");
+        en.put("uikit_text.chip_light", "Light");
+        en.put("uikit_text.chip_dark", "Dark");
+        en.put("uikit_text.chip_aqua", "Aqua");
+        en.put("uikit_text.chip_metal", "Metal");
+        en.put("uikit_text.chip_wood", "Wood");
+        en.put("uikit_text.chip_sand", "Sand");
+        en.put("uikit_text.chip_mist", "Mist");
+        en.put("uikit_text.section_labels", "Labels");
+        en.put("uikit_text.label_unset", "Unset white label");
+        en.put("uikit_text.label_caption", "Caption");
+        en.put("uikit_text.label_banner", "Banner");
+        en.put("uikit_text.label_practice", "Practice");
+        en.put("uikit_text.label_explicit", "Explicit color and fill");
+        en.put("uikit_text.section_widgets", "Kit widgets");
+        en.put("uikit_text.hbox_left", "HBox left");
+        en.put("uikit_text.hbox_right", "HBox right");
+        en.put("uikit_text.drop_easy", "Easy");
+        en.put("uikit_text.drop_hard", "Hard");
+        en.put("uikit_text.list_alpha", "Alpha");
+        en.put("uikit_text.list_beta", "Beta");
+        en.put("uikit_text.list_gamma", "Gamma");
+        en.put("uikit_text.tab_one", "One");
+        en.put("uikit_text.tab_two", "Two");
+        en.put("uikit_text.tab_one_body", "Tab one page");
+        en.put("uikit_text.tab_two_body", "Tab two page");
+        en.put("uikit_text.modal_open", "Open modal");
+        en.put("uikit_text.modal_body", "Modal overlay body");
+        en.put("uikit_text.modal_dismiss", "Close");
+        en.put("uikit_text.dock_label", "Docked strip");
+        return en;
     }
 
     private static void seedMeasure(FakeUiKit uiKit, String... texts) {

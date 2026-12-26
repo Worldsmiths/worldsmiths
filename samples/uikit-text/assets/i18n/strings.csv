@@ -7,3 +7,51 @@ uikit_text.hints,Hints
 uikit_text.diff_easy,Easy
 uikit_text.diff_hard,Hard
 uikit_text.progress,Load
+uikit_text.section_buttons,Buttons
+uikit_text.btn_default,Default
+uikit_text.btn_ghost,Ghost
+uikit_text.btn_selected,Selected
+uikit_text.btn_disabled,Disabled
+uikit_text.btn_icon,Icon
+uikit_text.btn_icon_tint,Icon tint
+uikit_text.section_images,Images
+uikit_text.image_default,Default white tint
+uikit_text.image_tinted,Explicit tint
+uikit_text.section_color_rects,ColorRects
+uikit_text.color_rect,Rectangle
+uikit_text.color_circle,Circle
+uikit_text.section_radios,Wrap chips
+uikit_text.chip_fire,Fire
+uikit_text.chip_ice,Ice
+uikit_text.chip_volt,Volt
+uikit_text.chip_wind,Wind
+uikit_text.chip_earth,Earth
+uikit_text.chip_light,Light
+uikit_text.chip_dark,Dark
+uikit_text.chip_aqua,Aqua
+uikit_text.chip_metal,Metal
+uikit_text.chip_wood,Wood
+uikit_text.chip_sand,Sand
+uikit_text.chip_mist,Mist
+uikit_text.section_labels,Labels
+uikit_text.label_unset,Unset white label
+uikit_text.label_caption,Caption
+uikit_text.label_banner,Banner
+uikit_text.label_practice,Practice
+uikit_text.label_explicit,Explicit color and fill
+uikit_text.section_widgets,Kit widgets
+uikit_text.hbox_left,HBox left
+uikit_text.hbox_right,HBox right
+uikit_text.drop_easy,Easy
+uikit_text.drop_hard,Hard
+uikit_text.list_alpha,Alpha
+uikit_text.list_beta,Beta
+uikit_text.list_gamma,Gamma
+uikit_text.tab_one,One
+uikit_text.tab_two,Two
+uikit_text.tab_one_body,Tab one page
+uikit_text.tab_two_body,Tab two page
+uikit_text.modal_open,Open modal
+uikit_text.modal_body,Modal overlay body
+uikit_text.modal_dismiss,Close
+uikit_text.dock_label,Docked strip
