@@ -23,6 +23,8 @@ final class UiSession {
   static final float MIN_HIT = 48f;
   static final float PANEL_BAND = 40f;
   static final float BUTTON_PAD = 16f;
+  /** Logical icon size painted left of a Button label. */
+  static final float BUTTON_ICON = 24f;
   static final float CHILD_GAP = 8f;
   /** Hover rest before a tooltip bubble appears, in seconds. */
   static final float TOOLTIP_HOVER_DELAY = 0.4f;
@@ -1561,6 +1563,12 @@ final class UiSession {
     /** Named Theme Button variation; {@code null} keeps the session {@code button*} fill. */
     String variation;
     boolean selected;
+    /** Optional icon texture path; {@code null} paints label only. */
+    String iconPath;
+    float iconTintR = 1f;
+    float iconTintG = 1f;
+    float iconTintB = 1f;
+    float iconTintA = 1f;
     /** True when VBox (or similar) assigned width &lt; natural advance + pad. */
     boolean ellipsize;
     SessionRoot parentContainer;
@@ -1637,6 +1645,37 @@ final class UiSession {
     @Override
     public boolean selected() {
       return selected;
+    }
+
+    @Override
+    public Button icon(String path) {
+      this.iconPath = path == null || path.isEmpty() ? null : path;
+      laidOut = false;
+      return this;
+    }
+
+    boolean hasIcon() {
+      return iconPath != null && !iconPath.isEmpty();
+    }
+
+    @Override
+    public Button iconTint(float r, float g, float b, float a) {
+      this.iconTintR = r;
+      this.iconTintG = g;
+      this.iconTintB = b;
+      this.iconTintA = a;
+      return this;
+    }
+
+    /** Fail closed before a blit is recorded when the icon path is missing or the cache is unwired. */
+    void resolveIcon() {
+      if (!hasIcon()) {
+        return;
+      }
+      if (textures == null) {
+        throw new EngineException("UiKit textures are not wired");
+      }
+      textures.resolve(iconPath);
     }
 
     @Override
@@ -1767,6 +1806,10 @@ final class UiSession {
     /** {@code null} until {@link #size(float, float)}. Logical px, scaled by {@code uiScale}. */
     Float widthLogical;
     Float heightLogical;
+    float tintR = 1f;
+    float tintG = 1f;
+    float tintB = 1f;
+    float tintA = 1f;
     SessionRoot parentContainer;
 
     SessionImage(String id, String path) {
@@ -1811,6 +1854,15 @@ final class UiSession {
       this.widthLogical = width;
       this.heightLogical = height;
       laidOut = false;
+      return this;
+    }
+
+    @Override
+    public Image tint(float r, float g, float b, float a) {
+      this.tintR = r;
+      this.tintG = g;
+      this.tintB = b;
+      this.tintA = a;
       return this;
     }
   }

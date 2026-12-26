@@ -14,4 +14,10 @@ public interface Image extends UiNode {
    * negative values fail closed with {@code EngineException}.
    */
   Image size(float width, float height);
+
+  /**
+   * Live blit tint. Unset tint is opaque white {@code 1, 1, 1, 1}. {@link
+   * io.github.worldsmiths.core.Draw2D#texturedRect} multiplies the texture by this color.
+   */
+  Image tint(float r, float g, float b, float a);
 }

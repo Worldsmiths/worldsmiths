@@ -38,4 +38,16 @@ public interface Button extends Focusable {
   Button selected(boolean selected);
 
   boolean selected();
+
+  /**
+   * Optional icon texture path. Blank or null clears the icon. A path that {@link
+   * io.github.worldsmiths.core.Textures} cannot resolve fails closed with {@code EngineException}.
+   * The icon sits left of the label inside this Button. An empty label with an icon is allowed.
+   */
+  Button icon(String path);
+
+  /**
+   * Icon blit tint. Unset tint is opaque white {@code 1, 1, 1, 1}.
+   */
+  Button iconTint(float r, float g, float b, float a);
 }

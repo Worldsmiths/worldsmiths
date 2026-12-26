@@ -4,7 +4,7 @@ Session widget toolkit through `EngineServices.uiKit()`. Package: `io.github.wor
 
 Retained containers (`VBox` / `HBox` / `Grid` / `Panel` / `Scroll` / `Tabs`) and leaves (`Button` / `Label` / `Image` / `ColorRect` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `ProgressBar` / `TextField` / `ModalOverlay` / `Dropdown` / `List`) under nestable `UiNode` / `Focusable`, logical top-left layout and hit, focus ring, and paint via existing [`Draw2D`](draw2d.md) / [`Font`](ui.md) facades — not Scene2D and not a new `GdxUiKit`. Production layout measures through a Font bound with `bindMeasure` (see [`Font.measure`](ui.md)). `Draw2D` exposes scissor push/pop, full and region `texturedRect`, and `nineSlice` (see [Draw2D](draw2d.md)). Root `dock` and box / Grid / Panel `align` / `expand` / `gap` / `pad` deepen layout without Scene2D.
 
-Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings inside `settings-modal` (music/volume in a `Grid`, Toggle and Slider `labelledBy`, labeled CheckBox, difficulty Dropdown with ids `easy` / `hard`, locale control, Image + ColorRect + ProgressBar in a bottom-docked strip, padded HUD `Panel` with Theme nine-slice skin) → menu, and Play → gameplay. Escape, Android Back, and pad B close an open dropdown first, then Settings. Overlay passes `graphics.safeInsets()` and `graphics.density()` as `uiScale`. TextField / `UiText.poll` gallery: [`samples/uikit-text`](../../samples/uikit-text/) (same insets + density). Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/); also [`samples/relay`](../../samples/relay/). [`samples/net`](../../samples/net/) passes `safeInsets()` and keeps documented `uiScale ≈ width/360`. See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
+Product-shell proof: [`samples/shell`](../../samples/shell/) — menu → Settings inside `settings-modal` (music/volume in a `Grid`, Toggle and Slider `labelledBy`, labeled CheckBox, difficulty Dropdown with ids `easy` / `hard`, locale control, Image + ColorRect + ProgressBar in a bottom-docked strip, padded HUD `Panel` with Theme nine-slice skin, Play as one icon Button) → menu, and Play → gameplay. Escape, Android Back, and pad B close an open dropdown first, then Settings. Overlay passes `graphics.safeInsets()` and `graphics.density()` as `uiScale`. TextField / `UiText.poll` gallery: [`samples/uikit-text`](../../samples/uikit-text/) (same insets + density). Locale demos: [`samples/i18n`](../../samples/i18n/), [`samples/save`](../../samples/save/); also [`samples/relay`](../../samples/relay/). [`samples/net`](../../samples/net/) passes `safeInsets()` and keeps documented `uiScale ≈ width/360`. See also [Localization](localization.md), [Input](input.md#uiactions), [Scene flow](scene-flow.md), [Pipeline](pipeline.md) (overlay draw).
 
 ## Ownership / session
 
@@ -103,10 +103,10 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `UiNode` | Nestable tree node — `id()`, `bounds()`, `visible(boolean)` / `visible()`, `tooltip(text)` / `tooltipKey(key)`, `accessibleName()` / `accessibleName(text)` / `accessibleNameKey(key)`; hidden nodes skip layout, hit, draw, and focus |
 | `Focusable` | Focus-ring leaf — `id()`, `enabled()`; `Button` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `TextField` implement (`ProgressBar` does **not**) |
 | `Labellable` | `labelledBy(Label)` — shared by `Toggle`, `Slider`, and `TextField`; `clear()` drops links |
-| `Button` | `id()`, `label()` / `label(String)` / `labelKey(String)`, `enabled(boolean)` / `enabled()`, `role(TextStyle.Role)`, `variation(String)` / `variation()`, `selected(boolean)` / `selected()`, `bounds()` |
+| `Button` | `id()`, `label()` / `label(String)` / `labelKey(String)`, `enabled(boolean)` / `enabled()`, `role(TextStyle.Role)`, `variation(String)` / `variation()`, `selected(boolean)` / `selected()`, `icon(path)`, `iconTint(r, g, b, a)`, `bounds()` |
 | `Label` | `id()`, `text()` / `text(String)` / `textKey(String)`, `role(TextStyle.Role)`, `wrap(boolean)`, `bounds()` |
 | `Toggle` | Unlabeled switch — `id()`, `checked()` / `checked(boolean)`, `labelledBy(Label)`, `enabled`, `bounds()` — flips on accept, edged pointer hit, or a release on the linked label. The label is not focusable |
-| `Image` | `kit.image(id, path).size(w, h)` — textured icon, not focusable; bounds stay `size × uiScale` |
+| `Image` | `kit.image(id, path).size(w, h).tint(r, g, b, a)` — textured icon, not focusable; default tint opaque white `1, 1, 1, 1`; bounds stay `size × uiScale` |
 | `ColorRect` | `kit.colorRect(id).size(w, h).color(r, g, b, a)` — art-free fill, not focusable; default `RECT`, opt-in `CIRCLE`; bounds stay `size × uiScale` |
 | `CheckBox` | Labeled checkbox — `id()`, `label()` / `label(String)` / `labelKey(String)`, `checked()` / `checked(boolean)`, `enabled`, `bounds()` — **not** a Toggle skin |
 | `Radio` / `RadioGroup` | Exclusive set — `Radio.label()` / `label(String)` / `labelKey(String)`, `RadioGroup.add(Radio)`, `selected(id)` / `selectedId()`; ≥1 selected after first select (empty clear refused) |
@@ -215,6 +215,14 @@ An unknown variation name fails closed at `layout()` or `draw()` with `EngineExc
 
 Shell authors a distinct ghost fill and shows Play as the default Button, Settings as ghost, and the locale control as selected.
 
+### Button icon and icon tint
+
+`Button.icon(path)` paints an optional texture left of the label inside the same Button. Hit stays one Button: a tap on the icon activates that Button, and Fake still records `DRAW_BUTTON`. `icon(null)` or `icon("")` clears the icon; the Button still activates. An empty label with an icon is allowed. A missing or unloadable icon path fails closed with `EngineException` at `layout()` or `draw()` — the kit does not paint a substitute icon or skip the missing path. Headless tests seed the icon path with `textures().putTexture` before layout.
+
+`Button.iconTint(r, g, b, a)` recolors the icon blit. Unset icon tint is opaque white `1, 1, 1, 1`. Icon Buttons keep the **≥48 × uiScale** min-hit floor.
+
+Shell shows Play as one icon Button using `ui/hud-icon.png`.
+
 ### Labellable (Toggle + Slider)
 
 `Toggle` and `Slider` implement `Labellable`. `labelledBy(Label)` links a pointer release on that label to the control; the label stays out of the focus ring. `labelledBy(null)` clears the link. `clear()` drops all labelledBy links. A label that is not a leaf of this session fails closed.
@@ -230,7 +238,9 @@ Use **`Toggle`** for an unlabeled switch next to a separate `Label` in an `HBox`
 
 `image(id, path).size(width, height)` paints `Draw2D.texturedRect` at that logical size, multiplied by `uiScale` once. Size is required before `layout()` and must be finite and `>= 0` (zero is allowed). A missing or unloadable path throws `EngineException` and does not count as a successful `DRAW_IMAGE`. The leaf is not focusable. `hit` returns the image id with `activated() == false`. Fake records `CREATE`, `LAYOUT`, and `DRAW_IMAGE`. Headless tests seed the path with `textures().putTexture` before layout.
 
-Shell docks `ui/hud-icon.png` at 32×32 beside a progress bar (`samples/shell` assets).
+`Image.tint(r, g, b, a)` recolors the blit (`Draw2D.texturedRect` already tints by the current draw color). Unset tint stays opaque white `1, 1, 1, 1`, so existing Image paint is unchanged. A missing path still fails closed after tint. Image stays non-focusable.
+
+Shell docks `ui/hud-icon.png` at 32×32 beside a progress bar (`samples/shell` assets) and leaves that HUD Image on the default white tint.
 
 ### ColorRect
 
@@ -531,7 +541,7 @@ kit.layout(); // collects the focus ring; Tab stays in the dialog
 
 `FakeEngineServices.uiKit()` returns a recording `FakeUiKit`. Inspect `commands()` for leaf `Kind` values:
 
-`CREATE`, `LAYOUT`, `HIT`, `FOCUS`, `ACTIVATE`, `VALUE`, `DISPOSE`, and draw markers `DRAW_BUTTON`, `DRAW_LABEL`, `DRAW_PANEL`, `DRAW_MODAL`, `DRAW_TOGGLE`, `DRAW_SLIDER`, `DRAW_PROGRESS`, `DRAW_IMAGE`, `DRAW_COLOR_RECT`, `DRAW_CHECKBOX`, `DRAW_RADIO`, `DRAW_SCROLL`, `DRAW_DROPDOWN`, `DRAW_LIST`, `DRAW_TABS`, `DRAW_TOOLTIP` (each carries `id` and, on `CREATE`, `leafType` including `VBOX` / `HBOX` / `GRID` / `PANEL` / `IMAGE` / `COLOR_RECT` / `SPACER` / `TOGGLE` / `SLIDER` / `PROGRESS` / `CHECKBOX` / `RADIO` / `RADIO_GROUP` / `SCROLL` / `DROPDOWN` / `LIST` / `TABS`). Existing Fake kinds stay frozen; new leaves add new `DRAW_*` values. ProgressBar / CheckBox / Radio / Image / ColorRect must not rely on a `DRAW_BUTTON` fallback. Seed Image and Panel skin paths with `textures().putTexture` (include width/height when proving nine-slice) before `layout()` / `draw()`. Dual-depth Panel skin: assert `DRAW_PANEL` on FakeUiKit and `TEXTURED_REGION` patches on FakeDraw2D.
+`CREATE`, `LAYOUT`, `HIT`, `FOCUS`, `ACTIVATE`, `VALUE`, `DISPOSE`, and draw markers `DRAW_BUTTON`, `DRAW_LABEL`, `DRAW_PANEL`, `DRAW_MODAL`, `DRAW_TOGGLE`, `DRAW_SLIDER`, `DRAW_PROGRESS`, `DRAW_IMAGE`, `DRAW_COLOR_RECT`, `DRAW_CHECKBOX`, `DRAW_RADIO`, `DRAW_SCROLL`, `DRAW_DROPDOWN`, `DRAW_LIST`, `DRAW_TABS`, `DRAW_TOOLTIP` (each carries `id` and, on `CREATE`, `leafType` including `VBOX` / `HBOX` / `GRID` / `PANEL` / `IMAGE` / `COLOR_RECT` / `SPACER` / `TOGGLE` / `SLIDER` / `PROGRESS` / `CHECKBOX` / `RADIO` / `RADIO_GROUP` / `SCROLL` / `DROPDOWN` / `LIST` / `TABS`). Existing Fake kinds stay frozen; new leaves add new `DRAW_*` values. ProgressBar / CheckBox / Radio / Image / ColorRect must not rely on a `DRAW_BUTTON` fallback. Seed Image, Button icon, and Panel skin paths with `textures().putTexture` (include width/height when proving nine-slice) before `layout()` / `draw()`. Dual-depth Panel skin: assert `DRAW_PANEL` on FakeUiKit and `TEXTURED_REGION` patches on FakeDraw2D.
 
 **Measure seed (Fake-only):** before `layout()` on Fake, call `seedMeasureAdvance(text, advance)` for every distinct label string the tree measures. Unseeded text throws `EngineException` on layout (fail-closed). Re-seeding the same `text` throws `EngineException`. Optionally call `seedMeasureLineHeight(height)` once when a proof needs a non-default Fake line height (default is 16 logical px); re-seeding line height also throws. Do **not** rely on hidden advance-map keys for line height. After `refreshLocalized`, seed the newly resolved strings if tests lay out both locales — use unequal / non-`length×8` advances when proving locale growth honesty.
 

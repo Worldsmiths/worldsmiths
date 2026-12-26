@@ -407,6 +407,36 @@ class ShellGameTest {
     }
 
     @Test
+    void menuShowsOneIconButtonAndHudImageKeepsDefaultWhiteTint() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        services.textures().putTexture("ui/hud-icon.png");
+        ShellGame game = new ShellGame();
+        game.create(services);
+        game.renderOverlay();
+
+        FakeUiKit kit = services.uiKit();
+        FakeUiKit.Command play = lastLayout(kit.commands(), ShellGame.ID_PLAY);
+        assertNotNull(play, "Play Button must lay out");
+        FakeUiKit.Command hud = lastLayout(kit.commands(), ShellGame.ID_HUD_ICON);
+        assertNotNull(hud, "existing HUD Image still lays out");
+
+        kit.clearCommands();
+        services.draw2d().clear();
+        kit.draw(services.draw2d(), services.ui().createFont(ShellGame.HUD_FONT));
+
+        FakeDraw2D.Command playIcon = playIconBlit(services.draw2d(), play);
+        assertNotNull(playIcon, "menu must show one Button with an icon");
+        FakeDraw2D.Command hudBlit = hudImageBlit(services.draw2d(), hud);
+        assertNotNull(hudBlit, "HUD Image must still blit");
+        assertEquals(1f, hudBlit.r, 0.01f, "HUD Image default tint stays white");
+        assertEquals(1f, hudBlit.g, 0.01f);
+        assertEquals(1f, hudBlit.b, 0.01f);
+        assertEquals(1f, hudBlit.alpha, 0.01f);
+        assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+        assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_BUTTON));
+    }
+
+    @Test
     void overlayViewportUsesGraphicsSafeInsets() {
         FakeEngineServices services = seededServices(new HashMap<String, Object>());
         ShellGame game = new ShellGame();
@@ -1062,6 +1092,37 @@ class ShellGameTest {
             }
         }
         return false;
+    }
+
+    private static FakeDraw2D.Command playIconBlit(FakeDraw2D draw2d, FakeUiKit.Command play) {
+        float playDrawY = 600f - play.y - play.height;
+        for (FakeDraw2D.Command command : draw2d.commands()) {
+            if (command.kind == FakeDraw2D.Command.Kind.TEXTURED_RECT
+                    && ShellGame.HUD_ICON.equals(command.path)
+                    && command.x1 >= play.x - 0.01f
+                    && command.x1 + command.x2 <= play.x + play.width + 0.01f
+                    && command.y1 >= playDrawY - 0.01f
+                    && command.y1 + command.y2 <= playDrawY + play.height + 0.01f
+                    && command.x2 < play.width) {
+                return command;
+            }
+        }
+        return null;
+    }
+
+    private static FakeDraw2D.Command hudImageBlit(FakeDraw2D draw2d, FakeUiKit.Command hud) {
+        float drawY = 600f - hud.y - hud.height;
+        for (FakeDraw2D.Command command : draw2d.commands()) {
+            if (command.kind == FakeDraw2D.Command.Kind.TEXTURED_RECT
+                    && ShellGame.HUD_ICON.equals(command.path)
+                    && Math.abs(command.x1 - hud.x) < 0.01f
+                    && Math.abs(command.y1 - drawY) < 0.01f
+                    && Math.abs(command.x2 - hud.width) < 0.01f
+                    && Math.abs(command.y2 - hud.height) < 0.01f) {
+                return command;
+            }
+        }
+        return null;
     }
 
     private static boolean containsFilledColor(

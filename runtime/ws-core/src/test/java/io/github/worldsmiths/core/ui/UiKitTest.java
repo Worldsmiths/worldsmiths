@@ -2572,7 +2572,7 @@ class UiKitTest {
     FakeEngineServices services = new FakeEngineServices();
     FakeUiKit kit = services.uiKit();
     kit.setViewport(400, 600, Insets.ZERO, 1f);
-    kit.image("hud-hp-icon", "ui/missing.png").size(32f, 32f);
+    kit.image("hud-hp-icon", "ui/missing.png").size(32f, 32f).tint(0.9f, 0.2f, 0.2f, 1f);
 
     EngineException laidOut = assertThrows(EngineException.class, kit::layout);
     assertTrue(laidOut.getMessage().contains("ui/missing.png"));
@@ -2590,7 +2590,7 @@ class UiKitTest {
     DefaultUiKit production = new DefaultUiKit(textures);
     production.setViewport(400, 600, Insets.ZERO, 1f);
     Font productionFont = bindHudFont(production);
-    production.image("hud", "ui/missing.png").size(16f, 16f);
+    production.image("hud", "ui/missing.png").size(16f, 16f).tint(0.9f, 0.2f, 0.2f, 1f);
     EngineException productionLayout = assertThrows(EngineException.class, production::layout);
     assertTrue(productionLayout.getMessage().contains("ui/missing.png"));
     FakeDraw2D draw2d = new FakeDraw2D();

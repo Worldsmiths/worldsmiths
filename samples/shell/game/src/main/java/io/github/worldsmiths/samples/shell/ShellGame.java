@@ -332,7 +332,7 @@ public final class ShellGame implements WorldsmithsGame {
         buildHudPanel(kit);
 
         VBox menu = kit.vbox(ID_MENU);
-        playButton = kit.buttonKey(ID_PLAY, TR_PLAY);
+        playButton = kit.buttonKey(ID_PLAY, TR_PLAY).icon(HUD_ICON);
         Button settings = kit.buttonKey(ID_SETTINGS, TR_SETTINGS).variation("ghost");
         menu.add(playButton);
         menu.add(settings);

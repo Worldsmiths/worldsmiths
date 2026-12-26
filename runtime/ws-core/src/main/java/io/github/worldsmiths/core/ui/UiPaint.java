@@ -253,6 +253,15 @@ final class UiPaint {
     }
     float tx = x + UiSession.BUTTON_PAD * 0.5f;
     float ty = y + button.bounds.height * 0.35f;
+    if (button.hasIcon()) {
+      button.resolveIcon();
+      float iconSize = UiSession.BUTTON_ICON * session.uiScale;
+      float iconX = x + UiSession.BUTTON_PAD * 0.5f;
+      float iconY = y + (button.bounds.height - iconSize) * 0.5f;
+      draw2d.setColor(button.iconTintR, button.iconTintG, button.iconTintB, button.iconTintA);
+      draw2d.texturedRect(button.iconPath, iconX, iconY, iconSize, iconSize);
+      tx = iconX + iconSize + UiSession.BUTTON_PAD * 0.5f;
+    }
     float sizePx = session.layout.textSizePx(button.role);
     if (button.ellipsize) {
       float contentW = Math.max(0f, button.bounds.width - UiSession.BUTTON_PAD * 2f * session.uiScale);
@@ -450,7 +459,7 @@ final class UiPaint {
     }
     float x = image.bounds.x;
     float y = toDrawY(image.bounds, flipH);
-    draw2d.setColor(1f, 1f, 1f, 1f);
+    draw2d.setColor(image.tintR, image.tintG, image.tintB, image.tintA);
     draw2d.texturedRect(image.path, x, y, image.bounds.width, image.bounds.height);
     session.recorder.onDraw(UiLeafType.IMAGE, image.id);
   }

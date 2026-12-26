@@ -490,6 +490,9 @@ final class UiLayout {
 
   float buttonWidth(UiSession.SessionButton button) {
     float textW = session.measure.advance(button.labelText, button.role) + UiSession.BUTTON_PAD * 2f * session.uiScale;
+    if (button.hasIcon()) {
+      textW += UiSession.BUTTON_ICON * session.uiScale + UiSession.BUTTON_PAD * 0.5f * session.uiScale;
+    }
     return Math.max(session.minHit(), textW);
   }
 
@@ -768,6 +771,7 @@ final class UiLayout {
     float gap = session.gapOf(box);
     if (child instanceof UiSession.SessionButton) {
       UiSession.SessionButton btn = (UiSession.SessionButton) child;
+      btn.resolveIcon();
       float natural = buttonWidth(btn);
       float bw = Math.min(maxW, natural);
       float bh = Math.max(session.minHit(), box.expands(child) ? mainH : buttonHeight(btn));
@@ -1026,6 +1030,7 @@ final class UiLayout {
       Align align) {
     if (child instanceof UiSession.SessionButton) {
       UiSession.SessionButton btn = (UiSession.SessionButton) child;
+      btn.resolveIcon();
       float bw = Math.max(session.minHit(), mainW);
       float naturalH = buttonHeight(btn);
       float bh = crossAxisSize(rowH, naturalH, align);
@@ -1492,6 +1497,7 @@ final class UiLayout {
     }
     if (child instanceof UiSession.SessionButton) {
       UiSession.SessionButton btn = (UiSession.SessionButton) child;
+      btn.resolveIcon();
       btn.ellipsize = buttonWidth(btn) > cellW + 0.01f;
       btn.bounds = new UiBounds(x, y, cellW, cellH);
       session.recorder.onLayout(btn.id, btn.bounds.x, btn.bounds.y, btn.bounds.width, btn.bounds.height);
@@ -1638,6 +1644,7 @@ final class UiLayout {
   }
 
   float layoutButton(UiSession.SessionButton button, float x, float y) {
+    button.resolveIcon();
     float bw = buttonWidth(button);
     float bh = buttonHeight(button);
     button.ellipsize = false;

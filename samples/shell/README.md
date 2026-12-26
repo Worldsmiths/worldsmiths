@@ -23,7 +23,7 @@ Nested Gradle project with bare `includeBuild` of the monorepo (ADR-0003). Deskt
 | `assets/scenes/menu.json` | Menu scene |
 | `assets/scenes/gameplay.json` | Gameplay scene after Play |
 | `assets/fonts/hud.fnt` (+ `hud.png`) | UiKit / HUD font |
-| `assets/ui/hud-icon.png` | Bottom chrome Image |
+| `assets/ui/hud-icon.png` | Bottom chrome Image and Play Button icon |
 | `assets/ui/panel.png` | Theme Panel nine-slice skin (32×32; 8-texel borders) |
 | `assets/ws-ship-marker.txt` | Ship/package marker |
 
