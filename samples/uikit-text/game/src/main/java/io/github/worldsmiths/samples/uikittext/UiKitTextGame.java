@@ -174,10 +174,10 @@ public final class UiKitTextGame implements WorldsmithsGame {
     public static final float SPACER_SIZE = 48f;
     public static final float LIST_VIEWPORT_H = 96f;
 
-    public static final float GHOST_FILL_R = 0.10f;
-    public static final float GHOST_FILL_G = 0.12f;
-    public static final float GHOST_FILL_B = 0.16f;
-    public static final float GHOST_FILL_A = 0.55f;
+    public static final float GHOST_FILL_R = 0.38f;
+    public static final float GHOST_FILL_G = 0.42f;
+    public static final float GHOST_FILL_B = 0.50f;
+    public static final float GHOST_FILL_A = 0.92f;
     public static final float GHOST_SELECTED_R = 0.55f;
     public static final float GHOST_SELECTED_G = 0.28f;
     public static final float GHOST_SELECTED_B = 0.78f;

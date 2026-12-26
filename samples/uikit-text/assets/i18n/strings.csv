@@ -21,18 +21,18 @@ uikit_text.section_color_rects,ColorRects
 uikit_text.color_rect,Rectangle
 uikit_text.color_circle,Circle
 uikit_text.section_radios,Wrap chips
-uikit_text.chip_fire,Fire
-uikit_text.chip_ice,Ice
-uikit_text.chip_volt,Volt
-uikit_text.chip_wind,Wind
-uikit_text.chip_earth,Earth
-uikit_text.chip_light,Light
-uikit_text.chip_dark,Dark
-uikit_text.chip_aqua,Aqua
-uikit_text.chip_metal,Metal
-uikit_text.chip_wood,Wood
-uikit_text.chip_sand,Sand
-uikit_text.chip_mist,Mist
+uikit_text.chip_fire,Firestorm
+uikit_text.chip_ice,Ice shard
+uikit_text.chip_volt,Volt surge
+uikit_text.chip_wind,Wind gust
+uikit_text.chip_earth,Earth wall
+uikit_text.chip_light,Light beam
+uikit_text.chip_dark,Dark veil
+uikit_text.chip_aqua,Aqua tide
+uikit_text.chip_metal,Metal edge
+uikit_text.chip_wood,Wood root
+uikit_text.chip_sand,Sand dune
+uikit_text.chip_mist,Mist cloud
 uikit_text.section_labels,Labels
 uikit_text.label_unset,Unset white label
 uikit_text.label_caption,Caption

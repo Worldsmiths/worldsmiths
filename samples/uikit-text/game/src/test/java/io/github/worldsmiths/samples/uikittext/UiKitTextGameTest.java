@@ -4,12 +4,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeLocalization;
+import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Key;
+import io.github.worldsmiths.core.TextMetrics;
 import io.github.worldsmiths.core.ui.FakeUiKit;
 import io.github.worldsmiths.core.ui.Insets;
 import io.github.worldsmiths.core.ui.TextField;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,18 +53,18 @@ class UiKitTextGameTest {
                     + "uikit_text.color_rect,Rectangle\n"
                     + "uikit_text.color_circle,Circle\n"
                     + "uikit_text.section_radios,Wrap chips\n"
-                    + "uikit_text.chip_fire,Fire\n"
-                    + "uikit_text.chip_ice,Ice\n"
-                    + "uikit_text.chip_volt,Volt\n"
-                    + "uikit_text.chip_wind,Wind\n"
-                    + "uikit_text.chip_earth,Earth\n"
-                    + "uikit_text.chip_light,Light\n"
-                    + "uikit_text.chip_dark,Dark\n"
-                    + "uikit_text.chip_aqua,Aqua\n"
-                    + "uikit_text.chip_metal,Metal\n"
-                    + "uikit_text.chip_wood,Wood\n"
-                    + "uikit_text.chip_sand,Sand\n"
-                    + "uikit_text.chip_mist,Mist\n"
+                    + "uikit_text.chip_fire,Firestorm\n"
+                    + "uikit_text.chip_ice,Ice shard\n"
+                    + "uikit_text.chip_volt,Volt surge\n"
+                    + "uikit_text.chip_wind,Wind gust\n"
+                    + "uikit_text.chip_earth,Earth wall\n"
+                    + "uikit_text.chip_light,Light beam\n"
+                    + "uikit_text.chip_dark,Dark veil\n"
+                    + "uikit_text.chip_aqua,Aqua tide\n"
+                    + "uikit_text.chip_metal,Metal edge\n"
+                    + "uikit_text.chip_wood,Wood root\n"
+                    + "uikit_text.chip_sand,Sand dune\n"
+                    + "uikit_text.chip_mist,Mist cloud\n"
                     + "uikit_text.section_labels,Labels\n"
                     + "uikit_text.label_unset,Unset white label\n"
                     + "uikit_text.label_caption,Caption\n"
@@ -217,11 +225,14 @@ class UiKitTextGameTest {
     }
 
     @Test
-    void galleryCreatesSkinSectionsAndPreviouslyMissingWidgets() {
+    void galleryCreatesSkinSectionsAndPreviouslyMissingWidgets() throws IOException {
         FakeEngineServices services = seededServices();
         UiKitTextGame game = new UiKitTextGame();
         game.create(services);
         FakeUiKit kit = services.uiKit();
+        kit.bindMeasure(HudBmFont.load());
+        kit.setViewport(800, 600, Insets.ZERO, 1f);
+        kit.layout();
 
         assertGallerySkinAndWidgetCreates(kit);
         assertEquals(
@@ -233,11 +244,7 @@ class UiKitTextGameTest {
         FakeUiKit.Command hard = layoutOf(kit, UiKitTextGame.ID_DIFF_HARD);
         assertTrue(easy.y < hard.y, "Easy and Hard radios stay stacked vertically");
 
-        FakeUiKit.Command firstChip = layoutOf(kit, UiKitTextGame.ID_CHIP_FIRE);
-        FakeUiKit.Command lastChip = layoutOf(kit, UiKitTextGame.ID_CHIP_MIST);
-        assertTrue(
-                lastChip.y > firstChip.y,
-                "wrap chip RadioGroup must pack onto more than one row at gallery width");
+        assertWrapChipsUseMoreThanOneRow(kit);
 
         FakeUiKit.Command dock = layoutOf(kit, UiKitTextGame.ID_DOCK_STRIP);
         FakeUiKit.Command scroll = layoutOf(kit, UiKitTextGame.ID_SCROLL);
@@ -249,6 +256,82 @@ class UiKitTextGameTest {
         services.input().type("café");
         game.update(0.016f);
         assertEquals("café", game.nameField().text());
+
+        FakeUiKit.Command modal = layoutOfOrNull(kit, UiKitTextGame.ID_MODAL);
+        assertTrue(modal == null, "gallery modal starts hidden");
+    }
+
+    @Test
+    void wrapChipsPackOntoMoreThanOneRowWithSampleHudFont() throws IOException {
+        FakeEngineServices services = seededServices();
+        UiKitTextGame game = new UiKitTextGame();
+        game.create(services);
+        FakeUiKit kit = services.uiKit();
+        kit.bindMeasure(HudBmFont.load());
+        kit.setViewport(800, 600, Insets.ZERO, 1f);
+        kit.layout();
+
+        assertWrapChipsUseMoreThanOneRow(kit);
+        assertTrue(
+                layoutOf(kit, UiKitTextGame.ID_DIFF_EASY).y
+                        < layoutOf(kit, UiKitTextGame.ID_DIFF_HARD).y,
+                "Easy and Hard radios stay stacked vertically");
+        assertEquals(
+                UiKitTextGame.ID_PLAYER_NAME,
+                kit.focusScope().focusedId(),
+                "name TextField should start focused");
+    }
+
+    @Test
+    void hboxLabelsAndSpacerSitAboveGalleryDropdown() {
+        FakeEngineServices services = seededServices();
+        UiKitTextGame game = new UiKitTextGame();
+        game.create(services);
+        game.renderOverlay();
+        FakeUiKit kit = services.uiKit();
+
+        FakeUiKit.Command row = layoutOf(kit, UiKitTextGame.ID_HBOX_SPACER);
+        FakeUiKit.Command left = layoutOf(kit, "hbox-left-label");
+        FakeUiKit.Command spacer = layoutOf(kit, UiKitTextGame.ID_SPACER);
+        FakeUiKit.Command right = layoutOf(kit, "hbox-right-label");
+        FakeUiKit.Command dropdown = layoutOf(kit, UiKitTextGame.ID_DROPDOWN);
+
+        assertTrue(row.height > 0f, "hbox-spacer row must have positive height, got " + row.height);
+        assertTrue(left.height > 0f, "hbox-left-label must have positive height, got " + left.height);
+        assertTrue(
+                spacer.width >= UiKitTextGame.SPACER_SIZE - 0.01f,
+                "gallery-spacer must keep the authored 48 gap, got width " + spacer.width);
+        assertTrue(
+                right.height > 0f, "hbox-right-label must have positive height, got " + right.height);
+        assertTrue(
+                left.y + left.height <= dropdown.y + 0.01f,
+                "hbox-left-label must sit above gallery-dropdown; left y="
+                        + left.y
+                        + " h="
+                        + left.height
+                        + " dropdown y="
+                        + dropdown.y);
+        assertTrue(
+                row.y + row.height <= dropdown.y + 0.01f,
+                "hbox-spacer must sit above gallery-dropdown; row y="
+                        + row.y
+                        + " h="
+                        + row.height
+                        + " dropdown y="
+                        + dropdown.y);
+        assertTrue(
+                spacer.y + 0.01f >= row.y && spacer.y <= dropdown.y + 0.01f,
+                "gallery-spacer must sit in the HBox row above gallery-dropdown");
+        assertTrue(
+                right.y + right.height <= dropdown.y + 0.01f,
+                "hbox-right-label must sit above gallery-dropdown; right y="
+                        + right.y
+                        + " h="
+                        + right.height
+                        + " dropdown y="
+                        + dropdown.y);
+        assertTrue(spacer.x >= left.x + left.width - 0.01f, "spacer sits after the left HBox label");
+        assertTrue(right.x >= spacer.x + spacer.width - 0.01f, "right HBox label sits after the spacer");
     }
 
     @Test
@@ -357,14 +440,33 @@ class UiKitTextGameTest {
         assertEquals(one.height * 2f, two.height, 0.5f, id + " height must follow density");
     }
 
+    private static void assertWrapChipsUseMoreThanOneRow(FakeUiKit kit) {
+        FakeUiKit.Command firstChip = layoutOf(kit, UiKitTextGame.ID_CHIP_FIRE);
+        FakeUiKit.Command lastChip = layoutOf(kit, UiKitTextGame.ID_CHIP_MIST);
+        assertTrue(
+                firstChip.height >= 48f - 0.01f && firstChip.width >= 48f - 0.01f,
+                "wrap chips keep the 48 min-hit floor");
+        assertTrue(
+                lastChip.height >= 48f - 0.01f && lastChip.width >= 48f - 0.01f,
+                "wrap chips keep the 48 min-hit floor");
+        assertTrue(
+                lastChip.y > firstChip.y,
+                "wrap chip RadioGroup must pack onto more than one row at gallery width");
+    }
+
     private static FakeUiKit.Command layoutOf(FakeUiKit kit, String id) {
+        FakeUiKit.Command found = layoutOfOrNull(kit, id);
+        assertNotNull(found, "missing LAYOUT for " + id);
+        return found;
+    }
+
+    private static FakeUiKit.Command layoutOfOrNull(FakeUiKit kit, String id) {
         FakeUiKit.Command found = null;
         for (FakeUiKit.Command command : kit.commands()) {
             if (command.kind == FakeUiKit.Command.Kind.LAYOUT && id.equals(command.id)) {
                 found = command;
             }
         }
-        assertNotNull(found, "missing LAYOUT for " + id);
         return found;
     }
 
@@ -405,18 +507,6 @@ class UiKitTextGameTest {
                 "Rectangle",
                 "Circle",
                 "Wrap chips",
-                "Fire",
-                "Ice",
-                "Volt",
-                "Wind",
-                "Earth",
-                "Light",
-                "Dark",
-                "Aqua",
-                "Metal",
-                "Wood",
-                "Sand",
-                "Mist",
                 "Labels",
                 "Unset white label",
                 "Caption",
@@ -466,18 +556,18 @@ class UiKitTextGameTest {
         en.put("uikit_text.color_rect", "Rectangle");
         en.put("uikit_text.color_circle", "Circle");
         en.put("uikit_text.section_radios", "Wrap chips");
-        en.put("uikit_text.chip_fire", "Fire");
-        en.put("uikit_text.chip_ice", "Ice");
-        en.put("uikit_text.chip_volt", "Volt");
-        en.put("uikit_text.chip_wind", "Wind");
-        en.put("uikit_text.chip_earth", "Earth");
-        en.put("uikit_text.chip_light", "Light");
-        en.put("uikit_text.chip_dark", "Dark");
-        en.put("uikit_text.chip_aqua", "Aqua");
-        en.put("uikit_text.chip_metal", "Metal");
-        en.put("uikit_text.chip_wood", "Wood");
-        en.put("uikit_text.chip_sand", "Sand");
-        en.put("uikit_text.chip_mist", "Mist");
+        en.put("uikit_text.chip_fire", "Firestorm");
+        en.put("uikit_text.chip_ice", "Ice shard");
+        en.put("uikit_text.chip_volt", "Volt surge");
+        en.put("uikit_text.chip_wind", "Wind gust");
+        en.put("uikit_text.chip_earth", "Earth wall");
+        en.put("uikit_text.chip_light", "Light beam");
+        en.put("uikit_text.chip_dark", "Dark veil");
+        en.put("uikit_text.chip_aqua", "Aqua tide");
+        en.put("uikit_text.chip_metal", "Metal edge");
+        en.put("uikit_text.chip_wood", "Wood root");
+        en.put("uikit_text.chip_sand", "Sand dune");
+        en.put("uikit_text.chip_mist", "Mist cloud");
         en.put("uikit_text.section_labels", "Labels");
         en.put("uikit_text.label_unset", "Unset white label");
         en.put("uikit_text.label_caption", "Caption");
@@ -538,5 +628,129 @@ class UiKitTextGameTest {
             }
         }
         return false;
+    }
+
+    /**
+     * Sample {@code fonts/hud.fnt} measure for gallery wrap. Fake {@code length*8} is wider than the
+     * HUD face, so wrap proofs bind this parser instead of those seeds.
+     */
+    private static final class HudBmFont implements Font {
+        private final int faceSize;
+        private final int lineHeight;
+        private final Map<Integer, Integer> advances;
+        private final Map<Long, Integer> kerning;
+        private boolean disposed;
+
+        private HudBmFont(
+                int faceSize,
+                int lineHeight,
+                Map<Integer, Integer> advances,
+                Map<Long, Integer> kerning) {
+            this.faceSize = faceSize;
+            this.lineHeight = lineHeight;
+            this.advances = advances;
+            this.kerning = kerning;
+        }
+
+        static HudBmFont load() throws IOException {
+            Path fnt = resolveHudFnt();
+            List<String> lines = Files.readAllLines(fnt, StandardCharsets.UTF_8);
+            int faceSize = 15;
+            int lineHeight = 18;
+            Map<Integer, Integer> advances = new HashMap<Integer, Integer>();
+            Map<Long, Integer> kerning = new HashMap<Long, Integer>();
+            for (String line : lines) {
+                if (line.startsWith("info ")) {
+                    faceSize = intAttr(line, "size", faceSize);
+                } else if (line.startsWith("common ")) {
+                    lineHeight = intAttr(line, "lineHeight", lineHeight);
+                } else if (line.startsWith("char ")) {
+                    advances.put(intAttr(line, "id", 0), intAttr(line, "xadvance", 0));
+                } else if (line.startsWith("kerning ")) {
+                    int first = intAttr(line, "first", 0);
+                    int second = intAttr(line, "second", 0);
+                    kerning.put(kernKey(first, second), intAttr(line, "amount", 0));
+                }
+            }
+            return new HudBmFont(faceSize, lineHeight, advances, kerning);
+        }
+
+        @Override
+        public void setColor(float r, float g, float b, float a) {}
+
+        @Override
+        public void drawString(String text, float x, float y) {}
+
+        @Override
+        public void drawString(String text, float x, float y, float sizePx) {}
+
+        @Override
+        public void drawString(String text, float x, float y, float sizePx, float maxWidth) {}
+
+        @Override
+        public TextMetrics measure(String text, float sizePx) {
+            if (disposed) {
+                throw new EngineException("Font is disposed");
+            }
+            if (!(sizePx > 0f) || !(faceSize > 0)) {
+                throw new EngineException("Unusable font measure size");
+            }
+            float scale = sizePx / (float) faceSize;
+            String value = text == null ? "" : text;
+            int nativeWidth = 0;
+            Integer prev = null;
+            for (int i = 0; i < value.length(); i++) {
+                int cp = value.charAt(i);
+                Integer advance = advances.get(cp);
+                nativeWidth += advance == null ? 0 : advance.intValue();
+                if (prev != null) {
+                    Integer kern = kerning.get(kernKey(prev.intValue(), cp));
+                    if (kern != null) {
+                        nativeWidth += kern.intValue();
+                    }
+                }
+                prev = Integer.valueOf(cp);
+            }
+            return new TextMetrics(nativeWidth * scale, lineHeight * scale);
+        }
+
+        @Override
+        public void dispose() {
+            disposed = true;
+        }
+
+        private static Path resolveHudFnt() {
+            Path cwd = Paths.get("").toAbsolutePath().normalize();
+            Path[] candidates =
+                    new Path[] {
+                        cwd.resolve("../assets/fonts/hud.fnt").normalize(),
+                        cwd.resolve("assets/fonts/hud.fnt").normalize(),
+                        cwd.resolve("samples/uikit-text/assets/fonts/hud.fnt").normalize()
+                    };
+            for (Path candidate : candidates) {
+                if (Files.isRegularFile(candidate)) {
+                    return candidate;
+                }
+            }
+            throw new EngineException("missing sample fonts/hud.fnt from " + cwd);
+        }
+
+        private static int intAttr(String line, String name, int fallback) {
+            String token = name + "=";
+            int start = line.indexOf(token);
+            if (start < 0) {
+                return fallback;
+            }
+            start += token.length();
+            int end = start;
+            while (end < line.length() && line.charAt(end) != ' ') {
+                end++;
+            }
+            return Integer.parseInt(line.substring(start, end));
+        }
+
+        private static long kernKey(int first, int second) {
+            return (((long) first) << 32) | (second & 0xffffffffL);
+        }
     }
 }
