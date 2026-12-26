@@ -51,6 +51,39 @@ class RadioLabelSkinTest {
   }
 
   @Test
+  void wrappedRadioGroupExclusiveSelectKeepsAtLeastOneRadioSelected() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(200, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "");
+    RadioGroup pills = kit.radioGroup("pills");
+    Radio a = kit.radio("pill-a", "");
+    Radio b = kit.radio("pill-b", "");
+    Radio c = kit.radio("pill-c", "");
+    Radio d = kit.radio("pill-d", "");
+    pills.add(a);
+    pills.add(b);
+    pills.add(c);
+    pills.add(d);
+    pills.selected("pill-a");
+    pills.orientation(RadioGroup.Orientation.HORIZONTAL).wrap(true);
+    kit.focusScope().add(a);
+    kit.focusScope().add(b);
+    kit.focusScope().add(c);
+    kit.focusScope().add(d);
+    kit.layout();
+    kit.focusScope().focus("pill-b");
+
+    UiHit hit = kit.focusScope().activateFocused();
+
+    assertTrue(hit.activated());
+    assertEquals("pill-b", pills.selectedId());
+    assertFalse(a.selected());
+    assertTrue(b.selected());
+    assertFalse(c.selected());
+    assertFalse(d.selected());
+  }
+
+  @Test
   void wrapOnVerticalRadioGroupFailsClosedAtLayout() {
     FakeUiKit kit = new FakeUiKit();
     kit.setViewport(200, 600, Insets.ZERO, 1f);
@@ -319,6 +352,40 @@ class RadioLabelSkinTest {
   }
 
   @Test
+  void restyleCopiersKeepAuthoredRadioAndLabelMapsWithoutReauthoring() {
+    Theme authored =
+        Theme.defaults()
+            .withRadioVariation("chip", 0.72f, 0.28f, 0.18f, 1f)
+            .withLabelVariation(
+                "caption", 0.7f, 0.7f, 0.75f, 1f, 0.1f, 0.1f, 0.12f, 1f);
+    Theme copied =
+        authored
+            .withPanelNine("ui/panel.png", 8f, 8f, 8f, 8f)
+            .withHoverPressed(0.11f, 0.22f, 0.33f, 0.44f, 0.55f, 0.66f, 0.77f, 0.88f);
+
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(copied);
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Easy", "Caption");
+    RadioGroup tier = kit.radioGroup("tier");
+    Radio easy = kit.radio("easy", "Easy").variation("chip");
+    tier.add(easy);
+    tier.selected("easy");
+    kit.label("cap", "Caption").variation("caption");
+    kit.layout();
+
+    FakeDraw2D draw2d = new FakeDraw2D();
+    kit.draw(draw2d, hudFont());
+
+    assertTrue(
+        containsFilledColor(draw2d, 0.72f, 0.28f, 0.18f, 1f),
+        "chip fill must survive withPanelNine and withHoverPressed");
+    assertTrue(
+        containsFilledColor(draw2d, 0.1f, 0.1f, 0.12f, 1f),
+        "caption fill must survive withPanelNine and withHoverPressed");
+  }
+
+  @Test
   void restyleCopiersKeepAuthoredRadioAndLabelVariations() {
     Theme authored =
         Theme.defaults()
@@ -396,6 +463,43 @@ class RadioLabelSkinTest {
 
     assertTrue(tact.bounds().y > novice.bounds().y, "Tactician sits below Novice");
     assertEquals(novice.bounds().x, tact.bounds().x, 0.01f);
+  }
+
+  @Test
+  void laterButtonAndRadioTextStayWhiteAfterAnExplicitColorLabel() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    kit.seedMeasureAdvance("Miss", 32f);
+    kit.seedMeasureAdvance("Play", 48f);
+    seedAllText(kit, "Easy");
+    Label miss = kit.label("miss", "Miss").color(0.9f, 0.55f, 0.15f, 1f);
+    Button play = kit.button("play", "Play");
+    RadioGroup tier = kit.radioGroup("tier");
+    Radio easy = kit.radio("easy", "Easy");
+    tier.add(easy);
+    tier.selected("easy");
+    VBox box = kit.vbox("box");
+    box.add(miss);
+    box.add(play);
+    box.add(tier);
+    kit.layout();
+
+    FakeUi ui = new FakeUi();
+    ui.putFont("fonts/hud.fnt");
+    Font font = ui.createFont("fonts/hud.fnt");
+    FakeDraw2D draw2d = new FakeDraw2D();
+    ui.clear();
+    kit.draw(draw2d, font);
+
+    assertTrue(
+        labelTextColor(ui, "Miss", 0.9f, 0.55f, 0.15f, 1f),
+        "Label with explicit color must still paint that color");
+    assertTrue(
+        labelTextIsWhite(ui, "Play"),
+        "Button text after a colored Label must stay kit-default white");
+    assertTrue(
+        labelTextIsWhite(ui, "Easy"),
+        "Radio text after a colored Label must stay kit-default white");
   }
 
   @Test

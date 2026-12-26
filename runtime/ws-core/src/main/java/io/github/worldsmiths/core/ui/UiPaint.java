@@ -19,7 +19,7 @@ final class UiPaint {
     if (!session.laidOut) {
       session.layout();
     } else {
-      session.requireKnownButtonVariations();
+      session.requireKnownVariations();
     }
     Objects.requireNonNull(draw2d, "draw2d");
     Objects.requireNonNull(font, "font");
@@ -263,6 +263,7 @@ final class UiPaint {
       tx = iconX + iconSize + UiSession.BUTTON_PAD * 0.5f;
     }
     float sizePx = session.layout.textSizePx(button.role);
+    font.setColor(1f, 1f, 1f, 1f);
     if (button.ellipsize) {
       float contentW = Math.max(0f, button.bounds.width - UiSession.BUTTON_PAD * 2f * session.uiScale);
       font.drawString(button.labelText, tx, ty, sizePx, contentW);
@@ -306,6 +307,7 @@ final class UiPaint {
       float lineH = session.measure.lineHeight(label.role);
       float baseline = y + label.bounds.height - lineH;
       font.drawString(painted, x, baseline, sizePx);
+      font.setColor(1f, 1f, 1f, 1f);
       return;
     }
     float drawY = y + label.bounds.height * 0.2f;
@@ -315,6 +317,7 @@ final class UiPaint {
     } else {
       font.drawString(label.text, x, drawY, sizePx);
     }
+    font.setColor(1f, 1f, 1f, 1f);
   }
 
   void drawToggle(Draw2D draw2d, UiSession.SessionToggle toggle, float flipH, boolean focused) {
@@ -382,6 +385,7 @@ final class UiPaint {
     }
     float textX = focused && !empty ? tx - field.scrollX : tx;
     if (painted != null && !painted.isEmpty()) {
+      font.setColor(1f, 1f, 1f, 1f);
       if (empty) {
         draw2d.setColor(
             session.theme.fieldPlaceholderR,
@@ -563,6 +567,7 @@ final class UiPaint {
       float textX = bx + box + UiSession.CHILD_GAP * session.uiScale;
       float textY = y + (checkBox.bounds.height + sizePx) * 0.5f;
       draw2d.setColor(1f, 1f, 1f, alpha);
+      font.setColor(1f, 1f, 1f, alpha);
       font.drawString(checkBox.labelText, textX, textY, sizePx);
     }
     if (focused) {
@@ -600,6 +605,7 @@ final class UiPaint {
         float textX = x + UiSession.BUTTON_PAD * 0.5f * session.uiScale;
         float textY = y + (radio.bounds.height + sizePx) * 0.5f;
         draw2d.setColor(1f, 1f, 1f, alpha);
+        font.setColor(1f, 1f, 1f, alpha);
         font.drawString(radio.labelText, textX, textY, sizePx);
       }
       if (focused) {
@@ -642,6 +648,7 @@ final class UiPaint {
       float textX = bx + box + UiSession.CHILD_GAP * session.uiScale;
       float textY = y + (radio.bounds.height + sizePx) * 0.5f;
       draw2d.setColor(1f, 1f, 1f, alpha);
+      font.setColor(1f, 1f, 1f, alpha);
       font.drawString(radio.labelText, textX, textY, sizePx);
     }
     if (focused) {
@@ -683,6 +690,7 @@ final class UiPaint {
       float tx = x + UiSession.BUTTON_PAD * 0.5f;
       float ty = y + dropdown.bounds.height * 0.35f;
       float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
+      font.setColor(1f, 1f, 1f, 1f);
       font.drawString(label, tx, ty, sizePx);
     }
   }
@@ -712,6 +720,7 @@ final class UiPaint {
         draw2d.end();
       }
       float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
+      font.setColor(1f, 1f, 1f, 1f);
       font.drawString(
           item.labelText, ix + UiSession.BUTTON_PAD * 0.5f, iy + item.bounds.height * 0.35f, sizePx);
     }
@@ -746,6 +755,7 @@ final class UiPaint {
         draw2d.end();
       }
       float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
+      font.setColor(1f, 1f, 1f, 1f);
       font.drawString(
           item.labelText, ix + UiSession.BUTTON_PAD * 0.5f, iy + item.bounds.height * 0.35f, sizePx);
     }
@@ -779,6 +789,7 @@ final class UiPaint {
         draw2d.end();
       }
       float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
+      font.setColor(1f, 1f, 1f, 1f);
       font.drawString(
           tab.labelText, x + UiSession.BUTTON_PAD * 0.5f, y + tab.bounds.height * 0.35f, sizePx);
     }
@@ -819,6 +830,7 @@ final class UiPaint {
     UiGlyphs.roundedPanel(draw2d, x, drawY, w, h, 4f);
     draw2d.end();
     float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
+    font.setColor(1f, 1f, 1f, 1f);
     font.drawString(session.tooltipText, x + pad, drawY + h * 0.35f, sizePx);
   }
 
