@@ -38,7 +38,7 @@ Keep using [`ui()`](ui.md) for author-owned fonts (`createFont` / `font.dispose(
 
 | Type | Role |
 | --- | --- |
-| `Theme` | Panel / button / focus / toggle / slider / progress / checkbox / scroll-track / TextField field / hover / pressed / selected RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography. Existing constructors keep default hover `0.32/0.55/0.95` and pressed `0.18/0.35/0.75`, and default selected fill `0.18/0.62/0.48`. Authors set hover/pressed with `Theme.withHoverPressed(...)` or the full constructor. Optional Panel nine-slice via `Theme.withPanelNine(path, left, right, top, bottom)` — borders are **texels** on the source texture (see [Panel](#panel-pad--nine-slice-skin)). Named Button variations via `Theme.withButtonVariation(name, fillRGBA, selectedRGBA)` — see [Button variations](#button-variations-and-selected) |
+| `Theme` | Panel / button / focus / toggle / slider / progress / checkbox / scroll-track / TextField field / hover / pressed / selected RGBA plus `body` / `title` `TextStyle` sizes via `setTheme`; `Theme.defaults()` ships colors and typography. Existing constructors keep default hover `0.32/0.55/0.95` and pressed `0.18/0.35/0.75`, and default selected fill `0.18/0.62/0.48`. Authors set hover/pressed with `Theme.withHoverPressed(...)` or the full constructor. Optional Panel nine-slice via `Theme.withPanelNine(path, left, right, top, bottom)` — borders are **texels** on the source texture (see [Panel](#panel-pad--nine-slice-skin)). Named Button variations via `Theme.withButtonVariation(name, fillRGBA, selectedRGBA)` — see [Button variations](#button-variations-and-selected). Named Radio and Label variations via `Theme.withRadioVariation` and `Theme.withLabelVariation` — see [RadioGroup / Radio](#radiogroup--radio) and [Label skins](#label-skins) |
 | `TextStyle` | Absolute logical px size; factories `body()` (14) and `title()` (22); leaf `role(TITLE\|BODY)` (default body) |
 | `Insets` | `top` / `left` / `bottom` / `right` logical px subtracted from the viewport. Pass [`Graphics.safeInsets()`](graphics.md); do not invent padding |
 | `uiScale` | Multiplier on glyph `sizePx` (`role.size × uiScale`), chrome pads, gaps, and the 48 logical-px min-hit floor. The layout canvas stays the viewport size in graphics pixels so hits and Draw2D ortho match `Input` coords. Values `<= 0` clamp to `1`. Pass [`Graphics.density()`](graphics.md) for similar physical size across desktop and Android |
@@ -104,12 +104,12 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `Focusable` | Focus-ring leaf — `id()`, `enabled()`; `Button` / `Toggle` / `CheckBox` / `Radio` / `Slider` / `TextField` implement (`ProgressBar` does **not**) |
 | `Labellable` | `labelledBy(Label)` — shared by `Toggle`, `Slider`, and `TextField`; `clear()` drops links |
 | `Button` | `id()`, `label()` / `label(String)` / `labelKey(String)`, `enabled(boolean)` / `enabled()`, `role(TextStyle.Role)`, `variation(String)` / `variation()`, `selected(boolean)` / `selected()`, `icon(path)`, `iconTint(r, g, b, a)`, `bounds()` |
-| `Label` | `id()`, `text()` / `text(String)` / `textKey(String)`, `role(TextStyle.Role)`, `wrap(boolean)`, `bounds()` |
+| `Label` | `id()`, `text()` / `text(String)` / `textKey(String)`, `role(TextStyle.Role)`, `wrap(boolean)`, `variation(String)` / `variation()`, `color(r, g, b, a)`, `fill(r, g, b, a)`, `bounds()` |
 | `Toggle` | Unlabeled switch — `id()`, `checked()` / `checked(boolean)`, `labelledBy(Label)`, `enabled`, `bounds()` — flips on accept, edged pointer hit, or a release on the linked label. The label is not focusable |
 | `Image` | `kit.image(id, path).size(w, h).tint(r, g, b, a)` — textured icon, not focusable; default tint opaque white `1, 1, 1, 1`; bounds stay `size × uiScale` |
 | `ColorRect` | `kit.colorRect(id).size(w, h).color(r, g, b, a)` — art-free fill, not focusable; default `RECT`, opt-in `CIRCLE`; bounds stay `size × uiScale` |
 | `CheckBox` | Labeled checkbox — `id()`, `label()` / `label(String)` / `labelKey(String)`, `checked()` / `checked(boolean)`, `enabled`, `bounds()` — **not** a Toggle skin |
-| `Radio` / `RadioGroup` | Exclusive set — `Radio.label()` / `label(String)` / `labelKey(String)`, `RadioGroup.add(Radio)`, `selected(id)` / `selectedId()`; ≥1 selected after first select (empty clear refused) |
+| `Radio` / `RadioGroup` | Exclusive set — `Radio.label()` / `label(String)` / `labelKey(String)`, `Radio.variation(String)` / `variation()`, `RadioGroup.add(Radio)`, `orientation(VERTICAL\|HORIZONTAL)`, `wrap(boolean)`, `selected(id)` / `selectedId()`; ≥1 selected after first select (empty clear refused). Default orientation `VERTICAL`, wrap `false` |
 | `Slider` | `id()`, `value` / `min` / `max` / `step` (finite; min≤max or `EngineException`), `labelledBy(Label)`, `enabled`, `bounds()` — steps via `ui_left` / `ui_right`; drag via `UiPointers.poll`; label release focuses for drag and does **not** change value |
 | `TextField` | Single-line field — `id()`, `text` / `caret` / `placeholder`, `labelledBy(Label)`, `enabled`, `bounds()` — see [TextField](#textfield); Fake records `Kind.TEXT` and `DRAW_TEXTFIELD` |
 | `ProgressBar` | Determinate bar — `value` / `min` / `max` (finite; min≤max); not focusable; Fake records `DRAW_PROGRESS` (not `DRAW_BUTTON`) |
@@ -180,8 +180,8 @@ Create a nested Panel, `add` it into a container, then create the root HUD Panel
 - Two or more **bare root** `button()` leaves without a container **fail closed** at `layout()` (`EngineException` mentioning container).
 - A `Button` whose `variation(name)` is not on the session Theme fails closed at `layout()` or `draw()` (`EngineException`); the kit does not silently paint the default fill for that unknown name. Blank or null `variation` clears back to the session `button*` fill.
 - Interactive targets (Button / Toggle / CheckBox / Radio / Slider / TextField / dismiss) expand to at least **48×48 × uiScale** logical px; Labels, Images, ColorRects, and ProgressBar do not enter the focus ring.
-- `focusUp` / `focusDown` walk sibling focusables in parent `VBox`, `RadioGroup`, or `Grid` cell neighbors when applicable (walking through `Scroll`); otherwise FocusScope add-order.
-- `focusLeft` / `focusRight` step a focused enabled `Slider` by `step`; otherwise move among `HBox` siblings or `Grid` cell neighbors.
+- `focusUp` / `focusDown` walk sibling focusables in parent `VBox`, vertical `RadioGroup`, or `Grid` cell neighbors when applicable (walking through `Scroll`); otherwise FocusScope add-order. A wrapped horizontal `RadioGroup` walks up/down across rows.
+- `focusLeft` / `focusRight` step a focused enabled `Slider` by `step`; otherwise move among `HBox` siblings, horizontal `RadioGroup` row neighbors, or `Grid` cell neighbors.
 
 ### Grid
 
@@ -212,6 +212,8 @@ Unset Buttons keep today’s session `button*` fill (plus hover / pressed). `The
 `button.variation("ghost")` paints that Theme fill. `button.variation(null)` or `variation("")` clears the name. `Button.role` stays typography: `role(TITLE)` changes text size and does not pick a variation. `button.selected(true)` paints the selected chrome for that variation (or Theme `selected*` when the variation is unset). Selected chrome is distinct from the kit focus ring — the ring stays the kit-owned stroked rect in Theme `focus*`. Disabled Buttons still paint at **0.4** of the enabled fill alpha and do not activate.
 
 An unknown variation name fails closed at `layout()` or `draw()` with `EngineException`. Fake still records `DRAW_BUTTON`.
+
+`withPanelNine`, `withHoverPressed`, `withButtonVariation`, `withRadioVariation`, and `withLabelVariation` copy every authored variation map.
 
 Shell authors a distinct ghost fill and shows Play as the default Button, Settings as ghost, and the locale control as selected.
 
@@ -255,6 +257,18 @@ Shell docks a ColorRect in the bottom HUD strip beside the existing HUD Image.
 ### RadioGroup / Radio
 
 Build with `radioGroup` + `radio` / `radioKey`, then `group.add(radio)`. A Radio not under a RadioGroup fails closed (`EngineException`). Selecting one Radio clears siblings; Fake records `VALUE` 0/1 per leaf. After the first selection, clearing to empty is refused (group keeps ≥1 selected).
+
+Default packing is `orientation(VERTICAL)` with `wrap(false)`: one Radio per row, ring plus label. `orientation(HORIZONTAL)` without wrap packs one row. `wrap(true)` is allowed only on horizontal groups and packs radios onto the next row when the row would exceed the layout width. Wrap on a vertical group fails closed at `layout()` with `EngineException`. Wrapped radios keep the **≥48 × uiScale** min-hit floor. Focus in a wrapped group walks left/right on the row and up/down across rows.
+
+`Radio.variation("chip")` is opt-in. Authors add the name with `Theme.withRadioVariation(name, fillR, fillG, fillB, fillA)`. Names such as `chip` are author-owned strings, not a closed enum. A chip Radio paints the Theme chip fill and keeps the label. An unset Radio still paints the current ring and label. `Theme.defaults()` does not change that paint. Blank or null `variation` clears back to the ring. An unknown Radio variation name fails closed at `layout()` or `draw()`.
+
+`samples/uikit-text` keeps Easy and Hard as stacked vertical ring radios.
+
+### Label skins
+
+Unset Label color stays white. Fake still records `DRAW_LABEL`. `Label.color(r, g, b, a)` sets the text color. `Label.fill(r, g, b, a)` paints a rectangle behind the text. The Label stays out of the focus ring.
+
+`Label.variation(name)` uses a Theme look from `Theme.withLabelVariation(name, colorRGBA, fillRGBA)`. Names such as `caption`, `banner`, and `practice` are author-owned strings, not a closed enum. `Label.role` stays typography: `role(TITLE)` changes text size and does not pick a variation. Explicit `color` / `fill` override the variation channels they set. An unknown Label variation name fails closed at `layout()` or `draw()`. `withPanelNine` and `withHoverPressed` copy the Label variation map.
 
 ### Dock, align, expand
 

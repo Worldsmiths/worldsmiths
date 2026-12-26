@@ -872,6 +872,20 @@ final class UiSession {
       theme.requireButtonVariation(((SessionButton) node).variation);
       return;
     }
+    if (node instanceof SessionRadio) {
+      theme.requireRadioVariation(((SessionRadio) node).variation);
+      return;
+    }
+    if (node instanceof SessionRadioGroup) {
+      for (SessionRadio child : ((SessionRadioGroup) node).radios) {
+        theme.requireRadioVariation(child.variation);
+      }
+      return;
+    }
+    if (node instanceof SessionLabel) {
+      theme.requireLabelVariation(((SessionLabel) node).variation);
+      return;
+    }
     if (node instanceof SessionVBox) {
       for (SessionRoot child : ((SessionVBox) node).children) {
         requireKnownButtonVariations(child);
@@ -885,7 +899,11 @@ final class UiSession {
         requireKnownButtonVariations(child);
       }
     } else if (node instanceof SessionPanel) {
-      for (SessionRoot child : ((SessionPanel) node).children) {
+      SessionPanel panel = (SessionPanel) node;
+      for (SessionLabel child : panel.labels) {
+        theme.requireLabelVariation(child.variation);
+      }
+      for (SessionRoot child : panel.children) {
         requireKnownButtonVariations(child);
       }
     } else if (node instanceof SessionScroll) {
@@ -1693,6 +1711,17 @@ final class UiSession {
     boolean wrap;
     /** True when a width clamp ellipsizes because wrap is off. */
     boolean ellipsize;
+    boolean colorSet;
+    float colorR = 1f;
+    float colorG = 1f;
+    float colorB = 1f;
+    float colorA = 1f;
+    boolean fillSet;
+    float fillR;
+    float fillG;
+    float fillB;
+    float fillA;
+    String variation;
     SessionRoot parentContainer;
     /** Toggle that treats this label as its hit target; null when unlinked. */
     SessionToggle labellingToggle;
@@ -1771,6 +1800,46 @@ final class UiSession {
       this.wrap = enabled;
       laidOut = false;
       return this;
+    }
+
+    @Override
+    public Label color(float r, float g, float b, float a) {
+      requireFiniteRgba(r, g, b, a);
+      this.colorSet = true;
+      this.colorR = r;
+      this.colorG = g;
+      this.colorB = b;
+      this.colorA = a;
+      return this;
+    }
+
+    @Override
+    public Label fill(float r, float g, float b, float a) {
+      requireFiniteRgba(r, g, b, a);
+      this.fillSet = true;
+      this.fillR = r;
+      this.fillG = g;
+      this.fillB = b;
+      this.fillA = a;
+      return this;
+    }
+
+    @Override
+    public Label variation(String name) {
+      this.variation = name == null || name.isEmpty() ? null : name;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public String variation() {
+      return variation;
+    }
+
+    private void requireFiniteRgba(float r, float g, float b, float a) {
+      if (!Float.isFinite(r) || !Float.isFinite(g) || !Float.isFinite(b) || !Float.isFinite(a)) {
+        throw new EngineException("Label color/fill must be finite RGBA");
+      }
     }
   }
 
@@ -2644,6 +2713,8 @@ final class UiSession {
     String localizationKey;
     boolean selected;
     boolean enabled = true;
+    /** Named Theme Radio variation; {@code null} keeps the default ring and label. */
+    String variation;
     SessionRoot parentContainer;
     SessionRadioGroup group;
 
@@ -2704,6 +2775,18 @@ final class UiSession {
     }
 
     @Override
+    public Radio variation(String name) {
+      this.variation = name == null || name.isEmpty() ? null : name;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public String variation() {
+      return variation;
+    }
+
+    @Override
     public boolean enabled() {
       return enabled;
     }
@@ -2712,10 +2795,37 @@ final class UiSession {
   final class SessionRadioGroup extends SessionRoot implements RadioGroup {
     final List<SessionRadio> radios = new ArrayList<SessionRadio>();
     SessionRoot parentContainer;
+    RadioGroup.Orientation orientation = RadioGroup.Orientation.VERTICAL;
+    boolean wrap;
     private String selectedId;
 
     SessionRadioGroup(String id) {
       super(id);
+    }
+
+    @Override
+    public RadioGroup orientation(RadioGroup.Orientation next) {
+      this.orientation =
+          next == null ? RadioGroup.Orientation.VERTICAL : next;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public RadioGroup.Orientation orientation() {
+      return orientation;
+    }
+
+    @Override
+    public RadioGroup wrap(boolean wrap) {
+      this.wrap = wrap;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public boolean wrap() {
+      return wrap;
     }
 
     @Override
@@ -3926,14 +4036,14 @@ final class UiSession {
 
     @Override
     public void focusUp() {
-      if (!moveInGrid(0, -1) && !moveInVBox(-1)) {
+      if (!moveInGrid(0, -1) && !moveInRadioGroup(0, -1) && !moveInVBox(-1)) {
         focusPrev();
       }
     }
 
     @Override
     public void focusDown() {
-      if (!moveInGrid(0, 1) && !moveInVBox(1)) {
+      if (!moveInGrid(0, 1) && !moveInRadioGroup(0, 1) && !moveInVBox(1)) {
         focusNext();
       }
     }
@@ -3943,7 +4053,7 @@ final class UiSession {
       if (stepFocusedSlider(-1) || stepFocusedTextField(-1)) {
         return;
       }
-      if (!moveInGrid(-1, 0)) {
+      if (!moveInGrid(-1, 0) && !moveInRadioGroup(-1, 0)) {
         moveInHBox(-1);
       }
     }
@@ -3953,9 +4063,79 @@ final class UiSession {
       if (stepFocusedSlider(1) || stepFocusedTextField(1)) {
         return;
       }
-      if (!moveInGrid(1, 0)) {
+      if (!moveInGrid(1, 0) && !moveInRadioGroup(1, 0)) {
         moveInHBox(1);
       }
+    }
+
+    /**
+     * Spatial walk inside a horizontal or wrapped {@link SessionRadioGroup}. Returns true when the
+     * focused leaf sits in such a group so default VBox-order walking is skipped.
+     */
+    private boolean moveInRadioGroup(int dCol, int dRow) {
+      if (ring.isEmpty() || index < 0) {
+        return false;
+      }
+      Focusable focused = ring.get(index);
+      SessionRoot parent = parentOf(focused);
+      if (!(parent instanceof SessionRadioGroup)) {
+        return false;
+      }
+      SessionRadioGroup group = (SessionRadioGroup) parent;
+      boolean horizontal = group.orientation == RadioGroup.Orientation.HORIZONTAL;
+      if (!horizontal) {
+        return false;
+      }
+      if (!(focused instanceof SessionRadio) || ((SessionRadio) focused).bounds == null) {
+        return true;
+      }
+      SessionRadio current = (SessionRadio) focused;
+      SessionRadio best = null;
+      float bestScore = Float.POSITIVE_INFINITY;
+      for (SessionRadio radio : group.radios) {
+        if (radio == current || !radio.visible || radio.bounds == null) {
+          continue;
+        }
+        if (!ring.contains(radio) || !radio.enabled()) {
+          continue;
+        }
+        float dx = radio.bounds.centerX() - current.bounds.centerX();
+        float dy = radio.bounds.centerY() - current.bounds.centerY();
+        if (dCol < 0 && dx >= -0.5f) {
+          continue;
+        }
+        if (dCol > 0 && dx <= 0.5f) {
+          continue;
+        }
+        if (dRow < 0 && dy >= -0.5f) {
+          continue;
+        }
+        if (dRow > 0 && dy <= 0.5f) {
+          continue;
+        }
+        if (dCol != 0 && Math.abs(dy) > Math.max(current.bounds.height, radio.bounds.height) * 0.5f) {
+          continue;
+        }
+        float score;
+        if (dCol != 0) {
+          score = Math.abs(dx) + Math.abs(dy) * 4f;
+        } else {
+          score = Math.abs(dy) + Math.abs(dx) * 2f;
+        }
+        if (score < bestScore) {
+          bestScore = score;
+          best = radio;
+        }
+      }
+      if (best == null) {
+        return true;
+      }
+      Focusable previous = focused;
+      index = ring.indexOf(best);
+      recorder.onFocus(best.id());
+      syncTextFocus(previous, best);
+      followFocusIntoView(best);
+      return true;
     }
 
     private boolean stepFocusedSlider(int direction) {

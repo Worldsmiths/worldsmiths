@@ -275,9 +275,29 @@ final class UiPaint {
     if (label.bounds == null) {
       return;
     }
+    session.theme.requireLabelVariation(label.variation);
     session.recorder.onDraw(UiLeafType.LABEL, label.id);
     float x = label.bounds.x;
     float y = toDrawY(label.bounds, flipH);
+    Theme.LabelVariation skin = session.theme.labelVariation(label.variation);
+    boolean paintFill = label.fillSet || skin != null;
+    if (paintFill) {
+      float fr = label.fillSet ? label.fillR : skin.fillR;
+      float fg = label.fillSet ? label.fillG : skin.fillG;
+      float fb = label.fillSet ? label.fillB : skin.fillB;
+      float fa = label.fillSet ? label.fillA : skin.fillA;
+      draw2d.setColor(fr, fg, fb, fa);
+      UiGlyphs.beginFilled(draw2d);
+      draw2d.rect(x, y, label.bounds.width, label.bounds.height);
+      draw2d.end();
+    }
+    if (label.colorSet) {
+      font.setColor(label.colorR, label.colorG, label.colorB, label.colorA);
+    } else if (skin != null) {
+      font.setColor(skin.colorR, skin.colorG, skin.colorB, skin.colorA);
+    } else {
+      font.setColor(1f, 1f, 1f, 1f);
+    }
     float sizePx = session.layout.textSizePx(label.role);
     if (label.wrap) {
       float contentW = Math.max(0f, label.bounds.width - UiSession.BUTTON_PAD * session.uiScale);
@@ -563,10 +583,35 @@ final class UiPaint {
     if (radio.bounds == null) {
       return;
     }
+    session.theme.requireRadioVariation(radio.variation);
     session.recorder.onDraw(UiLeafType.RADIO, radio.id);
     float x = radio.bounds.x;
     float y = toDrawY(radio.bounds, flipH);
     float alpha = radio.enabled ? 1f : 0.4f;
+    Theme.RadioVariation chip = session.theme.radioVariation(radio.variation);
+    if (chip != null) {
+      draw2d.setColor(chip.fillR, chip.fillG, chip.fillB, chip.fillA * alpha);
+      UiGlyphs.beginFilled(draw2d);
+      UiGlyphs.roundedPanel(
+          draw2d, x, y, radio.bounds.width, radio.bounds.height, radio.bounds.height * 0.5f);
+      draw2d.end();
+      if (font != null && radio.labelText != null && !radio.labelText.isEmpty()) {
+        float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
+        float textX = x + UiSession.BUTTON_PAD * 0.5f * session.uiScale;
+        float textY = y + (radio.bounds.height + sizePx) * 0.5f;
+        draw2d.setColor(1f, 1f, 1f, alpha);
+        font.drawString(radio.labelText, textX, textY, sizePx);
+      }
+      if (focused) {
+        draw2d.setColor(session.theme.focusR, session.theme.focusG, session.theme.focusB, session.theme.focusA);
+        UiGlyphs.beginLine(draw2d);
+        float pad = 2f;
+        draw2d.rect(
+            x - pad, y - pad, radio.bounds.width + 2f * pad, radio.bounds.height + 2f * pad);
+        draw2d.end();
+      }
+      return;
+    }
     float box = Math.min(24f * session.uiScale, radio.bounds.height - 8f * session.uiScale);
     box = Math.max(12f * session.uiScale, box);
     float bx = x + 4f * session.uiScale;

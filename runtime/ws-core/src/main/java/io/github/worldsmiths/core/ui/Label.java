@@ -25,4 +25,23 @@ public interface Label extends UiNode {
    * Default {@code false} keeps single-line ellipsis under a narrow {@link VBox}.
    */
   Label wrap(boolean enabled);
+
+  /**
+   * Explicit text color. Unset color stays white {@code 1, 1, 1, 1}.
+   */
+  Label color(float r, float g, float b, float a);
+
+  /**
+   * Fill painted behind the text. Unset fill paints no rectangle.
+   */
+  Label fill(float r, float g, float b, float a);
+
+  /**
+   * Named Theme Label variation. Blank or null clears. Unknown names fail closed at {@code
+   * layout()} / {@code draw()}. {@link #role} stays typography.
+   */
+  Label variation(String name);
+
+  /** Current variation name, or {@code null} when unset. */
+  String variation();
 }

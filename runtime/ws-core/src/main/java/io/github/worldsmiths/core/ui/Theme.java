@@ -115,6 +115,8 @@ public final class Theme {
   public final float selectedA;
 
   private final Map<String, ButtonVariation> buttonVariations;
+  private final Map<String, RadioVariation> radioVariations;
+  private final Map<String, LabelVariation> labelVariations;
 
   /** Named Button fill and selected chrome authored through {@link #withButtonVariation}. */
   public static final class ButtonVariation {
@@ -144,6 +146,52 @@ public final class Theme {
       this.selectedG = selectedG;
       this.selectedB = selectedB;
       this.selectedA = selectedA;
+    }
+  }
+
+  /** Named Radio fill authored through {@link #withRadioVariation}. */
+  public static final class RadioVariation {
+    public final float fillR;
+    public final float fillG;
+    public final float fillB;
+    public final float fillA;
+
+    RadioVariation(float fillR, float fillG, float fillB, float fillA) {
+      this.fillR = fillR;
+      this.fillG = fillG;
+      this.fillB = fillB;
+      this.fillA = fillA;
+    }
+  }
+
+  /** Named Label text color and fill authored through {@link #withLabelVariation}. */
+  public static final class LabelVariation {
+    public final float colorR;
+    public final float colorG;
+    public final float colorB;
+    public final float colorA;
+    public final float fillR;
+    public final float fillG;
+    public final float fillB;
+    public final float fillA;
+
+    LabelVariation(
+        float colorR,
+        float colorG,
+        float colorB,
+        float colorA,
+        float fillR,
+        float fillG,
+        float fillB,
+        float fillA) {
+      this.colorR = colorR;
+      this.colorG = colorG;
+      this.colorB = colorB;
+      this.colorA = colorA;
+      this.fillR = fillR;
+      this.fillG = fillG;
+      this.fillB = fillB;
+      this.fillA = fillA;
     }
   }
 
@@ -295,7 +343,9 @@ public final class Theme {
         selectedG,
         selectedB,
         selectedA,
-        buttonVariations);
+        buttonVariations,
+        radioVariations,
+        labelVariations);
   }
 
   /**
@@ -395,7 +445,9 @@ public final class Theme {
         selectedG,
         selectedB,
         selectedA,
-        buttonVariations);
+        buttonVariations,
+        radioVariations,
+        labelVariations);
   }
 
   /**
@@ -506,6 +558,221 @@ public final class Theme {
         this.selectedG,
         this.selectedB,
         this.selectedA,
+        next,
+        radioVariations,
+        labelVariations);
+  }
+
+  /**
+   * Returns a copy of this theme with a named Radio variation. Names are author-owned strings, not a
+   * closed enum. Blank or null {@code name} fails closed. Unknown names on a Radio fail at {@code
+   * layout()} / {@code draw()}.
+   */
+  public Theme withRadioVariation(
+      String name, float fillR, float fillG, float fillB, float fillA) {
+    if (name == null || name.isEmpty()) {
+      throw new EngineException("Radio variation name must be non-empty");
+    }
+    Map<String, RadioVariation> next =
+        new LinkedHashMap<String, RadioVariation>(radioVariations);
+    next.put(name, new RadioVariation(fillR, fillG, fillB, fillA));
+    return new Theme(
+        panelR,
+        panelG,
+        panelB,
+        panelA,
+        buttonR,
+        buttonG,
+        buttonB,
+        buttonA,
+        focusR,
+        focusG,
+        focusB,
+        focusA,
+        toggleOnR,
+        toggleOnG,
+        toggleOnB,
+        toggleOnA,
+        toggleOffR,
+        toggleOffG,
+        toggleOffB,
+        toggleOffA,
+        sliderTrackR,
+        sliderTrackG,
+        sliderTrackB,
+        sliderTrackA,
+        sliderFillR,
+        sliderFillG,
+        sliderFillB,
+        sliderFillA,
+        sliderThumbR,
+        sliderThumbG,
+        sliderThumbB,
+        sliderThumbA,
+        scrollTrackR,
+        scrollTrackG,
+        scrollTrackB,
+        scrollTrackA,
+        progressTrackR,
+        progressTrackG,
+        progressTrackB,
+        progressTrackA,
+        progressFillR,
+        progressFillG,
+        progressFillB,
+        progressFillA,
+        checkboxBoxR,
+        checkboxBoxG,
+        checkboxBoxB,
+        checkboxBoxA,
+        checkboxMarkR,
+        checkboxMarkG,
+        checkboxMarkB,
+        checkboxMarkA,
+        fieldFillR,
+        fieldFillG,
+        fieldFillB,
+        fieldFillA,
+        fieldCaretR,
+        fieldCaretG,
+        fieldCaretB,
+        fieldCaretA,
+        fieldPlaceholderR,
+        fieldPlaceholderG,
+        fieldPlaceholderB,
+        fieldPlaceholderA,
+        body,
+        title,
+        panelNinePath,
+        panelNineLeft,
+        panelNineRight,
+        panelNineTop,
+        panelNineBottom,
+        hoverR,
+        hoverG,
+        hoverB,
+        hoverA,
+        pressedR,
+        pressedG,
+        pressedB,
+        pressedA,
+        selectedR,
+        selectedG,
+        selectedB,
+        selectedA,
+        buttonVariations,
+        next,
+        labelVariations);
+  }
+
+  /**
+   * Returns a copy of this theme with a named Label variation. Names are author-owned strings, not a
+   * closed enum. Blank or null {@code name} fails closed. Unknown names on a Label fail at {@code
+   * layout()} / {@code draw()}.
+   */
+  public Theme withLabelVariation(
+      String name,
+      float colorR,
+      float colorG,
+      float colorB,
+      float colorA,
+      float fillR,
+      float fillG,
+      float fillB,
+      float fillA) {
+    if (name == null || name.isEmpty()) {
+      throw new EngineException("Label variation name must be non-empty");
+    }
+    Map<String, LabelVariation> next =
+        new LinkedHashMap<String, LabelVariation>(labelVariations);
+    next.put(
+        name, new LabelVariation(colorR, colorG, colorB, colorA, fillR, fillG, fillB, fillA));
+    return new Theme(
+        panelR,
+        panelG,
+        panelB,
+        panelA,
+        buttonR,
+        buttonG,
+        buttonB,
+        buttonA,
+        focusR,
+        focusG,
+        focusB,
+        focusA,
+        toggleOnR,
+        toggleOnG,
+        toggleOnB,
+        toggleOnA,
+        toggleOffR,
+        toggleOffG,
+        toggleOffB,
+        toggleOffA,
+        sliderTrackR,
+        sliderTrackG,
+        sliderTrackB,
+        sliderTrackA,
+        sliderFillR,
+        sliderFillG,
+        sliderFillB,
+        sliderFillA,
+        sliderThumbR,
+        sliderThumbG,
+        sliderThumbB,
+        sliderThumbA,
+        scrollTrackR,
+        scrollTrackG,
+        scrollTrackB,
+        scrollTrackA,
+        progressTrackR,
+        progressTrackG,
+        progressTrackB,
+        progressTrackA,
+        progressFillR,
+        progressFillG,
+        progressFillB,
+        progressFillA,
+        checkboxBoxR,
+        checkboxBoxG,
+        checkboxBoxB,
+        checkboxBoxA,
+        checkboxMarkR,
+        checkboxMarkG,
+        checkboxMarkB,
+        checkboxMarkA,
+        fieldFillR,
+        fieldFillG,
+        fieldFillB,
+        fieldFillA,
+        fieldCaretR,
+        fieldCaretG,
+        fieldCaretB,
+        fieldCaretA,
+        fieldPlaceholderR,
+        fieldPlaceholderG,
+        fieldPlaceholderB,
+        fieldPlaceholderA,
+        body,
+        title,
+        panelNinePath,
+        panelNineLeft,
+        panelNineRight,
+        panelNineTop,
+        panelNineBottom,
+        hoverR,
+        hoverG,
+        hoverB,
+        hoverA,
+        pressedR,
+        pressedG,
+        pressedB,
+        pressedA,
+        selectedR,
+        selectedG,
+        selectedB,
+        selectedA,
+        buttonVariations,
+        radioVariations,
         next);
   }
 
@@ -1561,7 +1828,9 @@ public final class Theme {
         0.62f,
         0.48f,
         1f,
-        Collections.<String, ButtonVariation>emptyMap());
+        Collections.<String, ButtonVariation>emptyMap(),
+        Collections.<String, RadioVariation>emptyMap(),
+        Collections.<String, LabelVariation>emptyMap());
   }
 
   private Theme(
@@ -1648,7 +1917,9 @@ public final class Theme {
       float selectedG,
       float selectedB,
       float selectedA,
-      Map<String, ButtonVariation> buttonVariations) {
+      Map<String, ButtonVariation> buttonVariations,
+      Map<String, RadioVariation> radioVariations,
+      Map<String, LabelVariation> labelVariations) {
     this.panelR = panelR;
     this.panelG = panelG;
     this.panelB = panelB;
@@ -1738,6 +2009,16 @@ public final class Theme {
             ? Collections.<String, ButtonVariation>emptyMap()
             : Collections.unmodifiableMap(
                 new LinkedHashMap<String, ButtonVariation>(buttonVariations));
+    this.radioVariations =
+        radioVariations == null || radioVariations.isEmpty()
+            ? Collections.<String, RadioVariation>emptyMap()
+            : Collections.unmodifiableMap(
+                new LinkedHashMap<String, RadioVariation>(radioVariations));
+    this.labelVariations =
+        labelVariations == null || labelVariations.isEmpty()
+            ? Collections.<String, LabelVariation>emptyMap()
+            : Collections.unmodifiableMap(
+                new LinkedHashMap<String, LabelVariation>(labelVariations));
   }
 
   /** True when Panel draw should use nine-slice instead of procedural chrome. */
@@ -1759,6 +2040,40 @@ public final class Theme {
     }
     if (!buttonVariations.containsKey(name)) {
       throw new EngineException("unknown Button variation: " + name);
+    }
+  }
+
+  /** Authored Radio variation, or {@code null} when {@code name} is unset or unknown. */
+  public RadioVariation radioVariation(String name) {
+    if (name == null || name.isEmpty()) {
+      return null;
+    }
+    return radioVariations.get(name);
+  }
+
+  void requireRadioVariation(String name) {
+    if (name == null || name.isEmpty()) {
+      return;
+    }
+    if (!radioVariations.containsKey(name)) {
+      throw new EngineException("unknown Radio variation: " + name);
+    }
+  }
+
+  /** Authored Label variation, or {@code null} when {@code name} is unset or unknown. */
+  public LabelVariation labelVariation(String name) {
+    if (name == null || name.isEmpty()) {
+      return null;
+    }
+    return labelVariations.get(name);
+  }
+
+  void requireLabelVariation(String name) {
+    if (name == null || name.isEmpty()) {
+      return;
+    }
+    if (!labelVariations.containsKey(name)) {
+      throw new EngineException("unknown Label variation: " + name);
     }
   }
 

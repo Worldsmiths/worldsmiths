@@ -293,7 +293,7 @@ final class UiLayout {
       return checkBoxHeight((UiSession.SessionCheckBox) root);
     }
     if (root instanceof UiSession.SessionRadioGroup) {
-      return measureRadioGroupHeight((UiSession.SessionRadioGroup) root);
+      return measureRadioGroupHeight((UiSession.SessionRadioGroup) root, maxW);
     }
     if (root instanceof UiSession.SessionDropdown) {
       return dropdownHeight();
@@ -456,7 +456,7 @@ final class UiLayout {
       } else if (child instanceof UiSession.SessionCheckBox) {
         height += checkBoxHeight((UiSession.SessionCheckBox) child);
       } else if (child instanceof UiSession.SessionRadioGroup) {
-        height += measureRadioGroupHeight((UiSession.SessionRadioGroup) child);
+        height += measureRadioGroupHeight((UiSession.SessionRadioGroup) child, innerW);
       } else if (child instanceof UiSession.SessionDropdown) {
         height += dropdownHeight();
       } else if (child instanceof UiSession.SessionList) {
@@ -651,6 +651,16 @@ final class UiLayout {
   }
 
   float measureRadioGroupHeight(UiSession.SessionRadioGroup group) {
+    return measureRadioGroupHeight(group, Float.POSITIVE_INFINITY);
+  }
+
+  float measureRadioGroupHeight(UiSession.SessionRadioGroup group, float maxW) {
+    if (group.orientation == RadioGroup.Orientation.HORIZONTAL && !group.wrap) {
+      return radioRowHeight(group);
+    }
+    if (group.orientation == RadioGroup.Orientation.HORIZONTAL && group.wrap) {
+      return measureWrappedRadioGroupHeight(group, maxW);
+    }
     float gap = UiSession.CHILD_GAP * session.uiScale;
     float height = 0f;
     boolean any = false;
@@ -665,11 +675,65 @@ final class UiLayout {
   }
 
   float measureRadioGroupWidth(UiSession.SessionRadioGroup group) {
+    if (group.orientation == RadioGroup.Orientation.HORIZONTAL) {
+      float gap = UiSession.CHILD_GAP * session.uiScale;
+      float w = 0f;
+      boolean any = false;
+      for (UiSession.SessionRadio radio : group.radios) {
+        if (!radio.visible) {
+          continue;
+        }
+        if (any) {
+          w += gap;
+        }
+        w += radioWidth(radio);
+        any = true;
+      }
+      return Math.max(session.minHit(), w);
+    }
     float w = 0f;
     for (UiSession.SessionRadio radio : group.radios) {
       w = Math.max(w, radioWidth(radio));
     }
     return Math.max(session.minHit(), w);
+  }
+
+  float radioRowHeight(UiSession.SessionRadioGroup group) {
+    float h = 0f;
+    for (UiSession.SessionRadio radio : group.radios) {
+      if (radio.visible) {
+        h = Math.max(h, radioHeight(radio));
+      }
+    }
+    return h;
+  }
+
+  float measureWrappedRadioGroupHeight(UiSession.SessionRadioGroup group, float maxW) {
+    float gap = UiSession.CHILD_GAP * session.uiScale;
+    float cursorX = 0f;
+    float rowH = 0f;
+    float height = 0f;
+    boolean rowOpen = false;
+    for (UiSession.SessionRadio radio : group.radios) {
+      if (!radio.visible) {
+        continue;
+      }
+      float rw = Math.max(session.minHit(), radioWidth(radio));
+      float rh = radioHeight(radio);
+      if (rowOpen && Float.isFinite(maxW) && cursorX + rw > maxW) {
+        height += rowH + gap;
+        cursorX = 0f;
+        rowH = 0f;
+        rowOpen = false;
+      }
+      cursorX += rw + gap;
+      rowH = Math.max(rowH, rh);
+      rowOpen = true;
+    }
+    if (rowOpen) {
+      height += rowH;
+    }
+    return height;
   }
 
   float checkBoxHeight(UiSession.SessionCheckBox checkBox) {
@@ -935,6 +999,15 @@ final class UiLayout {
   }
 
   float layoutRadioGroup(UiSession.SessionRadioGroup group, float x, float y, float maxW) {
+    if (group.wrap && group.orientation == RadioGroup.Orientation.VERTICAL) {
+      throw new EngineException("RadioGroup wrap requires HORIZONTAL orientation");
+    }
+    if (group.orientation == RadioGroup.Orientation.HORIZONTAL) {
+      if (group.wrap) {
+        return layoutWrappedRadioGroup(group, x, y, maxW);
+      }
+      return layoutHorizontalRadioGroup(group, x, y, maxW);
+    }
     float cursor = y;
     float gap = UiSession.CHILD_GAP * session.uiScale;
     float maxChildW = 0f;
@@ -962,6 +1035,75 @@ final class UiLayout {
     session.recorder.onLayout(
         group.id, group.bounds.x, group.bounds.y, group.bounds.width, group.bounds.height);
     return cursor + gap;
+  }
+
+  float layoutHorizontalRadioGroup(
+      UiSession.SessionRadioGroup group, float x, float y, float maxW) {
+    float gap = UiSession.CHILD_GAP * session.uiScale;
+    float cursorX = x;
+    float rowH = 0f;
+    float usedW = 0f;
+    boolean any = false;
+    for (UiSession.SessionRadio radio : group.radios) {
+      if (!radio.visible) {
+        radio.bounds = null;
+        continue;
+      }
+      float rw = Math.max(session.minHit(), radioWidth(radio));
+      float rh = Math.max(session.minHit(), radioHeight(radio));
+      if (any) {
+        cursorX += gap;
+      }
+      radio.bounds = new UiBounds(cursorX, y, rw, rh);
+      session.recorder.onLayout(
+          radio.id, radio.bounds.x, radio.bounds.y, radio.bounds.width, radio.bounds.height);
+      cursorX += rw;
+      rowH = Math.max(rowH, rh);
+      usedW = cursorX - x;
+      any = true;
+    }
+    group.bounds =
+        new UiBounds(x, y, Math.max(session.minHit(), usedW), Math.max(0f, rowH));
+    session.recorder.onLayout(
+        group.id, group.bounds.x, group.bounds.y, group.bounds.width, group.bounds.height);
+    return y + rowH + gap;
+  }
+
+  float layoutWrappedRadioGroup(
+      UiSession.SessionRadioGroup group, float x, float y, float maxW) {
+    float gap = UiSession.CHILD_GAP * session.uiScale;
+    float cursorX = x;
+    float cursorY = y;
+    float rowH = 0f;
+    float maxRight = x;
+    boolean rowOpen = false;
+    for (UiSession.SessionRadio radio : group.radios) {
+      if (!radio.visible) {
+        radio.bounds = null;
+        continue;
+      }
+      float rw = Math.max(session.minHit(), radioWidth(radio));
+      float rh = Math.max(session.minHit(), radioHeight(radio));
+      if (rowOpen && cursorX + rw > x + maxW + 0.01f) {
+        cursorY += rowH + gap;
+        cursorX = x;
+        rowH = 0f;
+        rowOpen = false;
+      }
+      radio.bounds = new UiBounds(cursorX, cursorY, rw, rh);
+      session.recorder.onLayout(
+          radio.id, radio.bounds.x, radio.bounds.y, radio.bounds.width, radio.bounds.height);
+      cursorX += rw + gap;
+      rowH = Math.max(rowH, rh);
+      maxRight = Math.max(maxRight, radio.bounds.x + radio.bounds.width);
+      rowOpen = true;
+    }
+    float height = rowOpen ? (cursorY + rowH - y) : 0f;
+    float width = Math.max(session.minHit(), maxRight - x);
+    group.bounds = new UiBounds(x, y, width, Math.max(0f, height));
+    session.recorder.onLayout(
+        group.id, group.bounds.x, group.bounds.y, group.bounds.width, group.bounds.height);
+    return y + height + gap;
   }
 
   float layoutHBox(UiSession.SessionHBox box, float x, float y, float maxW) {
@@ -1286,7 +1428,7 @@ final class UiLayout {
       return Math.max(session.minHit(), checkBoxHeight((UiSession.SessionCheckBox) child));
     }
     if (child instanceof UiSession.SessionRadioGroup) {
-      return measureRadioGroupHeight((UiSession.SessionRadioGroup) child);
+      return measureRadioGroupHeight((UiSession.SessionRadioGroup) child, maxW);
     }
     if (child instanceof UiSession.SessionDropdown) {
       return dropdownHeight();
@@ -1931,7 +2073,7 @@ final class UiLayout {
       return checkBoxHeight((UiSession.SessionCheckBox) node);
     }
     if (node instanceof UiSession.SessionRadioGroup) {
-      return measureRadioGroupHeight((UiSession.SessionRadioGroup) node);
+      return measureRadioGroupHeight((UiSession.SessionRadioGroup) node, maxW);
     }
     if (node instanceof UiSession.SessionDropdown) {
       return dropdownHeight();

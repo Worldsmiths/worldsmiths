@@ -20,4 +20,13 @@ public interface Radio extends Focusable {
   boolean selected();
 
   Radio enabled(boolean enabled);
+
+  /**
+   * Named Theme Radio variation. Blank or null clears to the default ring and label. Unknown names
+   * fail closed at {@code layout()} / {@code draw()}.
+   */
+  Radio variation(String name);
+
+  /** Current variation name, or {@code null} when unset. */
+  String variation();
 }
