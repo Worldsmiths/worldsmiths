@@ -7,6 +7,7 @@ import io.github.worldsmiths.core.Save;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.ui.Button;
 import io.github.worldsmiths.core.ui.CheckBox;
+import io.github.worldsmiths.core.ui.ColorRect;
 import io.github.worldsmiths.core.ui.Dock;
 import io.github.worldsmiths.core.ui.Dropdown;
 import io.github.worldsmiths.core.ui.Grid;
@@ -76,10 +77,15 @@ public final class ShellGame implements WorldsmithsGame {
     public static final String LEGACY_DIFF_HARD = "diff-hard";
     public static final String ID_BOTTOM_CHROME = "bottom-chrome";
     public static final String ID_HUD_ICON = "hud-icon";
+    public static final String ID_HUD_FILL = "hud-fill";
     public static final String ID_CHROME_LABEL = "chrome-label";
     public static final String ID_LOAD_PROGRESS = "load-progress";
     /** Logical pixel size of {@link #ID_HUD_ICON}. */
     public static final float HUD_ICON_SIZE = 32f;
+    /** Logical pixel width of {@link #ID_HUD_FILL}. */
+    public static final float HUD_FILL_WIDTH = 16f;
+    /** Logical pixel height of {@link #ID_HUD_FILL}. */
+    public static final float HUD_FILL_HEIGHT = 16f;
     /** Uniform Panel pad (logical px) for the HUD title band. */
     public static final float HUD_PANEL_PAD = 8f;
     /** Nine-slice border insets in texels for {@link #PANEL_SKIN}. */
@@ -404,13 +410,18 @@ public final class ShellGame implements WorldsmithsGame {
         hud.labelKey(ID_TITLE, TR_TITLE).role(TextStyle.Role.TITLE);
     }
 
-    /** Icon beside determinate progress, docked to the bottom of the content area. */
+    /** Icon, ColorRect fill, and determinate progress, docked to the bottom of the content area. */
     private void dockHudStrip(UiKit kit) {
         HBox chrome = kit.hbox(ID_BOTTOM_CHROME);
         Image icon = kit.image(ID_HUD_ICON, HUD_ICON).size(HUD_ICON_SIZE, HUD_ICON_SIZE);
+        ColorRect fill =
+                kit.colorRect(ID_HUD_FILL)
+                        .size(HUD_FILL_WIDTH, HUD_FILL_HEIGHT)
+                        .color(0.90f, 0.28f, 0.24f, 1f);
         Label chromeLabel = kit.labelKey(ID_CHROME_LABEL, TR_CHROME_LABEL);
         ProgressBar loadProgress = kit.progress(ID_LOAD_PROGRESS).min(0f).max(1f).value(0.4f);
         chrome.add(icon);
+        chrome.add(fill);
         chrome.add(chromeLabel);
         chrome.expand(loadProgress);
         chrome.add(loadProgress);

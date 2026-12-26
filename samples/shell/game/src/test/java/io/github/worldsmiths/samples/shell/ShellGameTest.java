@@ -379,6 +379,34 @@ class ShellGameTest {
     }
 
     @Test
+    void menuHudStripDocksAColorRectBesideTheHudImage() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        services.textures().putTexture("ui/hud-icon.png");
+        ShellGame game = new ShellGame();
+        game.create(services);
+        game.renderOverlay();
+
+        FakeUiKit kit = services.uiKit();
+        assertTrue(
+                containsUiKitCreate(kit.commands(), ShellGame.ID_HUD_FILL),
+                "menu HUD strip must CREATE a ColorRect");
+        FakeUiKit.Command fill = lastLayout(kit.commands(), ShellGame.ID_HUD_FILL);
+        assertNotNull(fill, "HUD ColorRect must lay out in the bottom strip");
+        assertEquals(ShellGame.HUD_FILL_WIDTH, fill.width, 0.01f);
+        assertEquals(ShellGame.HUD_FILL_HEIGHT, fill.height, 0.01f);
+
+        FakeUiKit.Command icon = lastLayout(kit.commands(), ShellGame.ID_HUD_ICON);
+        assertNotNull(icon, "existing HUD Image still lays out");
+        assertEquals(32f, icon.width, 0.01f);
+        assertEquals(32f, icon.height, 0.01f);
+
+        kit.clearCommands();
+        kit.draw(services.draw2d(), services.ui().createFont(ShellGame.HUD_FONT));
+        assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_COLOR_RECT));
+        assertTrue(containsKind(kit.commands(), FakeUiKit.Command.Kind.DRAW_IMAGE));
+    }
+
+    @Test
     void overlayViewportUsesGraphicsSafeInsets() {
         FakeEngineServices services = seededServices(new HashMap<String, Object>());
         ShellGame game = new ShellGame();

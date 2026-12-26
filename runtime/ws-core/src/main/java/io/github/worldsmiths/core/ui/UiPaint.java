@@ -82,6 +82,8 @@ final class UiPaint {
       drawProgress(draw2d, (UiSession.SessionProgressBar) root, flipH);
     } else if (root instanceof UiSession.SessionImage) {
       drawImage(draw2d, (UiSession.SessionImage) root, flipH);
+    } else if (root instanceof UiSession.SessionColorRect) {
+      drawColorRect(draw2d, (UiSession.SessionColorRect) root, flipH);
     } else if (root instanceof UiSession.SessionCheckBox) {
       drawCheckBox(draw2d, font, (UiSession.SessionCheckBox) root, flipH, isFocused(root.id));
     } else if (root instanceof UiSession.SessionRadioGroup) {
@@ -451,6 +453,28 @@ final class UiPaint {
     draw2d.setColor(1f, 1f, 1f, 1f);
     draw2d.texturedRect(image.path, x, y, image.bounds.width, image.bounds.height);
     session.recorder.onDraw(UiLeafType.IMAGE, image.id);
+  }
+
+  void drawColorRect(Draw2D draw2d, UiSession.SessionColorRect fill, float flipH) {
+    fill.requireLayoutSize();
+    if (fill.bounds == null) {
+      return;
+    }
+    float x = fill.bounds.x;
+    float y = toDrawY(fill.bounds, flipH);
+    draw2d.setColor(fill.r, fill.g, fill.b, fill.a);
+    UiGlyphs.beginFilled(draw2d);
+    if (fill.shape == ColorRect.Shape.CIRCLE) {
+      UiGlyphs.filledDisk(
+          draw2d,
+          x + fill.bounds.width * 0.5f,
+          y + fill.bounds.height * 0.5f,
+          Math.min(fill.bounds.width, fill.bounds.height) * 0.5f);
+    } else {
+      draw2d.rect(x, y, fill.bounds.width, fill.bounds.height);
+    }
+    draw2d.end();
+    session.recorder.onDraw(UiLeafType.COLOR_RECT, fill.id);
   }
 
   void drawProgress(Draw2D draw2d, UiSession.SessionProgressBar progress, float flipH) {

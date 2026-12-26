@@ -14,6 +14,7 @@ enum UiLeafType {
   SLIDER,
   PROGRESS,
   IMAGE,
+  COLOR_RECT,
   CHECKBOX,
   RADIO,
   RADIO_GROUP,

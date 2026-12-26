@@ -288,6 +288,11 @@ final class UiHitTest {
       if (image.bounds != null) {
         out.add(HitTarget.inert(image.id, image.bounds, clip));
       }
+    } else if (root instanceof UiSession.SessionColorRect) {
+      UiSession.SessionColorRect fill = (UiSession.SessionColorRect) root;
+      if (fill.bounds != null) {
+        out.add(HitTarget.inert(fill.id, fill.bounds, clip));
+      }
     } else if (root instanceof UiSession.SessionLabel) {
       UiSession.SessionLabel label = (UiSession.SessionLabel) root;
       if (label.bounds != null && label.labellingToggle != null) {

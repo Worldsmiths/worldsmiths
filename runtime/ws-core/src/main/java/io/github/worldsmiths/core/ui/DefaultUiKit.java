@@ -91,6 +91,11 @@ public final class DefaultUiKit extends SessionUiKit {
     return session.image(id, path);
   }
 
+  @Override
+  public ColorRect colorRect(String id) {
+    return session.colorRect(id);
+  }
+
   /** Bag wiring: focused TextFields request/release text focus on this {@link Input}. */
   @Override
   public void bindInput(io.github.worldsmiths.core.Input input) {

@@ -90,6 +90,12 @@ public interface UiKit {
    */
   Image image(String id, String path);
 
+  /**
+   * Art-free color fill. {@link ColorRect#size(float, float)} is required before {@link #layout()}.
+   * Not focusable. Default shape is a rectangle; {@link ColorRect.Shape#CIRCLE} is opt-in.
+   */
+  ColorRect colorRect(String id);
+
   /** Labeled boolean control; separate leaf from unlabeled {@link #toggle(String)} switch. */
   CheckBox checkbox(String id, String label);
 

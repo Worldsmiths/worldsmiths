@@ -299,6 +299,12 @@ final class UiSession {
     return leaf;
   }
 
+  SessionColorRect colorRect(String id) {
+    SessionColorRect leaf = new SessionColorRect(id);
+    addRoot(leaf, UiLeafType.COLOR_RECT);
+    return leaf;
+  }
+
   SessionCheckBox checkbox(String id, String label) {
     SessionCheckBox leaf = new SessionCheckBox(id, label == null ? "" : label, null);
     addRoot(leaf, UiLeafType.CHECKBOX);
@@ -792,6 +798,8 @@ final class UiSession {
       ((SessionProgressBar) child).parentContainer = container;
     } else if (child instanceof SessionImage) {
       ((SessionImage) child).parentContainer = container;
+    } else if (child instanceof SessionColorRect) {
+      ((SessionColorRect) child).parentContainer = container;
     } else if (child instanceof SessionCheckBox) {
       ((SessionCheckBox) child).parentContainer = container;
     } else if (child instanceof SessionRadio) {
@@ -927,6 +935,9 @@ final class UiSession {
     }
     if (node instanceof SessionImage) {
       return ((SessionImage) node).parentContainer;
+    }
+    if (node instanceof SessionColorRect) {
+      return ((SessionColorRect) node).parentContainer;
     }
     if (node instanceof SessionCheckBox) {
       return ((SessionCheckBox) node).parentContainer;
@@ -1799,6 +1810,75 @@ final class UiSession {
       }
       this.widthLogical = width;
       this.heightLogical = height;
+      laidOut = false;
+      return this;
+    }
+  }
+
+  final class SessionColorRect extends SessionRoot implements ColorRect {
+    /** {@code null} until {@link #size(float, float)}. Logical px, scaled by {@code uiScale}. */
+    Float widthLogical;
+    Float heightLogical;
+    float r = 1f;
+    float g = 1f;
+    float b = 1f;
+    float a = 1f;
+    ColorRect.Shape shape = ColorRect.Shape.RECT;
+    SessionRoot parentContainer;
+
+    SessionColorRect(String id) {
+      super(id);
+    }
+
+    float widthPx() {
+      requireLayoutSize();
+      return widthLogical * uiScale;
+    }
+
+    float heightPx() {
+      requireLayoutSize();
+      return heightLogical * uiScale;
+    }
+
+    void requireSize() {
+      if (widthLogical == null || heightLogical == null) {
+        throw new EngineException("ColorRect size unset: " + id);
+      }
+    }
+
+    void requireLayoutSize() {
+      requireSize();
+      if (shape == ColorRect.Shape.CIRCLE && widthLogical.floatValue() != heightLogical.floatValue()) {
+        throw new EngineException("ColorRect CIRCLE requires equal width and height: " + id);
+      }
+    }
+
+    @Override
+    public ColorRect size(float width, float height) {
+      if (!Float.isFinite(width) || width < 0f || !Float.isFinite(height) || height < 0f) {
+        throw new EngineException("ColorRect size must be finite and >= 0");
+      }
+      this.widthLogical = width;
+      this.heightLogical = height;
+      laidOut = false;
+      return this;
+    }
+
+    @Override
+    public ColorRect color(float r, float g, float b, float a) {
+      if (!Float.isFinite(r) || !Float.isFinite(g) || !Float.isFinite(b) || !Float.isFinite(a)) {
+        throw new EngineException("ColorRect color must be finite");
+      }
+      this.r = r;
+      this.g = g;
+      this.b = b;
+      this.a = a;
+      return this;
+    }
+
+    @Override
+    public ColorRect shape(ColorRect.Shape shape) {
+      this.shape = shape == null ? ColorRect.Shape.RECT : shape;
       laidOut = false;
       return this;
     }

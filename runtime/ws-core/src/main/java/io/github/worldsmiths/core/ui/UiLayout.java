@@ -217,6 +217,11 @@ final class UiLayout {
       placeImage(image, x, y);
       return y + image.bounds.height + UiSession.CHILD_GAP * session.uiScale;
     }
+    if (root instanceof UiSession.SessionColorRect) {
+      UiSession.SessionColorRect fill = (UiSession.SessionColorRect) root;
+      placeColorRect(fill, x, y);
+      return y + fill.bounds.height + UiSession.CHILD_GAP * session.uiScale;
+    }
     if (root instanceof UiSession.SessionCheckBox) {
       return layoutCheckBox((UiSession.SessionCheckBox) root, x, y) + UiSession.CHILD_GAP * session.uiScale;
     }
@@ -280,6 +285,9 @@ final class UiLayout {
     }
     if (root instanceof UiSession.SessionImage) {
       return ((UiSession.SessionImage) root).heightPx();
+    }
+    if (root instanceof UiSession.SessionColorRect) {
+      return ((UiSession.SessionColorRect) root).heightPx();
     }
     if (root instanceof UiSession.SessionCheckBox) {
       return checkBoxHeight((UiSession.SessionCheckBox) root);
@@ -388,6 +396,8 @@ final class UiLayout {
         h = Math.max(h, progressHeight());
       } else if (child instanceof UiSession.SessionImage) {
         h = Math.max(h, ((UiSession.SessionImage) child).heightPx());
+      } else if (child instanceof UiSession.SessionColorRect) {
+        h = Math.max(h, ((UiSession.SessionColorRect) child).heightPx());
       } else if (child instanceof UiSession.SessionCheckBox) {
         h = Math.max(h, checkBoxHeight((UiSession.SessionCheckBox) child));
       } else if (child instanceof UiSession.SessionRadioGroup) {
@@ -441,6 +451,8 @@ final class UiLayout {
         height += progressHeight();
       } else if (child instanceof UiSession.SessionImage) {
         height += ((UiSession.SessionImage) child).heightPx();
+      } else if (child instanceof UiSession.SessionColorRect) {
+        height += ((UiSession.SessionColorRect) child).heightPx();
       } else if (child instanceof UiSession.SessionCheckBox) {
         height += checkBoxHeight((UiSession.SessionCheckBox) child);
       } else if (child instanceof UiSession.SessionRadioGroup) {
@@ -836,6 +848,15 @@ final class UiLayout {
       placeImage(image, cx, y);
       return y + ih + gap;
     }
+    if (child instanceof UiSession.SessionColorRect) {
+      UiSession.SessionColorRect fill = (UiSession.SessionColorRect) child;
+      float fw = fill.widthPx();
+      float fh = fill.heightPx();
+      Align place = align == Align.STRETCH || align == null ? Align.START : align;
+      float cx = crossAxisX(x, maxW, fw, place);
+      placeColorRect(fill, cx, y);
+      return y + fh + gap;
+    }
     if (child instanceof UiSession.SessionCheckBox) {
       UiSession.SessionCheckBox checkBox = (UiSession.SessionCheckBox) child;
       float natural = checkBoxWidth(checkBox);
@@ -1083,6 +1104,14 @@ final class UiLayout {
       placeImage(image, x, cy);
       return;
     }
+    if (child instanceof UiSession.SessionColorRect) {
+      UiSession.SessionColorRect fill = (UiSession.SessionColorRect) child;
+      float fh = fill.heightPx();
+      Align place = align == Align.STRETCH || align == null ? Align.START : align;
+      float cy = crossAxisY(y, rowH, fh, place);
+      placeColorRect(fill, x, cy);
+      return;
+    }
     if (child instanceof UiSession.SessionCheckBox) {
       UiSession.SessionCheckBox checkBox = (UiSession.SessionCheckBox) child;
       float cw = Math.max(session.minHit(), mainW);
@@ -1181,6 +1210,9 @@ final class UiLayout {
     if (child instanceof UiSession.SessionImage) {
       return ((UiSession.SessionImage) child).widthPx();
     }
+    if (child instanceof UiSession.SessionColorRect) {
+      return ((UiSession.SessionColorRect) child).widthPx();
+    }
     if (child instanceof UiSession.SessionCheckBox) {
       return Math.max(session.minHit(), checkBoxWidth((UiSession.SessionCheckBox) child));
     }
@@ -1241,6 +1273,9 @@ final class UiLayout {
     }
     if (child instanceof UiSession.SessionImage) {
       return ((UiSession.SessionImage) child).heightPx();
+    }
+    if (child instanceof UiSession.SessionColorRect) {
+      return ((UiSession.SessionColorRect) child).heightPx();
     }
     if (child instanceof UiSession.SessionCheckBox) {
       return Math.max(session.minHit(), checkBoxHeight((UiSession.SessionCheckBox) child));
@@ -1505,6 +1540,10 @@ final class UiLayout {
     }
     if (child instanceof UiSession.SessionImage) {
       placeImage((UiSession.SessionImage) child, x, y);
+      return;
+    }
+    if (child instanceof UiSession.SessionColorRect) {
+      placeColorRect((UiSession.SessionColorRect) child, x, y);
       return;
     }
     if (child instanceof UiSession.SessionCheckBox) {
@@ -1778,6 +1817,8 @@ final class UiLayout {
       layoutProgress((UiSession.SessionProgressBar) child, x, contentTop);
     } else if (child instanceof UiSession.SessionImage) {
       placeImage((UiSession.SessionImage) child, x, contentTop);
+    } else if (child instanceof UiSession.SessionColorRect) {
+      placeColorRect((UiSession.SessionColorRect) child, x, contentTop);
     } else if (child instanceof UiSession.SessionCheckBox) {
       layoutCheckBox((UiSession.SessionCheckBox) child, x, contentTop);
     } else if (child instanceof UiSession.SessionRadioGroup) {
@@ -1830,6 +1871,8 @@ final class UiLayout {
       layoutProgress((UiSession.SessionProgressBar) child, contentLeft, y);
     } else if (child instanceof UiSession.SessionImage) {
       placeImage((UiSession.SessionImage) child, contentLeft, y);
+    } else if (child instanceof UiSession.SessionColorRect) {
+      placeColorRect((UiSession.SessionColorRect) child, contentLeft, y);
     } else if (child instanceof UiSession.SessionCheckBox) {
       layoutCheckBox((UiSession.SessionCheckBox) child, contentLeft, y);
     } else if (child instanceof UiSession.SessionRadioGroup) {
@@ -1873,6 +1916,9 @@ final class UiLayout {
     }
     if (node instanceof UiSession.SessionImage) {
       return ((UiSession.SessionImage) node).heightPx();
+    }
+    if (node instanceof UiSession.SessionColorRect) {
+      return ((UiSession.SessionColorRect) node).heightPx();
     }
     if (node instanceof UiSession.SessionCheckBox) {
       return checkBoxHeight((UiSession.SessionCheckBox) node);
@@ -1951,6 +1997,14 @@ final class UiLayout {
         image.id, image.bounds.x, image.bounds.y, image.bounds.width, image.bounds.height);
   }
 
+  void placeColorRect(UiSession.SessionColorRect fill, float x, float y) {
+    float w = fill.widthPx();
+    float h = fill.heightPx();
+    fill.bounds = new UiBounds(x, y, w, h);
+    session.recorder.onLayout(
+        fill.id, fill.bounds.x, fill.bounds.y, fill.bounds.width, fill.bounds.height);
+  }
+
   /** Clamp and re-apply content positions after an offset change without full session layout. */
   void applyScrollOffset(UiSession.SessionScroll scroll) {
     if (scroll.bounds == null) {
@@ -1995,6 +2049,8 @@ final class UiLayout {
       layoutProgress((UiSession.SessionProgressBar) child, scroll.bounds.x, contentTop);
     } else if (child instanceof UiSession.SessionImage) {
       placeImage((UiSession.SessionImage) child, scroll.bounds.x, contentTop);
+    } else if (child instanceof UiSession.SessionColorRect) {
+      placeColorRect((UiSession.SessionColorRect) child, scroll.bounds.x, contentTop);
     } else if (child instanceof UiSession.SessionCheckBox) {
       layoutCheckBox((UiSession.SessionCheckBox) child, scroll.bounds.x, contentTop);
     } else if (child instanceof UiSession.SessionRadioGroup) {
@@ -2227,6 +2283,8 @@ final class UiLayout {
       layoutProgress((UiSession.SessionProgressBar) child, x, y);
     } else if (child instanceof UiSession.SessionImage) {
       placeImage((UiSession.SessionImage) child, x, y);
+    } else if (child instanceof UiSession.SessionColorRect) {
+      placeColorRect((UiSession.SessionColorRect) child, x, y);
     } else if (child instanceof UiSession.SessionCheckBox) {
       layoutCheckBox((UiSession.SessionCheckBox) child, x, y);
     } else if (child instanceof UiSession.SessionRadioGroup) {

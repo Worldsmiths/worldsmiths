@@ -176,6 +176,11 @@ public final class FakeUiKit extends SessionUiKit {
     return session.image(id, path);
   }
 
+  @Override
+  public ColorRect colorRect(String id) {
+    return session.colorRect(id);
+  }
+
   /** Bag wiring: Image layout resolves paths through the same cache as {@link io.github.worldsmiths.core.Draw2D}. */
   public void bindTextures(Textures textures) {
     session.bindTextures(textures);
@@ -332,6 +337,7 @@ public final class FakeUiKit extends SessionUiKit {
       DRAW_SLIDER,
       DRAW_PROGRESS,
       DRAW_IMAGE,
+      DRAW_COLOR_RECT,
       DRAW_CHECKBOX,
       DRAW_RADIO,
       DRAW_MODAL,
@@ -467,6 +473,9 @@ public final class FakeUiKit extends SessionUiKit {
           break;
         case IMAGE:
           kind = Kind.DRAW_IMAGE;
+          break;
+        case COLOR_RECT:
+          kind = Kind.DRAW_COLOR_RECT;
           break;
         case CHECKBOX:
           kind = Kind.DRAW_CHECKBOX;
