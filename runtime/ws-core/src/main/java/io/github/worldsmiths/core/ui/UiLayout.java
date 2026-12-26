@@ -421,7 +421,30 @@ final class UiLayout {
         h = Math.max(h, measureNestedPanelHeight((UiSession.SessionPanel) child, Float.POSITIVE_INFINITY));
       }
     }
+    // STRETCH floors stretchable children (including Labels) to the min-hit height.
+    // The HBox row must be at least that tall or the next VBox sibling paints over them.
+    if ((box.align == Align.STRETCH || box.align == null) && hasStretchableHBoxChild(box)) {
+      h = Math.max(h, session.minHit());
+    }
     return h;
+  }
+
+  boolean hasStretchableHBoxChild(UiSession.SessionHBox box) {
+    for (UiSession.SessionRoot child : box.children) {
+      if (!child.visible) {
+        continue;
+      }
+      if (child instanceof UiSession.SessionButton
+          || child instanceof UiSession.SessionLabel
+          || child instanceof UiSession.SessionToggle
+          || child instanceof UiSession.SessionSlider
+          || child instanceof UiSession.SessionTextField
+          || child instanceof UiSession.SessionProgressBar
+          || child instanceof UiSession.SessionCheckBox) {
+        return true;
+      }
+    }
+    return false;
   }
 
   float measureVBoxHeight(UiSession.SessionVBox box, float maxW) {

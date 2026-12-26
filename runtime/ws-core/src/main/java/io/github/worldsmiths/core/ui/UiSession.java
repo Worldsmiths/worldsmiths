@@ -854,17 +854,17 @@ final class UiSession {
   }
 
   void layout() {
-    requireKnownButtonVariations();
+    requireKnownVariations();
     layout.layout();
   }
 
-  void requireKnownButtonVariations() {
+  void requireKnownVariations() {
     for (SessionRoot root : roots) {
-      requireKnownButtonVariations(root);
+      requireKnownVariations(root);
     }
   }
 
-  private void requireKnownButtonVariations(SessionRoot node) {
+  private void requireKnownVariations(SessionRoot node) {
     if (node == null) {
       return;
     }
@@ -888,15 +888,15 @@ final class UiSession {
     }
     if (node instanceof SessionVBox) {
       for (SessionRoot child : ((SessionVBox) node).children) {
-        requireKnownButtonVariations(child);
+        requireKnownVariations(child);
       }
     } else if (node instanceof SessionHBox) {
       for (SessionRoot child : ((SessionHBox) node).children) {
-        requireKnownButtonVariations(child);
+        requireKnownVariations(child);
       }
     } else if (node instanceof SessionGrid) {
       for (SessionRoot child : ((SessionGrid) node).children) {
-        requireKnownButtonVariations(child);
+        requireKnownVariations(child);
       }
     } else if (node instanceof SessionPanel) {
       SessionPanel panel = (SessionPanel) node;
@@ -904,14 +904,14 @@ final class UiSession {
         theme.requireLabelVariation(child.variation);
       }
       for (SessionRoot child : panel.children) {
-        requireKnownButtonVariations(child);
+        requireKnownVariations(child);
       }
     } else if (node instanceof SessionScroll) {
-      requireKnownButtonVariations(((SessionScroll) node).child);
+      requireKnownVariations(((SessionScroll) node).child);
     } else if (node instanceof SessionModal) {
       SessionModal modal = (SessionModal) node;
       for (SessionRoot child : modal.children) {
-        requireKnownButtonVariations(child);
+        requireKnownVariations(child);
       }
       if (modal.dismiss != null) {
         theme.requireButtonVariation(modal.dismiss.variation);
@@ -920,7 +920,7 @@ final class UiSession {
       SessionTabs tabs = (SessionTabs) node;
       for (SessionTab tab : tabs.tabs) {
         if (tab.page != null) {
-          requireKnownButtonVariations(tab.page);
+          requireKnownVariations(tab.page);
         }
       }
     }

@@ -221,6 +221,35 @@ class ThemeButtonVariationTest {
   }
 
   @Test
+  void selectedGhostButtonPaintsTheVariationSelectedChrome() {
+    FakeUiKit kit = new FakeUiKit();
+    Theme theme =
+        Theme.defaults()
+            .withButtonVariation(
+                "ghost", 0.05f, 0.05f, 0.08f, 0.15f, 0.2f, 0.7f, 0.35f, 1f);
+    kit.setTheme(theme);
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    kit.seedMeasureAdvance("Ghost", 48f);
+    Button ghost = kit.button("ghost", "Ghost").variation("ghost").selected(true);
+    kit.layout();
+
+    FakeDraw2D draw2d = new FakeDraw2D();
+    kit.draw(draw2d, hudFont());
+
+    assertTrue(ghost.selected());
+    assertTrue(
+        containsFilledColor(draw2d, 0.2f, 0.7f, 0.35f, 1f),
+        "selected ghost Button must paint the variation selected chrome");
+    assertFalse(
+        containsFilledColor(draw2d, 0.05f, 0.05f, 0.08f, 0.15f),
+        "selected ghost must not keep the unselected ghost fill");
+    assertFalse(
+        containsFilledColor(
+            draw2d, theme.selectedR, theme.selectedG, theme.selectedB, theme.selectedA),
+        "named variation selected chrome must not fall back to Theme selected*");
+  }
+
+  @Test
   void disabledGhostButtonPaintsAtPointFourAlphaAndDoesNotActivate() {
     FakeUiKit kit = new FakeUiKit();
     Theme theme =
