@@ -179,7 +179,6 @@ class RadioLabelSkinTest {
     Radio hard = kit.radio("hard", "Hard");
     tier.add(easy);
     tier.add(hard);
-    tier.selected("easy");
     kit.layout();
     kit.clearCommands();
 
@@ -197,6 +196,163 @@ class RadioLabelSkinTest {
             theme.checkboxBoxB,
             theme.checkboxBoxA),
         "unset Radio must still paint the ring chrome");
+  }
+
+  @Test
+  void chipFillReachesTheLeftAndRightEndsOfTheChip() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults().withRadioVariation("chip", 0.72f, 0.28f, 0.18f, 1f));
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Firestorm");
+    RadioGroup chips = kit.radioGroup("chips");
+    Radio fire = kit.radio("fire", "Firestorm").variation("chip");
+    chips.add(fire);
+    kit.layout();
+
+    FakeDraw2D draw2d = new FakeDraw2D();
+    kit.draw(draw2d, hudFont());
+
+    UiBounds bounds = fire.bounds();
+    assertNotNull(bounds);
+    assertTrue(bounds.width > bounds.height + 1f, "chip must be wider than tall so the ends are load-bearing");
+    float midY = 600f - bounds.y - bounds.height * 0.5f;
+    assertTrue(
+        filledCovers(draw2d, bounds.x + 2f, midY, 0.72f, 0.28f, 0.18f, 1f),
+        "chip fill must reach the left end of the chip");
+    assertTrue(
+        filledCovers(draw2d, bounds.x + bounds.width - 2f, midY, 0.72f, 0.28f, 0.18f, 1f),
+        "chip fill must reach the right end of the chip");
+  }
+
+  @Test
+  void chipLabelSitsInsideTheChipFill() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults().withRadioVariation("chip", 0.72f, 0.28f, 0.18f, 1f));
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Firestorm");
+    RadioGroup chips = kit.radioGroup("chips");
+    Radio fire = kit.radio("fire", "Firestorm").variation("chip");
+    chips.add(fire);
+    kit.layout();
+
+    FakeUi ui = new FakeUi();
+    ui.putFont("fonts/hud.fnt");
+    Font font = ui.createFont("fonts/hud.fnt");
+    FakeDraw2D draw2d = new FakeDraw2D();
+    ui.clear();
+    kit.draw(draw2d, font);
+
+    UiBounds bounds = fire.bounds();
+    assertNotNull(bounds);
+    float textX = Float.NaN;
+    for (FakeUi.Command cmd : ui.commands()) {
+      if (cmd.kind == FakeUi.Command.Kind.DRAW_STRING && "Firestorm".equals(cmd.text)) {
+        textX = cmd.x;
+      }
+    }
+    assertTrue(textX == textX, "chip must draw its label");
+    float textAdvance = Math.max(UiSession.MIN_HIT, "Firestorm".length() * 8f);
+    float cap = bounds.height * 0.5f;
+    assertTrue(
+        textX + 0.01f >= bounds.x + cap,
+        "chip label must sit inside the fill, past the left cap");
+    assertTrue(
+        textX + textAdvance <= bounds.x + bounds.width - cap + 0.01f,
+        "chip label must stay inside the fill, before the right cap");
+  }
+
+  @Test
+  void constrainedVerticalChipKeepsTheLabelInsideTheFill() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(Theme.defaults().withRadioVariation("chip", 0.72f, 0.28f, 0.18f, 1f));
+    kit.setViewport(80, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Firestorm");
+    RadioGroup chips = kit.radioGroup("chips");
+    Radio fire = kit.radio("fire", "Firestorm").variation("chip");
+    chips.add(fire);
+    kit.layout();
+
+    FakeUi ui = new FakeUi();
+    ui.putFont("fonts/hud.fnt");
+    Font font = ui.createFont("fonts/hud.fnt");
+    FakeDraw2D draw2d = new FakeDraw2D();
+    ui.clear();
+    kit.draw(draw2d, font);
+
+    UiBounds bounds = fire.bounds();
+    assertNotNull(bounds);
+    float textX = Float.NaN;
+    for (FakeUi.Command cmd : ui.commands()) {
+      if (cmd.kind == FakeUi.Command.Kind.DRAW_STRING && "Firestorm".equals(cmd.text)) {
+        textX = cmd.x;
+      }
+    }
+    assertTrue(textX == textX, "chip must draw its label");
+    float textAdvance = Math.max(UiSession.MIN_HIT, "Firestorm".length() * 8f);
+    float cap = bounds.height * 0.5f;
+    assertTrue(
+        bounds.width + 0.01f >= textAdvance + bounds.height,
+        "constrained chip must keep the pill width the label needs");
+    assertTrue(
+        textX + 0.01f >= bounds.x + cap,
+        "constrained chip label must sit inside the fill, past the left cap");
+    assertTrue(
+        textX + textAdvance <= bounds.x + bounds.width - cap + 0.01f,
+        "constrained chip label must stay inside the fill, before the right cap");
+  }
+
+  @Test
+  void selectedChipPaintsADifferentColorThanUnselectedChips() {
+    FakeUiKit kit = new FakeUiKit();
+    Theme theme = Theme.defaults().withRadioVariation("chip", 0.72f, 0.28f, 0.18f, 1f);
+    kit.setTheme(theme);
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Firestorm", "Ice shard");
+    RadioGroup chips = kit.radioGroup("chips");
+    Radio fire = kit.radio("fire", "Firestorm").variation("chip");
+    Radio ice = kit.radio("ice", "Ice shard").variation("chip");
+    chips.add(fire);
+    chips.add(ice);
+    chips.selected("fire");
+    kit.layout();
+
+    FakeDraw2D draw2d = new FakeDraw2D();
+    kit.draw(draw2d, hudFont());
+
+    assertTrue(
+        containsFilledColor(draw2d, theme.selectedR, theme.selectedG, theme.selectedB, theme.selectedA),
+        "selected chip must change color to show it is selected");
+    assertTrue(
+        containsFilledColor(draw2d, 0.72f, 0.28f, 0.18f, 1f),
+        "unselected chip must keep the Theme chip fill");
+  }
+
+  @Test
+  void authoredChipSelectedFillPaintsWhenTheChipIsSelected() {
+    FakeUiKit kit = new FakeUiKit();
+    kit.setTheme(
+        Theme.defaults()
+            .withRadioVariation(
+                "chip", 0.72f, 0.28f, 0.18f, 1f, 0.18f, 0.62f, 0.92f, 1f));
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    seedAllText(kit, "Firestorm", "Ice shard");
+    RadioGroup chips = kit.radioGroup("chips");
+    Radio fire = kit.radio("fire", "Firestorm").variation("chip");
+    Radio ice = kit.radio("ice", "Ice shard").variation("chip");
+    chips.add(fire);
+    chips.add(ice);
+    chips.selected("ice");
+    kit.layout();
+
+    FakeDraw2D draw2d = new FakeDraw2D();
+    kit.draw(draw2d, hudFont());
+
+    assertTrue(
+        containsFilledColor(draw2d, 0.18f, 0.62f, 0.92f, 1f),
+        "selected chip must paint the authored selected fill");
+    assertTrue(
+        containsFilledColor(draw2d, 0.72f, 0.28f, 0.18f, 1f),
+        "unselected chip must keep the Theme chip fill");
   }
 
   @Test
@@ -370,7 +526,6 @@ class RadioLabelSkinTest {
     RadioGroup tier = kit.radioGroup("tier");
     Radio easy = kit.radio("easy", "Easy").variation("chip");
     tier.add(easy);
-    tier.selected("easy");
     kit.label("cap", "Caption").variation("caption");
     kit.layout();
 
@@ -408,7 +563,6 @@ class RadioLabelSkinTest {
     RadioGroup tier = kit.radioGroup("tier");
     Radio easy = kit.radio("easy", "Easy").variation("chip");
     tier.add(easy);
-    tier.selected("easy");
     kit.label("cap", "Caption").variation("caption");
     kit.layout();
 
@@ -580,6 +734,41 @@ class RadioLabelSkinTest {
     FakeUi ui = new FakeUi();
     ui.putFont("fonts/hud.fnt");
     return ui.createFont("fonts/hud.fnt");
+  }
+
+  static boolean filledCovers(
+      FakeDraw2D draw2d, float px, float py, float r, float g, float b, float a) {
+    DrawMode mode = null;
+    float cr = Float.NaN;
+    float cg = Float.NaN;
+    float cb = Float.NaN;
+    float ca = Float.NaN;
+    for (FakeDraw2D.Command cmd : draw2d.commands()) {
+      if (cmd.kind == FakeDraw2D.Command.Kind.COLOR) {
+        cr = cmd.r;
+        cg = cmd.g;
+        cb = cmd.b;
+        ca = cmd.alpha;
+      } else if (cmd.kind == FakeDraw2D.Command.Kind.BEGIN) {
+        mode = cmd.mode;
+      } else if (cmd.kind == FakeDraw2D.Command.Kind.END) {
+        mode = null;
+      } else if (cmd.kind == FakeDraw2D.Command.Kind.RECT
+          && mode == DrawMode.FILLED
+          && cmd.x2 > 0.5f
+          && cmd.y2 > 0.5f
+          && close(cr, r)
+          && close(cg, g)
+          && close(cb, b)
+          && close(ca, a)
+          && px >= cmd.x1
+          && px <= cmd.x1 + cmd.x2
+          && py >= cmd.y1
+          && py <= cmd.y1 + cmd.y2) {
+        return true;
+      }
+    }
+    return false;
   }
 
   static boolean containsFilledColor(

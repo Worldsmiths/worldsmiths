@@ -595,14 +595,19 @@ final class UiPaint {
     float alpha = radio.enabled ? 1f : 0.4f;
     Theme.RadioVariation chip = session.theme.radioVariation(radio.variation);
     if (chip != null) {
-      draw2d.setColor(chip.fillR, chip.fillG, chip.fillB, chip.fillA * alpha);
+      if (radio.selected) {
+        draw2d.setColor(chip.selectedR, chip.selectedG, chip.selectedB, chip.selectedA * alpha);
+      } else {
+        draw2d.setColor(chip.fillR, chip.fillG, chip.fillB, chip.fillA * alpha);
+      }
       UiGlyphs.beginFilled(draw2d);
       UiGlyphs.roundedPanel(
           draw2d, x, y, radio.bounds.width, radio.bounds.height, radio.bounds.height * 0.5f);
       draw2d.end();
       if (font != null && radio.labelText != null && !radio.labelText.isEmpty()) {
         float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
-        float textX = x + UiSession.BUTTON_PAD * 0.5f * session.uiScale;
+        float textW = session.measure.advance(radio.labelText, TextStyle.Role.BODY);
+        float textX = x + (radio.bounds.width - textW) * 0.5f;
         float textY = y + (radio.bounds.height + sizePx) * 0.5f;
         draw2d.setColor(1f, 1f, 1f, alpha);
         font.setColor(1f, 1f, 1f, alpha);

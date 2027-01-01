@@ -775,9 +775,13 @@ final class UiLayout {
   }
 
   float radioWidth(UiSession.SessionRadio radio) {
+    float textW = session.measure.advance(radio.labelText, TextStyle.Role.BODY);
+    if (radio.variation != null) {
+      return Math.max(session.minHit(), textW + radioHeight(radio));
+    }
     float box = 24f * session.uiScale;
     float gap = UiSession.CHILD_GAP * session.uiScale;
-    float textW = session.measure.advance(radio.labelText, TextStyle.Role.BODY) + UiSession.BUTTON_PAD * session.uiScale;
+    textW += UiSession.BUTTON_PAD * session.uiScale;
     return Math.max(session.minHit(), box + gap + textW);
   }
 
@@ -1040,7 +1044,7 @@ final class UiLayout {
         continue;
       }
       float natural = radioWidth(radio);
-      float rw = Math.min(maxW, natural);
+      float rw = radio.variation != null ? natural : Math.min(maxW, natural);
       float rh = radioHeight(radio);
       rw = Math.max(session.minHit(), rw);
       rh = Math.max(session.minHit(), rh);

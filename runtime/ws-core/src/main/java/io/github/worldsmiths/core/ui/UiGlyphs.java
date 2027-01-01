@@ -11,8 +11,9 @@ final class UiGlyphs {
   /**
    * Filled (or stroked) rounded panel approximated with rects + edge lines.
    *
-   * <p>When {@code radius} saturates at half of min(w,h), the cross-rect body would collapse to
-   * zero size; that case paints a filled disk so radio / toggle knob / slider thumb stay visible.
+   * <p>When {@code radius} saturates at half of min(w,h), a cross-rect arm collapses to zero size.
+   * Square chrome paints a filled disk. A wide or tall pill paints the remaining body plus the two
+   * end disks so chip caps stay filled.
    */
   static void roundedPanel(Draw2D draw2d, float x, float y, float w, float h, float radius) {
     if (w <= 0f || h <= 0f) {
@@ -23,6 +24,22 @@ final class UiGlyphs {
     float crossH = h - 2f * r;
     if (crossW <= 0f && crossH <= 0f) {
       filledDisk(draw2d, x + w * 0.5f, y + h * 0.5f, Math.min(w, h) * 0.5f);
+      return;
+    }
+    if (crossH <= 0f) {
+      if (crossW > 0f) {
+        draw2d.rect(x + r, y, crossW, h);
+      }
+      filledDisk(draw2d, x + r, y + h * 0.5f, r);
+      filledDisk(draw2d, x + w - r, y + h * 0.5f, r);
+      return;
+    }
+    if (crossW <= 0f) {
+      if (crossH > 0f) {
+        draw2d.rect(x, y + r, w, crossH);
+      }
+      filledDisk(draw2d, x + w * 0.5f, y + r, r);
+      filledDisk(draw2d, x + w * 0.5f, y + h - r, r);
       return;
     }
     draw2d.rect(x + r, y, crossW, h);

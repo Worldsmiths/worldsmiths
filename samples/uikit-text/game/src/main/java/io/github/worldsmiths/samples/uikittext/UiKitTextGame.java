@@ -186,6 +186,10 @@ public final class UiKitTextGame implements WorldsmithsGame {
     public static final float CHIP_FILL_G = 0.32f;
     public static final float CHIP_FILL_B = 0.12f;
     public static final float CHIP_FILL_A = 1f;
+    public static final float CHIP_SELECTED_R = 0.18f;
+    public static final float CHIP_SELECTED_G = 0.62f;
+    public static final float CHIP_SELECTED_B = 0.48f;
+    public static final float CHIP_SELECTED_A = 1f;
 
     private EngineServices services;
     private Font hudFont;
@@ -389,7 +393,16 @@ public final class UiKitTextGame implements WorldsmithsGame {
                         GHOST_SELECTED_G,
                         GHOST_SELECTED_B,
                         GHOST_SELECTED_A)
-                .withRadioVariation("chip", CHIP_FILL_R, CHIP_FILL_G, CHIP_FILL_B, CHIP_FILL_A)
+                .withRadioVariation(
+                        "chip",
+                        CHIP_FILL_R,
+                        CHIP_FILL_G,
+                        CHIP_FILL_B,
+                        CHIP_FILL_A,
+                        CHIP_SELECTED_R,
+                        CHIP_SELECTED_G,
+                        CHIP_SELECTED_B,
+                        CHIP_SELECTED_A)
                 .withLabelVariation(
                         "caption", 0.70f, 0.74f, 0.80f, 1f, 0.16f, 0.16f, 0.20f, 1f)
                 .withLabelVariation(

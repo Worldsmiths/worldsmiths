@@ -149,18 +149,34 @@ public final class Theme {
     }
   }
 
-  /** Named Radio fill authored through {@link #withRadioVariation}. */
+  /** Named Radio fill and selected chrome authored through {@link #withRadioVariation}. */
   public static final class RadioVariation {
     public final float fillR;
     public final float fillG;
     public final float fillB;
     public final float fillA;
+    public final float selectedR;
+    public final float selectedG;
+    public final float selectedB;
+    public final float selectedA;
 
-    RadioVariation(float fillR, float fillG, float fillB, float fillA) {
+    RadioVariation(
+        float fillR,
+        float fillG,
+        float fillB,
+        float fillA,
+        float selectedR,
+        float selectedG,
+        float selectedB,
+        float selectedA) {
       this.fillR = fillR;
       this.fillG = fillG;
       this.fillB = fillB;
       this.fillA = fillA;
+      this.selectedR = selectedR;
+      this.selectedG = selectedG;
+      this.selectedB = selectedB;
+      this.selectedA = selectedA;
     }
   }
 
@@ -356,16 +372,40 @@ public final class Theme {
   /**
    * Returns a copy of this theme with a named Radio variation. Names are author-owned strings, not a
    * closed enum. Blank or null {@code name} fails closed. Unknown names on a Radio fail at {@code
-   * layout()} / {@code draw()}.
+   * layout()} / {@code draw()}. Selected chips use Theme {@code selected*} unless {@link
+   * #withRadioVariation(String, float, float, float, float, float, float, float, float)} authors a
+   * distinct selected fill.
    */
   public Theme withRadioVariation(
       String name, float fillR, float fillG, float fillB, float fillA) {
+    return withRadioVariation(
+        name, fillR, fillG, fillB, fillA, selectedR, selectedG, selectedB, selectedA);
+  }
+
+  /**
+   * Returns a copy of this theme with a named Radio variation, including selected fill. Names are
+   * author-owned strings, not a closed enum. Blank or null {@code name} fails closed. Unknown names
+   * on a Radio fail at {@code layout()} / {@code draw()}.
+   */
+  public Theme withRadioVariation(
+      String name,
+      float fillR,
+      float fillG,
+      float fillB,
+      float fillA,
+      float selectedR,
+      float selectedG,
+      float selectedB,
+      float selectedA) {
     if (name == null || name.isEmpty()) {
       throw new EngineException("Radio variation name must be non-empty");
     }
     Map<String, RadioVariation> next =
         new LinkedHashMap<String, RadioVariation>(radioVariations);
-    next.put(name, new RadioVariation(fillR, fillG, fillB, fillA));
+    next.put(
+        name,
+        new RadioVariation(
+            fillR, fillG, fillB, fillA, selectedR, selectedG, selectedB, selectedA));
     return copy(
         panelNinePath,
         panelNineLeft,
