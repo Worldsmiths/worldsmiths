@@ -118,12 +118,20 @@ public final class WsComponentProcessor extends AbstractProcessor {
                 continue;
             }
             FieldKind kind = FieldKind.of(field.asType());
+            String enumType = null;
+            if (kind == null) {
+                TypeElement declared = asTypeElement(field.asType());
+                if (declared != null && declared.getKind() == ElementKind.ENUM) {
+                    kind = FieldKind.ENUM;
+                    enumType = declared.getQualifiedName().toString();
+                }
+            }
             if (kind == null) {
                 ok = error(field, "@WsComponent field '" + fieldName + "' has unsupported type " + field.asType()
-                        + "; supported: boolean, int, long, float, double, String");
+                        + "; supported: boolean, int, long, float, double, String, enum");
                 continue;
             }
-            fields.add(new FieldModel(fieldName, kind));
+            fields.add(new FieldModel(fieldName, kind, enumType));
         }
         if (!ok) return null;
 
@@ -160,7 +168,12 @@ public final class WsComponentProcessor extends AbstractProcessor {
                 .append(" object, Class knownType) {\n");
         out.append("        json.writeObjectStart(").append(c.className).append(".class, knownType);\n");
         for (FieldModel f : c.fields) {
-            out.append("        json.writeValue(\"").append(f.name).append("\", object.").append(f.name).append(");\n");
+            if (f.kind == FieldKind.ENUM) {
+                out.append("        json.writeValue(\"").append(f.name).append("\", object.").append(f.name)
+                        .append(" == null ? null : object.").append(f.name).append(".name());\n");
+            } else {
+                out.append("        json.writeValue(\"").append(f.name).append("\", object.").append(f.name).append(");\n");
+            }
         }
         out.append("        json.writeObjectEnd();\n");
         out.append("    }\n\n");
@@ -171,7 +184,23 @@ public final class WsComponentProcessor extends AbstractProcessor {
         if (!c.fields.isEmpty()) out.append("        com.badlogic.gdx.utils.JsonValue value;\n");
         for (FieldModel f : c.fields) {
             out.append("        value = jsonData.get(\"").append(f.name).append("\");\n");
-            out.append("        if (value != null) object.").append(f.name).append(" = ").append(f.kind.reader).append(";\n");
+            if (f.kind == FieldKind.ENUM) {
+                out.append("        if (value != null) {\n");
+                out.append("            if (value.isNull()) {\n");
+                out.append("                throw new com.badlogic.gdx.utils.SerializationException(\"Enum field '")
+                        .append(f.name).append("' is null\");\n");
+                out.append("            }\n");
+                out.append("            try {\n");
+                out.append("                object.").append(f.name).append(" = ").append(f.enumType)
+                        .append(".valueOf(value.asString());\n");
+                out.append("            } catch (IllegalArgumentException e) {\n");
+                out.append("                throw new com.badlogic.gdx.utils.SerializationException(\"Unknown enum name '\"")
+                        .append(" + value.asString() + \"' for field '").append(f.name).append("'\", e);\n");
+                out.append("            }\n");
+                out.append("        }\n");
+            } else {
+                out.append("        if (value != null) object.").append(f.name).append(" = ").append(f.kind.reader).append(";\n");
+            }
         }
         out.append("        return object;\n");
         out.append("    }\n");
@@ -243,7 +272,8 @@ public final class WsComponentProcessor extends AbstractProcessor {
         LONG("value.asLong()"),
         FLOAT("value.asFloat()"),
         DOUBLE("value.asDouble()"),
-        STRING("value.isNull() ? null : value.asString()");
+        STRING("value.isNull() ? null : value.asString()"),
+        ENUM(null);
 
         final String reader;
 
@@ -264,7 +294,12 @@ public final class WsComponentProcessor extends AbstractProcessor {
         }
     }
 
-    private record FieldModel(String name, FieldKind kind) {
+    private TypeElement asTypeElement(TypeMirror type) {
+        Element element = processingEnv.getTypeUtils().asElement(type);
+        return element instanceof TypeElement ? (TypeElement) element : null;
+    }
+
+    private record FieldModel(String name, FieldKind kind, String enumType) {
     }
 
     private record ComponentModel(TypeElement element, String tag, String className, String packageName,

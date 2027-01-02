@@ -5,14 +5,23 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter;
+import com.badlogic.gdx.utils.SerializationException;
+import io.github.worldsmiths.core.ComponentRegistries;
 import io.github.worldsmiths.core.ComponentRegistry;
 import io.github.worldsmiths.core.ComponentType;
+import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.FakeScenes;
+import io.github.worldsmiths.core.Node;
+import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.SceneCodec;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -121,6 +130,131 @@ class WsComponentProcessorTest {
         assertSame(first.get(0), second.get(0));
         first.clear();
         assertEquals(1, registry.types().size());
+    }
+
+    private static final String BODY_WITH_MODE = """
+            package demo;
+            import io.github.worldsmiths.core.WsComponent;
+            @WsComponent
+            public class Body {
+                public enum Mode { STATIC, DYNAMIC, KINEMATIC }
+                public Mode mode = Mode.STATIC;
+            }
+            """;
+
+    @Test
+    void enumFieldsAreSupportedOnWsComponents() {
+        Compilation c = Compilation.compile(work, sources("demo.Body", BODY_WITH_MODE), REGISTRY_OPTION);
+        assertTrue(c.success, () -> "compilation failed:\n" + c.errors());
+    }
+
+    @Test
+    void enumFieldKinematicRoundTripsAndJsonStoresTheConstantName() throws Exception {
+        Compilation c = compileOk(sources("demo.Body", BODY_WITH_MODE));
+        ComponentRegistry registry = registry(c);
+        SceneCodec codec = SceneCodec.create(registry);
+        Object body = registry.types().get(0).create();
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        Object kinematic = Enum.valueOf((Class) body.getClass().getField("mode").getType(), "KINEMATIC");
+        setField(body, "mode", kinematic);
+
+        Scene scene = new Scene("demo");
+        scene.add(new Node("body").add(body));
+
+        String text = codec.toJson(scene);
+        assertTrue(text.contains("\"KINEMATIC\""), text);
+
+        Scene copy = codec.fromJson(text);
+        Object loaded = copy.nodes.get(0).components.get(0);
+        assertEquals("KINEMATIC", String.valueOf(field(loaded, "mode")));
+        assertEquals(body.getClass().getName(), loaded.getClass().getName());
+    }
+
+    @Test
+    void omittedEnumFieldKeepsConstructorDefault() throws Exception {
+        Compilation c = compileOk(sources("demo.Body", BODY_WITH_MODE));
+        SceneCodec codec = SceneCodec.create(registry(c));
+
+        Scene copy = codec.fromJson(
+                "{\"schemaVersion\":1,\"name\":\"demo\",\"nodes\":["
+                        + "{\"name\":\"body\",\"components\":[{\"type\":\"Body\"}],\"children\":[]}"
+                        + "]}");
+
+        Object loaded = copy.nodes.get(0).components.get(0);
+        assertEquals("STATIC", String.valueOf(field(loaded, "mode")));
+    }
+
+    @Test
+    void jsonNullEnumFieldFailsClosed() throws Exception {
+        Compilation c = compileOk(sources("demo.Body", BODY_WITH_MODE));
+        SceneCodec codec = SceneCodec.create(registry(c));
+
+        assertThrows(
+                SerializationException.class,
+                () -> codec.fromJson(
+                        "{\"schemaVersion\":1,\"name\":\"demo\",\"nodes\":["
+                                + "{\"name\":\"body\",\"components\":[{\"type\":\"Body\",\"mode\":null}],\"children\":[]}"
+                                + "]}"));
+    }
+
+    @Test
+    void unknownEnumNameFailsClosed() throws Exception {
+        Compilation c = compileOk(sources("demo.Body", BODY_WITH_MODE));
+        SceneCodec codec = SceneCodec.create(registry(c));
+
+        assertThrows(
+                SerializationException.class,
+                () -> codec.fromJson(
+                        "{\"schemaVersion\":1,\"name\":\"demo\",\"nodes\":["
+                                + "{\"name\":\"body\",\"components\":[{\"type\":\"Body\",\"mode\":\"NOT_A_MODE\"}],\"children\":[]}"
+                                + "]}"));
+    }
+
+    @Test
+    void unknownEnumNameLoadFailsAndKeepsPreviousScene() throws Exception {
+        Compilation c = compileOk(sources("demo.Body", BODY_WITH_MODE));
+        ComponentRegistry registry = ComponentRegistry.combine(ComponentRegistries.builtins(), registry(c));
+
+        FakeEngineServices services = new FakeEngineServices();
+        services.files().putInternal("scenes/a.json", "{\"schemaVersion\":1,\"name\":\"A\",\"nodes\":[]}");
+        services.files().putInternal(
+                "scenes/bad.json",
+                "{\"schemaVersion\":1,\"name\":\"Bad\",\"nodes\":["
+                        + "{\"name\":\"body\",\"components\":[{\"type\":\"Body\",\"mode\":\"NOT_A_MODE\"}],\"children\":[]}"
+                        + "]}");
+        FakeScenes scenes = services.scenes();
+        scenes.setRegistry(registry);
+
+        scenes.load("scenes/a.json");
+        Scene sceneA = scenes.current();
+        assertEquals("A", sceneA.name);
+
+        EngineException thrown = assertThrows(EngineException.class, () -> scenes.load("scenes/bad.json"));
+        assertTrue(thrown.getMessage().contains("scenes/bad.json"), thrown.getMessage());
+        assertSame(sceneA, scenes.current());
+    }
+
+    @Test
+    void generatedEnumSerializerWritesNamesAndReadsWithValueOf() throws Exception {
+        Compilation c = compileOk(sources("demo.Body", BODY_WITH_MODE));
+        String serializer = c.generatedSource("demo.Body_WsSerializer");
+        assertTrue(serializer.contains("object.mode.name()"), serializer);
+        assertTrue(serializer.contains("demo.Body.Mode.valueOf(value.asString())"), serializer);
+        assertFalse(serializer.contains("json.writeValue(\"mode\", object.mode)"), serializer);
+        assertFalse(serializer.contains("ClassReflection"), serializer);
+    }
+
+    @Test
+    void lowercaseEnumNameFailsClosed() throws Exception {
+        Compilation c = compileOk(sources("demo.Body", BODY_WITH_MODE));
+        SceneCodec codec = SceneCodec.create(registry(c));
+
+        assertThrows(
+                SerializationException.class,
+                () -> codec.fromJson(
+                        "{\"schemaVersion\":1,\"name\":\"demo\",\"nodes\":["
+                                + "{\"name\":\"body\",\"components\":[{\"type\":\"Body\",\"mode\":\"kinematic\"}],\"children\":[]}"
+                                + "]}"));
     }
 
     @Test

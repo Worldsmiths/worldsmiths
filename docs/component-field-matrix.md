@@ -48,6 +48,7 @@ SceneCodec codec = SceneCodec.create(registry);
 | `float` | JSON number | |
 | `double` | JSON number | |
 | `String` | JSON string or `null` | Missing fields keep the no-arg constructor default |
+| enum | JSON string of the constant name | Exact `Enum.name()` match. Unknown names and JSON `null` fail closed. Omitted keys keep the constructor default. Generated serializers write `.name()` and read with `valueOf` (no libGDX enum reflection). |
 
 Engine `Sprite` size/origin fields (`width`, `height`, `originX`, `originY`) are floats. Omitted
 JSON keys keep Java defaults (`0`). Draw treats width/height `0` or negative as one cell; origin
@@ -71,10 +72,10 @@ The processor fails the build when a non-skipped field is:
 
 - `private` (use package-private or `public`, or mark `transient`)
 - `final` (must be assignable on deserialize)
-- an unsupported type (arrays, collections, enums, nested value types such as `Vector2` / `Color`, inheritance of fields from a superclass)
+- an unsupported type (arrays, collections, nested value types such as `Vector2` / `Color`, inheritance of fields from a superclass)
 
 The class itself must be `public`, non-abstract, top-level or static nested, and have a public no-arg constructor.
 
 ## Out of scope for D4
 
-Nested value types, arrays/collections, enums, asset references beyond a plain `String` key, inherited fields, and editor property schema are deferred (see ADR-0007 consequences).
+Nested value types, arrays/collections, asset references beyond a plain `String` key, inherited fields, and editor property schema are deferred (see ADR-0007 consequences). Enum fields are supported as constant-name JSON strings.

@@ -32,6 +32,47 @@ class NodeTest {
         assertEquals(Arrays.asList(child), parent.children);
     }
 
+    @Test
+    void findMatchesSelfBeforeChildren() {
+        Node player = new Node("player");
+
+        assertSame(player, player.find("player"));
+    }
+
+    @Test
+    void findWalksDescendantsAndReturnsNestedCoin() {
+        Node hero = new Node("hero");
+        Node coin = new Node("coin");
+        hero.addChild(coin);
+
+        assertSame(coin, hero.find("coin"));
+        assertNull(hero.find("missing"));
+    }
+
+    @Test
+    void findNullNameReturnsNull() {
+        Node unnamed = new Node(null);
+
+        assertNull(unnamed.find(null));
+    }
+
+    @Test
+    void findUsesExactNameMatch() {
+        Node player = new Node("player");
+
+        assertNull(player.find("Player"));
+    }
+
+    @Test
+    void findDuplicateNamesReturnsFirstWalkMatch() {
+        Node parent = new Node("parent");
+        Node first = new Node("crate");
+        Node second = new Node("crate");
+        parent.addChild(first).addChild(second);
+
+        assertSame(first, parent.find("crate"));
+    }
+
     private static final class MarkerComponent {}
 
     private static final class OtherComponent {}

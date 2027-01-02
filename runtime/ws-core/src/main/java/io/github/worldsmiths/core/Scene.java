@@ -21,4 +21,22 @@ public final class Scene {
         nodes.add(node);
         return this;
     }
+
+    /**
+     * Finds the first node whose name equals {@code name}, walking top-level nodes then each node's
+     * descendants in preorder. Hidden nodes still match. Returns {@code null} on a miss or when
+     * {@code name} is {@code null}. Does not match {@link #name}.
+     */
+    public Node find(String name) {
+        if (name == null) {
+            return null;
+        }
+        for (Node node : nodes) {
+            Node found = node.find(name);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
 }

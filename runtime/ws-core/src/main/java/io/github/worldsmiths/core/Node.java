@@ -28,6 +28,27 @@ public final class Node {
         return this;
     }
 
+    /**
+     * Finds the first node whose name equals {@code name}, matching this node before descendants in
+     * preorder. Hidden nodes still match. Returns {@code null} on a miss or when {@code name} is
+     * {@code null}.
+     */
+    public Node find(String name) {
+        if (name == null) {
+            return null;
+        }
+        if (name.equals(this.name)) {
+            return this;
+        }
+        for (Node child : children) {
+            Node found = child.find(name);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
     @SuppressWarnings("unchecked")
     public <T> T get(Class<T> type) {
         for (Object component : components) {
