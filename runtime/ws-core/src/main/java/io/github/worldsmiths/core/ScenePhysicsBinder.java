@@ -1,0 +1,354 @@
+package io.github.worldsmiths.core;
+
+import io.github.worldsmiths.core.physics.Body2D;
+import io.github.worldsmiths.core.physics.Body2DConfig;
+import io.github.worldsmiths.core.physics.BodyMode;
+import io.github.worldsmiths.core.physics.Physics;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Engine-owned binder: walks visible Transform2D + body + {@link CollisionShape2D} nodes, creates
+ * {@link Body2D} once via {@link Physics#createBody2D} at the composed ancestor pose plus shape
+ * offset, and reuses identity on later {@link #sync}. DYNAMIC writeback uncomposes onto the node's
+ * local {@link Transform2D}. Installed via {@link ScenePhysicsBagSupport}; release on {@link
+ * Scenes} teardown. Binder owns the bodies it creates.
+ *
+ * <p>Not an author construction surface — package-private ctor / {@code forBag} / {@code sync} /
+ * {@code release}. Authors must not construct or sync a binder; the host after-update path owns
+ * sync before {@code physics.step} and writeback after the step.
+ */
+public final class ScenePhysicsBinder {
+
+    private final Physics physics;
+    private final Log log;
+    private Scene boundScene;
+    private final Map<Node, Bound> bodies = new IdentityHashMap<Node, Bound>();
+    private final List<Scene> lastRoots = new ArrayList<Scene>();
+    private final Set<Node> loggedMissingTransform =
+            Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+
+    ScenePhysicsBinder(Physics physics, Log log) {
+        if (physics == null) {
+            throw new NullPointerException("physics");
+        }
+        this.physics = physics;
+        this.log = log;
+    }
+
+    /** Same-package bag wiring via {@link ScenePhysicsBagSupport}. Not an author API. */
+    static ScenePhysicsBinder forBag(Physics physics, Log log) {
+        return new ScenePhysicsBinder(physics, log);
+    }
+
+    /**
+     * Walks {@code scene}, creates visible bodies once. Null or replaced scene identity disposes
+     * prior binder-owned bodies.
+     */
+    void sync(Scene scene) {
+        if (scene != boundScene) {
+            disposeOwnedBodies();
+            boundScene = scene;
+        }
+        lastRoots.clear();
+        if (scene == null) {
+            return;
+        }
+        lastRoots.add(scene);
+        for (Node node : scene.nodes) {
+            walk(node, SceneWalk.Pose2D.IDENTITY, true);
+        }
+    }
+
+    /**
+     * Additive seam: bind {@code scene} without disposing prior binder-owned bodies. Keeps a base
+     * live while a second root is also bound.
+     */
+    void syncRetained(Scene scene) {
+        if (scene == null) {
+            return;
+        }
+        if (boundScene == null) {
+            boundScene = scene;
+        }
+        if (!lastRoots.contains(scene)) {
+            lastRoots.add(scene);
+        }
+        for (Node node : scene.nodes) {
+            walk(node, SceneWalk.Pose2D.IDENTITY, true);
+        }
+    }
+
+    /**
+     * Multi-root host sync: walks every live root without thrash-disposing binder-owned bodies
+     * between roots. Empty or null roots release all owned bodies (same as {@link #sync(Scene)}
+     * with a null scene).
+     */
+    void syncAll(Iterable<Scene> liveRoots) {
+        if (liveRoots == null) {
+            sync(null);
+            return;
+        }
+        List<Scene> roots = new ArrayList<Scene>();
+        for (Scene root : liveRoots) {
+            if (root != null) {
+                roots.add(root);
+            }
+        }
+        if (roots.isEmpty()) {
+            sync(null);
+            return;
+        }
+        if (boundScene == null) {
+            boundScene = roots.get(0);
+        }
+        lastRoots.clear();
+        lastRoots.addAll(roots);
+        for (int i = 0; i < roots.size(); i++) {
+            Scene scene = roots.get(i);
+            for (Node node : scene.nodes) {
+                walk(node, SceneWalk.Pose2D.IDENTITY, true);
+            }
+        }
+    }
+
+    /**
+     * After {@code physics.step}: copy DYNAMIC sim pose back onto each node's local {@link
+     * Transform2D}, subtracting shape offset and uncomposing the parent pose.
+     */
+    void writeback() {
+        for (int i = 0; i < lastRoots.size(); i++) {
+            Scene scene = lastRoots.get(i);
+            for (Node node : scene.nodes) {
+                writebackWalk(node, SceneWalk.Pose2D.IDENTITY, true);
+            }
+        }
+    }
+
+    /** Disposes binder-owned bodies. */
+    void release() {
+        disposeOwnedBodies();
+        boundScene = null;
+        lastRoots.clear();
+        loggedMissingTransform.clear();
+    }
+
+    /**
+     * Partial release: dispose bodies for nodes under {@code leaving}. Idempotent for null /
+     * unknown leaving. Leaves unrelated binder-owned bodies live.
+     */
+    void releaseLeaving(Scene leaving) {
+        if (leaving == null) {
+            return;
+        }
+        Set<Node> leavingNodes =
+                Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+        collectNodes(leaving.nodes, leavingNodes);
+        for (Node node : leavingNodes) {
+            disposeBody(node);
+        }
+        lastRoots.remove(leaving);
+        if (boundScene == leaving) {
+            boundScene = null;
+        }
+    }
+
+    private static void collectNodes(Iterable<Node> nodes, Set<Node> out) {
+        for (Node node : nodes) {
+            out.add(node);
+            collectNodes(node.children, out);
+        }
+    }
+
+    private void walk(Node node, SceneWalk.Pose2D parent, boolean ancestorsVisible) {
+        Transform2D transform = node.get(Transform2D.class);
+        boolean visible = ancestorsVisible && (transform == null || transform.visible);
+        if (!visible) {
+            hideSubtree(node);
+            return;
+        }
+        SceneWalk.Pose2D world = SceneWalk.compose(parent, transform);
+        bindOrSkip(node, transform, world);
+        for (Node child : node.children) {
+            walk(child, world, visible);
+        }
+    }
+
+    private void writebackWalk(Node node, SceneWalk.Pose2D parent, boolean ancestorsVisible) {
+        Transform2D transform = node.get(Transform2D.class);
+        boolean visible = ancestorsVisible && (transform == null || transform.visible);
+        if (!visible) {
+            return;
+        }
+        Bound bound = bodies.get(node);
+        if (bound != null && bound.mode == BodyMode.DYNAMIC && transform != null) {
+            writeLocalFromSim(transform, parent, bound);
+        }
+        SceneWalk.Pose2D world = SceneWalk.compose(parent, transform);
+        for (Node child : node.children) {
+            writebackWalk(child, world, visible);
+        }
+    }
+
+    private void hideSubtree(Node node) {
+        disposeBody(node);
+        for (Node child : node.children) {
+            hideSubtree(child);
+        }
+    }
+
+    private void bindOrSkip(Node node, Transform2D transform, SceneWalk.Pose2D world) {
+        Bound bound = bodies.get(node);
+        StaticBody2D staticBody = node.get(StaticBody2D.class);
+        RigidBody2D rigidBody = node.get(RigidBody2D.class);
+        CollisionShape2D shape = node.get(CollisionShape2D.class);
+        boolean hasBody = staticBody != null || rigidBody != null;
+        if (!hasBody) {
+            disposeBody(node);
+            return;
+        }
+        if (transform == null) {
+            logMissingTransformOnce(node);
+            disposeBody(node);
+            return;
+        }
+        if (shape == null) {
+            disposeBody(node);
+            return;
+        }
+        Body2DConfig config = configFor(staticBody, rigidBody, shape);
+        if (config == null) {
+            disposeBody(node);
+            return;
+        }
+        float offsetX = shape.offsetX;
+        float offsetY = shape.offsetY;
+        if (bound == null) {
+            Transform2D simPose = new Transform2D();
+            pushSimPose(simPose, world, offsetX, offsetY);
+            try {
+                Body2D handle = physics.createBody2D(config, simPose);
+                bound = new Bound(handle, simPose, config.mode(), offsetX, offsetY);
+                bodies.put(node, bound);
+            } catch (EngineException ignored) {
+                // Fail closed for this node: no sticky body.
+            }
+            return;
+        }
+        bound.offsetX = offsetX;
+        bound.offsetY = offsetY;
+        if (bound.mode == BodyMode.STATIC || bound.mode == BodyMode.KINEMATIC) {
+            pushSimPose(bound.simPose, world, offsetX, offsetY);
+        }
+    }
+
+    private static Body2DConfig configFor(
+            StaticBody2D staticBody, RigidBody2D rigidBody, CollisionShape2D shape) {
+        BodyMode mode;
+        int layer;
+        int mask;
+        if (staticBody != null) {
+            mode = BodyMode.STATIC;
+            layer = staticBody.layer;
+            mask = staticBody.mask;
+        } else {
+            if (rigidBody.mode != BodyMode.DYNAMIC && rigidBody.mode != BodyMode.KINEMATIC) {
+                return null;
+            }
+            mode = rigidBody.mode;
+            layer = rigidBody.layer;
+            mask = rigidBody.mask;
+        }
+        Body2DConfig config = new Body2DConfig().mode(mode).density(1f).layer(layer).mask(mask);
+        if (shape.kind == CollisionShapeKind.CIRCLE) {
+            config.circle(shape.radius);
+        } else if (shape.kind == null || shape.kind == CollisionShapeKind.BOX) {
+            config.box(shape.width, shape.height);
+        } else {
+            return null;
+        }
+        return config;
+    }
+
+    /** Local offset, rotate/scale with the composed pose as {@link SceneWalk} would. */
+    private static void pushSimPose(
+            Transform2D simPose, SceneWalk.Pose2D world, float offsetX, float offsetY) {
+        float radians = (float) Math.toRadians(world.rotation);
+        float cos = (float) Math.cos(radians);
+        float sin = (float) Math.sin(radians);
+        float scaledX = offsetX * world.scaleX;
+        float scaledY = offsetY * world.scaleY;
+        simPose.x = world.x + scaledX * cos - scaledY * sin;
+        simPose.y = world.y + scaledX * sin + scaledY * cos;
+        simPose.rotation = world.rotation;
+        simPose.scaleX = world.scaleX;
+        simPose.scaleY = world.scaleY;
+    }
+
+    private static void writeLocalFromSim(
+            Transform2D local, SceneWalk.Pose2D parent, Bound bound) {
+        float rotation = bound.simPose.rotation;
+        float radians = (float) Math.toRadians(rotation);
+        float cos = (float) Math.cos(radians);
+        float sin = (float) Math.sin(radians);
+        float scaleX = parent.scaleX * local.scaleX;
+        float scaleY = parent.scaleY * local.scaleY;
+        float scaledX = bound.offsetX * scaleX;
+        float scaledY = bound.offsetY * scaleY;
+        float seatX = bound.simPose.x - (scaledX * cos - scaledY * sin);
+        float seatY = bound.simPose.y - (scaledX * sin + scaledY * cos);
+        float dx = seatX - parent.x;
+        float dy = seatY - parent.y;
+        float parentRadians = (float) Math.toRadians(parent.rotation);
+        float parentCos = (float) Math.cos(parentRadians);
+        float parentSin = (float) Math.sin(parentRadians);
+        float unrotatedX = dx * parentCos + dy * parentSin;
+        float unrotatedY = -dx * parentSin + dy * parentCos;
+        local.x = parent.scaleX == 0f ? unrotatedX : unrotatedX / parent.scaleX;
+        local.y = parent.scaleY == 0f ? unrotatedY : unrotatedY / parent.scaleY;
+        local.rotation = rotation - parent.rotation;
+    }
+
+    private void logMissingTransformOnce(Node node) {
+        if (log == null || !loggedMissingTransform.add(node)) {
+            return;
+        }
+        String name = node.name == null ? "" : node.name;
+        log.warn("Skipping physics body node with no Transform2D: " + name);
+    }
+
+    private void disposeBody(Node node) {
+        Bound bound = bodies.remove(node);
+        if (bound == null) {
+            return;
+        }
+        bound.body.dispose();
+    }
+
+    private void disposeOwnedBodies() {
+        for (Bound bound : bodies.values()) {
+            bound.body.dispose();
+        }
+        bodies.clear();
+    }
+
+    private static final class Bound {
+        final Body2D body;
+        final Transform2D simPose;
+        final BodyMode mode;
+        float offsetX;
+        float offsetY;
+
+        Bound(Body2D body, Transform2D simPose, BodyMode mode, float offsetX, float offsetY) {
+            this.body = body;
+            this.simPose = simPose;
+            this.mode = mode;
+            this.offsetX = offsetX;
+            this.offsetY = offsetY;
+        }
+    }
+}

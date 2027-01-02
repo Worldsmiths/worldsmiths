@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.badlogic.gdx.utils.SerializationException;
+import io.github.worldsmiths.core.physics.BodyMode;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -342,6 +343,34 @@ class SceneCodecTest {
         assertNull(plainDraw.textureKey);
         assertEquals(1f * SceneWalk.CELL_SIZE, plainDraw.x, 0.001f);
         assertEquals(1f, plainDraw.r, 0.001f);
+    }
+
+    @Test
+    void kinematicCircleBodyRoundTripsThroughBuiltins() {
+        RigidBody2D body = new RigidBody2D();
+        body.mode = BodyMode.KINEMATIC;
+        CollisionShape2D shape = new CollisionShape2D();
+        shape.kind = CollisionShapeKind.CIRCLE;
+        shape.radius = 0.25f;
+        Scene original =
+                new Scene("Body")
+                        .add(
+                                new Node("coin")
+                                        .add(new Transform2D(1f, 2f))
+                                        .add(body)
+                                        .add(shape));
+        SceneCodec codec = SceneCodec.create(ComponentRegistries.builtins());
+
+        String text = codec.toJson(original);
+        assertTrue(text.contains("\"KINEMATIC\""), text);
+        assertTrue(text.contains("\"CIRCLE\""), text);
+        Scene copy = codec.fromJson(text);
+
+        RigidBody2D loadedBody = copy.nodes.get(0).get(RigidBody2D.class);
+        CollisionShape2D loadedShape = copy.nodes.get(0).get(CollisionShape2D.class);
+        assertEquals(BodyMode.KINEMATIC, loadedBody.mode);
+        assertEquals(CollisionShapeKind.CIRCLE, loadedShape.kind);
+        assertEquals(0.25f, loadedShape.radius, 1e-5f);
     }
 
     @Test

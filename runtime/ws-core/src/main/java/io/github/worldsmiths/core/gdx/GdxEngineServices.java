@@ -36,6 +36,7 @@ import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.SceneCascadeEndHook;
 import io.github.worldsmiths.core.SceneMeshBagSupport;
 import io.github.worldsmiths.core.SceneParticleBagSupport;
+import io.github.worldsmiths.core.ScenePhysicsBagSupport;
 import io.github.worldsmiths.core.Scenes;
 import io.github.worldsmiths.core.SceneTeardownHook;
 import io.github.worldsmiths.core.Textures;
@@ -140,6 +141,25 @@ public final class GdxEngineServices {
                             public void run() {
                                 EngineServices services = servicesRef.get();
                                 if (services != null) {
+                                    ScenePhysicsBagSupport.syncAll(
+                                            services, scenesForSync.roots());
+                                }
+                            }
+                        },
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                EngineServices services = servicesRef.get();
+                                if (services != null) {
+                                    ScenePhysicsBagSupport.writeback(services);
+                                }
+                            }
+                        },
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                EngineServices services = servicesRef.get();
+                                if (services != null) {
                                     SceneParticleBagSupport.syncAll(
                                             services, scenesForSync.roots());
                                 }
@@ -201,6 +221,7 @@ public final class GdxEngineServices {
         draw2d.bindCameraServices(bag);
         SceneMeshBagSupport.install(bag, assets, scenes);
         SceneParticleBagSupport.install(bag, particles, scenes);
+        ScenePhysicsBagSupport.install(bag, physics, scenes);
         bag.setWorldCamera(WorldSeats.defaultPerspectiveCamera(d3, graphics));
         bag.setWorldEnvironment(WorldSeats.defaultEnvironment(d3));
         return bag;
