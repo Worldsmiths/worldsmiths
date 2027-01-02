@@ -13,6 +13,7 @@ import io.github.worldsmiths.core.physics.Body2D;
 import io.github.worldsmiths.core.physics.Body2DConfig;
 import io.github.worldsmiths.core.physics.BodyMode;
 import io.github.worldsmiths.core.physics.Physics;
+import io.github.worldsmiths.core.physics.RayHit2D;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -65,6 +66,33 @@ class GdxPhysicsTest {
         assertTrue(thrown.getMessage().toLowerCase().contains("box"));
         assertEquals(0, sim.liveBodyCount());
         assertEquals(0, physics.liveBodyCount());
+
+        EngineException noMode =
+                assertThrows(
+                        EngineException.class,
+                        () -> physics.createBody2D(new Body2DConfig().box(1f, 1f), pose));
+        assertTrue(noMode.getMessage().toLowerCase().contains("mode"));
+
+        EngineException badCircle =
+                assertThrows(
+                        EngineException.class,
+                        () ->
+                                physics.createBody2D(
+                                        new Body2DConfig().mode(BodyMode.DYNAMIC).circle(0f), pose));
+        assertTrue(badCircle.getMessage().toLowerCase().contains("circle"));
+
+        EngineException nullTransform =
+                assertThrows(
+                        EngineException.class,
+                        () ->
+                                physics.createBody2D(
+                                        new Body2DConfig().mode(BodyMode.KINEMATIC).box(1f, 1f),
+                                        null));
+        assertTrue(nullTransform.getMessage().toLowerCase().contains("transform"));
+
+        assertEquals(0, sim.liveBodyCount());
+        assertEquals(0, physics.liveBodyCount());
+        physics.dispose();
     }
 
     @Test
@@ -90,6 +118,107 @@ class GdxPhysicsTest {
         physics.dispose();
         assertEquals(1, sim.disposeCount());
         assertEquals(0, sim.stepCount());
+    }
+
+    @Test
+    void kinematicPoseStaysAuthorOwnedAndPushesDynamicCrate() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        Transform2D platformPose = new Transform2D(0f, 0f);
+        Transform2D cratePose = new Transform2D(0f, 1f);
+
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.KINEMATIC).box(4f, 1f).density(1f), platformPose);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f).density(1f), cratePose);
+
+        for (int i = 0; i < 30; i++) {
+            physics.step(Physics.FIXED_DT);
+        }
+        float restX = cratePose.x;
+        assertEquals(1f, cratePose.y, 0.05f, "precondition: crate rests on the kinematic platform");
+
+        platformPose.x = 2f;
+        for (int i = 0; i < 60; i++) {
+            physics.step(Physics.FIXED_DT);
+        }
+
+        assertEquals(2f, platformPose.x, 1e-5f);
+        assertTrue(cratePose.x > restX, "crate x should increase after the platform moves");
+        physics.dispose();
+    }
+
+    @Test
+    void raycastLayerZeroMaskHitsFloorAndSkipsLayerTwoCoin() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        physics.setGravity(0f, 0f);
+        Body2D floor =
+                physics.createBody2D(
+                        new Body2DConfig().mode(BodyMode.STATIC).box(4f, 1f).layer(0),
+                        new Transform2D(0f, 0f));
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(0.5f, 0.5f).layer(2),
+                new Transform2D(0f, 1.5f));
+
+        RayHit2D hit = physics.raycast(0f, 3f, 0f, -1f, 1);
+
+        assertTrue(hit.hit);
+        assertEquals(floor, hit.body);
+        physics.dispose();
+    }
+
+    @Test
+    void raycastHitReportsPointAndNormalWhileMissAndLengthZeroStayEmpty() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        physics.setGravity(0f, 0f);
+        Body2D floor =
+                physics.createBody2D(
+                        new Body2DConfig().mode(BodyMode.STATIC).box(4f, 1f),
+                        new Transform2D(4f, 1f));
+
+        RayHit2D hit = physics.raycast(4f, 3f, 4f, 1f, -1);
+
+        assertTrue(hit.hit);
+        assertEquals(floor, hit.body);
+        assertEquals(4f, hit.pointX, 1e-4f);
+        assertEquals(1.5f, hit.pointY, 1e-4f);
+        assertEquals(0f, hit.normalX, 1e-4f);
+        assertEquals(1f, hit.normalY, 1e-4f);
+
+        RayHit2D miss = physics.raycast(0f, 10f, 0f, 8f, -1);
+        assertFalse(miss.hit);
+
+        RayHit2D zero = physics.raycast(4f, 3f, 4f, 3f, -1);
+        assertFalse(zero.hit);
+        physics.dispose();
+    }
+
+    @Test
+    void overlapCircleReturnsFloorAndCrateWhileEmptyWorldIsEmpty() {
+        RecordingBox2dSim emptySim = new RecordingBox2dSim();
+        GdxPhysics empty = new GdxPhysics(emptySim);
+        assertTrue(empty.overlapCircle(4f, 1f, 1f, -1).isEmpty());
+        empty.dispose();
+
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        physics.setGravity(0f, 0f);
+        Body2D floor =
+                physics.createBody2D(
+                        new Body2DConfig().mode(BodyMode.STATIC).box(4f, 1f),
+                        new Transform2D(4f, 0f));
+        Body2D crate =
+                physics.createBody2D(
+                        new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f),
+                        new Transform2D(4f, 1f));
+
+        java.util.List<Body2D> hits = physics.overlapCircle(4f, 1f, 1f, -1);
+
+        assertTrue(hits.contains(floor));
+        assertTrue(hits.contains(crate));
+        physics.dispose();
     }
 
     @Test
