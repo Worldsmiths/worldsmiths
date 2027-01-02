@@ -252,7 +252,8 @@ final class UiPaint {
       draw2d.end();
     }
     float tx = x + UiSession.BUTTON_PAD * 0.5f;
-    float ty = y + button.bounds.height * 0.35f;
+    float sizePx = session.layout.textSizePx(button.role);
+    float ty = fontTopCentered(y, button.bounds.height, sizePx);
     if (button.hasIcon()) {
       button.resolveIcon();
       float iconSize = UiSession.BUTTON_ICON * session.uiScale;
@@ -262,7 +263,6 @@ final class UiPaint {
       draw2d.texturedRect(button.iconPath, iconX, iconY, iconSize, iconSize);
       tx = iconX + iconSize + UiSession.BUTTON_PAD * 0.5f;
     }
-    float sizePx = session.layout.textSizePx(button.role);
     font.setColor(1f, 1f, 1f, 1f);
     if (button.ellipsize) {
       float contentW = Math.max(0f, button.bounds.width - UiSession.BUTTON_PAD * 2f * session.uiScale);
@@ -300,17 +300,16 @@ final class UiPaint {
       font.setColor(1f, 1f, 1f, 1f);
     }
     float sizePx = session.layout.textSizePx(label.role);
+    // Font.drawString Y is the top of the text in Draw2D space (after the kit Y-flip).
+    float drawY = y + label.bounds.height;
     if (label.wrap) {
       float contentW = Math.max(0f, label.bounds.width - UiSession.BUTTON_PAD * session.uiScale);
       List<String> lines = session.layout.wrapLines(label.text, label.role, contentW);
       String painted = UiLayout.joinLines(lines);
-      float lineH = session.measure.lineHeight(label.role);
-      float baseline = y + label.bounds.height - lineH;
-      font.drawString(painted, x, baseline, sizePx);
+      font.drawString(painted, x, drawY, sizePx);
       font.setColor(1f, 1f, 1f, 1f);
       return;
     }
-    float drawY = y + label.bounds.height * 0.2f;
     if (label.ellipsize) {
       float contentW = Math.max(0f, label.bounds.width - UiSession.BUTTON_PAD * session.uiScale);
       font.drawString(label.text, x, drawY, sizePx, contentW);
@@ -375,8 +374,8 @@ final class UiPaint {
     draw2d.end();
     float pad = UiSession.BUTTON_PAD * 0.5f * session.uiScale;
     float tx = x + pad;
-    float ty = y + field.bounds.height * 0.35f;
     float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
+    float ty = fontTopCentered(y, field.bounds.height, sizePx);
     boolean empty = field.text == null || field.text.isEmpty();
     String painted = empty ? field.placeholder : field.text;
     float contentW = Math.max(0f, field.bounds.width - pad * 2f);
@@ -693,8 +692,8 @@ final class UiPaint {
     String label = dropdown.selected();
     if (label != null && !label.isEmpty()) {
       float tx = x + UiSession.BUTTON_PAD * 0.5f;
-      float ty = y + dropdown.bounds.height * 0.35f;
       float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
+      float ty = fontTopCentered(y, dropdown.bounds.height, sizePx);
       font.setColor(1f, 1f, 1f, 1f);
       font.drawString(label, tx, ty, sizePx);
     }
@@ -727,7 +726,10 @@ final class UiPaint {
       float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
       font.setColor(1f, 1f, 1f, 1f);
       font.drawString(
-          item.labelText, ix + UiSession.BUTTON_PAD * 0.5f, iy + item.bounds.height * 0.35f, sizePx);
+          item.labelText,
+          ix + UiSession.BUTTON_PAD * 0.5f,
+          fontTopCentered(iy, item.bounds.height, sizePx),
+          sizePx);
     }
     draw2d.popScissor();
   }
@@ -762,7 +764,10 @@ final class UiPaint {
       float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
       font.setColor(1f, 1f, 1f, 1f);
       font.drawString(
-          item.labelText, ix + UiSession.BUTTON_PAD * 0.5f, iy + item.bounds.height * 0.35f, sizePx);
+          item.labelText,
+          ix + UiSession.BUTTON_PAD * 0.5f,
+          fontTopCentered(iy, item.bounds.height, sizePx),
+          sizePx);
     }
     draw2d.popScissor();
   }
@@ -796,7 +801,10 @@ final class UiPaint {
       float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
       font.setColor(1f, 1f, 1f, 1f);
       font.drawString(
-          tab.labelText, x + UiSession.BUTTON_PAD * 0.5f, y + tab.bounds.height * 0.35f, sizePx);
+          tab.labelText,
+          x + UiSession.BUTTON_PAD * 0.5f,
+          fontTopCentered(y, tab.bounds.height, sizePx),
+          sizePx);
     }
     UiSession.SessionRoot page = tabs.selectedPage();
     if (page != null) {
@@ -836,7 +844,12 @@ final class UiPaint {
     draw2d.end();
     float sizePx = session.layout.textSizePx(TextStyle.Role.BODY);
     font.setColor(1f, 1f, 1f, 1f);
-    font.drawString(session.tooltipText, x + pad, drawY + h * 0.35f, sizePx);
+    font.drawString(session.tooltipText, x + pad, fontTopCentered(drawY, h, sizePx), sizePx);
+  }
+
+  /** {@link Font#drawString} Y is the top of the glyphs; this centers that box in the chrome. */
+  static float fontTopCentered(float drawBottom, float height, float sizePx) {
+    return drawBottom + (height + sizePx) * 0.5f;
   }
 
   float toDrawY(UiBounds bounds, float flipH) {
