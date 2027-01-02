@@ -163,6 +163,95 @@ final class UiSession {
     laidOut = false;
   }
 
+  IdentityHashMap<SessionRoot, Boolean> snapshotRoots() {
+    IdentityHashMap<SessionRoot, Boolean> snapshot = new IdentityHashMap<SessionRoot, Boolean>();
+    for (SessionRoot root : roots) {
+      snapshot.put(root, Boolean.TRUE);
+    }
+    return snapshot;
+  }
+
+  List<SessionRoot> rootsNotIn(IdentityHashMap<SessionRoot, Boolean> before) {
+    ArrayList<SessionRoot> attached = new ArrayList<SessionRoot>();
+    for (SessionRoot root : roots) {
+      if (!before.containsKey(root)) {
+        attached.add(root);
+      }
+    }
+    return attached;
+  }
+
+  void rollbackRootsNotIn(IdentityHashMap<SessionRoot, Boolean> before) {
+    disposeAttachedRoots(rootsNotIn(before));
+  }
+
+  void requireJoinable(UiSession scratch) {
+    for (String id : scratch.ids) {
+      if (ids.contains(id)) {
+        throw new EngineException("duplicate UiKit id: " + id);
+      }
+    }
+    int panels = countRoot(SessionPanel.class) + scratch.countRoot(SessionPanel.class);
+    int modals = countRoot(SessionModal.class) + scratch.countRoot(SessionModal.class);
+    if (panels > 1) {
+      throw new EngineException("second root Panel is not allowed");
+    }
+    if (modals > 1) {
+      throw new EngineException("second Modal is not allowed");
+    }
+    for (SessionRoot incoming : scratch.roots) {
+      if (incoming.dock == null) {
+        continue;
+      }
+      for (SessionRoot live : roots) {
+        if (live.dock == incoming.dock) {
+          throw new EngineException("same-edge dock is already used by " + live.id);
+        }
+      }
+    }
+  }
+
+  private int countRoot(Class<?> type) {
+    int count = 0;
+    for (SessionRoot root : roots) {
+      if (type.isInstance(root)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  void disposeAttachedRoots(List<SessionRoot> attached) {
+    ArrayList<SessionRoot> copy = new ArrayList<SessionRoot>(attached);
+    for (SessionRoot root : copy) {
+      if (!roots.contains(root) || !owned.containsKey(root)) {
+        continue;
+      }
+      dropIds(root);
+      clearBounds(root);
+      disposeTree(root);
+      ownedRemove(root);
+      roots.remove(root);
+    }
+    String focusedId = focusScope.focusedId();
+    if (focusedId != null && findById(focusedId) == null) {
+      focusScope.reset();
+    }
+    if (hoverId != null && findById(hoverId) == null) {
+      hoverId = null;
+      hoverArmed = false;
+    }
+    if (openDropdown != null && !owned.containsKey(openDropdown)) {
+      openDropdown = null;
+    }
+    if (tooltipOwnerId != null && findById(tooltipOwnerId) == null) {
+      tooltipOwnerId = null;
+      tooltipText = null;
+      tooltipBounds = null;
+    }
+    laidOut = false;
+  }
+
   void clear() {
     for (SessionRoot root : roots) {
       disposeTree(root);
