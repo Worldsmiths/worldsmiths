@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "name": "Platformer",
+  "nodes": [
+    {
+      "name": "floor",
+      "components": [
+        { "type": "Transform2D", "x": 10.0, "y": 1.0, "rotation": 0.0, "scaleX": 1.0, "scaleY": 1.0, "visible": true },
+        { "type": "Sprite", "r": 0.35, "g": 0.42, "b": 0.32, "a": 1.0, "width": 20.0, "height": 1.0, "originX": 10.0, "originY": 0.5, "layer": 0, "visible": true },
+        { "type": "StaticBody2D", "layer": 0, "mask": -1 },
+        { "type": "CollisionShape2D", "kind": "BOX", "width": 20.0, "height": 1.0, "offsetX": 0.0, "offsetY": 0.0 }
+      ],
+      "children": []
+    },
+    {
+      "name": "platform",
+      "components": [
+        { "type": "Transform2D", "x": 12.0, "y": 3.5, "rotation": 0.0, "scaleX": 1.0, "scaleY": 1.0, "visible": true },
+        { "type": "Sprite", "r": 0.55, "g": 0.38, "b": 0.22, "a": 1.0, "width": 3.0, "height": 0.5, "originX": 1.5, "originY": 0.25, "layer": 1, "visible": true },
+        { "type": "RigidBody2D", "mode": "KINEMATIC", "layer": 0, "mask": -1 },
+        { "type": "CollisionShape2D", "kind": "BOX", "width": 3.0, "height": 0.5, "offsetX": 0.0, "offsetY": 0.0 }
+      ],
+      "children": []
+    },
+    {
+      "name": "player",
+      "components": [
+        { "type": "Transform2D", "x": 4.0, "y": 3.0, "rotation": 0.0, "scaleX": 1.0, "scaleY": 1.0, "visible": true },
+        { "type": "Sprite", "r": 0.25, "g": 0.55, "b": 0.95, "a": 1.0, "width": 1.0, "height": 1.0, "originX": 0.5, "originY": 0.5, "layer": 2, "visible": true },
+        { "type": "CharacterBody2D", "layer": 1, "mask": 5, "velocityX": 0.0, "velocityY": 0.0 },
+        { "type": "CollisionShape2D", "kind": "BOX", "width": 1.0, "height": 1.0, "offsetX": 0.0, "offsetY": 0.0 }
+      ],
+      "children": []
+    },
+    {
+      "name": "coin",
+      "components": [
+        { "type": "Transform2D", "x": 8.0, "y": 2.0, "rotation": 0.0, "scaleX": 1.0, "scaleY": 1.0, "visible": true },
+        { "type": "Sprite", "r": 1.0, "g": 0.85, "b": 0.2, "a": 1.0, "width": 0.5, "height": 0.5, "originX": 0.25, "originY": 0.25, "layer": 3, "visible": true },
+        { "type": "Area2D", "layer": 2, "mask": 2 },
+        { "type": "CollisionShape2D", "kind": "CIRCLE", "radius": 0.25, "offsetX": 0.0, "offsetY": 0.0 }
+      ],
+      "children": []
+    },
+    {
+      "name": "cam",
+      "components": [
+        { "type": "Transform2D", "x": 10.0, "y": 7.5, "rotation": 0.0, "scaleX": 1.0, "scaleY": 1.0, "visible": true },
+        { "type": "Camera2D", "zoom": 1.0, "current": true, "visible": true }
+      ],
+      "children": []
+    }
+  ]
+}
