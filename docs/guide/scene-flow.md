@@ -29,13 +29,30 @@ Selective unload is `SceneInstance.dispose()` — exits or detaches **only that 
 services.scenes().load("scenes/base.json");                    // replace
 SceneInstance chunk = services.scenes().add("scenes/chunk.json"); // additive
 PackedScene enemy = services.scenes().pack("scenes/enemy.json");  // pack
-Node spawn = /* find in base tree */;
+Node spawn = services.scenes().current().find("spawn");           // base tree
 SceneInstance a = services.scenes().instance(enemy, spawn);       // instance ×N
 SceneInstance b = services.scenes().instance(enemy, spawn);
 services.scenes().setCurrent(chunk.scene());                      // active among many
 a.dispose();                                                      // selective
 services.scenes().load("scenes/next.json");                       // cascade replace
 ```
+
+## Find by name
+
+`Scene.find(name)` and `Node.find(name)` return the first node whose `name` equals the argument. Match is exact (case-sensitive). Hidden nodes still match — `Transform2D.visible = false` / a hidden `Transform3D` skip draw, not lookup. A miss and `find(null)` both return `null`.
+
+- **`Node.find`** matches the receiver first, then descendants in preorder.
+- **`Scene.find`** walks top-level `nodes` in list order, then each node's tree. It does not match `Scene.name`.
+- Lookup stays on the receiver `Scene` or `Node`. Sibling live `scenes().roots()` are not searched — call `find` on the scene or subtree you mean.
+
+```java
+Scene base = services.scenes().current();
+Node spawn = base.find("spawn");                 // top-level or nested under base
+Node coin = spawn.find("coin");                  // spawn, then descendants
+Node other = services.scenes().roots().get(1).find("spawn"); // other live root, if any
+```
+
+After a cascade replace, rebind with `find` on the new `current()` / live `roots()`. See `samples/additive` for graft-under-spawn (`instance(enemy, spawn)`).
 
 ## API
 
@@ -161,7 +178,7 @@ services.scenes().addTeardownHook(leaving -> {
 });
 ```
 
-Do not keep stale `Node` / component references across a cascade replace — rebind from `current()` / `roots()` after a hop. Prefer `SceneInstance.dispose()` over raw `children` edits for grafted instances (handle-owned detach; dispose is idempotent).
+Do not keep stale `Node` / component references across a cascade replace — rebind from `current().find(...)` / `roots()` after a hop. Prefer `SceneInstance.dispose()` over raw `children` edits for grafted instances (handle-owned detach; dispose is idempotent).
 
 ## Honesty limits
 
@@ -178,5 +195,7 @@ Do not keep stale `Node` / component references across a cascade replace — reb
 ## Tests
 
 `FakeEngineServices.scenes()` returns `FakeScenes`. Assert ordered `commands()` kinds (`LOAD`, `SWITCH`, `UNLOAD`, `EXIT`, `ENTER`, `FAIL_KEEP_PREVIOUS`, `PACK`, `ADD`, `INSTANCE`, `UNLOAD_INSTANCE`, `SET_CURRENT`) without a display. Seed scene JSON with `files().putInternal(...)`, texture keys with `textures().putTexture(...)`, then exercise the five jobs and check `current()` / `roots()`. Call `clear()` between cases when reusing one fake.
+
+Find-by-name is covered by `SceneTest` / `NodeTest` (`Scene.find` / `Node.find`: self then preorder, first exact name, miss / `find(null)` → `null`, hidden still match).
 
 See `samples/additive` (`AdditiveGameTest`) for the full hop matrix (base survival until cascade). See `samples/flow` (`FlowGameTest`) for replace-only menu → gameplay → room_b Fake hops. See `samples/shell` (`ShellGameTest`) for UiKit-driven Play → gameplay EXIT/ENTER.

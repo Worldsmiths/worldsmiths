@@ -96,6 +96,82 @@ class GdxPhysicsTest {
     }
 
     @Test
+    void createBody2DWithLayerSixteenThrowsAndLeavesLiveCountUnchanged() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(1f, 1f).density(1f),
+                new Transform2D(0f, 2f));
+        int liveBefore = physics.liveBodyCount();
+        int simLiveBefore = sim.liveBodyCount();
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () ->
+                                physics.createBody2D(
+                                        new Body2DConfig()
+                                                .mode(BodyMode.DYNAMIC)
+                                                .box(1f, 1f)
+                                                .density(1f)
+                                                .layer(16),
+                                        new Transform2D(1f, 2f)));
+
+        assertTrue(thrown.getMessage().toLowerCase().contains("layer"));
+        assertEquals(liveBefore, physics.liveBodyCount());
+        assertEquals(simLiveBefore, sim.liveBodyCount());
+        physics.dispose();
+    }
+
+    @Test
+    void createBody2DWithLayerFifteenStillCreates() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+
+        Body2D body =
+                physics.createBody2D(
+                        new Body2DConfig()
+                                .mode(BodyMode.DYNAMIC)
+                                .box(1f, 1f)
+                                .density(1f)
+                                .layer(15),
+                        new Transform2D(0f, 2f));
+
+        assertTrue(body != null);
+        assertEquals(1, physics.liveBodyCount());
+        assertEquals(1, sim.liveBodyCount());
+        physics.dispose();
+    }
+
+    @Test
+    void createBody2DWithNegativeLayerThrowsAndLeavesLiveCountUnchanged() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(1f, 1f).density(1f),
+                new Transform2D(0f, 2f));
+        int liveBefore = physics.liveBodyCount();
+        int simLiveBefore = sim.liveBodyCount();
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () ->
+                                physics.createBody2D(
+                                        new Body2DConfig()
+                                                .mode(BodyMode.DYNAMIC)
+                                                .box(1f, 1f)
+                                                .density(1f)
+                                                .layer(-1),
+                                        new Transform2D(1f, 2f)));
+
+        assertTrue(thrown.getMessage().toLowerCase().contains("layer"));
+        assertEquals(liveBefore, physics.liveBodyCount());
+        assertEquals(simLiveBefore, sim.liveBodyCount());
+        physics.dispose();
+    }
+
+    @Test
     void clearAndDisposeAreIdempotentWithoutWorldStep() {
         RecordingBox2dSim sim = new RecordingBox2dSim();
         GdxPhysics physics = new GdxPhysics(sim);

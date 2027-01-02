@@ -50,7 +50,7 @@ public final class FakePhysics implements Physics {
     }
 
     static int layerBit(int layer) {
-        if (layer < 0 || layer > 31) {
+        if (layer < 0 || layer > 15) {
             throw new EngineException("Body2D layer is out of range");
         }
         return 1 << layer;

@@ -60,6 +60,72 @@ class FakePhysicsTest {
     }
 
     @Test
+    void createBody2DWithLayerSixteenThrowsAndLeavesLiveCountUnchanged() {
+        FakePhysics physics = new FakeEngineServices().physics();
+        Transform2D pose = new Transform2D(0f, 2f);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(1f, 1f).density(1f), pose);
+        int liveBefore = physics.liveBodyCount();
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () ->
+                                physics.createBody2D(
+                                        new Body2DConfig()
+                                                .mode(BodyMode.DYNAMIC)
+                                                .box(1f, 1f)
+                                                .density(1f)
+                                                .layer(16),
+                                        new Transform2D(1f, 2f)));
+
+        assertTrue(thrown.getMessage().toLowerCase().contains("layer"));
+        assertEquals(liveBefore, physics.liveBodyCount());
+    }
+
+    @Test
+    void createBody2DWithLayerFifteenStillCreates() {
+        FakePhysics physics = new FakeEngineServices().physics();
+        Transform2D pose = new Transform2D(0f, 2f);
+
+        Body2D body =
+                physics.createBody2D(
+                        new Body2DConfig()
+                                .mode(BodyMode.DYNAMIC)
+                                .box(1f, 1f)
+                                .density(1f)
+                                .layer(15),
+                        pose);
+
+        assertTrue(body != null);
+        assertEquals(1, physics.liveBodyCount());
+    }
+
+    @Test
+    void createBody2DWithNegativeLayerThrowsAndLeavesLiveCountUnchanged() {
+        FakePhysics physics = new FakeEngineServices().physics();
+        Transform2D pose = new Transform2D(0f, 2f);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(1f, 1f).density(1f), pose);
+        int liveBefore = physics.liveBodyCount();
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () ->
+                                physics.createBody2D(
+                                        new Body2DConfig()
+                                                .mode(BodyMode.DYNAMIC)
+                                                .box(1f, 1f)
+                                                .density(1f)
+                                                .layer(-1),
+                                        new Transform2D(1f, 2f)));
+
+        assertTrue(thrown.getMessage().toLowerCase().contains("layer"));
+        assertEquals(liveBefore, physics.liveBodyCount());
+    }
+
+    @Test
     void dynamicBodiesSeparateThenRestOnStaticFloorAfterFixedSteps() {
         FakePhysics physics = new FakeEngineServices().physics();
         Transform2D floorPose = new Transform2D(0f, 0f);
