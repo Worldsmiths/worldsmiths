@@ -8,6 +8,7 @@ import io.github.worldsmiths.core.physics.Body2D;
 import io.github.worldsmiths.core.physics.Body2DConfig;
 import io.github.worldsmiths.core.physics.BodyMode;
 import io.github.worldsmiths.core.physics.Physics;
+import io.github.worldsmiths.core.physics.PhysicsLiveBodies;
 import io.github.worldsmiths.core.physics.RayHit2D;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -22,7 +23,7 @@ import java.util.Set;
  * create, STATIC sync, and DYNAMIC writeback. Unit tests inject {@link Box2dSim} so default CI
  * never constructs or steps a real {@link com.badlogic.gdx.physics.box2d.World}.
  */
-final class GdxPhysics implements Physics {
+final class GdxPhysics implements Physics, PhysicsLiveBodies {
     private static final int VELOCITY_ITERATIONS = 6;
     private static final int POSITION_ITERATIONS = 2;
     private static final int MAX_SUBSTEPS = 8;
@@ -316,6 +317,11 @@ final class GdxPhysics implements Physics {
     /** Package-visible for fail-closed / teardown asserts. */
     int liveBodyCount() {
         return live.size();
+    }
+
+    @Override
+    public List<Body2D> liveBodies() {
+        return java.util.Collections.unmodifiableList(new ArrayList<Body2D>(live));
     }
 
     private void applyGravityToSim() {
@@ -881,27 +887,58 @@ final class GdxPhysics implements Physics {
         @Override
         public boolean grounded(SimBody body) {
             com.badlogic.gdx.physics.box2d.Body nativeBody = bodies.get(body);
-            if (nativeBody == null) {
+            if (nativeBody == null || nativeBody.getFixtureList().size == 0) {
                 return false;
             }
-            float y = nativeBody.getPosition().y;
             IdentityHashMap<SimBody, Boolean> row = contacts.get(body);
             if (row == null) {
                 return false;
             }
+            float[] selfHalf = halfExtents(nativeBody);
             for (SimBody other : row.keySet()) {
                 com.badlogic.gdx.physics.box2d.Body otherBody = bodies.get(other);
                 if (otherBody == null || otherBody.getFixtureList().size == 0) {
                     continue;
                 }
-                if (otherBody.getFixtureList().first().isSensor()) {
-                    continue;
-                }
-                if (otherBody.getPosition().y < y) {
+                boolean otherSensor = otherBody.getFixtureList().first().isSensor();
+                float[] otherHalf = halfExtents(otherBody);
+                if (CharacterGrounded.feetOnSupport(
+                        nativeBody.getPosition().x,
+                        nativeBody.getPosition().y,
+                        selfHalf[0],
+                        selfHalf[1],
+                        nativeBody.getLinearVelocity().y,
+                        otherBody.getPosition().x,
+                        otherBody.getPosition().y,
+                        otherHalf[0],
+                        otherHalf[1],
+                        otherSensor)) {
                     return true;
                 }
             }
             return false;
+        }
+
+        private static float[] halfExtents(com.badlogic.gdx.physics.box2d.Body body) {
+            com.badlogic.gdx.physics.box2d.Shape shape = body.getFixtureList().first().getShape();
+            if (shape instanceof com.badlogic.gdx.physics.box2d.CircleShape) {
+                float radius = ((com.badlogic.gdx.physics.box2d.CircleShape) shape).getRadius();
+                return new float[] {radius, radius};
+            }
+            if (shape instanceof com.badlogic.gdx.physics.box2d.PolygonShape) {
+                com.badlogic.gdx.physics.box2d.PolygonShape poly =
+                        (com.badlogic.gdx.physics.box2d.PolygonShape) shape;
+                com.badlogic.gdx.math.Vector2 vertex = new com.badlogic.gdx.math.Vector2();
+                float halfW = 0f;
+                float halfH = 0f;
+                for (int i = 0; i < poly.getVertexCount(); i++) {
+                    poly.getVertex(i, vertex);
+                    halfW = Math.max(halfW, Math.abs(vertex.x));
+                    halfH = Math.max(halfH, Math.abs(vertex.y));
+                }
+                return new float[] {halfW, halfH};
+            }
+            return new float[] {0f, 0f};
         }
 
         @Override

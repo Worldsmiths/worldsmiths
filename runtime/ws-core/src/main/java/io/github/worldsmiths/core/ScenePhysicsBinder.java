@@ -4,6 +4,7 @@ import io.github.worldsmiths.core.physics.Body2D;
 import io.github.worldsmiths.core.physics.Body2DConfig;
 import io.github.worldsmiths.core.physics.BodyMode;
 import io.github.worldsmiths.core.physics.Physics;
+import io.github.worldsmiths.core.physics.PhysicsLiveBodies;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -374,18 +375,30 @@ public final class ScenePhysicsBinder {
     private void pollArea(Bound areaBound) {
         Set<Body2D> current =
                 Collections.newSetFromMap(new IdentityHashMap<Body2D, Boolean>());
-        for (Bound other : bodies.values()) {
-            if (other == areaBound) {
+        for (Body2D other : liveBodiesForPoll()) {
+            if (other == areaBound.body) {
                 continue;
             }
-            if (physics.overlapping(areaBound.body, other.body)) {
-                current.add(other.body);
+            if (physics.overlapping(areaBound.body, other)) {
+                current.add(other);
             }
         }
         areaBound.area.applyOverlap(current, areaBound.previousOverlap);
         areaBound.previousOverlap.clear();
         areaBound.previousOverlap.addAll(current);
         areaBound.area.body = areaBound.body;
+    }
+
+    /** Live set for Area2D poll: every physics body, including imperative {@code createBody2D}. */
+    private List<Body2D> liveBodiesForPoll() {
+        if (physics instanceof PhysicsLiveBodies) {
+            return ((PhysicsLiveBodies) physics).liveBodies();
+        }
+        List<Body2D> owned = new ArrayList<Body2D>();
+        for (Bound bound : bodies.values()) {
+            owned.add(bound.body);
+        }
+        return owned;
     }
 
     private void logMissingTransformOnce(Node node) {
