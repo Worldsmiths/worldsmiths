@@ -15,4 +15,5 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    inputs.dir(file("../assets")).withPropertyName("shellAssets")
 }

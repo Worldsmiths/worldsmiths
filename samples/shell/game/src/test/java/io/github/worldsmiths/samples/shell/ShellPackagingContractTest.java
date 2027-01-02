@@ -1,5 +1,6 @@
 package io.github.worldsmiths.samples.shell;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -59,6 +60,49 @@ class ShellPackagingContractTest {
                         gen.contains("assetsDir"),
                         target + " generated script must wire assetsDir:\n" + gen);
             }
+        }
+    }
+
+    @Test
+    void packagedMenuSceneStaysAWorldSpriteBackdropWithNoWidgets() throws IOException {
+        Path sampleRoot = Paths.get("..").toAbsolutePath().normalize();
+        Path menuScene = sampleRoot.resolve("assets").resolve("scenes/menu.json");
+        assertTrue(Files.isRegularFile(menuScene), "missing packaged menu scene");
+        String json = new String(Files.readAllBytes(menuScene), StandardCharsets.UTF_8);
+
+        assertTrue(json.contains("\"type\": \"Transform2D\""), "menu scene must keep Transform2D:\n" + json);
+        assertTrue(json.contains("\"type\": \"Sprite\""), "menu scene must keep Sprite:\n" + json);
+        assertFalse(json.contains("\"roots\""), "menu scene must not be a UI document (roots):\n" + json);
+
+        String[] widgetTypes =
+                new String[] {
+                    "Button",
+                    "Toggle",
+                    "Label",
+                    "Slider",
+                    "CheckBox",
+                    "Dropdown",
+                    "Panel",
+                    "VBox",
+                    "HBox",
+                    "Grid",
+                    "ModalOverlay",
+                    "Image",
+                    "ColorRect",
+                    "Progress",
+                    "ProgressBar",
+                    "TextField",
+                    "RadioGroup",
+                    "Radio",
+                    "Scroll",
+                    "List",
+                    "Tabs",
+                    "Spacer"
+                };
+        for (String widgetType : widgetTypes) {
+            assertFalse(
+                    json.contains("\"" + widgetType + "\""),
+                    "menu scene must not name widget type " + widgetType + ":\n" + json);
         }
     }
 }
