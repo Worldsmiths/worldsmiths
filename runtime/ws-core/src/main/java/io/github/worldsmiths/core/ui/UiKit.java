@@ -42,6 +42,79 @@ public interface UiKit {
   /** Drop all roots and labelledBy links; idempotent. Production kits also drop the bound measure. */
   void clear();
 
+  /**
+   * First live widget whose {@link UiNode#id()} equals {@code id}, walking roots then descendants.
+   * Hidden widgets still match. Dropdown, list, and tab item ids return as {@link UiNode}. Returns
+   * {@code null} on a miss, when {@code id} is {@code null}, or when {@code id} is blank.
+   */
+  UiNode find(String id);
+
+  /**
+   * Typed lookup of a {@link Button}. Returns the matching Button, or {@code null} on a miss or
+   * wrong type.
+   */
+  Button findButton(String id);
+
+  /** Typed lookup of a {@link Toggle}. Null on a miss or wrong type. */
+  Toggle findToggle(String id);
+
+  /** Typed lookup of a {@link Label}. Null on a miss or wrong type. */
+  Label findLabel(String id);
+
+  /** Typed lookup of a {@link Slider}. Null on a miss or wrong type. */
+  Slider findSlider(String id);
+
+  /** Typed lookup of a {@link CheckBox}. Null on a miss or wrong type. */
+  CheckBox findCheckBox(String id);
+
+  /** Typed lookup of a {@link Dropdown}. Null on a miss or wrong type. */
+  Dropdown findDropdown(String id);
+
+  /** Typed lookup of a {@link Panel}. Null on a miss or wrong type. */
+  Panel findPanel(String id);
+
+  /** Typed lookup of a {@link VBox}. Null on a miss or wrong type. */
+  VBox findVBox(String id);
+
+  /** Typed lookup of an {@link HBox}. Null on a miss or wrong type. */
+  HBox findHBox(String id);
+
+  /** Typed lookup of a {@link Grid}. Null on a miss or wrong type. */
+  Grid findGrid(String id);
+
+  /** Typed lookup of a {@link ModalOverlay}. Null on a miss or wrong type. */
+  ModalOverlay findModal(String id);
+
+  /** Typed lookup of an {@link Image}. Null on a miss or wrong type. */
+  Image findImage(String id);
+
+  /** Typed lookup of a {@link ColorRect}. Null on a miss or wrong type. */
+  ColorRect findColorRect(String id);
+
+  /** Typed lookup of a {@link ProgressBar}. Null on a miss or wrong type. */
+  ProgressBar findProgress(String id);
+
+  /** Typed lookup of a {@link TextField}. Null on a miss or wrong type. */
+  TextField findTextField(String id);
+
+  /** Typed lookup of a {@link RadioGroup}. Null on a miss or wrong type. */
+  RadioGroup findRadioGroup(String id);
+
+  /** Typed lookup of a {@link Radio}. Null on a miss or wrong type. */
+  Radio findRadio(String id);
+
+  /** Typed lookup of a {@link Scroll}. Null on a miss or wrong type. */
+  Scroll findScroll(String id);
+
+  /** Typed lookup of a {@link List}. Null on a miss or wrong type. */
+  List findList(String id);
+
+  /** Typed lookup of {@link Tabs}. Null on a miss or wrong type. */
+  Tabs findTabs(String id);
+
+  /** Typed lookup of a {@link Spacer}. Null on a miss or wrong type. */
+  Spacer findSpacer(String id);
+
   Button button(String id, String label);
 
   /** Key-bound button: widget {@code id} is distinct from opaque localization {@code key}. */

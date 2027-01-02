@@ -95,6 +95,18 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `layout()` | Assign `UiBounds` in logical space (records `LAYOUT` on Fake); production fails closed if measure unbound |
 | `hit(x, y)` | Top-most target; interactive min touch ≥ 48 × uiScale logical px — records `HIT` on Fake; focuses edged focusables; Scroll clips hit to viewport |
 | `draw(draw2d, font)` | `setOrtho2D` + single Y-flip into Draw2D space; Scroll paints under scissor; records draw leaf kinds on Fake |
+| `find(id)` | Live widget by id, walking roots then nested children. Miss, `null`, or blank id returns `null`. Hidden widgets still match |
+| `findButton(id)` / `findToggle(id)` / `findLabel(id)` / `findSlider(id)` / `findCheckBox(id)` / `findDropdown(id)` / `findPanel(id)` / `findVBox(id)` / `findHBox(id)` / `findGrid(id)` / `findModal(id)` / `findImage(id)` / `findColorRect(id)` / `findProgress(id)` / `findTextField(id)` / `findRadioGroup(id)` / `findRadio(id)` / `findScroll(id)` / `findList(id)` / `findTabs(id)` / `findSpacer(id)` | Typed lookup. Matching type on a hit; `null` on a miss or wrong type |
+
+### Find by id
+
+`kit.find(id)` returns the live `UiNode` whose id matches, or `null` on a miss. Lookup walks nested children (a `play` Button under `shell-menu` is found from the kit). `find(null)`, `find("")`, and an id that is not on the tree return `null` and leave the tree unchanged. Hidden widgets still match. After `clear()`, later lookup of a previous id returns `null`.
+
+Typed finders (`findButton`, `findToggle`, `findLabel`, and the rest of the factory catalog) return the matching type. A typed miss returns `null`: `findButton("play")` hits the Play Button, and `findButton("music-toggle")` returns `null` when that id is a Toggle.
+
+Dropdown, list, and tab **item** ids return as `UiNode`. There is no public item type. `findButton` of an item id returns `null`.
+
+`find` walks the live tree on each call. After a load or rebuild, cache the widget you bind rather than looking it up every frame.
 
 ### Leaves / containers (selected)
 
