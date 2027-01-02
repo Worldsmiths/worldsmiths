@@ -40,58 +40,6 @@
           "value": 0.4
         }
       ]
-    },
-    {
-      "type": "ModalOverlay",
-      "id": "settings-modal",
-      "visible": false,
-      "children": [
-        {
-          "type": "VBox",
-          "id": "settings-rows",
-          "children": [
-            {
-              "type": "Grid",
-              "id": "settings-grid",
-              "columns": 2,
-              "gap": 8,
-              "pad": 4,
-              "children": [
-                { "type": "Label", "id": "music-label", "textKey": "shell.music" },
-                { "type": "Toggle", "id": "music-toggle", "labelledBy": "music-label" },
-                { "type": "Label", "id": "volume-label", "textKey": "shell.volume" },
-                {
-                  "type": "Slider",
-                  "id": "volume-slider",
-                  "min": 0,
-                  "max": 1,
-                  "step": 0.1,
-                  "labelledBy": "volume-label"
-                }
-              ]
-            },
-            {
-              "type": "CheckBox",
-              "id": "hints-checkbox",
-              "labelKey": "shell.hints"
-            },
-            {
-              "type": "Dropdown",
-              "id": "difficulty",
-              "items": [
-                { "id": "easy", "labelKey": "shell.diff_easy" },
-                { "id": "hard", "labelKey": "shell.diff_hard" }
-              ]
-            },
-            {
-              "type": "Button",
-              "id": "locale-toggle",
-              "labelKey": "shell.locale_toggle",
-              "selected": true
-            }
-          ]
-        }
-      ]
     }
   ]
 }

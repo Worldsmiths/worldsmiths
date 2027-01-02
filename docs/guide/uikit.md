@@ -206,6 +206,9 @@ Theme fields: `schemaVersion` `1`, optional color roles as RGBA arrays (`panel`,
 UiKit kit = services.uiKit();
 kit.loadTheme("ui/theme.json");
 kit.load("ui/menu.json");
+kit.add("ui/settings.json");
+Button play = kit.findButton("play");
+Toggle music = kit.findToggle("music-toggle");
 ```
 
 ### Leaves / containers (selected)

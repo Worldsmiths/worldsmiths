@@ -38,6 +38,9 @@ class ShellPackagingContractTest {
                 Files.isRegularFile(assets.resolve("ui/menu.json")),
                 "missing packaged UI menu document");
         assertTrue(
+                Files.isRegularFile(assets.resolve("ui/settings.json")),
+                "missing packaged UI Settings document");
+        assertTrue(
                 Files.isRegularFile(assets.resolve("ui/theme.json")),
                 "missing packaged Theme asset");
         assertTrue(

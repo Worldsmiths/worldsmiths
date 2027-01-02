@@ -27,7 +27,8 @@ import io.github.worldsmiths.core.ui.UiPointers;
  * UiKit clear on hop. Polls {@link UiActions} and {@link UiPointers} only while the menu (or
  * Settings) is current; draws UiKit from {@link #renderOverlay()} using graphics width/height (not
  * FIT logical). Menu tree and Theme load from packaged {@code ui/menu.json} and {@code
- * ui/theme.json}; Java still applies save-backed Settings values after load.
+ * ui/theme.json}; Settings attaches from {@code ui/settings.json} so document ids stay. Java still
+ * applies save-backed Settings values after attach.
  */
 public final class ShellGame implements WorldsmithsGame {
 
@@ -40,6 +41,7 @@ public final class ShellGame implements WorldsmithsGame {
     public static final String MENU_PATH = "scenes/menu.json";
     public static final String GAMEPLAY_PATH = "scenes/gameplay.json";
     public static final String UI_MENU_PATH = "ui/menu.json";
+    public static final String UI_SETTINGS_PATH = "ui/settings.json";
     public static final String UI_THEME_PATH = "ui/theme.json";
 
     public static final String KEY_LOCALE = "locale";
@@ -327,6 +329,7 @@ public final class ShellGame implements WorldsmithsGame {
         kit.bindMeasure(hudFont);
         kit.loadTheme(UI_THEME_PATH);
         kit.load(UI_MENU_PATH);
+        kit.add(UI_SETTINGS_PATH);
         bindLoadedWidgets();
         applySavedSettings();
         kit.refreshLocalized(services.localization());

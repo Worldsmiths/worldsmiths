@@ -2,7 +2,7 @@
 
 # Shell sample
 
-**Product-shell** proof for ticket **11** / UiKit basics chrome: padded skinned HUD Panel title, menu VBox (Play / Settings), Settings inside `settings-modal` with music/volume in a two-column Grid (Toggle + Slider `labelledBy`, stub save floats) plus CheckBox / difficulty Dropdown / locale control, bottom-docked Image+ProgressBar. Locale toggle → `setLocale` → `save` put/flush → `refreshLocalized`. Escape / Android Back / pad B close an open dropdown first, then Settings. Play → `scenes().load` gameplay with UiKit clear on hop. `UiActions.poll` runs only in menu/Settings mode. UiKit draws from `renderOverlay` using graphics width/height (not FIT logical), `graphics.safeInsets()`, and `graphics.density()` as `uiScale`. Menu HUD, Play/Settings, docked strip, and hidden Settings load from `ui/menu.json`; look loads from `ui/theme.json`. Java still applies save-backed Settings values after load.
+**Product-shell** proof for ticket **11** / UiKit basics chrome: padded skinned HUD Panel title, menu VBox (Play / Settings), Settings inside `settings-modal` with music/volume in a two-column Grid (Toggle + Slider `labelledBy`, stub save floats) plus CheckBox / difficulty Dropdown / locale control, bottom-docked Image+ProgressBar. Locale toggle → `setLocale` → `save` put/flush → `refreshLocalized`. Escape / Android Back / pad B close an open dropdown first, then Settings. Play → `scenes().load` gameplay with UiKit clear on hop. `UiActions.poll` runs only in menu/Settings mode. UiKit draws from `renderOverlay` using graphics width/height (not FIT logical), `graphics.safeInsets()`, and `graphics.density()` as `uiScale`. Menu HUD, Play/Settings, and the docked strip load from `ui/menu.json`; hidden Settings attaches from `ui/settings.json`; look loads from `ui/theme.json`. Java still applies save-backed Settings values after attach. Closing Settings still hides `settings-modal`.
 
 Author guides: [`docs/guide/uikit.md`](../../docs/guide/uikit.md), [`localization.md`](../../docs/guide/localization.md), [`input.md`](../../docs/guide/input.md), [`scene-flow.md`](../../docs/guide/scene-flow.md). Game sources must not import `com.badlogic.gdx` — enforced by `ShellGameNoGdxImportTest` and the monorepo `SamplesBackendsImportGateTest`.
 
@@ -25,7 +25,8 @@ Nested Gradle project with bare `includeBuild` of the monorepo (ADR-0003). Deskt
 | `assets/fonts/hud.fnt` (+ `hud.png`) | UiKit / HUD font |
 | `assets/ui/hud-icon.png` | Bottom chrome Image and Play Button icon |
 | `assets/ui/panel.png` | Theme Panel nine-slice skin (32×32; 8-texel borders) |
-| `assets/ui/menu.json` | Overlay menu, HUD strip, and hidden Settings modal |
+| `assets/ui/menu.json` | Overlay menu HUD, Play/Settings, and docked strip |
+| `assets/ui/settings.json` | Hidden Settings modal attached after menu load |
 | `assets/ui/theme.json` | Ghost Button variation and Panel nine-slice look |
 | `assets/ws-ship-marker.txt` | Ship/package marker |
 

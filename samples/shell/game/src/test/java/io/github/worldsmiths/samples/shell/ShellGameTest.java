@@ -19,6 +19,10 @@ import io.github.worldsmiths.core.ui.Insets;
 import io.github.worldsmiths.core.ui.Theme;
 import io.github.worldsmiths.core.ui.UiHit;
 import io.github.worldsmiths.core.viewport.ScaleMode;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,7 +93,13 @@ class ShellGameTest {
                     + "{\"type\":\"ColorRect\",\"id\":\"hud-fill\",\"size\":[16,16],\"color\":[0.90,0.28,0.24,1]},"
                     + "{\"type\":\"Label\",\"id\":\"chrome-label\",\"textKey\":\"shell.chrome_label\"},"
                     + "{\"type\":\"ProgressBar\",\"id\":\"load-progress\",\"min\":0,\"max\":1,\"value\":0.4}"
-                    + "]},"
+                    + "]}"
+                    + "]}";
+
+    private static final String UI_SETTINGS_JSON =
+            "{"
+                    + "\"schemaVersion\":1,"
+                    + "\"roots\":["
                     + "{\"type\":\"ModalOverlay\",\"id\":\"settings-modal\",\"visible\":false,\"children\":["
                     + "{\"type\":\"VBox\",\"id\":\"settings-rows\",\"children\":["
                     + "{\"type\":\"Grid\",\"id\":\"settings-grid\",\"columns\":2,\"gap\":8,\"pad\":4,\"children\":["
@@ -109,7 +119,7 @@ class ShellGameTest {
                     + "]}";
 
     @Test
-    void afterCreateFindPlayHitsAndPanelPaintsNineSlice() {
+    void afterCreateFindPlayHitsAndPanelPaintsNineSlice() throws Exception {
         FakeEngineServices services = seededServices(new HashMap<String, Object>());
         ShellGame game = new ShellGame();
         game.create(services);
@@ -119,6 +129,21 @@ class ShellGameTest {
                 services.uiKit().find("play"),
                 "after create, find(\"play\") must hit the Play Button");
         assertNotNull(services.uiKit().findButton("play"));
+        assertNotNull(
+                services.uiKit().find("music-toggle"),
+                "after create, find(\"music-toggle\") must hit the music Toggle");
+        assertNotNull(services.uiKit().findToggle("music-toggle"));
+
+        Path menuUi =
+                Paths.get("..")
+                        .toAbsolutePath()
+                        .normalize()
+                        .resolve("assets")
+                        .resolve("ui/menu.json");
+        String menuJson = new String(Files.readAllBytes(menuUi), StandardCharsets.UTF_8);
+        assertFalse(
+                menuJson.contains("settings-modal"),
+                "packaged ui/menu.json must not name settings-modal");
 
         FakeUiKit kit = services.uiKit();
         kit.clearCommands();
@@ -151,6 +176,9 @@ class ShellGameTest {
         assertNull(
                 services.uiKit().find("play"),
                 "after hop, find(\"play\") must return nothing");
+        assertNull(
+                services.uiKit().find("music-toggle"),
+                "after hop, find(\"music-toggle\") must return nothing");
         assertTrue(
                 containsLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH),
                 "expected LOAD " + ShellGame.GAMEPLAY_PATH);
@@ -385,6 +413,9 @@ class ShellGameTest {
                 "Play hop must clear UiKit (DISPOSE)");
         assertEquals("Gameplay", services.scenes().current().name);
         assertNull(kit.find("play"), "after hop clear, find(\"play\") must return nothing");
+        assertNull(
+                kit.find("music-toggle"),
+                "after hop clear, find(\"music-toggle\") must return nothing");
     }
 
     @Test
@@ -1069,6 +1100,7 @@ class ShellGameTest {
         services.files().putInternal(ShellGame.GAMEPLAY_PATH, GAMEPLAY_JSON);
         services.files().putInternal(ShellGame.UI_THEME_PATH, UI_THEME_JSON);
         services.files().putInternal(ShellGame.UI_MENU_PATH, UI_MENU_JSON);
+        services.files().putInternal(ShellGame.UI_SETTINGS_PATH, UI_SETTINGS_JSON);
         services.ui().putFont(ShellGame.HUD_FONT);
         services.textures().putTexture(ShellGame.HUD_ICON);
         services.textures().putTexture(ShellGame.PANEL_SKIN, 32, 32);
