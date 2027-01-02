@@ -71,9 +71,11 @@ Do **not** dual-write DYNAMIC transforms every frame. Apply forces / impulses / 
 
 ## Create / forces / contacts / queries
 
-Defaults: `layer` **0**, `mask` **all bits**. Collision uses Box2D-style filters: two bodies
-touch only when each layer bit is set in the other's mask. Fake uses axis-aligned bounds,
-including circles as their bounding square; GDX uses Box2D box and circle fixtures.
+Defaults: `layer` **0**, `mask` **all bits**. Legal `layer` is **0..15**. Out of range fails
+closed (`EngineException`, no sticky body). `mask` is a bitmask. The collision bit for a body
+is `1 << layer`. Collision uses Box2D-style filters: two bodies touch only when each layer bit
+is set in the other's mask. Fake uses axis-aligned bounds, including circles as their bounding
+square; GDX uses Box2D box and circle fixtures.
 
 ```java
 Physics physics = services.physics();
@@ -113,8 +115,8 @@ List<Body2D> nearby = physics.overlapCircle(cratePose.x, cratePose.y, 1f, -1);
 A ray miss or a length-0 ray returns `hit=false` and does not throw. An overlap miss or empty
 world returns an empty list.
 
-Null transform or invalid config (missing mode, non-positive box/circle/density, layer out of
-range) → `EngineException` with no sticky body for that create.
+Null transform or invalid config (missing mode, non-positive box/circle/density, layer outside
+**0..15**) → `EngineException` with no sticky body for that create.
 
 ## Scene bodies
 
