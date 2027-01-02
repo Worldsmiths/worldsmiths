@@ -1,6 +1,6 @@
 # Engine samples
 
-Twenty-one nested Gradle projects live as flat paths `samples/<name>/` (no `proof/` subtree). Each
+Twenty-two nested Gradle projects live as flat paths `samples/<name>/` (no `proof/` subtree). Each
 sample README starts with a **Sample status** banner matching the tier below.
 
 ## Golden — ship
@@ -23,6 +23,7 @@ Required PR CI compiles and/or runs headless `:game:test` (no ship job on PR for
 | Relay | [`relay/`](relay/) | `:game:test` |
 | Additive | [`additive/`](additive/) | `:game:test` |
 | Physics | [`physics/`](physics/) | `:game:test` |
+| Platformer | [`platformer/`](platformer/) | `:game:test` |
 | Shell | [`shell/`](shell/) | `:game:test` |
 | Particles | [`particles/`](particles/) | `:game:test` |
 | UiKit Text | [`uikit-text/`](uikit-text/) | `:game:test` |

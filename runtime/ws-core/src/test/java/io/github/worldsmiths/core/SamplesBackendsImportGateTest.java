@@ -41,7 +41,7 @@ class SamplesBackendsImportGateTest {
 
     private static final String LIBGDX_CORE_PREFIX = "com.badlogic.gdx";
 
-    /** Every flat {@code samples/<name>} project with a {@code game} module (21 as of TextField gallery). */
+    /** Every flat {@code samples/<name>} project with a {@code game} module (22 as of platformer). */
     private static final List<String> EXPECTED_SAMPLE_GAME_TREES =
             Arrays.asList(
                     "additive",
@@ -57,6 +57,7 @@ class SamplesBackendsImportGateTest {
                     "particles",
                     "particles-scene",
                     "physics",
+                    "platformer",
                     "postfx",
                     "relay",
                     "rollball",
