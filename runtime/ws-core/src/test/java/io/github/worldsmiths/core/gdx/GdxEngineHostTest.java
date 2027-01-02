@@ -9,11 +9,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.badlogic.gdx.graphics.GL20;
 import io.github.worldsmiths.core.AssetKind;
+import io.github.worldsmiths.core.CharacterBody2D;
+import io.github.worldsmiths.core.CollisionShape2D;
+import io.github.worldsmiths.core.CollisionShapeKind;
 import io.github.worldsmiths.core.EngineServices;
 import io.github.worldsmiths.core.FakeAssets;
 import io.github.worldsmiths.core.FakeDraw2D;
 import io.github.worldsmiths.core.FakeEngineServices;
 import io.github.worldsmiths.core.FakeScenes;
+import io.github.worldsmiths.core.StaticBody2D;
 import io.github.worldsmiths.core.LoadHandle;
 import io.github.worldsmiths.core.LoadState;
 import io.github.worldsmiths.core.MeshInstance3D;
@@ -400,6 +404,55 @@ class GdxEngineHostTest {
         host.updateAndRender(0.016f);
 
         assertTrue(host.isPaused());
+        assertEquals(Arrays.asList("pause"), game.calls);
+        assertTrue(pipeline.commands().isEmpty());
+    }
+
+    @Test
+    void pauseThenUpdateAndRenderFreezesAFallingCharacter() {
+        FakeEngineServices fake = new FakeEngineServices();
+        FakePipeline pipeline = fake.pipeline();
+        CollisionShape2D floorShape = new CollisionShape2D();
+        floorShape.kind = CollisionShapeKind.BOX;
+        floorShape.width = 20f;
+        floorShape.height = 1f;
+        CollisionShape2D playerShape = new CollisionShape2D();
+        playerShape.kind = CollisionShapeKind.BOX;
+        playerShape.width = 1f;
+        playerShape.height = 1f;
+        Transform2D characterPose = new Transform2D(0f, 5f);
+        RecordingGame game = new RecordingGame();
+        GdxEngineHost host =
+                new GdxEngineHost(game, SceneShapeRenderer.recordingOnly(), fake);
+        host.create();
+        fake.scenes()
+                .switchTo(
+                        new Scene("fall")
+                                .add(
+                                        new Node("floor")
+                                                .add(new Transform2D(0f, 0f))
+                                                .add(new StaticBody2D())
+                                                .add(floorShape))
+                                .add(
+                                        new Node("player")
+                                                .add(characterPose)
+                                                .add(new CharacterBody2D())
+                                                .add(playerShape)));
+
+        host.updateAndRender(1f / 60f);
+        host.updateAndRender(1f / 60f);
+        assertTrue(characterPose.y < 5f, "precondition: character is falling");
+        float frozenX = characterPose.x;
+        float frozenY = characterPose.y;
+
+        game.calls.clear();
+        pipeline.clear();
+        host.pause();
+        host.updateAndRender(1f / 60f);
+
+        assertTrue(host.isPaused());
+        assertEquals(frozenX, characterPose.x, 1e-5f);
+        assertEquals(frozenY, characterPose.y, 1e-5f);
         assertEquals(Arrays.asList("pause"), game.calls);
         assertTrue(pipeline.commands().isEmpty());
     }

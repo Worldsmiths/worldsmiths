@@ -321,6 +321,62 @@ class GdxPhysicsTest {
     }
 
     @Test
+    void characterRestsOnStaticFloorAndIsGrounded() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        Transform2D floorPose = new Transform2D(0f, 0f);
+        Transform2D characterPose = new Transform2D(0f, 5f);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(20f, 1f).density(1f), floorPose);
+        Body2D character =
+                physics.createBody2D(
+                        new Body2DConfig()
+                                .mode(BodyMode.DYNAMIC)
+                                .box(1f, 1f)
+                                .density(1f)
+                                .character(true),
+                        characterPose);
+
+        for (int i = 0; i < 60; i++) {
+            character.setLinearVelocity(0f, 0f);
+            physics.step(Physics.FIXED_DT);
+        }
+
+        assertEquals(1.0f, characterPose.y, 0.05f);
+        assertTrue(character.grounded());
+        assertEquals(0f, floorPose.x, 1e-5f);
+        assertEquals(0f, floorPose.y, 1e-5f);
+        physics.dispose();
+    }
+
+    @Test
+    void areaEnterThenStayOnStubWorld() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        physics.setGravity(0f, 0f);
+        Body2D character =
+                physics.createBody2D(
+                        new Body2DConfig()
+                                .mode(BodyMode.DYNAMIC)
+                                .box(1f, 1f)
+                                .character(true),
+                        new Transform2D(0f, 0f));
+        Body2D area =
+                physics.createBody2D(
+                        new Body2DConfig().mode(BodyMode.STATIC).box(1f, 1f).sensor(true),
+                        new Transform2D(0f, 0f));
+
+        physics.step(Physics.FIXED_DT);
+        boolean first = physics.overlapping(area, character);
+        assertTrue(first, "first overlapping frame");
+
+        physics.step(Physics.FIXED_DT);
+        boolean second = physics.overlapping(area, character);
+        assertTrue(second, "stay overlapping on the next frame");
+        physics.dispose();
+    }
+
+    @Test
     void disposeTexturesReleasesPhysicsWorld() {
         List<String> order = new ArrayList<String>();
         GdxPhysics.disposeOrderProbe = order;

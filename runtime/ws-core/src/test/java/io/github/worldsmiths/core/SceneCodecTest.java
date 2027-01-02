@@ -374,6 +374,39 @@ class SceneCodecTest {
     }
 
     @Test
+    void characterBodyRoundTripsVelocityAndLayer() {
+        CharacterBody2D body = new CharacterBody2D();
+        body.velocityX = 0f;
+        body.velocityY = 0f;
+        body.layer = 1;
+        body.mask = 5;
+        CollisionShape2D shape = new CollisionShape2D();
+        shape.kind = CollisionShapeKind.BOX;
+        shape.width = 1f;
+        shape.height = 1f;
+        Scene original =
+                new Scene("Character")
+                        .add(
+                                new Node("player")
+                                        .add(new Transform2D(0f, 3f))
+                                        .add(body)
+                                        .add(shape));
+        SceneCodec codec = SceneCodec.create(ComponentRegistries.builtins());
+
+        String text = codec.toJson(original);
+        Scene copy = codec.fromJson(text);
+
+        CharacterBody2D loaded = copy.nodes.get(0).get(CharacterBody2D.class);
+        CollisionShape2D loadedShape = copy.nodes.get(0).get(CollisionShape2D.class);
+        assertEquals(0f, loaded.velocityX, 1e-5f);
+        assertEquals(0f, loaded.velocityY, 1e-5f);
+        assertEquals(1, loaded.layer);
+        assertEquals(5, loaded.mask);
+        assertEquals(1f, loadedShape.width, 1e-5f);
+        assertEquals(1f, loadedShape.height, 1e-5f);
+    }
+
+    @Test
     void missingSchemaVersionDefaultsToOne() {
         SceneCodec codec = SceneCodec.create(ComponentRegistries.builtins());
         String text = "{\"name\":\"Legacy\",\"nodes\":[]}";
