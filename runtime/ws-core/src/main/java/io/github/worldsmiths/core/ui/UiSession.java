@@ -186,11 +186,7 @@ final class UiSession {
   }
 
   void requireJoinable(UiSession scratch) {
-    for (String id : scratch.ids) {
-      if (ids.contains(id)) {
-        throw new EngineException("duplicate UiKit id: " + id);
-      }
-    }
+    requireIdsFree(scratch);
     int panels = countRoot(SessionPanel.class) + scratch.countRoot(SessionPanel.class);
     int modals = countRoot(SessionModal.class) + scratch.countRoot(SessionModal.class);
     if (panels > 1) {
@@ -208,6 +204,96 @@ final class UiSession {
           throw new EngineException("same-edge dock is already used by " + live.id);
         }
       }
+    }
+  }
+
+  void requireIdsFree(UiSession scratch) {
+    for (String id : scratch.ids) {
+      if (ids.contains(id)) {
+        throw new EngineException("duplicate UiKit id: " + id);
+      }
+    }
+  }
+
+  void requireSingleRoot(UiSession scratch) {
+    if (scratch.roots.size() != 1) {
+      throw new EngineException("graft requires a single-root UI document");
+    }
+  }
+
+  void requireLegalLiveRoots() {
+    if (countRoot(SessionPanel.class) > 1) {
+      throw new EngineException("second root Panel is not allowed");
+    }
+    if (countRoot(SessionModal.class) > 1) {
+      throw new EngineException("second Modal is not allowed");
+    }
+  }
+
+  void graft(UiNode parent, SessionRoot child) {
+    SessionRoot host = requireOwned(parent);
+    if (host instanceof SessionVBox) {
+      ((SessionVBox) host).add(child);
+      return;
+    }
+    if (host instanceof SessionHBox) {
+      ((SessionHBox) host).add(child);
+      return;
+    }
+    if (host instanceof SessionGrid) {
+      ((SessionGrid) host).add(child);
+      return;
+    }
+    if (host instanceof SessionPanel) {
+      ((SessionPanel) host).add(child);
+      return;
+    }
+    if (host instanceof SessionScroll) {
+      ((SessionScroll) host).add(child);
+      return;
+    }
+    if (host instanceof SessionModal) {
+      ((SessionModal) host).add(child);
+      return;
+    }
+    throw new EngineException("graft parent must be a container");
+  }
+
+  void disposeGrafted(SessionRoot graft) {
+    if (graft == null || !owned.containsKey(graft)) {
+      return;
+    }
+    SessionRoot parent = parentOfRoot(graft);
+    if (parent == null) {
+      if (roots.contains(graft)) {
+        java.util.ArrayList<SessionRoot> one = new java.util.ArrayList<SessionRoot>();
+        one.add(graft);
+        disposeAttachedRoots(one);
+      }
+      return;
+    }
+    if (parent instanceof SessionVBox) {
+      ((SessionVBox) parent).remove(graft);
+      return;
+    }
+    if (parent instanceof SessionHBox) {
+      ((SessionHBox) parent).remove(graft);
+      return;
+    }
+    if (parent instanceof SessionGrid) {
+      ((SessionGrid) parent).remove(graft);
+      return;
+    }
+    if (parent instanceof SessionPanel) {
+      ((SessionPanel) parent).remove(graft);
+      return;
+    }
+    if (parent instanceof SessionScroll) {
+      ((SessionScroll) parent).remove(graft);
+      return;
+    }
+    if (parent instanceof SessionModal) {
+      ((SessionModal) parent).remove(graft);
     }
   }
 

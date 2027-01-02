@@ -187,7 +187,7 @@ public final class FakeUiKit extends SessionUiKit {
     session.bindTextures(textures);
   }
 
-  /** Bag wiring: {@link #load(String)}, {@link #add(String)}, and {@link #loadTheme(String)} read packaged files from this Files. */
+  /** Bag wiring: {@link #load(String)}, {@link #add(String)}, {@link #pack(String)}, {@link #instance(String, String, UiNode)}, and {@link #loadTheme(String)} read packaged files from this Files. */
   public void bindFiles(Files files) {
     this.files = files;
   }

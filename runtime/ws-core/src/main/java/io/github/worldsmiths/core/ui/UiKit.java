@@ -58,6 +58,33 @@ public interface UiKit {
   UiInstance add(String path);
 
   /**
+   * Decode a packaged UI document from {@code path} into an author-held {@link PackedUi}. Does not
+   * join the live tree. Packing the same path twice yields two handles. Missing path names the
+   * path and keeps the live tree. Document {@code theme} is ignored.
+   */
+  PackedUi pack(String path);
+
+  /**
+   * Join a packed prototype onto the live tree with document ids. Document {@code theme} is
+   * ignored. Failed add keeps the live tree.
+   */
+  UiInstance add(PackedUi packed);
+
+  /**
+   * Clone {@code packed} onto the live tree with ids rewritten as {@code prefix + "/" + id}.
+   * {@code parent == null} joins as extra roots. A non-null parent grafts a single-root document.
+   * Blank or null prefix fails closed. Failed instance keeps the live tree.
+   */
+  UiInstance instance(PackedUi packed, String prefix, UiNode parent);
+
+  /**
+   * Read {@code path} and instance it with {@code prefix}. Missing path names the path and keeps
+   * the live tree. Same prefix, parent, and rewrite rules as {@link #instance(PackedUi, String,
+   * UiNode)}.
+   */
+  UiInstance instance(String path, String prefix, UiNode parent);
+
+  /**
    * Load a packaged Theme asset from {@code path} and replace the session Theme on success. Decode
    * starts from {@link Theme#defaults()}; omitted roles keep those defaults. Failed load keeps the
    * previous Theme.
