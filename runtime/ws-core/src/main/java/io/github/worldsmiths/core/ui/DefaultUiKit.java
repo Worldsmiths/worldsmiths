@@ -1,6 +1,7 @@
 package io.github.worldsmiths.core.ui;
 
 import io.github.worldsmiths.core.Draw2D;
+import io.github.worldsmiths.core.Files;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Localization;
 import io.github.worldsmiths.core.Textures;
@@ -15,8 +16,14 @@ public final class DefaultUiKit extends SessionUiKit {
 
   /** Bag wiring: Image layout and draw resolve paths through this cache. */
   public DefaultUiKit(Textures textures) {
+    this(textures, null);
+  }
+
+  /** Bag wiring: Textures for Image paths and Files for {@link #load(String)}. */
+  public DefaultUiKit(Textures textures, Files files) {
     session = new UiSession(null, UiRecorder.NONE);
     session.bindTextures(textures);
+    this.files = files;
   }
 
   @Override

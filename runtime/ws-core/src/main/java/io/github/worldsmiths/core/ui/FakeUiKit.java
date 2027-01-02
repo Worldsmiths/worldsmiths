@@ -2,6 +2,7 @@ package io.github.worldsmiths.core.ui;
 
 import io.github.worldsmiths.core.Draw2D;
 import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.Files;
 import io.github.worldsmiths.core.Font;
 import io.github.worldsmiths.core.Localization;
 import io.github.worldsmiths.core.Textures;
@@ -184,6 +185,11 @@ public final class FakeUiKit extends SessionUiKit {
   /** Bag wiring: Image layout resolves paths through the same cache as {@link io.github.worldsmiths.core.Draw2D}. */
   public void bindTextures(Textures textures) {
     session.bindTextures(textures);
+  }
+
+  /** Bag wiring: {@link #load(String)} reads packaged UI documents from this Files. */
+  public void bindFiles(Files files) {
+    this.files = files;
   }
 
   /** Bag wiring: focused TextFields request/release text focus on this {@link Input}. */

@@ -1,11 +1,14 @@
 package io.github.worldsmiths.core.ui;
 
 import io.github.worldsmiths.core.Actions;
+import io.github.worldsmiths.core.EngineException;
+import io.github.worldsmiths.core.Files;
 import io.github.worldsmiths.core.Input;
 
 /** Package seam so pointer polling reaches the session without branching on Fake vs Default. */
 abstract class SessionUiKit implements UiKit {
   UiSession session;
+  Files files;
 
   @Override
   public UiHit update(Input input, Actions actions) {
@@ -128,5 +131,54 @@ abstract class SessionUiKit implements UiKit {
   private <T> T typed(String id, Class<T> type) {
     UiNode node = find(id);
     return type.isInstance(node) ? type.cast(node) : null;
+  }
+
+  @Override
+  public void load(String path) {
+    if (files == null) {
+      throw new EngineException("UiKit Files are not wired");
+    }
+    if (path == null || path.isEmpty()) {
+      throw new EngineException("UI document path must be non-empty");
+    }
+    String json;
+    try {
+      json = files.readString(path);
+    } catch (EngineException e) {
+      throw wrapLoadFailure(path, e);
+    } catch (RuntimeException e) {
+      throw wrapLoadFailure(path, e);
+    }
+    UiSession scratch = new UiSession(null, UiRecorder.NONE);
+    try {
+      UiCodec.instantiate(json, scratch);
+    } catch (EngineException e) {
+      scratch.clear();
+      throw wrapLoadFailure(path, e);
+    } catch (RuntimeException e) {
+      scratch.clear();
+      throw wrapLoadFailure(path, e);
+    }
+    session.clear();
+    try {
+      UiCodec.instantiate(json, session);
+    } catch (RuntimeException e) {
+      scratch.clear();
+      throw wrapLoadFailure(path, e);
+    }
+    scratch.clear();
+  }
+
+  private static EngineException wrapLoadFailure(String path, RuntimeException cause) {
+    if (cause instanceof EngineException
+        && cause.getMessage() != null
+        && cause.getMessage().contains(String.valueOf(path))) {
+      return (EngineException) cause;
+    }
+    String message = cause.getMessage() == null ? "Failed to load UI document: " + path : cause.getMessage();
+    if (!message.contains(String.valueOf(path))) {
+      message = message + ": " + path;
+    }
+    return new EngineException(message, cause);
   }
 }

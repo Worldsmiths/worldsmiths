@@ -204,7 +204,7 @@ public final class GdxEngineServices {
                         textures,
                         assets,
                         createLog(gdxAppLogging()),
-                        new DefaultUiKit(textures),
+                        new DefaultUiKit(textures, files),
                         scenes,
                         pipeline,
                         particles,

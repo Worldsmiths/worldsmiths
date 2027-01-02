@@ -43,6 +43,13 @@ public interface UiKit {
   void clear();
 
   /**
+   * Load a packaged UI document from {@code path} and replace the live widget tree on success.
+   * Failed load keeps the previous tree. Does not unbind measure. Key-bound text stays empty until
+   * {@link #refreshLocalized}. A document that omits {@code theme} keeps the session Theme.
+   */
+  void load(String path);
+
+  /**
    * First live widget whose {@link UiNode#id()} equals {@code id}, walking roots then descendants.
    * Hidden widgets still match. Dropdown, list, and tab item ids return as {@link UiNode}. Returns
    * {@code null} on a miss, when {@code id} is {@code null}, or when {@code id} is blank.

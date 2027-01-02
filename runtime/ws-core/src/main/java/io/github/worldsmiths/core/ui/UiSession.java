@@ -691,6 +691,16 @@ final class UiSession {
     return panel;
   }
 
+  /**
+   * Document decode may create a nested Panel while a root HUD Panel is already live. Public {@link
+   * #panel(String)} still refuses a second root Panel.
+   */
+  SessionPanel panelForDocument(String id) {
+    SessionPanel panel = new SessionPanel(id);
+    addRoot(panel, UiLeafType.PANEL);
+    return panel;
+  }
+
   SessionVBox vbox(String id) {
     SessionVBox box = new SessionVBox(id);
     addRoot(box, UiLeafType.VBOX);

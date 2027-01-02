@@ -97,6 +97,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `draw(draw2d, font)` | `setOrtho2D` + single Y-flip into Draw2D space; Scroll paints under scissor; records draw leaf kinds on Fake |
 | `find(id)` | Live widget by id, walking roots then nested children. Miss, `null`, or blank id returns `null`. Hidden widgets still match |
 | `findButton(id)` / `findToggle(id)` / `findLabel(id)` / `findSlider(id)` / `findCheckBox(id)` / `findDropdown(id)` / `findPanel(id)` / `findVBox(id)` / `findHBox(id)` / `findGrid(id)` / `findModal(id)` / `findImage(id)` / `findColorRect(id)` / `findProgress(id)` / `findTextField(id)` / `findRadioGroup(id)` / `findRadio(id)` / `findScroll(id)` / `findList(id)` / `findTabs(id)` / `findSpacer(id)` | Typed lookup. Matching type on a hit; `null` on a miss or wrong type |
+| `load(path)` | Read a packaged UI document and replace the live widget tree on success. Failed load keeps the previous tree. Does not unbind measure |
 
 ### Find by id
 
@@ -107,6 +108,26 @@ Typed finders (`findButton`, `findToggle`, `findLabel`, and the rest of the fact
 Dropdown, list, and tab **item** ids return as `UiNode`. There is no public item type. `findButton` of an item id returns `null`.
 
 `find` walks the live tree on each call. After a load or rebuild, cache the widget you bind rather than looking it up every frame.
+
+### Load a UI document
+
+`kit.load(path)` reads a packaged JSON document through the kit `Files` and instantiates the same factory catalog Java uses. Production bags pass bag `Files` into `DefaultUiKit`. Fake kits `bindFiles`. A load on a kit with no Files fails closed. Successful load **replaces** the previous widget tree. Reloading the same path yields new widget instances. `load` does **not** unbind measure — production `layout()` after load still uses the bound Font. `clear()` still drops measure.
+
+Failed load throws `EngineException` that names the path (or the illegal type / id / nest / unknown key) and **keeps the previous tree**. Missing `ui/missing.json`, unknown widget `type`, duplicate id, nested Modal, and unknown document keys all fail closed. Decode builds a scratch tree and swaps only on success.
+
+Document fields: `schemaVersion` `1`, optional `theme`, and `roots`. Widget `type` is the Java type name (`Button`, `ModalOverlay`, …). Property names follow the Java setters (`labelKey`, `textKey`, `variation`, `labelledBy`, `dock`, `expand`, `icon`, `pad`, `gap`, `columns`, …). Dropdown, List, and Tabs use `items` / `tabs` / `page`, not `children`. Nested Panels are legal in a document even when a root HUD Panel is also present.
+
+A document that omits `theme` keeps the session Theme from `setTheme` or `Theme.defaults()`. Theme asset decode is a later slice: a document that names `theme` fails closed on this load.
+
+Key-bound labels stay empty until `refreshLocalized`, same as `buttonKey` / `labelKey`. After load, bind with `find` / typed finders. Java factories stay valid for games that never load a UI file. World scene JSON stays a world document.
+
+```java
+UiKit kit = services.uiKit();
+kit.bindMeasure(hudFont);
+kit.load("ui/menu.json");
+kit.refreshLocalized(services.localization());
+Button play = kit.findButton("play");
+```
 
 ### Leaves / containers (selected)
 
