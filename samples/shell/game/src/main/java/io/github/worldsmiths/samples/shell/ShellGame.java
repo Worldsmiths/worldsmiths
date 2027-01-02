@@ -7,36 +7,27 @@ import io.github.worldsmiths.core.Save;
 import io.github.worldsmiths.core.WorldsmithsGame;
 import io.github.worldsmiths.core.ui.Button;
 import io.github.worldsmiths.core.ui.CheckBox;
-import io.github.worldsmiths.core.ui.ColorRect;
-import io.github.worldsmiths.core.ui.Dock;
 import io.github.worldsmiths.core.ui.Dropdown;
-import io.github.worldsmiths.core.ui.Grid;
-import io.github.worldsmiths.core.ui.HBox;
-import io.github.worldsmiths.core.ui.Image;
-import io.github.worldsmiths.core.ui.Label;
 import io.github.worldsmiths.core.ui.ModalOverlay;
-import io.github.worldsmiths.core.ui.Panel;
-import io.github.worldsmiths.core.ui.ProgressBar;
 import io.github.worldsmiths.core.ui.Slider;
-import io.github.worldsmiths.core.ui.TextStyle;
-import io.github.worldsmiths.core.ui.Theme;
 import io.github.worldsmiths.core.ui.Toggle;
 import io.github.worldsmiths.core.ui.UiActions;
 import io.github.worldsmiths.core.ui.UiHit;
 import io.github.worldsmiths.core.ui.UiKit;
 import io.github.worldsmiths.core.ui.UiPointers;
-import io.github.worldsmiths.core.ui.VBox;
 
 /**
  * Product-shell sample for ticket <b>11</b> / UiKit basics chrome: menu VBox Play/Settings under a
- * padded skinned HUD {@link Panel}, Settings hosted inside {@code settings-modal} with music/volume
- * in a {@link Grid}, labeled CheckBox, difficulty {@link Dropdown}, locale toggle, determinate ProgressBar
- * beside an Image in a bottom-docked HUD strip, save + {@link UiKit#refreshLocalized}, music Toggle
- * and volume Slider {@code labelledBy}. Overlay {@code setViewport} passes {@code
+ * padded skinned HUD Panel, Settings hosted inside {@code settings-modal} with music/volume in a
+ * Grid, labeled CheckBox, difficulty Dropdown, locale toggle, determinate ProgressBar beside an
+ * Image in a bottom-docked HUD strip, save + {@link UiKit#refreshLocalized}, music Toggle and
+ * volume Slider {@code labelledBy}. Overlay {@code setViewport} passes {@code
  * graphics.safeInsets()} and {@code graphics.density()} as {@code uiScale}. Escape / Android Back /
- * pad B close an open dropdown first, then Settings. Play → {@code scenes().load} gameplay with UiKit clear on hop. Polls {@link
- * UiActions} and {@link UiPointers} only while the menu (or Settings) is current; draws UiKit from
- * {@link #renderOverlay()} using graphics width/height (not FIT logical).
+ * pad B close an open dropdown first, then Settings. Play → {@code scenes().load} gameplay with
+ * UiKit clear on hop. Polls {@link UiActions} and {@link UiPointers} only while the menu (or
+ * Settings) is current; draws UiKit from {@link #renderOverlay()} using graphics width/height (not
+ * FIT logical). Menu tree and Theme load from packaged {@code ui/menu.json} and {@code
+ * ui/theme.json}; Java still applies save-backed Settings values after load.
  */
 public final class ShellGame implements WorldsmithsGame {
 
@@ -48,6 +39,8 @@ public final class ShellGame implements WorldsmithsGame {
     public static final String PANEL_SKIN = "ui/panel.png";
     public static final String MENU_PATH = "scenes/menu.json";
     public static final String GAMEPLAY_PATH = "scenes/gameplay.json";
+    public static final String UI_MENU_PATH = "ui/menu.json";
+    public static final String UI_THEME_PATH = "ui/theme.json";
 
     public static final String KEY_LOCALE = "locale";
     public static final String KEY_MUSIC = "music";
@@ -163,8 +156,9 @@ public final class ShellGame implements WorldsmithsGame {
         }
 
         if (mode == Mode.SETTINGS && services.actions().justPressed("ui_cancel")) {
-            if (difficultyDropdown != null && difficultyDropdown.open()) {
-                difficultyDropdown.open(false);
+            Dropdown dropdown = difficulty();
+            if (dropdown != null && dropdown.open()) {
+                dropdown.open(false);
                 services.uiKit().layout();
             } else {
                 closeSettings();
@@ -242,8 +236,11 @@ public final class ShellGame implements WorldsmithsGame {
         return lastOverlayH;
     }
 
-    /** Play button from the last menu build (test harness may disable it). */
+    /** Play button from the last menu load (test harness may disable it). */
     Button playButton() {
+        if (services != null) {
+            playButton = services.uiKit().findButton(ID_PLAY);
+        }
         return playButton;
     }
 
@@ -288,9 +285,8 @@ public final class ShellGame implements WorldsmithsGame {
 
     private void openSettings() {
         mode = Mode.SETTINGS;
-        if (settingsModal == null) {
-            buildSettingsUi();
-        } else {
+        bindLoadedWidgets();
+        if (settingsModal != null) {
             settingsModal.visible(true);
             services.uiKit().layout();
         }
@@ -299,8 +295,9 @@ public final class ShellGame implements WorldsmithsGame {
 
     private void closeSettings() {
         persistSettingsStub();
-        if (settingsModal != null) {
-            settingsModal.visible(false);
+        ModalOverlay modal = settings();
+        if (modal != null) {
+            modal.visible(false);
         }
         mode = Mode.MENU;
         services.uiKit().layout();
@@ -320,112 +317,94 @@ public final class ShellGame implements WorldsmithsGame {
     private void buildMenuUi() {
         UiKit kit = services.uiKit();
         kit.clear();
+        playButton = null;
         musicToggle = null;
         volumeSlider = null;
         hintsCheckBox = null;
         difficultyDropdown = null;
         settingsModal = null;
         applyViewport(kit);
-        applyTheme(kit);
         kit.bindMeasure(hudFont);
-
-        buildHudPanel(kit);
-
-        VBox menu = kit.vbox(ID_MENU);
-        playButton = kit.buttonKey(ID_PLAY, TR_PLAY).icon(HUD_ICON);
-        Button settings = kit.buttonKey(ID_SETTINGS, TR_SETTINGS).variation("ghost");
-        menu.add(playButton);
-        menu.add(settings);
-        kit.focusScope().add(playButton);
-        kit.focusScope().add(settings);
-        dockHudStrip(kit);
+        kit.loadTheme(UI_THEME_PATH);
+        kit.load(UI_MENU_PATH);
+        bindLoadedWidgets();
+        applySavedSettings();
         kit.refreshLocalized(services.localization());
         kit.layout();
     }
 
-    private void buildSettingsUi() {
+    private void bindLoadedWidgets() {
         UiKit kit = services.uiKit();
+        playButton = kit.findButton(ID_PLAY);
+        musicToggle = kit.findToggle(ID_MUSIC_TOGGLE);
+        volumeSlider = kit.findSlider(ID_VOLUME_SLIDER);
+        hintsCheckBox = kit.findCheckBox(ID_HINTS_CHECKBOX);
+        difficultyDropdown = kit.findDropdown(ID_DIFFICULTY);
+        settingsModal = kit.findModal(ID_SETTINGS_MODAL);
+    }
+
+    /** Save-backed Settings values cannot live in the static UI document. */
+    private void applySavedSettings() {
         boolean musicOn = services.save().getFloat(KEY_MUSIC, 1f) >= 0.5f;
         float volume = services.save().getFloat(KEY_VOLUME, 0.5f);
         boolean hintsOn = services.save().getFloat(KEY_HINTS, 1f) >= 0.5f;
         String difficulty = services.save().getString(KEY_DIFFICULTY, ID_DIFF_EASY);
 
-        VBox rows = kit.vbox(ID_SETTINGS_ROWS);
-        Grid settingsGrid = kit.grid(ID_SETTINGS_GRID).columns(2).gap(8f).pad(4f);
-        Label musicLabel = kit.labelKey(ID_MUSIC_LABEL, TR_MUSIC);
-        musicToggle = kit.toggle(ID_MUSIC_TOGGLE).checked(musicOn);
-        musicToggle.labelledBy(musicLabel);
-        Label volumeLabel = kit.labelKey(ID_VOLUME_LABEL, TR_VOLUME);
-        volumeSlider =
-                kit.slider(ID_VOLUME_SLIDER).min(0f).max(1f).step(0.1f).value(volume);
-        volumeSlider.labelledBy(volumeLabel);
-        settingsGrid.add(musicLabel).add(musicToggle).add(volumeLabel).add(volumeSlider);
-
-        hintsCheckBox = kit.checkboxKey(ID_HINTS_CHECKBOX, TR_HINTS).checked(hintsOn);
-
-        difficultyDropdown = kit.dropdown(ID_DIFFICULTY);
-        difficultyDropdown.itemKey(ID_DIFF_EASY, TR_DIFF_EASY).itemKey(ID_DIFF_HARD, TR_DIFF_HARD);
-        if (ID_DIFF_HARD.equals(difficulty) || LEGACY_DIFF_HARD.equals(difficulty)) {
-            difficultyDropdown.selected(ID_DIFF_HARD);
-        } else {
-            difficultyDropdown.selected(ID_DIFF_EASY);
+        Toggle music = music();
+        if (music != null) {
+            music.checked(musicOn);
         }
-
-        Button localeToggle = kit.buttonKey(ID_LOCALE_TOGGLE, TR_LOCALE_TOGGLE).selected(true);
-        rows.add(settingsGrid);
-        rows.add(hintsCheckBox);
-        rows.add(difficultyDropdown);
-        rows.add(localeToggle);
-
-        settingsModal = kit.modalOverlay(ID_SETTINGS_MODAL);
-        settingsModal.add(rows);
-        kit.refreshLocalized(services.localization());
-        kit.layout();
+        Slider volumeControl = volume();
+        if (volumeControl != null) {
+            volumeControl.min(0f).max(1f).step(0.1f).value(volume);
+        }
+        CheckBox hints = hints();
+        if (hints != null) {
+            hints.checked(hintsOn);
+        }
+        Dropdown dropdown = difficulty();
+        if (dropdown != null) {
+            if (ID_DIFF_HARD.equals(difficulty) || LEGACY_DIFF_HARD.equals(difficulty)) {
+                dropdown.selected(ID_DIFF_HARD);
+            } else {
+                dropdown.selected(ID_DIFF_EASY);
+            }
+        }
     }
 
-    private void applyTheme(UiKit kit) {
-        kit.setTheme(
-                Theme.defaults()
-                        .withPanelNine(
-                                PANEL_SKIN,
-                                PANEL_NINE_BORDER,
-                                PANEL_NINE_BORDER,
-                                PANEL_NINE_BORDER,
-                                PANEL_NINE_BORDER)
-                        .withButtonVariation(
-                                "ghost",
-                                GHOST_FILL_R,
-                                GHOST_FILL_G,
-                                GHOST_FILL_B,
-                                GHOST_FILL_A,
-                                GHOST_SELECTED_R,
-                                GHOST_SELECTED_G,
-                                GHOST_SELECTED_B,
-                                GHOST_SELECTED_A));
+    private Toggle music() {
+        if (services != null) {
+            musicToggle = services.uiKit().findToggle(ID_MUSIC_TOGGLE);
+        }
+        return musicToggle;
     }
 
-    /** Top HUD band: padded Panel title with Theme nine-slice skin. */
-    private void buildHudPanel(UiKit kit) {
-        Panel hud = kit.panel(ID_HUD_PANEL).pad(HUD_PANEL_PAD);
-        hud.labelKey(ID_TITLE, TR_TITLE).role(TextStyle.Role.TITLE);
+    private Slider volume() {
+        if (services != null) {
+            volumeSlider = services.uiKit().findSlider(ID_VOLUME_SLIDER);
+        }
+        return volumeSlider;
     }
 
-    /** Icon, ColorRect fill, and determinate progress, docked to the bottom of the content area. */
-    private void dockHudStrip(UiKit kit) {
-        HBox chrome = kit.hbox(ID_BOTTOM_CHROME);
-        Image icon = kit.image(ID_HUD_ICON, HUD_ICON).size(HUD_ICON_SIZE, HUD_ICON_SIZE);
-        ColorRect fill =
-                kit.colorRect(ID_HUD_FILL)
-                        .size(HUD_FILL_WIDTH, HUD_FILL_HEIGHT)
-                        .color(0.90f, 0.28f, 0.24f, 1f);
-        Label chromeLabel = kit.labelKey(ID_CHROME_LABEL, TR_CHROME_LABEL);
-        ProgressBar loadProgress = kit.progress(ID_LOAD_PROGRESS).min(0f).max(1f).value(0.4f);
-        chrome.add(icon);
-        chrome.add(fill);
-        chrome.add(chromeLabel);
-        chrome.expand(loadProgress);
-        chrome.add(loadProgress);
-        kit.dock(chrome, Dock.BOTTOM);
+    private CheckBox hints() {
+        if (services != null) {
+            hintsCheckBox = services.uiKit().findCheckBox(ID_HINTS_CHECKBOX);
+        }
+        return hintsCheckBox;
+    }
+
+    private Dropdown difficulty() {
+        if (services != null) {
+            difficultyDropdown = services.uiKit().findDropdown(ID_DIFFICULTY);
+        }
+        return difficultyDropdown;
+    }
+
+    private ModalOverlay settings() {
+        if (services != null) {
+            settingsModal = services.uiKit().findModal(ID_SETTINGS_MODAL);
+        }
+        return settingsModal;
     }
 
     /** Stub persist for music Toggle, volume Slider, hints CheckBox, difficulty Dropdown. */
@@ -434,17 +413,21 @@ public final class ShellGame implements WorldsmithsGame {
             return;
         }
         Save save = services.save();
-        if (musicToggle != null) {
-            save.putFloat(KEY_MUSIC, musicToggle.checked() ? 1f : 0f);
+        Toggle music = music();
+        if (music != null) {
+            save.putFloat(KEY_MUSIC, music.checked() ? 1f : 0f);
         }
-        if (volumeSlider != null) {
-            save.putFloat(KEY_VOLUME, volumeSlider.value());
+        Slider volumeControl = volume();
+        if (volumeControl != null) {
+            save.putFloat(KEY_VOLUME, volumeControl.value());
         }
-        if (hintsCheckBox != null) {
-            save.putFloat(KEY_HINTS, hintsCheckBox.checked() ? 1f : 0f);
+        CheckBox hintsBox = hints();
+        if (hintsBox != null) {
+            save.putFloat(KEY_HINTS, hintsBox.checked() ? 1f : 0f);
         }
-        if (difficultyDropdown != null && difficultyDropdown.selectedId() != null) {
-            save.putString(KEY_DIFFICULTY, difficultyDropdown.selectedId());
+        Dropdown dropdown = difficulty();
+        if (dropdown != null && dropdown.selectedId() != null) {
+            save.putString(KEY_DIFFICULTY, dropdown.selectedId());
         }
     }
 

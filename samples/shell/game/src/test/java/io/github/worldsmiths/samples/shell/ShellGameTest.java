@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.worldsmiths.core.DrawMode;
@@ -59,6 +60,80 @@ class ShellGameTest {
                     + "],\"children\":[]}"
                     + "]}";
 
+    private static final String UI_THEME_JSON =
+            "{"
+                    + "\"schemaVersion\":1,"
+                    + "\"panelNine\":{\"path\":\"ui/panel.png\",\"left\":8,\"right\":8,\"top\":8,\"bottom\":8},"
+                    + "\"buttonVariations\":{"
+                    + "\"ghost\":{"
+                    + "\"fill\":[0.10,0.12,0.16,0.45],"
+                    + "\"selected\":[0.22,0.55,0.40,1.0]"
+                    + "}"
+                    + "}"
+                    + "}";
+
+    private static final String UI_MENU_JSON =
+            "{"
+                    + "\"schemaVersion\":1,"
+                    + "\"theme\":\"ui/theme.json\","
+                    + "\"roots\":["
+                    + "{\"type\":\"Panel\",\"id\":\"hud-panel\",\"pad\":8,\"children\":["
+                    + "{\"type\":\"Label\",\"id\":\"shell-title\",\"textKey\":\"shell.title\",\"role\":\"TITLE\"}"
+                    + "]},"
+                    + "{\"type\":\"VBox\",\"id\":\"shell-menu\",\"children\":["
+                    + "{\"type\":\"Button\",\"id\":\"play\",\"labelKey\":\"shell.play\",\"icon\":\"ui/hud-icon.png\"},"
+                    + "{\"type\":\"Button\",\"id\":\"settings\",\"labelKey\":\"shell.settings\",\"variation\":\"ghost\"}"
+                    + "]},"
+                    + "{\"type\":\"HBox\",\"id\":\"bottom-chrome\",\"dock\":\"BOTTOM\",\"expand\":[\"load-progress\"],\"children\":["
+                    + "{\"type\":\"Image\",\"id\":\"hud-icon\",\"path\":\"ui/hud-icon.png\",\"size\":[32,32]},"
+                    + "{\"type\":\"ColorRect\",\"id\":\"hud-fill\",\"size\":[16,16],\"color\":[0.90,0.28,0.24,1]},"
+                    + "{\"type\":\"Label\",\"id\":\"chrome-label\",\"textKey\":\"shell.chrome_label\"},"
+                    + "{\"type\":\"ProgressBar\",\"id\":\"load-progress\",\"min\":0,\"max\":1,\"value\":0.4}"
+                    + "]},"
+                    + "{\"type\":\"ModalOverlay\",\"id\":\"settings-modal\",\"visible\":false,\"children\":["
+                    + "{\"type\":\"VBox\",\"id\":\"settings-rows\",\"children\":["
+                    + "{\"type\":\"Grid\",\"id\":\"settings-grid\",\"columns\":2,\"gap\":8,\"pad\":4,\"children\":["
+                    + "{\"type\":\"Label\",\"id\":\"music-label\",\"textKey\":\"shell.music\"},"
+                    + "{\"type\":\"Toggle\",\"id\":\"music-toggle\",\"labelledBy\":\"music-label\"},"
+                    + "{\"type\":\"Label\",\"id\":\"volume-label\",\"textKey\":\"shell.volume\"},"
+                    + "{\"type\":\"Slider\",\"id\":\"volume-slider\",\"min\":0,\"max\":1,\"step\":0.1,\"labelledBy\":\"volume-label\"}"
+                    + "]},"
+                    + "{\"type\":\"CheckBox\",\"id\":\"hints-checkbox\",\"labelKey\":\"shell.hints\"},"
+                    + "{\"type\":\"Dropdown\",\"id\":\"difficulty\",\"items\":["
+                    + "{\"id\":\"easy\",\"labelKey\":\"shell.diff_easy\"},"
+                    + "{\"id\":\"hard\",\"labelKey\":\"shell.diff_hard\"}"
+                    + "]},"
+                    + "{\"type\":\"Button\",\"id\":\"locale-toggle\",\"labelKey\":\"shell.locale_toggle\",\"selected\":true}"
+                    + "]}"
+                    + "]}"
+                    + "]}";
+
+    @Test
+    void afterCreateFindPlayHitsAndPanelPaintsNineSlice() {
+        FakeEngineServices services = seededServices(new HashMap<String, Object>());
+        ShellGame game = new ShellGame();
+        game.create(services);
+        game.renderOverlay();
+
+        assertNotNull(
+                services.uiKit().find("play"),
+                "after create, find(\"play\") must hit the Play Button");
+        assertNotNull(services.uiKit().findButton("play"));
+
+        FakeUiKit kit = services.uiKit();
+        kit.clearCommands();
+        services.draw2d().clear();
+        kit.draw(services.draw2d(), services.ui().createFont(ShellGame.HUD_FONT));
+        int regions = 0;
+        for (FakeDraw2D.Command cmd : services.draw2d().commands()) {
+            if (cmd.kind == FakeDraw2D.Command.Kind.TEXTURED_REGION
+                    && ShellGame.PANEL_SKIN.equals(cmd.path)) {
+                regions++;
+            }
+        }
+        assertTrue(regions >= 1 && regions <= 9, "Theme Panel paints nine-slice from ui/panel.png");
+    }
+
     @Test
     void focusAcceptLoadsGameplayViaScenes() {
         FakeEngineServices services = seededServices(new HashMap<String, Object>());
@@ -73,6 +148,9 @@ class ShellGameTest {
 
         assertEquals("Gameplay", services.scenes().current().name);
         assertFalse(game.menuMode());
+        assertNull(
+                services.uiKit().find("play"),
+                "after hop, find(\"play\") must return nothing");
         assertTrue(
                 containsLoad(services.scenes().commands(), ShellGame.GAMEPLAY_PATH),
                 "expected LOAD " + ShellGame.GAMEPLAY_PATH);
@@ -306,6 +384,7 @@ class ShellGameTest {
                 countUiKitKind(kit.commands(), FakeUiKit.Command.Kind.DISPOSE) >= 1,
                 "Play hop must clear UiKit (DISPOSE)");
         assertEquals("Gameplay", services.scenes().current().name);
+        assertNull(kit.find("play"), "after hop clear, find(\"play\") must return nothing");
     }
 
     @Test
@@ -988,6 +1067,8 @@ class ShellGameTest {
         services.files().putInternal(ShellGame.STRINGS_PATH, PACKAGED_CSV);
         services.files().putInternal(ShellGame.MENU_PATH, MENU_JSON);
         services.files().putInternal(ShellGame.GAMEPLAY_PATH, GAMEPLAY_JSON);
+        services.files().putInternal(ShellGame.UI_THEME_PATH, UI_THEME_JSON);
+        services.files().putInternal(ShellGame.UI_MENU_PATH, UI_MENU_JSON);
         services.ui().putFont(ShellGame.HUD_FONT);
         services.textures().putTexture(ShellGame.HUD_ICON);
         services.textures().putTexture(ShellGame.PANEL_SKIN, 32, 32);

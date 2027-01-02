@@ -34,6 +34,12 @@ class ShellPackagingContractTest {
                 Files.isRegularFile(assets.resolve("fonts/hud.fnt")),
                 "missing packaged hud.fnt");
         assertTrue(
+                Files.isRegularFile(assets.resolve("ui/menu.json")),
+                "missing packaged UI menu document");
+        assertTrue(
+                Files.isRegularFile(assets.resolve("ui/theme.json")),
+                "missing packaged Theme asset");
+        assertTrue(
                 Files.isRegularFile(assets.resolve("ws-ship-marker.txt")),
                 "missing packaged ship marker");
 

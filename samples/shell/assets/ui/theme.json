@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "panelNine": { "path": "ui/panel.png", "left": 8, "right": 8, "top": 8, "bottom": 8 },
+  "buttonVariations": {
+    "ghost": {
+      "fill": [0.10, 0.12, 0.16, 0.45],
+      "selected": [0.22, 0.55, 0.40, 1.0]
+    }
+  }
+}
