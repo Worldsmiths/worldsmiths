@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.worldsmiths.core.physics.Body2D;
+import io.github.worldsmiths.core.physics.Body2DConfig;
+import io.github.worldsmiths.core.physics.BodyMode;
 import io.github.worldsmiths.core.physics.FakePhysics;
 import org.junit.jupiter.api.Test;
 
@@ -274,6 +277,34 @@ class ScenePhysicsCharacterAreaTest {
         services.scenes().switchTo(second);
         services.pipeline().runFrame(new IdleGame(), 1f / 60f);
         assertTrue(matchingArea.overlapping());
+    }
+
+    @Test
+    void sceneAreaOverlapsAnImperativeCrate() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePhysics physics = services.physics();
+        physics.setGravity(0f, 0f);
+
+        Area2D area = new Area2D();
+        Scene scene =
+                new Scene("imperative-crate")
+                        .add(
+                                new Node("coin")
+                                        .add(new Transform2D(0f, 0f))
+                                        .add(area)
+                                        .add(box(1f, 1f)));
+        services.scenes().switchTo(scene);
+
+        Body2D crate =
+                physics.createBody2D(
+                        new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f).density(1f),
+                        new Transform2D(0f, 0f));
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        assertTrue(area.overlapping(), "area must see the imperative crate");
+        assertTrue(area.justEntered(), "first overlap with the crate is enter");
+        assertTrue(area.overlapping(crate));
+        assertTrue(area.justEntered(crate));
     }
 
     @Test

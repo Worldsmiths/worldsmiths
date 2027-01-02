@@ -17,7 +17,7 @@ import java.util.Set;
  * STATIC and KINEMATIC transforms each substep; applies {@code metersPerCell} to force/impulse like
  * GDX.
  */
-public final class FakePhysics implements Physics {
+public final class FakePhysics implements Physics, PhysicsLiveBodies {
     private final FakeScheduleSeq scheduleSeq;
     private final List<Command> commands = new ArrayList<Command>();
     private final List<FakeBody2D> live = new ArrayList<FakeBody2D>();
@@ -50,7 +50,7 @@ public final class FakePhysics implements Physics {
     }
 
     static int layerBit(int layer) {
-        if (layer < 0 || layer > 31) {
+        if (layer < 0 || layer > 15) {
             throw new EngineException("Body2D layer is out of range");
         }
         return 1 << layer;
@@ -366,6 +366,11 @@ public final class FakePhysics implements Physics {
 
     public int liveBodyCount() {
         return live.size();
+    }
+
+    @Override
+    public List<Body2D> liveBodies() {
+        return Collections.unmodifiableList(new ArrayList<Body2D>(live));
     }
 
     /** Test helper: set the simulated DYNAMIC angle in degrees before the next writeback. */

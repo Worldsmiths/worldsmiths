@@ -6,8 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.worldsmiths.core.Area2D;
+import io.github.worldsmiths.core.CharacterBody2D;
+import io.github.worldsmiths.core.CollisionShape2D;
+import io.github.worldsmiths.core.CollisionShapeKind;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.EngineServices;
+import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.Node;
+import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.ScenePhysicsBagSupport;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.physics.Body2D;
 import io.github.worldsmiths.core.physics.Body2DConfig;
@@ -92,6 +100,82 @@ class GdxPhysicsTest {
 
         assertEquals(0, sim.liveBodyCount());
         assertEquals(0, physics.liveBodyCount());
+        physics.dispose();
+    }
+
+    @Test
+    void createBody2DWithLayerSixteenThrowsAndLeavesLiveCountUnchanged() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(1f, 1f).density(1f),
+                new Transform2D(0f, 2f));
+        int liveBefore = physics.liveBodyCount();
+        int simLiveBefore = sim.liveBodyCount();
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () ->
+                                physics.createBody2D(
+                                        new Body2DConfig()
+                                                .mode(BodyMode.DYNAMIC)
+                                                .box(1f, 1f)
+                                                .density(1f)
+                                                .layer(16),
+                                        new Transform2D(1f, 2f)));
+
+        assertTrue(thrown.getMessage().toLowerCase().contains("layer"));
+        assertEquals(liveBefore, physics.liveBodyCount());
+        assertEquals(simLiveBefore, sim.liveBodyCount());
+        physics.dispose();
+    }
+
+    @Test
+    void createBody2DWithLayerFifteenStillCreates() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+
+        Body2D body =
+                physics.createBody2D(
+                        new Body2DConfig()
+                                .mode(BodyMode.DYNAMIC)
+                                .box(1f, 1f)
+                                .density(1f)
+                                .layer(15),
+                        new Transform2D(0f, 2f));
+
+        assertTrue(body != null);
+        assertEquals(1, physics.liveBodyCount());
+        assertEquals(1, sim.liveBodyCount());
+        physics.dispose();
+    }
+
+    @Test
+    void createBody2DWithNegativeLayerThrowsAndLeavesLiveCountUnchanged() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(1f, 1f).density(1f),
+                new Transform2D(0f, 2f));
+        int liveBefore = physics.liveBodyCount();
+        int simLiveBefore = sim.liveBodyCount();
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () ->
+                                physics.createBody2D(
+                                        new Body2DConfig()
+                                                .mode(BodyMode.DYNAMIC)
+                                                .box(1f, 1f)
+                                                .density(1f)
+                                                .layer(-1),
+                                        new Transform2D(1f, 2f)));
+
+        assertTrue(thrown.getMessage().toLowerCase().contains("layer"));
+        assertEquals(liveBefore, physics.liveBodyCount());
+        assertEquals(simLiveBefore, sim.liveBodyCount());
         physics.dispose();
     }
 
@@ -374,6 +458,58 @@ class GdxPhysicsTest {
         boolean second = physics.overlapping(area, character);
         assertTrue(second, "stay overlapping on the next frame");
         physics.dispose();
+    }
+
+    @Test
+    void area2DEnterThenStayOnStubWorld() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        physics.setGravity(0f, 0f);
+        FakeEngineServices services = new FakeEngineServices();
+        ScenePhysicsBagSupport.install(services, physics, services.scenes());
+
+        CharacterBody2D character = new CharacterBody2D();
+        Area2D area = new Area2D();
+        Scene scene =
+                new Scene("enter-stub")
+                        .add(
+                                new Node("player")
+                                        .add(new Transform2D(0f, 0f))
+                                        .add(character)
+                                        .add(box(1f, 1f)))
+                        .add(
+                                new Node("coin")
+                                        .add(new Transform2D(0f, 0f))
+                                        .add(area)
+                                        .add(box(1f, 1f)));
+        services.scenes().switchTo(scene);
+
+        ScenePhysicsBagSupport.sync(services, scene);
+        physics.step(Physics.FIXED_DT);
+        ScenePhysicsBagSupport.writeback(services);
+
+        assertTrue(area.overlapping(), "first overlap");
+        assertTrue(area.justEntered(), "first overlap justEntered");
+        assertTrue(area.overlapping(character.body));
+        assertTrue(area.justEntered(character.body));
+
+        ScenePhysicsBagSupport.sync(services, scene);
+        physics.step(Physics.FIXED_DT);
+        ScenePhysicsBagSupport.writeback(services);
+
+        assertTrue(area.overlapping(), "stay overlapping");
+        assertFalse(area.justEntered(), "second overlap justEntered false");
+        assertTrue(area.overlapping(character.body));
+        assertFalse(area.justEntered(character.body));
+        physics.dispose();
+    }
+
+    private static CollisionShape2D box(float width, float height) {
+        CollisionShape2D shape = new CollisionShape2D();
+        shape.kind = CollisionShapeKind.BOX;
+        shape.width = width;
+        shape.height = height;
+        return shape;
     }
 
     @Test
