@@ -19,6 +19,10 @@ public final class UiCodec {
   private UiCodec() {}
 
   static void instantiate(String json, UiSession session) {
+    instantiate(json, session, null, true);
+  }
+
+  static void instantiate(String json, UiSession session, String prefix, boolean checkLegalRoots) {
     if (json == null) {
       throw new EngineException("UI document JSON must be non-null");
     }
@@ -46,7 +50,7 @@ public final class UiCodec {
     if (roots == null || !roots.isArray()) {
       throw new EngineException("UI document roots must be an array");
     }
-    Decode decode = new Decode(session);
+    Decode decode = new Decode(session, prefix);
     for (JsonValue child = roots.child; child != null; child = child.next) {
       UiNode node = decode.widget(child, true);
       if (child.has("dock")) {
@@ -54,7 +58,9 @@ public final class UiCodec {
       }
     }
     decode.applyLabelledBy();
-    decode.requireLegalRoots();
+    if (checkLegalRoots) {
+      decode.requireLegalRoots();
+    }
   }
 
   static String themePath(String json) {
@@ -164,10 +170,19 @@ public final class UiCodec {
 
   private static final class Decode {
     private final UiSession session;
+    private final String prefix;
     private final ArrayList<LabelBind> labelledBy = new ArrayList<LabelBind>();
 
-    Decode(UiSession session) {
+    Decode(UiSession session, String prefix) {
       this.session = session;
+      this.prefix = prefix;
+    }
+
+    String rewrite(String id) {
+      if (id == null || prefix == null || prefix.isEmpty()) {
+        return id;
+      }
+      return prefix + "/" + id;
     }
 
     UiNode widget(JsonValue node) {
@@ -186,6 +201,7 @@ public final class UiCodec {
       if (id == null || id.isEmpty()) {
         throw new EngineException("UiKit id must be non-empty");
       }
+      id = rewrite(id);
       if (node.has("dock") && !root) {
         throw new EngineException("dock requires a root node; nested children cannot be docked");
       }
@@ -484,7 +500,7 @@ public final class UiCodec {
         }
       }
       if (node.has("selected")) {
-        group.selected(node.getString("selected"));
+        group.selected(rewrite(node.getString("selected")));
       }
       return group;
     }
@@ -621,9 +637,9 @@ public final class UiCodec {
           throw new EngineException("ModalOverlay dismiss requires dismissId");
         }
         if (node.has("dismissKey")) {
-          modal.dismissKey(node.getString("dismissId"), node.getString("dismissKey"));
+          modal.dismissKey(rewrite(node.getString("dismissId")), node.getString("dismissKey"));
         } else {
-          modal.dismiss(node.getString("dismissId"), node.getString("dismiss"));
+          modal.dismiss(rewrite(node.getString("dismissId")), node.getString("dismiss"));
         }
       }
       if (node.has("dismissOnCancel")) {
@@ -640,7 +656,7 @@ public final class UiCodec {
               : session.dropdown(id, null);
       addItems(dropdown, node.get("items"));
       if (node.has("selected")) {
-        dropdown.selected(node.getString("selected"));
+        dropdown.selected(rewrite(node.getString("selected")));
       }
       if (node.has("open")) {
         dropdown.open(node.getBoolean("open"));
@@ -656,7 +672,7 @@ public final class UiCodec {
       io.github.worldsmiths.core.ui.List list = session.list(id);
       addItems(list, node.get("items"));
       if (node.has("selected")) {
-        list.selected(node.getString("selected"));
+        list.selected(rewrite(node.getString("selected")));
       }
       if (node.has("followFocus")) {
         list.followFocus(node.getBoolean("followFocus"));
@@ -681,6 +697,7 @@ public final class UiCodec {
           if (tabId == null || tabId.isEmpty()) {
             throw new EngineException("tab id must be non-empty");
           }
+          tabId = rewrite(tabId);
           if (tab.has("label") && tab.has("labelKey")) {
             throw new EngineException("tab cannot set both label and labelKey");
           }
@@ -695,7 +712,7 @@ public final class UiCodec {
         }
       }
       if (node.has("selected")) {
-        tabs.selected(node.getString("selected"));
+        tabs.selected(rewrite(node.getString("selected")));
       }
       return tabs;
     }
@@ -713,6 +730,7 @@ public final class UiCodec {
         if (itemId == null || itemId.isEmpty()) {
           throw new EngineException("item id must be non-empty");
         }
+        itemId = rewrite(itemId);
         if (item.has("label") && item.has("labelKey")) {
           throw new EngineException("item cannot set both label and labelKey");
         }
@@ -737,6 +755,7 @@ public final class UiCodec {
         if (itemId == null || itemId.isEmpty()) {
           throw new EngineException("item id must be non-empty");
         }
+        itemId = rewrite(itemId);
         if (item.has("label") && item.has("labelKey")) {
           throw new EngineException("item cannot set both label and labelKey");
         }
@@ -799,7 +818,8 @@ public final class UiCodec {
         throw new EngineException("VBox expand must be an array of child ids");
       }
       for (JsonValue id = expand.child; id != null; id = id.next) {
-        UiNode child = session.findById(id.asString());
+        String childId = rewrite(id.asString());
+        UiNode child = session.findById(childId);
         if (child == null) {
           throw new EngineException("VBox expand names unknown id " + id.asString());
         }
@@ -815,7 +835,8 @@ public final class UiCodec {
         throw new EngineException("HBox expand must be an array of child ids");
       }
       for (JsonValue id = expand.child; id != null; id = id.next) {
-        UiNode child = session.findById(id.asString());
+        String childId = rewrite(id.asString());
+        UiNode child = session.findById(childId);
         if (child == null) {
           throw new EngineException("HBox expand names unknown id " + id.asString());
         }
@@ -849,7 +870,7 @@ public final class UiCodec {
 
     private void bindLabel(Labellable control, JsonValue node) {
       if (node.has("labelledBy")) {
-        labelledBy.add(new LabelBind(control, node.getString("labelledBy")));
+        labelledBy.add(new LabelBind(control, rewrite(node.getString("labelledBy"))));
       }
     }
 

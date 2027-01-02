@@ -99,6 +99,10 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `findButton(id)` / `findToggle(id)` / `findLabel(id)` / `findSlider(id)` / `findCheckBox(id)` / `findDropdown(id)` / `findPanel(id)` / `findVBox(id)` / `findHBox(id)` / `findGrid(id)` / `findModal(id)` / `findImage(id)` / `findColorRect(id)` / `findProgress(id)` / `findTextField(id)` / `findRadioGroup(id)` / `findRadio(id)` / `findScroll(id)` / `findList(id)` / `findTabs(id)` / `findSpacer(id)` | Typed lookup. Matching type on a hit; `null` on a miss or wrong type |
 | `load(path)` | Read a packaged UI document and replace the live widget tree on success. Failed load keeps the previous tree. Does not unbind measure. A document that names `theme` applies that Theme asset |
 | `add(path)` | Join a second packaged UI document onto the live tree and return a `UiInstance`. Document ids stay. Document `theme` is ignored. Failed add keeps the live tree. Missing path names the path |
+| `pack(path)` | Decode a packaged UI document into an author-held `PackedUi`. Does not join the live tree. Packing the same path twice yields two handles. Missing path names the path. Document `theme` is ignored |
+| `add(PackedUi)` | Join a packed prototype onto the live tree with document ids. Document `theme` is ignored. Failed add keeps the live tree |
+| `instance(PackedUi, prefix, parent)` | Clone a pack with ids rewritten as `prefix + "/" + id`. Null parent joins extra roots. Non-null parent grafts a single-root document. Blank or null prefix fails closed |
+| `instance(path, prefix, parent)` | Read `path` and instance it with the same prefix, parent, and rewrite rules |
 | `loadTheme(path)` | Read a packaged Theme asset and replace the session Theme on success. Decode starts from `Theme.defaults()`. Failed load keeps the previous Theme |
 
 ### Find by id
@@ -150,6 +154,31 @@ UiInstance settings = kit.add("ui/settings.json");
 Button play = kit.findButton("play");
 Toggle music = kit.findToggle("music-toggle");
 settings.dispose();
+```
+
+### Pack and instance a UI document
+
+`kit.pack(path)` reads a packaged JSON document through the kit `Files`, validates it, and returns a `PackedUi` prototype. The live tree stays: after pack of `ui/row.json`, `find("play")` still hits and `find("title")` misses. Packing the same path twice yields two distinct handles. There is no process-global pack cache. A kit with no Files fails closed. Missing `ui/missing.json` throws `EngineException` that names the path and returns no prototype.
+
+`add` keeps document ids. `instance` rewrites every id reference in the cloned copy as `prefix + "/" + id`: widget ids, `labelledBy`, `expand`, dropdown / list / tab item ids, Modal `dismissId`, and the matching `selected` ids. After `instance(pack, "row-a", null)`, kit `find("row-a/title")` hits and kit `find("title")` misses. Handle lookup stays local to that copy: `instance.find("title")` and `instance.findLabel("title")` return that copy’s Label.
+
+`instance(packed, prefix, parent)` and `instance(path, prefix, parent)` both land. `parent == null` joins the copy as extra roots. A non-null parent grafts a single-root document: `row-a/row` becomes a child of `host`. A multi-root graft fails closed and leaves `host` unchanged. Blank or null prefix throws `EngineException` and keeps the live tree. A second instance with the same prefix fails closed and keeps the first copy.
+
+`kit.add(packed)` joins with document ids, same as `add(path)`. Use `add` when Settings should keep `music-toggle`. Use `instance` when two copies of the same subtree must stay unique.
+
+Failed pack or instance keeps the live tree. Duplicate prefixed ids, a second Modal, a second root Panel, nested Modal, illegal dock, and unbound Files fail closed. A packed or instanced document that names `theme` is ignored. The session Theme stays.
+
+`UiInstance.dispose()` of one instance drops only that copy. After disposing `row-a`, `find("play")` and `find("row-b/title")` still hit and `find("row-a/title")` misses. Dispose after `clear()` or replace-`load` is a no-op.
+
+```java
+UiKit kit = services.uiKit();
+kit.load("ui/menu.json");
+PackedUi row = kit.pack("ui/row.json");
+UiInstance a = kit.instance(row, "row-a", null);
+UiInstance b = kit.instance(row, "row-b", null);
+Label title = a.findLabel("title");
+a.dispose();
+Button play = kit.findButton("play");
 ```
 
 ### Load a Theme asset
