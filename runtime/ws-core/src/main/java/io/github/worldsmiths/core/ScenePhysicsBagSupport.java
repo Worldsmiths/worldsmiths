@@ -8,7 +8,7 @@ import java.util.WeakHashMap;
 /**
  * Bag/host wiring for the engine-owned {@link ScenePhysicsBinder}. Fake and GDX bags call {@link
  * #install} during construction; the host after-update path calls {@link #syncAll} before {@code
- * physics.step}. Authors must not construct or sync a binder.
+ * physics.step} and {@link #writeback} after the step. Authors must not construct or sync a binder.
  */
 public final class ScenePhysicsBagSupport {
 
@@ -32,7 +32,7 @@ public final class ScenePhysicsBagSupport {
         if (scenes == null) {
             throw new NullPointerException("scenes");
         }
-        final ScenePhysicsBinder binder = ScenePhysicsBinder.forBag(physics);
+        final ScenePhysicsBinder binder = ScenePhysicsBinder.forBag(physics, services.log());
         BINDERS.put(services, binder);
         scenes.addTeardownHook(
                 new SceneTeardownHook() {
@@ -65,6 +65,14 @@ public final class ScenePhysicsBagSupport {
      */
     public static void syncAll(EngineServices services, Iterable<Scene> roots) {
         require(services).syncAll(roots);
+    }
+
+    /**
+     * Host after physics step: write DYNAMIC composed poses back onto local {@link Transform2D}
+     * seats. Authors do not call this.
+     */
+    public static void writeback(EngineServices services) {
+        require(services).writeback();
     }
 
     /** Same-package resolve for Fake tests and bag helpers. */

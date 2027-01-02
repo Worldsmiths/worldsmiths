@@ -59,7 +59,8 @@ public final class FakeEngineServices implements EngineServices {
     private final FakePhysics physics = new FakePhysics(scheduleSeq);
     private final FakeAnimation animation = new FakeAnimation(scheduleSeq);
     /**
-     * Before-physics and after-animation hooks capture {@code this} so binder sync sees the bag;
+     * Before-physics, after-physics, and after-animation hooks capture {@code this} so binder sync
+     * sees the bag;
      * install runs in the instance init block after field construction, but the runnables only
      * fire on {@code runFrame}.
      */
@@ -73,6 +74,12 @@ public final class FakeEngineServices implements EngineServices {
                         public void run() {
                             ScenePhysicsBagSupport.syncAll(
                                     FakeEngineServices.this, scenes.roots());
+                        }
+                    },
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            ScenePhysicsBagSupport.writeback(FakeEngineServices.this);
                         }
                     },
                     new Runnable() {

@@ -312,6 +312,187 @@ class ScenePhysicsBinderTest {
         assertEquals(0f, new Sprite().originY, 0f);
     }
 
+    @Test
+    void nestedBodyUnderParentAtTwoWithLocalOneBindsAtComposedXThree() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePhysics physics = services.physics();
+        physics.setGravity(0f, 0f);
+
+        Node child =
+                new Node("crate")
+                        .add(new Transform2D(1f, 0f))
+                        .add(new StaticBody2D())
+                        .add(box(1f, 1f));
+        Node parent = new Node("parent").add(new Transform2D(2f, 0f)).addChild(child);
+        services.scenes().switchTo(new Scene("nested").add(parent));
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+        assertEquals(1, physics.liveBodyCount());
+
+        List<Body2D> atComposed = physics.overlapCircle(3f, 0f, 0.1f, -1);
+        assertEquals(1, atComposed.size(), "nested body must bind at composed x=3");
+        List<Body2D> atLocal = physics.overlapCircle(1f, 0f, 0.1f, -1);
+        assertEquals(0, atLocal.size(), "local x=1 is not the body center under parent x=2");
+    }
+
+    @Test
+    void collisionShapeOffsetHalfShiftsTheBoundBody() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePhysics physics = services.physics();
+        physics.setGravity(0f, 0f);
+
+        CollisionShape2D shape = box(0.2f, 0.2f);
+        shape.offsetX = 0.5f;
+        Transform2D pose = new Transform2D(0f, 0f);
+        Scene scene =
+                new Scene("offset")
+                        .add(new Node("floor").add(pose).add(new StaticBody2D()).add(shape));
+        services.scenes().switchTo(scene);
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+        assertEquals(1, physics.liveBodyCount());
+
+        List<Body2D> atOffset = physics.overlapCircle(0.5f, 0f, 0.05f, -1);
+        assertEquals(1, atOffset.size(), "offset 0.5 must shift the body center");
+        List<Body2D> atSeat = physics.overlapCircle(0f, 0f, 0.05f, -1);
+        assertEquals(0, atSeat.size(), "author seat stays at the node pose");
+        assertEquals(0f, pose.x, 1e-5f);
+        assertEquals(0f, pose.y, 1e-5f);
+    }
+
+    @Test
+    void dynamicWritebackSubtractsShapeOffsetSoTheNodeStaysAtTheAuthorSeat() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePhysics physics = services.physics();
+        physics.setGravity(0f, 0f);
+
+        CollisionShape2D shape = box(0.2f, 0.2f);
+        shape.offsetX = 0.5f;
+        Transform2D pose = new Transform2D(0f, 5f);
+        Scene scene =
+                new Scene("offset-dynamic")
+                        .add(new Node("crate").add(pose).add(new RigidBody2D()).add(shape));
+        services.scenes().switchTo(scene);
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        assertEquals(0f, pose.x, 1e-4f, "writeback must subtract offset so the node stays the author seat");
+        assertEquals(5f, pose.y, 1e-4f);
+        List<Body2D> atOffset = physics.overlapCircle(0.5f, 5f, 0.05f, -1);
+        assertEquals(1, atOffset.size(), "body center stays at seat plus offset");
+    }
+
+    @Test
+    void nestedDynamicWritebackKeepsLocalPoseUnderTheParent() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePhysics physics = services.physics();
+        physics.setGravity(0f, 0f);
+
+        Transform2D childPose = new Transform2D(1f, 0f);
+        Node child =
+                new Node("crate").add(childPose).add(new RigidBody2D()).add(box(1f, 1f));
+        Node parent = new Node("parent").add(new Transform2D(2f, 0f)).addChild(child);
+        services.scenes().switchTo(new Scene("nested-dynamic").add(parent));
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        assertEquals(1f, childPose.x, 1e-4f, "DYNAMIC writeback must store local pose, not composed x=3");
+        assertEquals(0f, childPose.y, 1e-4f);
+        List<Body2D> atComposed = physics.overlapCircle(3f, 0f, 0.1f, -1);
+        assertEquals(1, atComposed.size());
+    }
+
+    @Test
+    void nestedStaticBodyFollowsAMovedParentToTheNewComposedCenter() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePhysics physics = services.physics();
+        physics.setGravity(0f, 0f);
+
+        Transform2D parentPose = new Transform2D(2f, 0f);
+        Node child =
+                new Node("floor")
+                        .add(new Transform2D(1f, 0f))
+                        .add(new StaticBody2D())
+                        .add(box(1f, 1f));
+        Node parent = new Node("parent").add(parentPose).addChild(child);
+        services.scenes().switchTo(new Scene("moved-parent").add(parent));
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+        assertEquals(1, physics.overlapCircle(3f, 0f, 0.1f, -1).size());
+
+        parentPose.x = 4f;
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        assertEquals(
+                1,
+                physics.overlapCircle(5f, 0f, 0.1f, -1).size(),
+                "nested body must sit at the composed center after the parent moves");
+        assertEquals(0, physics.overlapCircle(3f, 0f, 0.1f, -1).size());
+    }
+
+    @Test
+    void bodyNodeWithNoTransform2DIsLoggedOnce() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePhysics physics = services.physics();
+        FakeLog log = services.log();
+
+        Scene scene =
+                new Scene("skip-log")
+                        .add(new Node("orphan").add(new StaticBody2D()).add(box(1f, 1f)))
+                        .add(
+                                new Node("floor")
+                                        .add(new Transform2D(0f, 0f))
+                                        .add(new StaticBody2D())
+                                        .add(box(20f, 1f)));
+        services.scenes().switchTo(scene);
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+        assertEquals(1, physics.liveBodyCount());
+        assertEquals(1, skipLogs(log), "missing Transform2D must log once");
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+        assertEquals(1, physics.liveBodyCount());
+        assertEquals(1, skipLogs(log), "missing Transform2D must not log again on the next frame");
+    }
+
+    @Test
+    void rotatedParentAppliesShapeOffsetInComposedSpace() {
+        FakeEngineServices services = new FakeEngineServices();
+        FakePhysics physics = services.physics();
+        physics.setGravity(0f, 0f);
+
+        Transform2D parentPose = new Transform2D(0f, 0f);
+        parentPose.rotation = 90f;
+        CollisionShape2D shape = box(0.2f, 0.2f);
+        shape.offsetX = 0.5f;
+        Node child =
+                new Node("pad")
+                        .add(new Transform2D(0f, 0f))
+                        .add(new StaticBody2D())
+                        .add(shape);
+        Node parent = new Node("parent").add(parentPose).addChild(child);
+        services.scenes().switchTo(new Scene("rotated-offset").add(parent));
+
+        services.pipeline().runFrame(new IdleGame(), 1f / 60f);
+
+        assertEquals(
+                1,
+                physics.overlapCircle(0f, 0.5f, 0.05f, -1).size(),
+                "local offsetX 0.5 under a 90 degree parent must land at composed y=0.5");
+        assertEquals(0, physics.overlapCircle(0.5f, 0f, 0.05f, -1).size());
+    }
+
+    private static int skipLogs(FakeLog log) {
+        int count = 0;
+        for (int i = 0; i < log.commands().size(); i++) {
+            String message = log.commands().get(i).message;
+            if (message != null && message.contains("Transform2D")) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     private static String spritesDemoJson() throws Exception {
         Path[] candidates =
                 new Path[] {

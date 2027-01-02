@@ -151,6 +151,15 @@ public final class GdxEngineServices {
                             public void run() {
                                 EngineServices services = servicesRef.get();
                                 if (services != null) {
+                                    ScenePhysicsBagSupport.writeback(services);
+                                }
+                            }
+                        },
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                EngineServices services = servicesRef.get();
+                                if (services != null) {
                                     SceneParticleBagSupport.syncAll(
                                             services, scenesForSync.roots());
                                 }

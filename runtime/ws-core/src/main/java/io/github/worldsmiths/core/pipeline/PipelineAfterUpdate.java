@@ -6,9 +6,10 @@ import io.github.worldsmiths.core.physics.Physics;
 
 /**
  * Shared after-{@code update} schedule for Fake and GDX pipelines: optional before-physics hook
- * (scene physics binder sync), physics {@code step}, animation {@code tickAll}, optional
- * after-animation hook (scene particle binder sync), then particles {@code tickAll} (each skipped
- * when the dependency is null).
+ * (scene physics binder sync), physics {@code step}, optional after-physics hook (DYNAMIC pose
+ * writeback onto local transforms), animation {@code tickAll}, optional after-animation hook
+ * (scene particle binder sync), then particles {@code tickAll} (each skipped when the dependency
+ * is null).
  */
 public final class PipelineAfterUpdate {
     private PipelineAfterUpdate() {}
@@ -50,10 +51,27 @@ public final class PipelineAfterUpdate {
             final float delta,
             final Runnable beforePhysics,
             final Runnable afterAnimation) {
+        return runnable(
+                physics, animation, particles, delta, beforePhysics, null, afterAnimation);
+    }
+
+    /**
+     * Same as {@link #runnable(Physics, Animation, Particles, float, Runnable, Runnable)} with an
+     * optional hook that runs after physics {@code step} (DYNAMIC local writeback).
+     */
+    public static Runnable runnable(
+            final Physics physics,
+            final Animation animation,
+            final Particles particles,
+            final float delta,
+            final Runnable beforePhysics,
+            final Runnable afterPhysics,
+            final Runnable afterAnimation) {
         if (physics == null
                 && animation == null
                 && particles == null
                 && beforePhysics == null
+                && afterPhysics == null
                 && afterAnimation == null) {
             return null;
         }
@@ -61,7 +79,13 @@ public final class PipelineAfterUpdate {
             @Override
             public void run() {
                 PipelineAfterUpdate.run(
-                        physics, animation, particles, delta, beforePhysics, afterAnimation);
+                        physics,
+                        animation,
+                        particles,
+                        delta,
+                        beforePhysics,
+                        afterPhysics,
+                        afterAnimation);
             }
         };
     }
@@ -96,11 +120,29 @@ public final class PipelineAfterUpdate {
             float delta,
             Runnable beforePhysics,
             Runnable afterAnimation) {
+        run(physics, animation, particles, delta, beforePhysics, null, afterAnimation);
+    }
+
+    /**
+     * Advances {@code beforePhysics} → physics → {@code afterPhysics} → animation → {@code
+     * afterAnimation} → particles when each dependency is non-null.
+     */
+    public static void run(
+            Physics physics,
+            Animation animation,
+            Particles particles,
+            float delta,
+            Runnable beforePhysics,
+            Runnable afterPhysics,
+            Runnable afterAnimation) {
         if (beforePhysics != null) {
             beforePhysics.run();
         }
         if (physics != null) {
             physics.step(delta);
+        }
+        if (afterPhysics != null) {
+            afterPhysics.run();
         }
         if (animation != null) {
             animation.tickAll(delta);

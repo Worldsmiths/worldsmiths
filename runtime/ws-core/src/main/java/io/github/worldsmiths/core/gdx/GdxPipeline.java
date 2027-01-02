@@ -30,6 +30,7 @@ import java.util.List;
  * fixed render resolution, world capture + dest-rect present run even with stock tint off. After
  * {@code update}, steps {@link Physics} then ticks {@link Animation}, optional after-animation
  * hook, then {@link Particles}. Optional before-physics hook syncs scene bodies before the step.
+ * Optional after-physics hook writes DYNAMIC poses back onto local transforms.
  */
 final class GdxPipeline implements Pipeline {
     private final Gpu gpu;
@@ -37,6 +38,7 @@ final class GdxPipeline implements Pipeline {
     private final Animation animation;
     private final Particles particles;
     private final Runnable beforePhysics;
+    private final Runnable afterPhysics;
     private final Runnable afterAnimation;
     private final Viewport viewport;
     private final HdpiScale hdpiScale;
@@ -95,11 +97,30 @@ final class GdxPipeline implements Pipeline {
             Runnable beforePhysics,
             Runnable afterAnimation) {
         this(
+                physics,
+                animation,
+                particles,
+                viewport,
+                beforePhysics,
+                null,
+                afterAnimation);
+    }
+
+    GdxPipeline(
+            Physics physics,
+            Animation animation,
+            Particles particles,
+            Viewport viewport,
+            Runnable beforePhysics,
+            Runnable afterPhysics,
+            Runnable afterAnimation) {
+        this(
                 new LibGdxGpu(),
                 physics,
                 animation,
                 particles,
                 beforePhysics,
+                afterPhysics,
                 afterAnimation,
                 viewport,
                 LibGdxHdpiScale.INSTANCE);
@@ -131,7 +152,7 @@ final class GdxPipeline implements Pipeline {
             Particles particles,
             Viewport viewport,
             HdpiScale hdpiScale) {
-        this(gpu, physics, animation, particles, null, null, viewport, hdpiScale);
+        this(gpu, physics, animation, particles, null, null, null, viewport, hdpiScale);
     }
 
     GdxPipeline(
@@ -142,7 +163,7 @@ final class GdxPipeline implements Pipeline {
             Runnable afterAnimation,
             Viewport viewport,
             HdpiScale hdpiScale) {
-        this(gpu, physics, animation, particles, null, afterAnimation, viewport, hdpiScale);
+        this(gpu, physics, animation, particles, null, null, afterAnimation, viewport, hdpiScale);
     }
 
     GdxPipeline(
@@ -151,6 +172,28 @@ final class GdxPipeline implements Pipeline {
             Animation animation,
             Particles particles,
             Runnable beforePhysics,
+            Runnable afterAnimation,
+            Viewport viewport,
+            HdpiScale hdpiScale) {
+        this(
+                gpu,
+                physics,
+                animation,
+                particles,
+                beforePhysics,
+                null,
+                afterAnimation,
+                viewport,
+                hdpiScale);
+    }
+
+    GdxPipeline(
+            Gpu gpu,
+            Physics physics,
+            Animation animation,
+            Particles particles,
+            Runnable beforePhysics,
+            Runnable afterPhysics,
             Runnable afterAnimation,
             Viewport viewport,
             HdpiScale hdpiScale) {
@@ -165,6 +208,7 @@ final class GdxPipeline implements Pipeline {
         this.animation = animation;
         this.particles = particles;
         this.beforePhysics = beforePhysics;
+        this.afterPhysics = afterPhysics;
         this.afterAnimation = afterAnimation;
         this.viewport = viewport;
         this.hdpiScale = hdpiScale;
@@ -230,7 +274,13 @@ final class GdxPipeline implements Pipeline {
                 },
                 rt,
                 PipelineAfterUpdate.runnable(
-                        physics, animation, particles, delta, beforePhysics, afterAnimation),
+                        physics,
+                        animation,
+                        particles,
+                        delta,
+                        beforePhysics,
+                        afterPhysics,
+                        afterAnimation),
                 rt
                         ? new Runnable() {
                             @Override

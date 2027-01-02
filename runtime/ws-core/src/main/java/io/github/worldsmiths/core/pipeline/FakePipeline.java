@@ -14,8 +14,9 @@ import java.util.List;
  * touching GL. <strong>Breaking (05d / migrate from 05b):</strong> {@link #onResize} / {@link
  * Command.Kind#RESIZE_RECREATE} dimensions are the policy <em>render</em> target size (not always
  * the window). When constructed with {@link Physics} / {@link Animation} / {@link Particles}, runs
- * the optional before-physics hook, then physics, animation, optional after-animation hook, then
- * particles after {@code update} via {@link PipelineAfterUpdate} and {@link PipelineFrameSchedule}.
+ * the optional before-physics hook, then physics, optional after-physics writeback, animation,
+ * optional after-animation hook, then particles after {@code update} via {@link
+ * PipelineAfterUpdate} and {@link PipelineFrameSchedule}.
  */
 public final class FakePipeline implements Pipeline {
     private final List<Command> commands = new ArrayList<Command>();
@@ -24,6 +25,7 @@ public final class FakePipeline implements Pipeline {
     private final Animation animation;
     private final Particles particles;
     private final Runnable beforePhysics;
+    private final Runnable afterPhysics;
     private final Runnable afterAnimation;
     private boolean stockTintEnabled;
     private boolean forceStockTintConfigureFailure;
@@ -55,10 +57,21 @@ public final class FakePipeline implements Pipeline {
             Particles particles,
             Runnable beforePhysics,
             Runnable afterAnimation) {
+        this(physics, animation, particles, beforePhysics, null, afterAnimation);
+    }
+
+    public FakePipeline(
+            Physics physics,
+            Animation animation,
+            Particles particles,
+            Runnable beforePhysics,
+            Runnable afterPhysics,
+            Runnable afterAnimation) {
         this.physics = physics;
         this.animation = animation;
         this.particles = particles;
         this.beforePhysics = beforePhysics;
+        this.afterPhysics = afterPhysics;
         this.afterAnimation = afterAnimation;
     }
 
@@ -98,7 +111,13 @@ public final class FakePipeline implements Pipeline {
                 worldPassExtra,
                 stockTintEnabled,
                 PipelineAfterUpdate.runnable(
-                        physics, animation, particles, delta, beforePhysics, afterAnimation),
+                        physics,
+                        animation,
+                        particles,
+                        delta,
+                        beforePhysics,
+                        afterPhysics,
+                        afterAnimation),
                 new Runnable() {
                     @Override
                     public void run() {
