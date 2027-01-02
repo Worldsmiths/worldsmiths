@@ -150,8 +150,13 @@ abstract class SessionUiKit implements UiKit {
       throw wrapLoadFailure(path, e);
     }
     UiSession scratch = new UiSession(null, UiRecorder.NONE);
+    Theme namedTheme = null;
     try {
       UiCodec.instantiate(json, scratch);
+      String themePath = UiCodec.themePath(json);
+      if (themePath != null) {
+        namedTheme = readTheme(themePath);
+      }
     } catch (EngineException e) {
       scratch.clear();
       throw wrapLoadFailure(path, e);
@@ -167,6 +172,39 @@ abstract class SessionUiKit implements UiKit {
       throw wrapLoadFailure(path, e);
     }
     scratch.clear();
+    if (namedTheme != null) {
+      session.setTheme(namedTheme);
+    }
+  }
+
+  @Override
+  public void loadTheme(String path) {
+    Theme decoded = readTheme(path);
+    session.setTheme(decoded);
+  }
+
+  Theme readTheme(String path) {
+    if (files == null) {
+      throw new EngineException("UiKit Files are not wired");
+    }
+    if (path == null || path.isEmpty()) {
+      throw new EngineException("Theme path must be non-empty");
+    }
+    String json;
+    try {
+      json = files.readString(path);
+    } catch (EngineException e) {
+      throw wrapThemeFailure(path, e);
+    } catch (RuntimeException e) {
+      throw wrapThemeFailure(path, e);
+    }
+    try {
+      return ThemeCodec.decode(json);
+    } catch (EngineException e) {
+      throw wrapThemeFailure(path, e);
+    } catch (RuntimeException e) {
+      throw wrapThemeFailure(path, e);
+    }
   }
 
   private static EngineException wrapLoadFailure(String path, RuntimeException cause) {
@@ -176,6 +214,20 @@ abstract class SessionUiKit implements UiKit {
       return (EngineException) cause;
     }
     String message = cause.getMessage() == null ? "Failed to load UI document: " + path : cause.getMessage();
+    if (!message.contains(String.valueOf(path))) {
+      message = message + ": " + path;
+    }
+    return new EngineException(message, cause);
+  }
+
+  private static EngineException wrapThemeFailure(String path, RuntimeException cause) {
+    if (cause instanceof EngineException
+        && cause.getMessage() != null
+        && cause.getMessage().contains(String.valueOf(path))) {
+      return (EngineException) cause;
+    }
+    String message =
+        cause.getMessage() == null ? "Failed to load Theme asset: " + path : cause.getMessage();
     if (!message.contains(String.valueOf(path))) {
       message = message + ": " + path;
     }

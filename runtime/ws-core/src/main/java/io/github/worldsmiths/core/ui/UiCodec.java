@@ -40,7 +40,7 @@ public final class UiCodec {
       throw new EngineException("Unsupported schemaVersion: " + version);
     }
     if (root.has("theme")) {
-      throw new EngineException("UI document theme is not applied in this load");
+      themePath(root);
     }
     JsonValue roots = root.get("roots");
     if (roots == null || !roots.isArray()) {
@@ -55,6 +55,37 @@ public final class UiCodec {
     }
     decode.applyLabelledBy();
     decode.requireLegalRoots();
+  }
+
+  static String themePath(String json) {
+    if (json == null) {
+      throw new EngineException("UI document JSON must be non-null");
+    }
+    JsonValue root;
+    try {
+      root = new JsonReader().parse(json);
+    } catch (SerializationException e) {
+      throw new EngineException("UI document is not valid JSON", e);
+    }
+    if (root == null || !root.isObject()) {
+      throw new EngineException("UI document must be a JSON object");
+    }
+    return themePath(root);
+  }
+
+  private static String themePath(JsonValue root) {
+    if (!root.has("theme")) {
+      return null;
+    }
+    JsonValue theme = root.get("theme");
+    if (theme == null || !theme.isString()) {
+      throw new EngineException("UI document theme must be a path string");
+    }
+    String path = theme.asString();
+    if (path == null || path.isEmpty()) {
+      throw new EngineException("UI document theme path must be non-empty");
+    }
+    return path;
   }
 
   private static final Set<String> DOCUMENT_KEYS = keys("schemaVersion", "theme", "roots");

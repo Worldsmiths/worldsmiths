@@ -1632,7 +1632,7 @@ public final class Theme {
         Collections.<String, LabelVariation>emptyMap());
   }
 
-  private Theme(
+  Theme(
       float panelR,
       float panelG,
       float panelB,

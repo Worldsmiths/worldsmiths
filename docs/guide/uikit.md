@@ -97,7 +97,8 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `draw(draw2d, font)` | `setOrtho2D` + single Y-flip into Draw2D space; Scroll paints under scissor; records draw leaf kinds on Fake |
 | `find(id)` | Live widget by id, walking roots then nested children. Miss, `null`, or blank id returns `null`. Hidden widgets still match |
 | `findButton(id)` / `findToggle(id)` / `findLabel(id)` / `findSlider(id)` / `findCheckBox(id)` / `findDropdown(id)` / `findPanel(id)` / `findVBox(id)` / `findHBox(id)` / `findGrid(id)` / `findModal(id)` / `findImage(id)` / `findColorRect(id)` / `findProgress(id)` / `findTextField(id)` / `findRadioGroup(id)` / `findRadio(id)` / `findScroll(id)` / `findList(id)` / `findTabs(id)` / `findSpacer(id)` | Typed lookup. Matching type on a hit; `null` on a miss or wrong type |
-| `load(path)` | Read a packaged UI document and replace the live widget tree on success. Failed load keeps the previous tree. Does not unbind measure |
+| `load(path)` | Read a packaged UI document and replace the live widget tree on success. Failed load keeps the previous tree. Does not unbind measure. A document that names `theme` applies that Theme asset |
+| `loadTheme(path)` | Read a packaged Theme asset and replace the session Theme on success. Decode starts from `Theme.defaults()`. Failed load keeps the previous Theme |
 
 ### Find by id
 
@@ -117,7 +118,7 @@ Failed load throws `EngineException` that names the path (or the illegal type / 
 
 Document fields: `schemaVersion` `1`, optional `theme`, and `roots`. Widget `type` is the Java type name (`Button`, `ModalOverlay`, …). Property names follow the Java setters (`labelKey`, `textKey`, `variation`, `labelledBy`, `dock`, `expand`, `icon`, `pad`, `gap`, `columns`, …). Dropdown, List, and Tabs use `items` / `tabs` / `page`, not `children`. Nested Panels are legal in a document even when a root HUD Panel is also present.
 
-A document that omits `theme` keeps the session Theme from `setTheme` or `Theme.defaults()`. Theme asset decode is a later slice: a document that names `theme` fails closed on this load.
+A document that omits `theme` keeps the session Theme from `setTheme`, `loadTheme`, or `Theme.defaults()`. A document that names `theme` loads that Theme asset before replacing the tree. If that Theme path is missing or the Theme asset is invalid, load fails, the previous tree stays, and the previous Theme stays.
 
 Key-bound labels stay empty until `refreshLocalized`, same as `buttonKey` / `labelKey`. After load, bind with `find` / typed finders. Java factories stay valid for games that never load a UI file. World scene JSON stays a world document.
 
@@ -127,6 +128,33 @@ kit.bindMeasure(hudFont);
 kit.load("ui/menu.json");
 kit.refreshLocalized(services.localization());
 Button play = kit.findButton("play");
+```
+
+### Load a Theme asset
+
+`kit.loadTheme(path)` reads a packaged Theme JSON through the kit `Files` and replaces the session Theme on success. Decode starts from `Theme.defaults()`. Omitted roles keep those defaults. Java `setTheme` and the existing `Theme` constructors stay valid for games that never load a Theme file.
+
+Failed Theme load throws `EngineException` that names the path and **keeps the previous Theme**. Missing `ui/missing-theme.json`, unknown Theme keys, and non-finite RGBA / sizes / borders fail closed. A Theme asset that names a missing Panel nine-slice texture still loads; layout or draw then fails closed and names that texture path, same as Java `withPanelNine`.
+
+Theme fields: `schemaVersion` `1`, optional color roles as RGBA arrays (`panel`, `button`, `focus`, `toggleOn`, `toggleOff`, `sliderTrack`, `sliderFill`, `sliderThumb`, `scrollTrack`, `progressTrack`, `progressFill`, `checkboxBox`, `checkboxMark`, `fieldFill`, `fieldCaret`, `fieldPlaceholder`, `hover`, `pressed`, `selected`), optional `body` / `title` sizes, optional `panelNine` (`path`, `left`, `right`, `top`, `bottom` texels), and optional `buttonVariations` / `radioVariations` / `labelVariations`. Button variations author `fill` and `selected`. Radio variations author `fill` and optional `selected`. Label variations author `color` and `fill`.
+
+```json
+{
+  "schemaVersion": 1,
+  "panelNine": { "path": "ui/panel.png", "left": 8, "right": 8, "top": 8, "bottom": 8 },
+  "buttonVariations": {
+    "ghost": {
+      "fill": [0.10, 0.12, 0.16, 0.45],
+      "selected": [0.22, 0.55, 0.40, 1.0]
+    }
+  }
+}
+```
+
+```java
+UiKit kit = services.uiKit();
+kit.loadTheme("ui/theme.json");
+kit.load("ui/menu.json");
 ```
 
 ### Leaves / containers (selected)

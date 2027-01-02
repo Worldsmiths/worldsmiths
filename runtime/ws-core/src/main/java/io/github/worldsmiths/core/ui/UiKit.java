@@ -45,9 +45,17 @@ public interface UiKit {
   /**
    * Load a packaged UI document from {@code path} and replace the live widget tree on success.
    * Failed load keeps the previous tree. Does not unbind measure. Key-bound text stays empty until
-   * {@link #refreshLocalized}. A document that omits {@code theme} keeps the session Theme.
+   * {@link #refreshLocalized}. A document that omits {@code theme} keeps the session Theme. A
+   * document that names {@code theme} applies that Theme asset on success.
    */
   void load(String path);
+
+  /**
+   * Load a packaged Theme asset from {@code path} and replace the session Theme on success. Decode
+   * starts from {@link Theme#defaults()}; omitted roles keep those defaults. Failed load keeps the
+   * previous Theme.
+   */
+  void loadTheme(String path);
 
   /**
    * First live widget whose {@link UiNode#id()} equals {@code id}, walking roots then descendants.

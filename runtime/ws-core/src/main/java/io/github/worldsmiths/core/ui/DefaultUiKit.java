@@ -19,7 +19,7 @@ public final class DefaultUiKit extends SessionUiKit {
     this(textures, null);
   }
 
-  /** Bag wiring: Textures for Image paths and Files for {@link #load(String)}. */
+  /** Bag wiring: Textures for Image paths and Files for {@link #load(String)} / {@link #loadTheme(String)}. */
   public DefaultUiKit(Textures textures, Files files) {
     session = new UiSession(null, UiRecorder.NONE);
     session.bindTextures(textures);

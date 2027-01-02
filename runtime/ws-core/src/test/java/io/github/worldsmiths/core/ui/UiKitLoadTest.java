@@ -213,23 +213,32 @@ class UiKitLoadTest {
   }
 
   @Test
-  void documentThemeFailsClosedUntilThemeDecode() {
+  void documentThatNamesThemeAppliesThatThemeAsset() {
     FakeEngineServices services = new FakeEngineServices();
     UiKit kit = services.uiKit();
-    Button play = kit.button("play", "Play");
+    services.files().putInternal("ui/theme.json", UiKitThemeLoadTest.THEME_JSON);
     services
         .files()
         .putInternal(
             "ui/themed.json",
             "{\"schemaVersion\":1,\"theme\":\"ui/theme.json\",\"roots\":["
-                + "{\"type\":\"Button\",\"id\":\"play\",\"label\":\"Play\"}"
+                + "{\"type\":\"Button\",\"id\":\"settings\",\"label\":\"Settings\",\"variation\":\"ghost\"}"
                 + "]}");
 
-    EngineException thrown =
-        assertThrows(EngineException.class, () -> kit.load("ui/themed.json"));
+    kit.load("ui/themed.json");
 
-    assertTrue(thrown.getMessage().contains("ui/themed.json"), thrown.getMessage());
-    assertSame(play, kit.find("play"));
+    assertNotNull(kit.findButton("settings"));
+    kit.setViewport(400, 600, Insets.ZERO, 1f);
+    FakeUiKit fake = (FakeUiKit) kit;
+    fake.seedMeasureAdvance("Settings", 64f);
+    fake.seedMeasureLineHeight(16f);
+    kit.layout();
+    services.draw2d().clear();
+    services.ui().putFont("fonts/hud.fnt");
+    kit.draw(services.draw2d(), services.ui().createFont("fonts/hud.fnt"));
+    assertTrue(
+        UiKitThemeLoadTest.containsFilledColor(services.draw2d(), 0.10f, 0.12f, 0.16f, 0.45f),
+        "document that names ui/theme.json must apply the ghost fill");
   }
 
   @Test
