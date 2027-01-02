@@ -70,7 +70,10 @@ on the body uses `originX/Y` at half its size (for a 1×1 sprite, `0.5`).
 
 Do **not** dual-write DYNAMIC or character transforms every frame. Apply forces / impulses / velocity in
 `update` and let writeback move the node. Move a kinematic platform by writing its `Transform2D`.
-Set character walk speed on `CharacterBody2D.velocityX` and jump on `velocityY`.
+Set character walk speed on `CharacterBody2D.velocityX` and jump on `velocityY`. A non-zero
+`velocityY` replaces vertical velocity that bind frame; `velocityY == 0` keeps the current
+vertical velocity so gravity can run. Jump is a one-frame write; clear `velocityY` on later
+frames or the jump velocity is re-applied.
 
 Fake character slide uses axis-aligned bounds (circles as their bounding square) and separates
 on the smaller overlap axis. GDX uses Box2D contacts, fixed rotation, and the same author

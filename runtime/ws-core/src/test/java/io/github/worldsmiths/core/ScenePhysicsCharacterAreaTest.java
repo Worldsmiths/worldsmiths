@@ -109,6 +109,92 @@ class ScenePhysicsCharacterAreaTest {
     }
 
     @Test
+    void leavingJumpVelocityReappliesWhileClearingLetsTheCharacterFall() {
+        FakeEngineServices holdServices = new FakeEngineServices();
+        Transform2D holdPose = new Transform2D(0f, 5f);
+        CharacterBody2D holdCharacter = new CharacterBody2D();
+        holdServices
+                .scenes()
+                .switchTo(
+                        new Scene("hold-jump")
+                                .add(
+                                        new Node("floor")
+                                                .add(new Transform2D(0f, 0f))
+                                                .add(new StaticBody2D())
+                                                .add(box(20f, 1f)))
+                                .add(
+                                        new Node("player")
+                                                .add(holdPose)
+                                                .add(holdCharacter)
+                                                .add(box(1f, 1f))));
+
+        for (int i = 0; i < 60; i++) {
+            holdServices.pipeline().runFrame(new IdleGame(), 1f / 60f);
+        }
+        assertTrue(holdCharacter.grounded, "precondition: character is grounded before jump");
+        float restY = holdPose.y;
+
+        holdCharacter.velocityY = 12f;
+        for (int i = 0; i < 20; i++) {
+            holdServices.pipeline().runFrame(new IdleGame(), 1f / 60f);
+        }
+        float afterHold = holdPose.y;
+        assertTrue(afterHold > restY + 1f, "holding velocityY at 12 must keep climbing");
+
+        for (int i = 0; i < 20; i++) {
+            holdServices.pipeline().runFrame(new IdleGame(), 1f / 60f);
+        }
+        assertTrue(
+                holdPose.y > afterHold,
+                "leaving velocityY at 12 re-applies upward velocity each bind");
+
+        FakeEngineServices clearServices = new FakeEngineServices();
+        Transform2D clearPose = new Transform2D(0f, 5f);
+        CharacterBody2D clearCharacter = new CharacterBody2D();
+        clearServices
+                .scenes()
+                .switchTo(
+                        new Scene("clear-jump")
+                                .add(
+                                        new Node("floor")
+                                                .add(new Transform2D(0f, 0f))
+                                                .add(new StaticBody2D())
+                                                .add(box(20f, 1f)))
+                                .add(
+                                        new Node("player")
+                                                .add(clearPose)
+                                                .add(clearCharacter)
+                                                .add(box(1f, 1f))));
+
+        for (int i = 0; i < 60; i++) {
+            clearServices.pipeline().runFrame(new IdleGame(), 1f / 60f);
+        }
+        assertTrue(clearCharacter.grounded, "precondition: character is grounded before jump");
+
+        clearCharacter.velocityY = 12f;
+        clearServices.pipeline().runFrame(new IdleGame(), 1f / 60f);
+        float afterJump = clearPose.y;
+        assertTrue(afterJump > 1.0f, "one-frame jump must leave the floor");
+
+        clearCharacter.velocityY = 0f;
+        clearServices.pipeline().runFrame(new IdleGame(), 1f / 60f);
+        assertTrue(
+                clearPose.y > afterJump,
+                "velocityY == 0 must keep the upward velocity so the jump continues");
+
+        for (int i = 0; i < 20; i++) {
+            clearServices.pipeline().runFrame(new IdleGame(), 1f / 60f);
+        }
+        float midFlightY = clearPose.y;
+        assertTrue(midFlightY > afterJump, "cleared jump must still rise under gravity");
+
+        for (int i = 0; i < 50; i++) {
+            clearServices.pipeline().runFrame(new IdleGame(), 1f / 60f);
+        }
+        assertTrue(clearPose.y < midFlightY, "clearing velocityY to 0 lets the character fall");
+    }
+
+    @Test
     void walkingIntoAnAreaReportsEnterThenStay() {
         FakeEngineServices services = new FakeEngineServices();
         services.physics().setGravity(0f, 0f);
