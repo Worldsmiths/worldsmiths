@@ -49,6 +49,8 @@ public final class FakeEngineServices implements EngineServices {
     private final SceneMeshBinder sceneMeshBinder;
     /** Engine-owned particle bind; installed via {@link SceneParticleBagSupport}. */
     private final SceneParticleBinder sceneParticleBinder;
+    /** Engine-owned physics bind; installed via {@link ScenePhysicsBagSupport}. */
+    private final ScenePhysicsBinder scenePhysicsBinder;
     private final FakeViewport viewport = new FakeViewport();
     /** Shared so FakePhysics STEP and FakeParticles UPDATE can be ordered in one frame. */
     private final FakeScheduleSeq scheduleSeq = new FakeScheduleSeq();
@@ -57,15 +59,22 @@ public final class FakeEngineServices implements EngineServices {
     private final FakePhysics physics = new FakePhysics(scheduleSeq);
     private final FakeAnimation animation = new FakeAnimation(scheduleSeq);
     /**
-     * After-animation hook captures {@code this} so binder sync sees the bag; install runs in the
-     * instance init block after field construction, but the runnable only fires on {@code
-     * runFrame}.
+     * Before-physics and after-animation hooks capture {@code this} so binder sync sees the bag;
+     * install runs in the instance init block after field construction, but the runnables only
+     * fire on {@code runFrame}.
      */
     private final FakePipeline pipeline =
             new FakePipeline(
                     physics,
                     animation,
                     particles,
+                    new Runnable() {
+                        @Override
+                        public void run() {
+                            ScenePhysicsBagSupport.syncAll(
+                                    FakeEngineServices.this, scenes.roots());
+                        }
+                    },
                     new Runnable() {
                         @Override
                         public void run() {
@@ -113,6 +122,7 @@ public final class FakeEngineServices implements EngineServices {
     {
         sceneMeshBinder = SceneMeshBagSupport.install(this, assets, scenes);
         sceneParticleBinder = SceneParticleBagSupport.install(this, particles, scenes);
+        scenePhysicsBinder = ScenePhysicsBagSupport.install(this, physics, scenes);
         particles.bindCameraServices(this);
         viewport.bindCameraServices(this);
         draw2d.bindCameraServices(this);
@@ -142,6 +152,11 @@ public final class FakeEngineServices implements EngineServices {
     /** Same-package resolve of the engine-owned scene particle binder (tests / host wiring). */
     SceneParticleBinder sceneParticleBinder() {
         return sceneParticleBinder;
+    }
+
+    /** Same-package resolve of the engine-owned scene physics binder (tests / host wiring). */
+    ScenePhysicsBinder scenePhysicsBinder() {
+        return scenePhysicsBinder;
     }
 
     private static FakeParticles newParticles(

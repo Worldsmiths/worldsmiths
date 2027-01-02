@@ -25,13 +25,14 @@ Samples:
 Each displayed frame (`GdxEngineHost` → `pipeline().runFrame`):
 
 1. **update** — `game.update(delta)`
-2. **physics** — `physics().step(delta)` (engine-owned; authors do not call)
-3. **animation** — `animation().tickAll(delta)` (engine-owned; see [Animation](animation.md))
-4. **particle binder sync** — engine-owned SceneParticleBinder (after animation, before tick; authors do not call)
-5. **particle tick** — `particles().tickAll(delta)` (engine-owned; authors do not call)
-6. **world** — `game.render()` / retained scene, then world-tagged particle draw
-7. **post** — optional stock fullscreen tint
-8. **overlay** — `game.renderOverlay()`, then overlay-tagged particle draw
+2. **scene physics bind** — engine-owned ScenePhysicsBinder (after update, before physics step; authors do not call)
+3. **physics** — `physics().step(delta)` (engine-owned; authors do not call)
+4. **animation** — `animation().tickAll(delta)` (engine-owned; see [Animation](animation.md))
+5. **particle binder sync** — engine-owned SceneParticleBinder (after animation, before tick; authors do not call)
+6. **particle tick** — `particles().tickAll(delta)` (engine-owned; authors do not call)
+7. **world** — `game.render()` / retained scene, then world-tagged particle draw
+8. **post** — optional stock fullscreen tint
+9. **overlay** — `game.renderOverlay()`, then overlay-tagged particle draw
 
 With stock tint on, **world-tagged** particles are captured and graded with the world.
 **Overlay-tagged** particles draw after post and stay sharp. See [Pipeline](pipeline.md) and

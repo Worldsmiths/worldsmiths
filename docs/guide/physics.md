@@ -20,11 +20,13 @@ crates; forces only in `update`; Fake `:game:test` collide-then-rest; desktop RE
 Each displayed frame (`GdxEngineHost` → `pipeline().runFrame`):
 
 1. **update** — `game.update(delta)` (apply forces / impulses / spawn poses here)
-2. **physics** — `physics().step(delta)` (engine-owned; authors do not call)
-3. **animation** — `animation().tickAll(delta)` (engine-owned; see [Animation](animation.md))
-4. **particle tick** — `particles().tickAll(delta)`
-5. **world** — `game.render()` / retained scene reads updated transforms
-6. **post** / **overlay** — as usual
+2. **scene physics bind** — engine-owned ScenePhysicsBinder walks live roots and creates bodies (authors do not call)
+3. **physics** — `physics().step(delta)` (engine-owned; authors do not call)
+4. **animation** — `animation().tickAll(delta)` (engine-owned; see [Animation](animation.md))
+5. **particle binder sync** — engine-owned SceneParticleBinder (after animation, before tick; authors do not call)
+6. **particle tick** — `particles().tickAll(delta)`
+7. **world** — `game.render()` / retained scene reads updated transforms
+8. **post** / **overlay** — as usual
 
 While the host is paused, `runFrame` is skipped — physics freezes with the frame. See
 [Lifecycle](lifecycle.md) and [Pipeline](pipeline.md). Do **not** animate `DYNAMIC` body
@@ -46,7 +48,9 @@ velocity on `Body2D` are also in author cell space.
 `Transform2D.rotation` is **degrees**. GDX converts to Box2D radians at body create, STATIC /
 KINEMATIC sync, and DYNAMIC writeback. Fake writes the same DYNAMIC rotation in degrees.
 
-Body pose is the **shape center**.
+Body pose is the **shape center**. A `Transform2D` on a bound body node is that center.
+Sprite default origin stays the dest **bottom-left** (`originX/Y` 0). A sprite that must sit
+on the body uses `originX/Y` at half its size (for a 1×1 sprite, `0.5`).
 
 ## Ownership (DYNAMIC vs STATIC vs KINEMATIC)
 
@@ -105,6 +109,24 @@ world returns an empty list.
 
 Null transform or invalid config (missing mode, non-positive box/circle/density, layer out of
 range) → `EngineException` with no sticky body for that create.
+
+## Scene bodies
+
+Place a body in scene JSON (or Java) with `Transform2D`, a body component, and `CollisionShape2D`
+on the same node:
+
+- `StaticBody2D` — STATIC; author owns pose. Fields: `layer` (default 0), `mask` (default all bits).
+- `RigidBody2D` — `mode` `DYNAMIC` or `KINEMATIC` (default DYNAMIC), plus `layer` / `mask`.
+- `CollisionShape2D` — `kind` `BOX` (default) with positive `width`/`height`, or `CIRCLE` with
+  positive `radius`.
+
+The engine binds visible nodes once per node identity on the first frame after load, before
+`physics.step`. A second frame reuses the same bodies. Hidden parents skip that subtree. A body
+node with no `Transform2D`, or a non-positive shape, is skipped for that node and does not leave a
+sticky body. Scenes with no body components bind 0 bodies. Scene replace disposes binder-owned
+bodies; additive unload leaves bodies on remaining roots.
+
+`createBody2D` stays valid for imperative bodies.
 
 ## Scene teardown and dispose
 

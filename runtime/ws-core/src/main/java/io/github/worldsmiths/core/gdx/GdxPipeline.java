@@ -29,13 +29,14 @@ import java.util.List;
  * no RT handles escape this package. When a {@link Viewport} policy requires non-1:1 present or a
  * fixed render resolution, world capture + dest-rect present run even with stock tint off. After
  * {@code update}, steps {@link Physics} then ticks {@link Animation}, optional after-animation
- * hook, then {@link Particles}.
+ * hook, then {@link Particles}. Optional before-physics hook syncs scene bodies before the step.
  */
 final class GdxPipeline implements Pipeline {
     private final Gpu gpu;
     private final Physics physics;
     private final Animation animation;
     private final Particles particles;
+    private final Runnable beforePhysics;
     private final Runnable afterAnimation;
     private final Viewport viewport;
     private final HdpiScale hdpiScale;
@@ -80,6 +81,25 @@ final class GdxPipeline implements Pipeline {
                 physics,
                 animation,
                 particles,
+                null,
+                afterAnimation,
+                viewport,
+                LibGdxHdpiScale.INSTANCE);
+    }
+
+    GdxPipeline(
+            Physics physics,
+            Animation animation,
+            Particles particles,
+            Viewport viewport,
+            Runnable beforePhysics,
+            Runnable afterAnimation) {
+        this(
+                new LibGdxGpu(),
+                physics,
+                animation,
+                particles,
+                beforePhysics,
                 afterAnimation,
                 viewport,
                 LibGdxHdpiScale.INSTANCE);
@@ -111,7 +131,7 @@ final class GdxPipeline implements Pipeline {
             Particles particles,
             Viewport viewport,
             HdpiScale hdpiScale) {
-        this(gpu, physics, animation, particles, null, viewport, hdpiScale);
+        this(gpu, physics, animation, particles, null, null, viewport, hdpiScale);
     }
 
     GdxPipeline(
@@ -119,6 +139,18 @@ final class GdxPipeline implements Pipeline {
             Physics physics,
             Animation animation,
             Particles particles,
+            Runnable afterAnimation,
+            Viewport viewport,
+            HdpiScale hdpiScale) {
+        this(gpu, physics, animation, particles, null, afterAnimation, viewport, hdpiScale);
+    }
+
+    GdxPipeline(
+            Gpu gpu,
+            Physics physics,
+            Animation animation,
+            Particles particles,
+            Runnable beforePhysics,
             Runnable afterAnimation,
             Viewport viewport,
             HdpiScale hdpiScale) {
@@ -132,6 +164,7 @@ final class GdxPipeline implements Pipeline {
         this.physics = physics;
         this.animation = animation;
         this.particles = particles;
+        this.beforePhysics = beforePhysics;
         this.afterAnimation = afterAnimation;
         this.viewport = viewport;
         this.hdpiScale = hdpiScale;
@@ -197,7 +230,7 @@ final class GdxPipeline implements Pipeline {
                 },
                 rt,
                 PipelineAfterUpdate.runnable(
-                        physics, animation, particles, delta, afterAnimation),
+                        physics, animation, particles, delta, beforePhysics, afterAnimation),
                 rt
                         ? new Runnable() {
                             @Override
