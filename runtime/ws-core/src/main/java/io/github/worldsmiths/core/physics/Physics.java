@@ -2,6 +2,7 @@ package io.github.worldsmiths.core.physics;
 
 import io.github.worldsmiths.core.Scene;
 import io.github.worldsmiths.core.Transform2D;
+import java.util.List;
 
 /**
  * Bag-owned 2D physics facade. Authors create bodies bound to live {@link Transform2D}; the engine
@@ -25,6 +26,20 @@ public interface Physics {
      * io.github.worldsmiths.core.EngineException}; no sticky body.
      */
     Body2D createBody2D(Body2DConfig config, Transform2D transform);
+
+    /**
+     * Cast a ray from {@code (fromX, fromY)} to {@code (toX, toY)} in cell units. Hits the first
+     * solid body whose layer matches {@code mask}. A miss or a length-0 ray returns {@code
+     * hit=false} and does not throw.
+     */
+    RayHit2D raycast(float fromX, float fromY, float toX, float toY, int mask);
+
+    /**
+     * Bodies whose fixtures overlap a circle at {@code (centerX, centerY)} with the given radius
+     * and whose layer matches {@code mask}. Empty world or no match returns an empty list; does
+     * not throw.
+     */
+    List<Body2D> overlapCircle(float centerX, float centerY, float radiusCells, int mask);
 
     /**
      * World gravity in cell units / s² (author space). Default {@code (0, -20)} so DYNAMIC bodies

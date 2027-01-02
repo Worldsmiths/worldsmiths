@@ -45,10 +45,84 @@ class FakePhysicsTest {
                                         new Body2DConfig().mode(BodyMode.STATIC).box(0f, 1f), pose));
         assertTrue(badBox.getMessage().toLowerCase().contains("box"));
 
+        EngineException badCircle =
+                assertThrows(
+                        EngineException.class,
+                        () ->
+                                physics.createBody2D(
+                                        new Body2DConfig().mode(BodyMode.DYNAMIC).circle(0f), pose));
+        assertTrue(badCircle.getMessage().toLowerCase().contains("circle"));
+
         assertEquals(0, physics.liveBodyCount());
         assertTrue(physics.commands().isEmpty());
         assertEquals(0f, pose.x, 1e-5f);
         assertEquals(2f, pose.y, 1e-5f);
+    }
+
+    @Test
+    void createBody2DWithLayerSixteenThrowsAndLeavesLiveCountUnchanged() {
+        FakePhysics physics = new FakeEngineServices().physics();
+        Transform2D pose = new Transform2D(0f, 2f);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(1f, 1f).density(1f), pose);
+        int liveBefore = physics.liveBodyCount();
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () ->
+                                physics.createBody2D(
+                                        new Body2DConfig()
+                                                .mode(BodyMode.DYNAMIC)
+                                                .box(1f, 1f)
+                                                .density(1f)
+                                                .layer(16),
+                                        new Transform2D(1f, 2f)));
+
+        assertTrue(thrown.getMessage().toLowerCase().contains("layer"));
+        assertEquals(liveBefore, physics.liveBodyCount());
+    }
+
+    @Test
+    void createBody2DWithLayerFifteenStillCreates() {
+        FakePhysics physics = new FakeEngineServices().physics();
+        Transform2D pose = new Transform2D(0f, 2f);
+
+        Body2D body =
+                physics.createBody2D(
+                        new Body2DConfig()
+                                .mode(BodyMode.DYNAMIC)
+                                .box(1f, 1f)
+                                .density(1f)
+                                .layer(15),
+                        pose);
+
+        assertTrue(body != null);
+        assertEquals(1, physics.liveBodyCount());
+    }
+
+    @Test
+    void createBody2DWithNegativeLayerThrowsAndLeavesLiveCountUnchanged() {
+        FakePhysics physics = new FakeEngineServices().physics();
+        Transform2D pose = new Transform2D(0f, 2f);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(1f, 1f).density(1f), pose);
+        int liveBefore = physics.liveBodyCount();
+
+        EngineException thrown =
+                assertThrows(
+                        EngineException.class,
+                        () ->
+                                physics.createBody2D(
+                                        new Body2DConfig()
+                                                .mode(BodyMode.DYNAMIC)
+                                                .box(1f, 1f)
+                                                .density(1f)
+                                                .layer(-1),
+                                        new Transform2D(1f, 2f)));
+
+        assertTrue(thrown.getMessage().toLowerCase().contains("layer"));
+        assertEquals(liveBefore, physics.liveBodyCount());
     }
 
     @Test
@@ -104,6 +178,91 @@ class FakePhysicsTest {
     }
 
     @Test
+    void dynamicCircleRestsOnStaticFloorAtRadiusPlusFloorHalfHeight() {
+        FakePhysics physics = new FakeEngineServices().physics();
+        Transform2D floorPose = new Transform2D(0f, 0f);
+        Transform2D circlePose = new Transform2D(0f, 5f);
+
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(20f, 1f).density(1f), floorPose);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.DYNAMIC).circle(0.5f).density(1f), circlePose);
+
+        for (int i = 0; i < 120; i++) {
+            physics.step(1f / 60f);
+        }
+
+        assertEquals(1.0f, circlePose.y, 0.05f);
+        assertEquals(0f, floorPose.x, 1e-5f);
+        assertEquals(0f, floorPose.y, 1e-5f);
+    }
+
+    @Test
+    void raycastLayerZeroMaskHitsFloorAndSkipsLayerTwoCoin() {
+        FakePhysics physics = new FakeEngineServices().physics();
+        physics.setGravity(0f, 0f);
+        Body2D floor =
+                physics.createBody2D(
+                        new Body2DConfig().mode(BodyMode.STATIC).box(4f, 1f).layer(0),
+                        new Transform2D(0f, 0f));
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(0.5f, 0.5f).layer(2),
+                new Transform2D(0f, 1.5f));
+
+        RayHit2D hit = physics.raycast(0f, 3f, 0f, -1f, 1);
+
+        assertTrue(hit.hit);
+        assertEquals(floor, hit.body);
+    }
+
+    @Test
+    void raycastHitReportsPointAndNormalWhileMissAndLengthZeroStayEmpty() {
+        FakePhysics physics = new FakeEngineServices().physics();
+        physics.setGravity(0f, 0f);
+        Body2D floor =
+                physics.createBody2D(
+                        new Body2DConfig().mode(BodyMode.STATIC).box(4f, 1f),
+                        new Transform2D(4f, 1f));
+
+        RayHit2D hit = physics.raycast(4f, 3f, 4f, 1f, -1);
+
+        assertTrue(hit.hit);
+        assertEquals(floor, hit.body);
+        assertEquals(4f, hit.pointX, 1e-4f);
+        assertEquals(1.5f, hit.pointY, 1e-4f);
+        assertEquals(0f, hit.normalX, 1e-4f);
+        assertEquals(1f, hit.normalY, 1e-4f);
+
+        RayHit2D miss = physics.raycast(0f, 10f, 0f, 8f, -1);
+        assertFalse(miss.hit);
+
+        RayHit2D zero = physics.raycast(4f, 3f, 4f, 3f, -1);
+        assertFalse(zero.hit);
+    }
+
+    @Test
+    void overlapCircleReturnsFloorAndCrateWhileEmptyWorldIsEmpty() {
+        FakePhysics empty = new FakeEngineServices().physics();
+        assertTrue(empty.overlapCircle(4f, 1f, 1f, -1).isEmpty());
+
+        FakePhysics physics = new FakeEngineServices().physics();
+        physics.setGravity(0f, 0f);
+        Body2D floor =
+                physics.createBody2D(
+                        new Body2DConfig().mode(BodyMode.STATIC).box(4f, 1f),
+                        new Transform2D(4f, 0f));
+        Body2D crate =
+                physics.createBody2D(
+                        new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f),
+                        new Transform2D(4f, 1f));
+
+        List<Body2D> hits = physics.overlapCircle(4f, 1f, 1f, -1);
+
+        assertTrue(hits.contains(floor));
+        assertTrue(hits.contains(crate));
+    }
+
+    @Test
     void staticFloorPoseChangeAfterCreateAffectsDynamicRestHeight() {
         FakePhysics physics = new FakeEngineServices().physics();
         Transform2D floorPose = new Transform2D(0f, 0f);
@@ -124,6 +283,46 @@ class FakePhysicsTest {
         float expectedRestY = 3f; // floor center 2 + half floor 0.5 + half crate 0.5
         assertEquals(expectedRestY, cratePose.y, 0.05f);
         assertEquals(2f, floorPose.y, 1e-5f);
+    }
+
+    @Test
+    void kinematicPoseStaysAuthorOwnedAndPushesDynamicCrate() {
+        FakePhysics physics = new FakeEngineServices().physics();
+        Transform2D platformPose = new Transform2D(0f, 0f);
+        Transform2D cratePose = new Transform2D(0f, 1f);
+
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.KINEMATIC).box(4f, 1f).density(1f), platformPose);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f).density(1f), cratePose);
+
+        for (int i = 0; i < 30; i++) {
+            physics.step(1f / 60f);
+        }
+        float restX = cratePose.x;
+        assertEquals(1f, cratePose.y, 0.05f, "precondition: crate rests on the kinematic platform");
+
+        platformPose.x = 2f;
+        for (int i = 0; i < 60; i++) {
+            physics.step(1f / 60f);
+        }
+
+        assertEquals(2f, platformPose.x, 1e-5f);
+        assertTrue(cratePose.x > restX, "crate x should increase after the platform moves");
+    }
+
+    @Test
+    void dynamicWritebackPublishesQuarterTurnAsNinetyDegrees() {
+        FakePhysics physics = new FakeEngineServices().physics();
+        Transform2D pose = new Transform2D(0f, 5f);
+        Body2D body =
+                physics.createBody2D(
+                        new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f).density(1f), pose);
+
+        physics.setSimulatedRotationDegrees(body, 90f);
+        physics.step(1f / 60f);
+
+        assertEquals(90f, pose.rotation, 1e-4f);
     }
 
     @Test
@@ -167,6 +366,42 @@ class FakePhysicsTest {
         body.applyForce(12f, 0f);
         physics.step(1f / 60f);
         return pose.x;
+    }
+
+    @Test
+    void nonMatchingMasksStayOverlappingAndAreNotInContact() {
+        FakePhysics physics = new FakeEngineServices().physics();
+        physics.setGravity(0f, 0f);
+        Transform2D leftPose = new Transform2D(0f, 0f);
+        Transform2D rightPose = new Transform2D(0.25f, 0f);
+        Body2D left =
+                physics.createBody2D(
+                        new Body2DConfig()
+                                .mode(BodyMode.DYNAMIC)
+                                .box(1f, 1f)
+                                .layer(0)
+                                .mask(1),
+                        leftPose);
+        Body2D right =
+                physics.createBody2D(
+                        new Body2DConfig()
+                                .mode(BodyMode.DYNAMIC)
+                                .box(1f, 1f)
+                                .layer(1)
+                                .mask(2),
+                        rightPose);
+
+        assertTrue(Math.abs(leftPose.x - rightPose.x) < 1f, "precondition: overlapping boxes");
+
+        for (int i = 0; i < 60; i++) {
+            physics.step(1f / 60f);
+        }
+
+        assertTrue(
+                Math.abs(leftPose.x - rightPose.x) < 1f,
+                "non-matching masks should leave the poses overlapping");
+        assertFalse(left.inContactWith(right));
+        assertFalse(right.inContactWith(left));
     }
 
     @Test

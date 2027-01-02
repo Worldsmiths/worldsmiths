@@ -12,9 +12,10 @@ import java.util.Set;
 
 /**
  * Recording {@link Physics} for headless tests. Records CREATE / STEP / DISPOSE / CLEAR (and thin
- * contact probes) and mutates bound DYNAMIC {@link Transform2D} x/y only under fixed dt (no angular
- * DOF) so N×{@code 1/60} proves collide-then-rest on a STATIC floor without natives. Re-reads STATIC
- * transforms each substep; applies {@code metersPerCell} to force/impulse like GDX.
+ * contact probes) and mutates bound DYNAMIC {@link Transform2D} x/y and rotation in degrees under
+ * fixed dt so N×{@code 1/60} proves collide-then-rest on a STATIC floor without natives. Re-reads
+ * STATIC and KINEMATIC transforms each substep; applies {@code metersPerCell} to force/impulse like
+ * GDX.
  */
 public final class FakePhysics implements Physics {
     private final FakeScheduleSeq scheduleSeq;
@@ -42,8 +43,17 @@ public final class FakePhysics implements Physics {
         validateCreate(config, transform);
         FakeBody2D body = new FakeBody2D(config, transform);
         live.add(body);
-        commands.add(Command.create(config.mode(), config.boxWidth(), config.boxHeight()));
+        float recW = config.isCircle() ? config.circleRadius() * 2f : config.boxWidth();
+        float recH = config.isCircle() ? config.circleRadius() * 2f : config.boxHeight();
+        commands.add(Command.create(config.mode(), recW, recH));
         return body;
+    }
+
+    static int layerBit(int layer) {
+        if (layer < 0 || layer > 15) {
+            throw new EngineException("Body2D layer is out of range");
+        }
+        return 1 << layer;
     }
 
     private void validateCreate(Body2DConfig config, Transform2D transform) {
@@ -56,15 +66,83 @@ public final class FakePhysics implements Physics {
         if (config.mode() == null) {
             throw new EngineException("Body2D requires a BodyMode");
         }
-        if (!(config.boxWidth() > 0f) || !(config.boxHeight() > 0f)) {
+        if (config.isCircle()) {
+            if (!(config.circleRadius() > 0f)) {
+                throw new EngineException("Body2D circle radius must be positive");
+            }
+        } else if (!(config.boxWidth() > 0f) || !(config.boxHeight() > 0f)) {
             throw new EngineException("Body2D box size must be positive");
         }
         if (!(config.density() > 0f)) {
             throw new EngineException("Body2D density must be positive");
         }
+        layerBit(config.layer());
         if (!(metersPerCell > 0f)) {
             throw new EngineException("metersPerCell must be positive");
         }
+    }
+
+    @Override
+    public RayHit2D raycast(float fromX, float fromY, float toX, float toY, int mask) {
+        float dx = toX - fromX;
+        float dy = toY - fromY;
+        if (dx == 0f && dy == 0f) {
+            return RayHit2D.MISS;
+        }
+        readAuthorOwnedPoses();
+        FakeBody2D best = null;
+        float bestT = Float.POSITIVE_INFINITY;
+        float bestPx = 0f;
+        float bestPy = 0f;
+        float bestNx = 0f;
+        float bestNy = 0f;
+        for (int i = 0; i < live.size(); i++) {
+            FakeBody2D body = live.get(i);
+            if (body.disposed) {
+                continue;
+            }
+            if ((layerBit(body.layer) & mask) == 0) {
+                continue;
+            }
+            float[] hit = body.rayAabb(fromX, fromY, dx, dy);
+            if (hit == null) {
+                continue;
+            }
+            if (hit[0] < bestT) {
+                bestT = hit[0];
+                best = body;
+                bestPx = hit[1];
+                bestPy = hit[2];
+                bestNx = hit[3];
+                bestNy = hit[4];
+            }
+        }
+        if (best == null) {
+            return RayHit2D.MISS;
+        }
+        return new RayHit2D(true, best, bestPx, bestPy, bestNx, bestNy);
+    }
+
+    @Override
+    public List<Body2D> overlapCircle(float centerX, float centerY, float radiusCells, int mask) {
+        if (!(radiusCells > 0f)) {
+            return Collections.emptyList();
+        }
+        readAuthorOwnedPoses();
+        List<Body2D> hits = new ArrayList<Body2D>();
+        for (int i = 0; i < live.size(); i++) {
+            FakeBody2D body = live.get(i);
+            if (body.disposed) {
+                continue;
+            }
+            if ((layerBit(body.layer) & mask) == 0) {
+                continue;
+            }
+            if (body.overlapsCircle(centerX, centerY, radiusCells)) {
+                hits.add(body);
+            }
+        }
+        return hits;
     }
 
     @Override
@@ -112,7 +190,7 @@ public final class FakePhysics implements Physics {
     }
 
     private void fixedStep(float dt) {
-        syncStaticFromTransforms();
+        syncAuthorOwnedFromTransforms();
         for (int i = 0; i < live.size(); i++) {
             live.get(i).integrate(dt, gravityX, gravityY);
         }
@@ -122,10 +200,40 @@ public final class FakePhysics implements Physics {
         }
     }
 
-    /** Match Gdx: author owns STATIC pose — re-read bound transform before each fixed substep. */
-    private void syncStaticFromTransforms() {
+    private void readAuthorOwnedPoses() {
         for (int i = 0; i < live.size(); i++) {
-            live.get(i).syncStaticFromTransform();
+            live.get(i).syncAuthorOwnedFromTransform();
+        }
+    }
+
+    /**
+     * Match Gdx: author owns STATIC and KINEMATIC pose — re-read bound transform before each
+     * fixed substep. KINEMATIC displacement carries overlapping DYNAMIC bodies.
+     */
+    private void syncAuthorOwnedFromTransforms() {
+        for (int i = 0; i < live.size(); i++) {
+            FakeBody2D mover = live.get(i);
+            float oldX = mover.x;
+            float oldY = mover.y;
+            mover.syncAuthorOwnedFromTransform();
+            if (mover.mode != BodyMode.KINEMATIC || mover.disposed) {
+                continue;
+            }
+            float dx = mover.x - oldX;
+            float dy = mover.y - oldY;
+            if (dx == 0f && dy == 0f) {
+                continue;
+            }
+            for (int j = 0; j < live.size(); j++) {
+                FakeBody2D other = live.get(j);
+                if (other.disposed || other.mode != BodyMode.DYNAMIC) {
+                    continue;
+                }
+                if (other.collidesWith(mover) && other.touches(mover)) {
+                    other.x += dx;
+                    other.y += dy;
+                }
+            }
         }
     }
 
@@ -134,6 +242,9 @@ public final class FakePhysics implements Physics {
             FakeBody2D a = live.get(i);
             for (int j = i + 1; j < live.size(); j++) {
                 FakeBody2D b = live.get(j);
+                if (!a.collidesWith(b)) {
+                    continue;
+                }
                 separate(a, b);
             }
         }
@@ -233,14 +344,25 @@ public final class FakePhysics implements Physics {
         return live.size();
     }
 
+    /** Test helper: set the simulated DYNAMIC angle in degrees before the next writeback. */
+    public void setSimulatedRotationDegrees(Body2D body, float degrees) {
+        if (!(body instanceof FakeBody2D)) {
+            return;
+        }
+        ((FakeBody2D) body).rotationDegrees = degrees;
+    }
+
     private final class FakeBody2D implements Body2D {
         private final BodyMode mode;
         private final Transform2D transform;
         private final float halfW;
         private final float halfH;
+        private final int layer;
+        private final int mask;
         private final float invMass;
         private float x;
         private float y;
+        private float rotationDegrees;
         private float vx;
         private float vy;
         private float forceX;
@@ -250,20 +372,138 @@ public final class FakePhysics implements Physics {
         FakeBody2D(Body2DConfig config, Transform2D transform) {
             this.mode = config.mode();
             this.transform = transform;
-            this.halfW = config.boxWidth() * 0.5f;
-            this.halfH = config.boxHeight() * 0.5f;
-            float mass = config.density() * config.boxWidth() * config.boxHeight();
+            this.layer = config.layer();
+            this.mask = config.mask();
+            if (config.isCircle()) {
+                this.halfW = config.circleRadius();
+                this.halfH = config.circleRadius();
+            } else {
+                this.halfW = config.boxWidth() * 0.5f;
+                this.halfH = config.boxHeight() * 0.5f;
+            }
+            float mass =
+                    config.isCircle()
+                            ? config.density()
+                                    * (float) Math.PI
+                                    * config.circleRadius()
+                                    * config.circleRadius()
+                            : config.density() * config.boxWidth() * config.boxHeight();
             this.invMass = mode == BodyMode.DYNAMIC && mass > 0f ? 1f / mass : 0f;
             this.x = transform.x;
             this.y = transform.y;
+            this.rotationDegrees = transform.rotation;
         }
 
-        void syncStaticFromTransform() {
-            if (disposed || mode != BodyMode.STATIC) {
+        void syncAuthorOwnedFromTransform() {
+            if (disposed || (mode != BodyMode.STATIC && mode != BodyMode.KINEMATIC)) {
                 return;
             }
             x = transform.x;
             y = transform.y;
+            rotationDegrees = transform.rotation;
+        }
+
+        boolean collidesWith(FakeBody2D other) {
+            int aBit = layerBit(layer);
+            int bBit = layerBit(other.layer);
+            return (aBit & other.mask) != 0 && (bBit & mask) != 0;
+        }
+
+        boolean touches(FakeBody2D other) {
+            float slop = 1e-4f;
+            return Math.abs(other.x - x) <= halfW + other.halfW + slop
+                    && Math.abs(other.y - y) <= halfH + other.halfH + slop;
+        }
+
+        boolean overlapsCircle(float cx, float cy, float radius) {
+            float closestX = cx;
+            if (closestX < x - halfW) {
+                closestX = x - halfW;
+            } else if (closestX > x + halfW) {
+                closestX = x + halfW;
+            }
+            float closestY = cy;
+            if (closestY < y - halfH) {
+                closestY = y - halfH;
+            } else if (closestY > y + halfH) {
+                closestY = y + halfH;
+            }
+            float dx = cx - closestX;
+            float dy = cy - closestY;
+            return dx * dx + dy * dy <= radius * radius;
+        }
+
+        /**
+         * @return {t, px, py, nx, ny} or null
+         */
+        float[] rayAabb(float fromX, float fromY, float dx, float dy) {
+            float minX = x - halfW;
+            float maxX = x + halfW;
+            float minY = y - halfH;
+            float maxY = y + halfH;
+            float tMin = 0f;
+            float tMax = 1f;
+            float nx = 0f;
+            float ny = 0f;
+
+            if (Math.abs(dx) < 1e-12f) {
+                if (fromX < minX || fromX > maxX) {
+                    return null;
+                }
+            } else {
+                float inv = 1f / dx;
+                float t1 = (minX - fromX) * inv;
+                float t2 = (maxX - fromX) * inv;
+                float nEnter = dx > 0f ? -1f : 1f;
+                if (t1 > t2) {
+                    float tmp = t1;
+                    t1 = t2;
+                    t2 = tmp;
+                }
+                if (t1 > tMin) {
+                    tMin = t1;
+                    nx = nEnter;
+                    ny = 0f;
+                }
+                if (t2 < tMax) {
+                    tMax = t2;
+                }
+                if (tMin > tMax) {
+                    return null;
+                }
+            }
+
+            if (Math.abs(dy) < 1e-12f) {
+                if (fromY < minY || fromY > maxY) {
+                    return null;
+                }
+            } else {
+                float inv = 1f / dy;
+                float t1 = (minY - fromY) * inv;
+                float t2 = (maxY - fromY) * inv;
+                float nEnter = dy > 0f ? -1f : 1f;
+                if (t1 > t2) {
+                    float tmp = t1;
+                    t1 = t2;
+                    t2 = tmp;
+                }
+                if (t1 > tMin) {
+                    tMin = t1;
+                    nx = 0f;
+                    ny = nEnter;
+                }
+                if (t2 < tMax) {
+                    tMax = t2;
+                }
+                if (tMin > tMax) {
+                    return null;
+                }
+            }
+
+            if (tMin < 0f || tMin > 1f) {
+                return null;
+            }
+            return new float[] {tMin, fromX + dx * tMin, fromY + dy * tMin, nx, ny};
         }
 
         void integrate(float dt, float gx, float gy) {
@@ -286,6 +526,7 @@ public final class FakePhysics implements Physics {
             }
             transform.x = x;
             transform.y = y;
+            transform.rotation = rotationDegrees;
         }
 
         void markDisposed() {
@@ -343,7 +584,9 @@ public final class FakePhysics implements Physics {
                 return false;
             }
             boolean touching =
-                    Math.abs(o.x - x) < halfW + o.halfW && Math.abs(o.y - y) < halfH + o.halfH;
+                    collidesWith(o)
+                            && Math.abs(o.x - x) < halfW + o.halfW
+                            && Math.abs(o.y - y) < halfH + o.halfH;
             if (touching) {
                 commands.add(Command.contact());
             }

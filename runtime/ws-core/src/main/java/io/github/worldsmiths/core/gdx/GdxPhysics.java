@@ -8,6 +8,7 @@ import io.github.worldsmiths.core.physics.Body2D;
 import io.github.worldsmiths.core.physics.Body2DConfig;
 import io.github.worldsmiths.core.physics.BodyMode;
 import io.github.worldsmiths.core.physics.Physics;
+import io.github.worldsmiths.core.physics.RayHit2D;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -56,25 +57,37 @@ final class GdxPhysics implements Physics {
             throw new EngineException("Physics world is disposed");
         }
         validateCreate(config, transform);
-        float halfW = config.boxWidth() * 0.5f * metersPerCell;
-        float halfH = config.boxHeight() * 0.5f * metersPerCell;
         float xM = transform.x * metersPerCell;
         float yM = transform.y * metersPerCell;
         float angle = degreesToRadians(transform.rotation);
         SimBody simBody;
         try {
-            simBody =
-                    sim.createBox(
-                            config.mode(),
-                            xM,
-                            yM,
-                            halfW,
-                            halfH,
-                            config.density(),
-                            angle);
+            if (config.isCircle()) {
+                simBody =
+                        sim.createCircle(
+                                config.mode(),
+                                xM,
+                                yM,
+                                config.circleRadius() * metersPerCell,
+                                config.density(),
+                                angle);
+            } else {
+                float halfW = config.boxWidth() * 0.5f * metersPerCell;
+                float halfH = config.boxHeight() * 0.5f * metersPerCell;
+                simBody =
+                        sim.createBox(
+                                config.mode(),
+                                xM,
+                                yM,
+                                halfW,
+                                halfH,
+                                config.density(),
+                                angle);
+            }
         } catch (RuntimeException ex) {
             throw new EngineException("Body2D create failed", ex);
         }
+        sim.setFilter(simBody, config.layer(), config.mask());
         GdxBody2D body = new GdxBody2D(config.mode(), transform, simBody);
         live.add(body);
         return body;
@@ -90,15 +103,89 @@ final class GdxPhysics implements Physics {
         if (config.mode() == null) {
             throw new EngineException("Body2D requires a BodyMode");
         }
-        if (!(config.boxWidth() > 0f) || !(config.boxHeight() > 0f)) {
+        if (config.isCircle()) {
+            if (!(config.circleRadius() > 0f)) {
+                throw new EngineException("Body2D circle radius must be positive");
+            }
+        } else if (!(config.boxWidth() > 0f) || !(config.boxHeight() > 0f)) {
             throw new EngineException("Body2D box size must be positive");
         }
         if (!(config.density() > 0f)) {
             throw new EngineException("Body2D density must be positive");
         }
+        if (config.layer() < 0 || config.layer() > 15) {
+            throw new EngineException("Body2D layer is out of range");
+        }
         if (!(metersPerCell > 0f)) {
             throw new EngineException("metersPerCell must be positive");
         }
+    }
+
+    @Override
+    public RayHit2D raycast(float fromX, float fromY, float toX, float toY, int mask) {
+        if (disposed) {
+            return RayHit2D.MISS;
+        }
+        float dx = toX - fromX;
+        float dy = toY - fromY;
+        if (dx == 0f && dy == 0f) {
+            return RayHit2D.MISS;
+        }
+        readAuthorOwnedPoses();
+        SimRayHit simHit =
+                sim.raycast(
+                        fromX * metersPerCell,
+                        fromY * metersPerCell,
+                        toX * metersPerCell,
+                        toY * metersPerCell,
+                        mask);
+        if (simHit == null || simHit.body == null) {
+            return RayHit2D.MISS;
+        }
+        GdxBody2D hitBody = findLive(simHit.body);
+        if (hitBody == null) {
+            return RayHit2D.MISS;
+        }
+        return new RayHit2D(
+                true,
+                hitBody,
+                simHit.pointXMeters / metersPerCell,
+                simHit.pointYMeters / metersPerCell,
+                simHit.normalX,
+                simHit.normalY);
+    }
+
+    @Override
+    public java.util.List<Body2D> overlapCircle(
+            float centerX, float centerY, float radiusCells, int mask) {
+        if (disposed || !(radiusCells > 0f)) {
+            return java.util.Collections.emptyList();
+        }
+        readAuthorOwnedPoses();
+        java.util.List<SimBody> simHits =
+                sim.overlapCircle(
+                        centerX * metersPerCell,
+                        centerY * metersPerCell,
+                        radiusCells * metersPerCell,
+                        mask);
+        java.util.List<Body2D> hits = new ArrayList<Body2D>();
+        for (int i = 0; i < simHits.size(); i++) {
+            GdxBody2D body = findLive(simHits.get(i));
+            if (body != null) {
+                hits.add(body);
+            }
+        }
+        return hits;
+    }
+
+    private GdxBody2D findLive(SimBody simBody) {
+        for (int i = 0; i < live.size(); i++) {
+            GdxBody2D body = live.get(i);
+            if (!body.disposed && body.simBody == simBody) {
+                return body;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -140,7 +227,7 @@ final class GdxPhysics implements Physics {
         if (delta < 0f) {
             delta = 0f;
         }
-        syncStaticFromTransforms();
+        syncAuthorOwnedFromTransforms();
         accumulator += delta;
         int guard = 0;
         while (accumulator + 1e-8f >= FIXED_DT && guard < MAX_SUBSTEPS) {
@@ -215,15 +302,39 @@ final class GdxPhysics implements Physics {
         return (float) Math.toDegrees(radians);
     }
 
-    private void syncStaticFromTransforms() {
+    private void readAuthorOwnedPoses() {
         for (int i = 0; i < live.size(); i++) {
             GdxBody2D body = live.get(i);
-            if (body.mode == BodyMode.STATIC && !body.disposed) {
-                body.simBody.setTransform(
-                        body.transform.x * metersPerCell,
-                        body.transform.y * metersPerCell,
-                        degreesToRadians(body.transform.rotation));
+            if (body.disposed) {
+                continue;
             }
+            if (body.mode != BodyMode.STATIC && body.mode != BodyMode.KINEMATIC) {
+                continue;
+            }
+            body.simBody.setTransform(
+                    body.transform.x * metersPerCell,
+                    body.transform.y * metersPerCell,
+                    degreesToRadians(body.transform.rotation));
+        }
+    }
+
+    private void syncAuthorOwnedFromTransforms() {
+        for (int i = 0; i < live.size(); i++) {
+            GdxBody2D body = live.get(i);
+            if (body.disposed) {
+                continue;
+            }
+            if (body.mode != BodyMode.STATIC && body.mode != BodyMode.KINEMATIC) {
+                continue;
+            }
+            float xM = body.transform.x * metersPerCell;
+            float yM = body.transform.y * metersPerCell;
+            if (body.mode == BodyMode.KINEMATIC) {
+                float dx = xM - body.simBody.xMeters();
+                float dy = yM - body.simBody.yMeters();
+                body.simBody.setLinearVelocity(dx / FIXED_DT, dy / FIXED_DT);
+            }
+            body.simBody.setTransform(xM, yM, degreesToRadians(body.transform.rotation));
         }
     }
 
@@ -254,6 +365,14 @@ final class GdxPhysics implements Physics {
                 float density,
                 float angleRadians);
 
+        SimBody createCircle(
+                BodyMode mode,
+                float centerXMeters,
+                float centerYMeters,
+                float radiusMeters,
+                float density,
+                float angleRadians);
+
         void step(float fixedDt, int velocityIterations, int positionIterations);
 
         void destroy(SimBody body);
@@ -262,7 +381,41 @@ final class GdxPhysics implements Physics {
 
         boolean touching(SimBody a, SimBody b);
 
+        void setFilter(SimBody body, int layer, int mask);
+
+        SimRayHit raycast(
+                float fromXMeters,
+                float fromYMeters,
+                float toXMeters,
+                float toYMeters,
+                int mask);
+
+        java.util.List<SimBody> overlapCircle(
+                float centerXMeters, float centerYMeters, float radiusMeters, int mask);
+
         void dispose();
+    }
+
+    /** Portable sim hit; {@link GdxPhysics} maps {@link #body} back to {@link Body2D}. */
+    static final class SimRayHit {
+        final SimBody body;
+        final float pointXMeters;
+        final float pointYMeters;
+        final float normalX;
+        final float normalY;
+
+        SimRayHit(
+                SimBody body,
+                float pointXMeters,
+                float pointYMeters,
+                float normalX,
+                float normalY) {
+            this.body = body;
+            this.pointXMeters = pointXMeters;
+            this.pointYMeters = pointYMeters;
+            this.normalX = normalX;
+            this.normalY = normalY;
+        }
     }
 
     interface SimBody {
@@ -462,16 +615,58 @@ final class GdxPhysics implements Physics {
             }
             com.badlogic.gdx.physics.box2d.BodyDef def =
                     new com.badlogic.gdx.physics.box2d.BodyDef();
-            def.type =
-                    mode == BodyMode.STATIC
-                            ? com.badlogic.gdx.physics.box2d.BodyDef.BodyType.StaticBody
-                            : com.badlogic.gdx.physics.box2d.BodyDef.BodyType.DynamicBody;
+            if (mode == BodyMode.STATIC) {
+                def.type = com.badlogic.gdx.physics.box2d.BodyDef.BodyType.StaticBody;
+            } else if (mode == BodyMode.KINEMATIC) {
+                def.type = com.badlogic.gdx.physics.box2d.BodyDef.BodyType.KinematicBody;
+            } else {
+                def.type = com.badlogic.gdx.physics.box2d.BodyDef.BodyType.DynamicBody;
+            }
             def.position.set(centerXMeters, centerYMeters);
             def.angle = angleRadians;
             com.badlogic.gdx.physics.box2d.Body body = world.createBody(def);
             com.badlogic.gdx.physics.box2d.PolygonShape shape =
                     new com.badlogic.gdx.physics.box2d.PolygonShape();
             shape.setAsBox(halfWidthMeters, halfHeightMeters);
+            com.badlogic.gdx.physics.box2d.FixtureDef fixture =
+                    new com.badlogic.gdx.physics.box2d.FixtureDef();
+            fixture.shape = shape;
+            fixture.density = mode == BodyMode.DYNAMIC ? density : 0f;
+            fixture.friction = 0.3f;
+            body.createFixture(fixture);
+            shape.dispose();
+            LibGdxSimBody handle = new LibGdxSimBody(body);
+            bodies.put(handle, body);
+            reverse.put(body, handle);
+            return handle;
+        }
+
+        @Override
+        public SimBody createCircle(
+                BodyMode mode,
+                float centerXMeters,
+                float centerYMeters,
+                float radiusMeters,
+                float density,
+                float angleRadians) {
+            if (disposed) {
+                throw new EngineException("Physics world is disposed");
+            }
+            com.badlogic.gdx.physics.box2d.BodyDef def =
+                    new com.badlogic.gdx.physics.box2d.BodyDef();
+            if (mode == BodyMode.STATIC) {
+                def.type = com.badlogic.gdx.physics.box2d.BodyDef.BodyType.StaticBody;
+            } else if (mode == BodyMode.KINEMATIC) {
+                def.type = com.badlogic.gdx.physics.box2d.BodyDef.BodyType.KinematicBody;
+            } else {
+                def.type = com.badlogic.gdx.physics.box2d.BodyDef.BodyType.DynamicBody;
+            }
+            def.position.set(centerXMeters, centerYMeters);
+            def.angle = angleRadians;
+            com.badlogic.gdx.physics.box2d.Body body = world.createBody(def);
+            com.badlogic.gdx.physics.box2d.CircleShape shape =
+                    new com.badlogic.gdx.physics.box2d.CircleShape();
+            shape.setRadius(radiusMeters);
             com.badlogic.gdx.physics.box2d.FixtureDef fixture =
                     new com.badlogic.gdx.physics.box2d.FixtureDef();
             fixture.shape = shape;
@@ -525,6 +720,164 @@ final class GdxPhysics implements Physics {
         public boolean touching(SimBody a, SimBody b) {
             IdentityHashMap<SimBody, Boolean> row = contacts.get(a);
             return row != null && row.containsKey(b);
+        }
+
+        @Override
+        public void setFilter(SimBody body, int layer, int mask) {
+            com.badlogic.gdx.physics.box2d.Body nativeBody = bodies.get(body);
+            if (nativeBody == null) {
+                return;
+            }
+            short category = (short) (1 << layer);
+            short maskBits = (short) mask;
+            com.badlogic.gdx.utils.Array<com.badlogic.gdx.physics.box2d.Fixture> fixtures =
+                    nativeBody.getFixtureList();
+            for (int i = 0; i < fixtures.size; i++) {
+                com.badlogic.gdx.physics.box2d.Filter filter = fixtures.get(i).getFilterData();
+                filter.categoryBits = category;
+                filter.maskBits = maskBits;
+                fixtures.get(i).setFilterData(filter);
+            }
+        }
+
+        @Override
+        public SimRayHit raycast(
+                final float fromXMeters,
+                final float fromYMeters,
+                final float toXMeters,
+                final float toYMeters,
+                final int mask) {
+            if (disposed) {
+                return null;
+            }
+            final SimRayHit[] best = new SimRayHit[1];
+            final float[] bestFraction = new float[] {Float.POSITIVE_INFINITY};
+            world.rayCast(
+                    new com.badlogic.gdx.physics.box2d.RayCastCallback() {
+                        @Override
+                        public float reportRayFixture(
+                                com.badlogic.gdx.physics.box2d.Fixture fixture,
+                                com.badlogic.gdx.math.Vector2 point,
+                                com.badlogic.gdx.math.Vector2 normal,
+                                float fraction) {
+                            SimBody handle = reverse.get(fixture.getBody());
+                            if (handle == null) {
+                                return -1f;
+                            }
+                            short category = fixture.getFilterData().categoryBits;
+                            if ((category & mask) == 0) {
+                                return -1f;
+                            }
+                            if (fraction < bestFraction[0]) {
+                                bestFraction[0] = fraction;
+                                best[0] =
+                                        new SimRayHit(
+                                                handle, point.x, point.y, normal.x, normal.y);
+                            }
+                            return fraction;
+                        }
+                    },
+                    new com.badlogic.gdx.math.Vector2(fromXMeters, fromYMeters),
+                    new com.badlogic.gdx.math.Vector2(toXMeters, toYMeters));
+            return best[0];
+        }
+
+        @Override
+        public java.util.List<SimBody> overlapCircle(
+                final float centerXMeters,
+                final float centerYMeters,
+                final float radiusMeters,
+                final int mask) {
+            final java.util.List<SimBody> hits = new ArrayList<SimBody>();
+            if (disposed) {
+                return hits;
+            }
+            world.QueryAABB(
+                    new com.badlogic.gdx.physics.box2d.QueryCallback() {
+                        @Override
+                        public boolean reportFixture(
+                                com.badlogic.gdx.physics.box2d.Fixture fixture) {
+                            SimBody handle = reverse.get(fixture.getBody());
+                            if (handle == null) {
+                                return true;
+                            }
+                            if ((fixture.getFilterData().categoryBits & mask) == 0) {
+                                return true;
+                            }
+                            if (fixture.testPoint(centerXMeters, centerYMeters)
+                                    || circleOverlapsFixture(
+                                            fixture,
+                                            centerXMeters,
+                                            centerYMeters,
+                                            radiusMeters)) {
+                                if (!hits.contains(handle)) {
+                                    hits.add(handle);
+                                }
+                            }
+                            return true;
+                        }
+                    },
+                    centerXMeters - radiusMeters,
+                    centerYMeters - radiusMeters,
+                    centerXMeters + radiusMeters,
+                    centerYMeters + radiusMeters);
+            return hits;
+        }
+
+        private boolean circleOverlapsFixture(
+                com.badlogic.gdx.physics.box2d.Fixture fixture,
+                float cx,
+                float cy,
+                float radius) {
+            com.badlogic.gdx.physics.box2d.Shape shape = fixture.getShape();
+            com.badlogic.gdx.physics.box2d.Body body = fixture.getBody();
+            if (shape instanceof com.badlogic.gdx.physics.box2d.CircleShape) {
+                com.badlogic.gdx.physics.box2d.CircleShape circle =
+                        (com.badlogic.gdx.physics.box2d.CircleShape) shape;
+                com.badlogic.gdx.math.Vector2 worldCenter =
+                        body.getWorldPoint(circle.getPosition());
+                float dx = worldCenter.x - cx;
+                float dy = worldCenter.y - cy;
+                float r = circle.getRadius() + radius;
+                return dx * dx + dy * dy <= r * r;
+            }
+            if (shape instanceof com.badlogic.gdx.physics.box2d.PolygonShape) {
+                com.badlogic.gdx.physics.box2d.PolygonShape poly =
+                        (com.badlogic.gdx.physics.box2d.PolygonShape) shape;
+                int n = poly.getVertexCount();
+                com.badlogic.gdx.math.Vector2 vertex = new com.badlogic.gdx.math.Vector2();
+                float best = Float.POSITIVE_INFINITY;
+                for (int i = 0; i < n; i++) {
+                    poly.getVertex(i, vertex);
+                    com.badlogic.gdx.math.Vector2 a = body.getWorldPoint(vertex);
+                    poly.getVertex((i + 1) % n, vertex);
+                    com.badlogic.gdx.math.Vector2 b = body.getWorldPoint(vertex);
+                    float d = distSqPointToSegment(cx, cy, a.x, a.y, b.x, b.y);
+                    if (d < best) {
+                        best = d;
+                    }
+                }
+                return best <= radius * radius;
+            }
+            return false;
+        }
+
+        private static float distSqPointToSegment(
+                float px, float py, float ax, float ay, float bx, float by) {
+            float abx = bx - ax;
+            float aby = by - ay;
+            float apx = px - ax;
+            float apy = py - ay;
+            float abLenSq = abx * abx + aby * aby;
+            float t = abLenSq <= 0f ? 0f : (apx * abx + apy * aby) / abLenSq;
+            if (t < 0f) {
+                t = 0f;
+            } else if (t > 1f) {
+                t = 1f;
+            }
+            float dx = px - (ax + abx * t);
+            float dy = py - (ay + aby * t);
+            return dx * dx + dy * dy;
         }
 
         @Override

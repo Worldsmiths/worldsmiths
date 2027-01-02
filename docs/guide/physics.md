@@ -28,7 +28,8 @@ Each displayed frame (`GdxEngineHost` → `pipeline().runFrame`):
 
 While the host is paused, `runFrame` is skipped — physics freezes with the frame. See
 [Lifecycle](lifecycle.md) and [Pipeline](pipeline.md). Do **not** animate `DYNAMIC` body
-transforms — physics owns those poses (kinematic handoff → **06d**).
+transforms — physics owns those poses. Drive movers with `KINEMATIC` (author pose) or, later,
+character bodies.
 
 ## Units and scale
 
@@ -42,20 +43,29 @@ pose deltas the same way.
 Gravity defaults to `(0, -20)` cell units / s² (`setGravity`). Forces, impulses, and linear
 velocity on `Body2D` are also in author cell space.
 
-`Transform2D.rotation` is **degrees**. GDX converts to Box2D radians at body create, STATIC
-sync, and DYNAMIC writeback. Fake has no angular DOF and leaves rotation unchanged.
+`Transform2D.rotation` is **degrees**. GDX converts to Box2D radians at body create, STATIC /
+KINEMATIC sync, and DYNAMIC writeback. Fake writes the same DYNAMIC rotation in degrees.
 
-## Ownership (DYNAMIC vs STATIC)
+Body pose is the **shape center**.
+
+## Ownership (DYNAMIC vs STATIC vs KINEMATIC)
 
 | Mode | Pose ownership |
 | --- | --- |
-| `DYNAMIC` | Service owns pose after each step. **GDX** writes `Transform2D` x/y and **rotation in degrees**; **Fake** has no angular DOF and writes **x/y only**. |
+| `DYNAMIC` | Service owns pose after each step. Fake and GDX write `Transform2D` x/y and **rotation in degrees**. |
 | `STATIC` | Author owns pose — both Fake and GDX re-read the bound transform into the sim before each fixed step (floors / walls) |
+| `KINEMATIC` | Author owns pose. The service re-reads the transform each step and the body can push `DYNAMIC` bodies. Writeback does not overwrite the transform. |
 
 Do **not** dual-write DYNAMIC transforms every frame. Apply forces / impulses / velocity in
-`update` and let writeback move the node.
+`update` and let writeback move the node. Move a kinematic platform by writing its `Transform2D`.
 
-## Create / forces / contacts
+## Create / forces / contacts / queries
+
+Defaults: `layer` **0**, `mask` **all bits**. Legal `layer` is **0..15**. Out of range fails
+closed (`EngineException`, no sticky body). `mask` is a bitmask. The collision bit for a body
+is `1 << layer`. Collision uses Box2D-style filters: two bodies touch only when each layer bit
+is set in the other's mask. Fake uses axis-aligned bounds, including circles as their bounding
+square; GDX uses Box2D box and circle fixtures.
 
 ```java
 Physics physics = services.physics();
@@ -67,8 +77,13 @@ physics.createBody2D(
 
 Transform2D cratePose = crateNode.get(Transform2D.class);
 Body2D crate = physics.createBody2D(
-    new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f).density(1f),
+    new Body2DConfig().mode(BodyMode.DYNAMIC).box(1f, 1f).density(1f).layer(0),
     cratePose);
+
+Transform2D coinPose = coinNode.get(Transform2D.class);
+physics.createBody2D(
+    new Body2DConfig().mode(BodyMode.STATIC).circle(0.25f).layer(2).mask(1),
+    coinPose);
 
 // in update:
 crate.applyForce(0f, -5f);
@@ -78,10 +93,20 @@ crate.setLinearVelocity(0f, crate.linearVelocityY());
 if (crate.inContactWith(other)) {
   // thin portable contact probe — no Box2D listener types on the public API
 }
+
+RayHit2D hit = physics.raycast(cratePose.x, cratePose.y, cratePose.x, cratePose.y - 2f, 1);
+if (hit.hit) {
+  // hit.body, hit.pointX/Y, hit.normalX/Y
+}
+
+List<Body2D> nearby = physics.overlapCircle(cratePose.x, cratePose.y, 1f, -1);
 ```
 
-Null transform or invalid config (missing mode, non-positive box/density) → `EngineException`
-with no sticky body for that create.
+A ray miss or a length-0 ray returns `hit=false` and does not throw. An overlap miss or empty
+world returns an empty list.
+
+Null transform or invalid config (missing mode, non-positive box/circle/density, layer outside
+**0..15**) → `EngineException` with no sticky body for that create.
 
 ## Scene teardown and dispose
 
