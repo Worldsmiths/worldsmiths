@@ -42,6 +42,12 @@ public interface Physics {
     List<Body2D> overlapCircle(float centerX, float centerY, float radiusCells, int mask);
 
     /**
+     * True when two live bodies overlap, including sensors. A miss or a disposed handle returns
+     * false and does not throw. Solid contact stays on {@link Body2D#inContactWith}.
+     */
+    boolean overlapping(Body2D first, Body2D second);
+
+    /**
      * World gravity in cell units / s² (author space). Default {@code (0, -20)} so DYNAMIC bodies
      * fall toward −Y without per-frame author forces.
      */

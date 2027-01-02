@@ -6,8 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.worldsmiths.core.Area2D;
+import io.github.worldsmiths.core.CharacterBody2D;
+import io.github.worldsmiths.core.CollisionShape2D;
+import io.github.worldsmiths.core.CollisionShapeKind;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.EngineServices;
+import io.github.worldsmiths.core.FakeEngineServices;
+import io.github.worldsmiths.core.Node;
+import io.github.worldsmiths.core.Scene;
+import io.github.worldsmiths.core.ScenePhysicsBagSupport;
 import io.github.worldsmiths.core.Transform2D;
 import io.github.worldsmiths.core.physics.Body2D;
 import io.github.worldsmiths.core.physics.Body2DConfig;
@@ -394,6 +402,114 @@ class GdxPhysicsTest {
         sim.setTouching(sim.bodyAt(0), sim.bodyAt(1), true);
         assertTrue(a.inContactWith(b));
         assertTrue(b.inContactWith(a));
+    }
+
+    @Test
+    void characterRestsOnStaticFloorAndIsGrounded() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        Transform2D floorPose = new Transform2D(0f, 0f);
+        Transform2D characterPose = new Transform2D(0f, 5f);
+        physics.createBody2D(
+                new Body2DConfig().mode(BodyMode.STATIC).box(20f, 1f).density(1f), floorPose);
+        Body2D character =
+                physics.createBody2D(
+                        new Body2DConfig()
+                                .mode(BodyMode.DYNAMIC)
+                                .box(1f, 1f)
+                                .density(1f)
+                                .character(true),
+                        characterPose);
+
+        for (int i = 0; i < 60; i++) {
+            character.setLinearVelocity(0f, 0f);
+            physics.step(Physics.FIXED_DT);
+        }
+
+        assertEquals(1.0f, characterPose.y, 0.05f);
+        assertTrue(character.grounded());
+        assertEquals(0f, floorPose.x, 1e-5f);
+        assertEquals(0f, floorPose.y, 1e-5f);
+        physics.dispose();
+    }
+
+    @Test
+    void areaEnterThenStayOnStubWorld() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        physics.setGravity(0f, 0f);
+        Body2D character =
+                physics.createBody2D(
+                        new Body2DConfig()
+                                .mode(BodyMode.DYNAMIC)
+                                .box(1f, 1f)
+                                .character(true),
+                        new Transform2D(0f, 0f));
+        Body2D area =
+                physics.createBody2D(
+                        new Body2DConfig().mode(BodyMode.STATIC).box(1f, 1f).sensor(true),
+                        new Transform2D(0f, 0f));
+
+        physics.step(Physics.FIXED_DT);
+        boolean first = physics.overlapping(area, character);
+        assertTrue(first, "first overlapping frame");
+
+        physics.step(Physics.FIXED_DT);
+        boolean second = physics.overlapping(area, character);
+        assertTrue(second, "stay overlapping on the next frame");
+        physics.dispose();
+    }
+
+    @Test
+    void area2DEnterThenStayOnStubWorld() {
+        RecordingBox2dSim sim = new RecordingBox2dSim();
+        GdxPhysics physics = new GdxPhysics(sim);
+        physics.setGravity(0f, 0f);
+        FakeEngineServices services = new FakeEngineServices();
+        ScenePhysicsBagSupport.install(services, physics, services.scenes());
+
+        CharacterBody2D character = new CharacterBody2D();
+        Area2D area = new Area2D();
+        Scene scene =
+                new Scene("enter-stub")
+                        .add(
+                                new Node("player")
+                                        .add(new Transform2D(0f, 0f))
+                                        .add(character)
+                                        .add(box(1f, 1f)))
+                        .add(
+                                new Node("coin")
+                                        .add(new Transform2D(0f, 0f))
+                                        .add(area)
+                                        .add(box(1f, 1f)));
+        services.scenes().switchTo(scene);
+
+        ScenePhysicsBagSupport.sync(services, scene);
+        physics.step(Physics.FIXED_DT);
+        ScenePhysicsBagSupport.writeback(services);
+
+        assertTrue(area.overlapping(), "first overlap");
+        assertTrue(area.justEntered(), "first overlap justEntered");
+        assertTrue(area.overlapping(character.body));
+        assertTrue(area.justEntered(character.body));
+
+        ScenePhysicsBagSupport.sync(services, scene);
+        physics.step(Physics.FIXED_DT);
+        ScenePhysicsBagSupport.writeback(services);
+
+        assertTrue(area.overlapping(), "stay overlapping");
+        assertFalse(area.justEntered(), "second overlap justEntered false");
+        assertTrue(area.overlapping(character.body));
+        assertFalse(area.justEntered(character.body));
+        physics.dispose();
+    }
+
+    private static CollisionShape2D box(float width, float height) {
+        CollisionShape2D shape = new CollisionShape2D();
+        shape.kind = CollisionShapeKind.BOX;
+        shape.width = width;
+        shape.height = height;
+        return shape;
     }
 
     @Test

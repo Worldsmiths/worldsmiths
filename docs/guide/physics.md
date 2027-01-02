@@ -31,8 +31,8 @@ Each displayed frame (`GdxEngineHost` → `pipeline().runFrame`):
 
 While the host is paused, `runFrame` is skipped — physics freezes with the frame. See
 [Lifecycle](lifecycle.md) and [Pipeline](pipeline.md). Do **not** animate `DYNAMIC` body
-transforms — physics owns those poses. Drive movers with `KINEMATIC` (author pose) or, later,
-character bodies.
+transforms — physics owns those poses. Drive movers with `KINEMATIC` (author pose) or
+`CharacterBody2D` (author velocity).
 
 ## Units and scale
 
@@ -58,16 +58,27 @@ pushes the composed pose into the sim.
 Sprite default origin stays the dest **bottom-left** (`originX/Y` 0). A sprite that must sit
 on the body uses `originX/Y` at half its size (for a 1×1 sprite, `0.5`).
 
-## Ownership (DYNAMIC vs STATIC vs KINEMATIC)
+## Ownership (DYNAMIC vs STATIC vs KINEMATIC vs character vs area)
 
-| Mode | Pose ownership |
+| Kind | Pose ownership |
 | --- | --- |
 | `DYNAMIC` | Service owns pose after each step. Fake and GDX write `Transform2D` x/y and **rotation in degrees**. |
 | `STATIC` | Author owns pose — both Fake and GDX re-read the bound transform into the sim before each fixed step (floors / walls) |
 | `KINEMATIC` | Author owns pose. The service re-reads the transform each step and the body can push `DYNAMIC` bodies. Writeback does not overwrite the transform. |
+| `CharacterBody2D` | Author owns `velocityX` / `velocityY`. The engine applies gravity, slides against solids, writes pose, and sets `grounded`. Writing `Transform2D` teleports the character on the next bind. |
+| `Area2D` | Author owns pose. The fixture is a sensor: it overlaps without pushing. Poll `overlapping` / `justEntered` / `justExited` after the step. Solid contact stays on `inContactWith`. |
 
-Do **not** dual-write DYNAMIC transforms every frame. Apply forces / impulses / velocity in
+Do **not** dual-write DYNAMIC or character transforms every frame. Apply forces / impulses / velocity in
 `update` and let writeback move the node. Move a kinematic platform by writing its `Transform2D`.
+Set character walk speed on `CharacterBody2D.velocityX` and jump on `velocityY`. A non-zero
+`velocityY` replaces vertical velocity that bind frame; `velocityY == 0` keeps the current
+vertical velocity so gravity can run. Jump is a one-frame write; clear `velocityY` on later
+frames or the jump velocity is re-applied.
+
+Fake character slide uses axis-aligned bounds (circles as their bounding square) and separates
+on the smaller overlap axis. GDX uses Box2D contacts, fixed rotation, and the same author
+velocity contract. Rest height and `grounded` match within the documented epsilon; slide
+distance and corner response can differ.
 
 ## Create / forces / contacts / queries
 
@@ -113,7 +124,8 @@ List<Body2D> nearby = physics.overlapCircle(cratePose.x, cratePose.y, 1f, -1);
 ```
 
 A ray miss or a length-0 ray returns `hit=false` and does not throw. An overlap miss or empty
-world returns an empty list.
+world returns an empty list. Rays and `overlapCircle` skip sensors. `Physics.overlapping` reports
+sensor overlap for area polls; `inContactWith` stays the solid-contact probe.
 
 Null transform or invalid config (missing mode, non-positive box/circle/density, layer outside
 **0..15**) → `EngineException` with no sticky body for that create.
@@ -125,6 +137,10 @@ on the same node:
 
 - `StaticBody2D` — STATIC; author owns pose. Fields: `layer` (default 0), `mask` (default all bits).
 - `RigidBody2D` — `mode` `DYNAMIC` or `KINEMATIC` (default DYNAMIC), plus `layer` / `mask`.
+- `CharacterBody2D` — author velocity (`velocityX` / `velocityY`, default 0), `layer` / `mask`,
+  engine-owned `grounded`. Slide/rest; pose writeback like DYNAMIC.
+- `Area2D` — sensor; `layer` / `mask`. Does not push. After the step: `overlapping()`,
+  `justEntered()`, `justExited()`, and the same methods with a `Body2D` argument.
 - `CollisionShape2D` — `kind` `BOX` (default) with positive `width`/`height`, or `CIRCLE` with
   positive `radius`. Optional `offsetX` / `offsetY` shift the body center from the node seat.
 

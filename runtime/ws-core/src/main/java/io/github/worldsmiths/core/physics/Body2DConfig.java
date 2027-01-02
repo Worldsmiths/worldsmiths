@@ -13,6 +13,8 @@ public final class Body2DConfig {
     private float density = 1f;
     private int layer;
     private int mask = -1;
+    private boolean character;
+    private boolean sensor;
 
     public Body2DConfig mode(BodyMode mode) {
         this.mode = mode;
@@ -51,6 +53,18 @@ public final class Body2DConfig {
         return this;
     }
 
+    /** Character mover: author velocity, engine slide/rest, pose writeback. */
+    public Body2DConfig character(boolean character) {
+        this.character = character;
+        return this;
+    }
+
+    /** Sensor fixture: overlaps without pushing. */
+    public Body2DConfig sensor(boolean sensor) {
+        this.sensor = sensor;
+        return this;
+    }
+
     public BodyMode mode() {
         return mode;
     }
@@ -81,5 +95,13 @@ public final class Body2DConfig {
 
     public int mask() {
         return mask;
+    }
+
+    public boolean character() {
+        return character;
+    }
+
+    public boolean sensor() {
+        return sensor;
     }
 }

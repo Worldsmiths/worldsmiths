@@ -8,6 +8,7 @@ import io.github.worldsmiths.core.physics.Body2D;
 import io.github.worldsmiths.core.physics.Body2DConfig;
 import io.github.worldsmiths.core.physics.BodyMode;
 import io.github.worldsmiths.core.physics.Physics;
+import io.github.worldsmiths.core.physics.PhysicsLiveBodies;
 import io.github.worldsmiths.core.physics.RayHit2D;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -22,7 +23,7 @@ import java.util.Set;
  * create, STATIC sync, and DYNAMIC writeback. Unit tests inject {@link Box2dSim} so default CI
  * never constructs or steps a real {@link com.badlogic.gdx.physics.box2d.World}.
  */
-final class GdxPhysics implements Physics {
+final class GdxPhysics implements Physics, PhysicsLiveBodies {
     private static final int VELOCITY_ITERATIONS = 6;
     private static final int POSITION_ITERATIONS = 2;
     private static final int MAX_SUBSTEPS = 8;
@@ -88,7 +89,17 @@ final class GdxPhysics implements Physics {
             throw new EngineException("Body2D create failed", ex);
         }
         sim.setFilter(simBody, config.layer(), config.mask());
-        GdxBody2D body = new GdxBody2D(config.mode(), transform, simBody);
+        sim.setCharacter(simBody, config.character());
+        sim.setSensor(simBody, config.sensor());
+        GdxBody2D body =
+                new GdxBody2D(
+                        config.mode(),
+                        transform,
+                        simBody,
+                        config.character(),
+                        config.sensor(),
+                        config.layer(),
+                        config.mask());
         live.add(body);
         return body;
     }
@@ -176,6 +187,24 @@ final class GdxPhysics implements Physics {
             }
         }
         return hits;
+    }
+
+    @Override
+    public boolean overlapping(Body2D first, Body2D second) {
+        if (disposed || !(first instanceof GdxBody2D) || !(second instanceof GdxBody2D)) {
+            return false;
+        }
+        GdxBody2D a = (GdxBody2D) first;
+        GdxBody2D b = (GdxBody2D) second;
+        if (a.disposed || b.disposed) {
+            return false;
+        }
+        int aBit = 1 << a.layer;
+        int bBit = 1 << b.layer;
+        if ((aBit & b.mask) == 0 || (bBit & a.mask) == 0) {
+            return false;
+        }
+        return sim.overlaps(a.simBody, b.simBody);
     }
 
     private GdxBody2D findLive(SimBody simBody) {
@@ -290,6 +319,11 @@ final class GdxPhysics implements Physics {
         return live.size();
     }
 
+    @Override
+    public List<Body2D> liveBodies() {
+        return java.util.Collections.unmodifiableList(new ArrayList<Body2D>(live));
+    }
+
     private void applyGravityToSim() {
         sim.setGravity(gravityX * metersPerCell, gravityY * metersPerCell);
     }
@@ -308,7 +342,9 @@ final class GdxPhysics implements Physics {
             if (body.disposed) {
                 continue;
             }
-            if (body.mode != BodyMode.STATIC && body.mode != BodyMode.KINEMATIC) {
+            if (!body.character
+                    && body.mode != BodyMode.STATIC
+                    && body.mode != BodyMode.KINEMATIC) {
                 continue;
             }
             body.simBody.setTransform(
@@ -324,7 +360,9 @@ final class GdxPhysics implements Physics {
             if (body.disposed) {
                 continue;
             }
-            if (body.mode != BodyMode.STATIC && body.mode != BodyMode.KINEMATIC) {
+            if (!body.character
+                    && body.mode != BodyMode.STATIC
+                    && body.mode != BodyMode.KINEMATIC) {
                 continue;
             }
             float xM = body.transform.x * metersPerCell;
@@ -341,7 +379,7 @@ final class GdxPhysics implements Physics {
     private void writebackDynamic() {
         for (int i = 0; i < live.size(); i++) {
             GdxBody2D body = live.get(i);
-            if (body.mode == BodyMode.DYNAMIC && !body.disposed) {
+            if ((body.mode == BodyMode.DYNAMIC || body.character) && !body.disposed) {
                 body.transform.x = body.simBody.xMeters() / metersPerCell;
                 body.transform.y = body.simBody.yMeters() / metersPerCell;
                 body.transform.rotation = radiansToDegrees(body.simBody.angleRadians());
@@ -393,6 +431,14 @@ final class GdxPhysics implements Physics {
         java.util.List<SimBody> overlapCircle(
                 float centerXMeters, float centerYMeters, float radiusMeters, int mask);
 
+        void setCharacter(SimBody body, boolean character);
+
+        void setSensor(SimBody body, boolean sensor);
+
+        boolean grounded(SimBody body);
+
+        boolean overlaps(SimBody a, SimBody b);
+
         void dispose();
     }
 
@@ -442,12 +488,27 @@ final class GdxPhysics implements Physics {
         private final BodyMode mode;
         private final Transform2D transform;
         private final SimBody simBody;
+        private final boolean character;
+        private final boolean sensor;
+        private final int layer;
+        private final int mask;
         private boolean disposed;
 
-        GdxBody2D(BodyMode mode, Transform2D transform, SimBody simBody) {
+        GdxBody2D(
+                BodyMode mode,
+                Transform2D transform,
+                SimBody simBody,
+                boolean character,
+                boolean sensor,
+                int layer,
+                int mask) {
             this.mode = mode;
             this.transform = transform;
             this.simBody = simBody;
+            this.character = character;
+            this.sensor = sensor;
+            this.layer = layer;
+            this.mask = mask;
         }
 
         void markDisposed() {
@@ -456,7 +517,7 @@ final class GdxPhysics implements Physics {
 
         @Override
         public void applyForce(float forceX, float forceY) {
-            if (disposed || mode != BodyMode.DYNAMIC) {
+            if (disposed || character || mode != BodyMode.DYNAMIC) {
                 return;
             }
             // Author force is in cell units / s² × mass; Box2D force is Newtons (kg·m/s²).
@@ -466,7 +527,7 @@ final class GdxPhysics implements Physics {
 
         @Override
         public void applyImpulse(float impulseX, float impulseY) {
-            if (disposed || mode != BodyMode.DYNAMIC) {
+            if (disposed || character || mode != BodyMode.DYNAMIC) {
                 return;
             }
             simBody.applyLinearImpulse(impulseX * metersPerCell, impulseY * metersPerCell);
@@ -474,7 +535,18 @@ final class GdxPhysics implements Physics {
 
         @Override
         public void setLinearVelocity(float velocityX, float velocityY) {
-            if (disposed || mode != BodyMode.DYNAMIC) {
+            if (disposed) {
+                return;
+            }
+            if (character) {
+                float vy =
+                        velocityY != 0f
+                                ? velocityY * metersPerCell
+                                : simBody.linearVelocityYMeters();
+                simBody.setLinearVelocity(velocityX * metersPerCell, vy);
+                return;
+            }
+            if (mode != BodyMode.DYNAMIC) {
                 return;
             }
             simBody.setLinearVelocity(velocityX * metersPerCell, velocityY * metersPerCell);
@@ -505,7 +577,15 @@ final class GdxPhysics implements Physics {
             if (o.disposed) {
                 return false;
             }
+            if (sensor || o.sensor) {
+                return false;
+            }
             return sim.touching(simBody, o.simBody);
+        }
+
+        @Override
+        public boolean grounded() {
+            return !disposed && character && sim.grounded(simBody);
         }
 
         @Override
@@ -761,7 +841,7 @@ final class GdxPhysics implements Physics {
                                 com.badlogic.gdx.math.Vector2 normal,
                                 float fraction) {
                             SimBody handle = reverse.get(fixture.getBody());
-                            if (handle == null) {
+                            if (handle == null || fixture.isSensor()) {
                                 return -1f;
                             }
                             short category = fixture.getFilterData().categoryBits;
@@ -783,6 +863,90 @@ final class GdxPhysics implements Physics {
         }
 
         @Override
+        public void setCharacter(SimBody body, boolean character) {
+            com.badlogic.gdx.physics.box2d.Body nativeBody = bodies.get(body);
+            if (nativeBody == null) {
+                return;
+            }
+            nativeBody.setFixedRotation(character);
+        }
+
+        @Override
+        public void setSensor(SimBody body, boolean sensor) {
+            com.badlogic.gdx.physics.box2d.Body nativeBody = bodies.get(body);
+            if (nativeBody == null) {
+                return;
+            }
+            com.badlogic.gdx.utils.Array<com.badlogic.gdx.physics.box2d.Fixture> fixtures =
+                    nativeBody.getFixtureList();
+            for (int i = 0; i < fixtures.size; i++) {
+                fixtures.get(i).setSensor(sensor);
+            }
+        }
+
+        @Override
+        public boolean grounded(SimBody body) {
+            com.badlogic.gdx.physics.box2d.Body nativeBody = bodies.get(body);
+            if (nativeBody == null || nativeBody.getFixtureList().size == 0) {
+                return false;
+            }
+            IdentityHashMap<SimBody, Boolean> row = contacts.get(body);
+            if (row == null) {
+                return false;
+            }
+            float[] selfHalf = halfExtents(nativeBody);
+            for (SimBody other : row.keySet()) {
+                com.badlogic.gdx.physics.box2d.Body otherBody = bodies.get(other);
+                if (otherBody == null || otherBody.getFixtureList().size == 0) {
+                    continue;
+                }
+                boolean otherSensor = otherBody.getFixtureList().first().isSensor();
+                float[] otherHalf = halfExtents(otherBody);
+                if (CharacterGrounded.feetOnSupport(
+                        nativeBody.getPosition().x,
+                        nativeBody.getPosition().y,
+                        selfHalf[0],
+                        selfHalf[1],
+                        nativeBody.getLinearVelocity().y,
+                        otherBody.getPosition().x,
+                        otherBody.getPosition().y,
+                        otherHalf[0],
+                        otherHalf[1],
+                        otherSensor)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static float[] halfExtents(com.badlogic.gdx.physics.box2d.Body body) {
+            com.badlogic.gdx.physics.box2d.Shape shape = body.getFixtureList().first().getShape();
+            if (shape instanceof com.badlogic.gdx.physics.box2d.CircleShape) {
+                float radius = ((com.badlogic.gdx.physics.box2d.CircleShape) shape).getRadius();
+                return new float[] {radius, radius};
+            }
+            if (shape instanceof com.badlogic.gdx.physics.box2d.PolygonShape) {
+                com.badlogic.gdx.physics.box2d.PolygonShape poly =
+                        (com.badlogic.gdx.physics.box2d.PolygonShape) shape;
+                com.badlogic.gdx.math.Vector2 vertex = new com.badlogic.gdx.math.Vector2();
+                float halfW = 0f;
+                float halfH = 0f;
+                for (int i = 0; i < poly.getVertexCount(); i++) {
+                    poly.getVertex(i, vertex);
+                    halfW = Math.max(halfW, Math.abs(vertex.x));
+                    halfH = Math.max(halfH, Math.abs(vertex.y));
+                }
+                return new float[] {halfW, halfH};
+            }
+            return new float[] {0f, 0f};
+        }
+
+        @Override
+        public boolean overlaps(SimBody a, SimBody b) {
+            return touching(a, b);
+        }
+
+        @Override
         public java.util.List<SimBody> overlapCircle(
                 final float centerXMeters,
                 final float centerYMeters,
@@ -801,7 +965,7 @@ final class GdxPhysics implements Physics {
                             if (handle == null) {
                                 return true;
                             }
-                            if ((fixture.getFilterData().categoryBits & mask) == 0) {
+                            if (fixture.isSensor() || (fixture.getFilterData().categoryBits & mask) == 0) {
                                 return true;
                             }
                             if (fixture.testPoint(centerXMeters, centerYMeters)

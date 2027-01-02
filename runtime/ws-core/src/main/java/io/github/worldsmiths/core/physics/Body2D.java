@@ -21,9 +21,14 @@ public interface Body2D {
 
     /**
      * True while this body overlaps another live body this step (AABB contact). Thin portable
-     * contact probe — no listener types on the public API.
+     * contact probe — no listener types on the public API. Sensors do not count as solid contact.
      */
     boolean inContactWith(Body2D other);
+
+    /**
+     * True when this character is resting on a solid. Non-character bodies return false.
+     */
+    boolean grounded();
 
     /** Release the handle. Idempotent — second call is a no-op. */
     void dispose();

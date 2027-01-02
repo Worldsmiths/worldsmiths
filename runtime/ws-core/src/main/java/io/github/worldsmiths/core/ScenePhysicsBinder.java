@@ -4,6 +4,7 @@ import io.github.worldsmiths.core.physics.Body2D;
 import io.github.worldsmiths.core.physics.Body2DConfig;
 import io.github.worldsmiths.core.physics.BodyMode;
 import io.github.worldsmiths.core.physics.Physics;
+import io.github.worldsmiths.core.physics.PhysicsLiveBodies;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -14,9 +15,10 @@ import java.util.Set;
 /**
  * Engine-owned binder: walks visible Transform2D + body + {@link CollisionShape2D} nodes, creates
  * {@link Body2D} once via {@link Physics#createBody2D} at the composed ancestor pose plus shape
- * offset, and reuses identity on later {@link #sync}. DYNAMIC writeback uncomposes onto the node's
- * local {@link Transform2D}. Installed via {@link ScenePhysicsBagSupport}; release on {@link
- * Scenes} teardown. Binder owns the bodies it creates.
+ * offset, and reuses identity on later {@link #sync}. DYNAMIC and character writeback uncompose
+ * onto the node's local {@link Transform2D}. After the step the binder copies character {@code
+ * grounded} and polls {@link Area2D} enter/stay/exit. Installed via {@link ScenePhysicsBagSupport};
+ * release on {@link Scenes} teardown. Binder owns the bodies it creates.
  *
  * <p>Not an author construction surface — package-private ctor / {@code forBag} / {@code sync} /
  * {@code release}. Authors must not construct or sync a binder; the host after-update path owns
@@ -185,8 +187,15 @@ public final class ScenePhysicsBinder {
             return;
         }
         Bound bound = bodies.get(node);
-        if (bound != null && bound.mode == BodyMode.DYNAMIC && transform != null) {
+        if (bound != null && transform != null && (bound.mode == BodyMode.DYNAMIC || bound.character != null)) {
             writeLocalFromSim(transform, parent, bound);
+        }
+        if (bound != null && bound.character != null) {
+            bound.character.grounded = bound.body.grounded();
+            bound.character.body = bound.body;
+        }
+        if (bound != null && bound.area != null) {
+            pollArea(bound);
         }
         SceneWalk.Pose2D world = SceneWalk.compose(parent, transform);
         for (Node child : node.children) {
@@ -205,8 +214,11 @@ public final class ScenePhysicsBinder {
         Bound bound = bodies.get(node);
         StaticBody2D staticBody = node.get(StaticBody2D.class);
         RigidBody2D rigidBody = node.get(RigidBody2D.class);
+        CharacterBody2D characterBody = node.get(CharacterBody2D.class);
+        Area2D areaBody = node.get(Area2D.class);
         CollisionShape2D shape = node.get(CollisionShape2D.class);
-        boolean hasBody = staticBody != null || rigidBody != null;
+        boolean hasBody =
+                staticBody != null || rigidBody != null || characterBody != null || areaBody != null;
         if (!hasBody) {
             disposeBody(node);
             return;
@@ -220,7 +232,7 @@ public final class ScenePhysicsBinder {
             disposeBody(node);
             return;
         }
-        Body2DConfig config = configFor(staticBody, rigidBody, shape);
+        Body2DConfig config = configFor(staticBody, rigidBody, characterBody, areaBody, shape);
         if (config == null) {
             disposeBody(node);
             return;
@@ -232,8 +244,23 @@ public final class ScenePhysicsBinder {
             pushSimPose(simPose, world, offsetX, offsetY);
             try {
                 Body2D handle = physics.createBody2D(config, simPose);
-                bound = new Bound(handle, simPose, config.mode(), offsetX, offsetY);
+                bound =
+                        new Bound(
+                                handle,
+                                simPose,
+                                config.mode(),
+                                offsetX,
+                                offsetY,
+                                characterBody,
+                                areaBody);
                 bodies.put(node, bound);
+                if (characterBody != null) {
+                    characterBody.body = handle;
+                    handle.setLinearVelocity(characterBody.velocityX, characterBody.velocityY);
+                }
+                if (areaBody != null) {
+                    areaBody.body = handle;
+                }
             } catch (EngineException ignored) {
                 // Fail closed for this node: no sticky body.
             }
@@ -241,17 +268,42 @@ public final class ScenePhysicsBinder {
         }
         bound.offsetX = offsetX;
         bound.offsetY = offsetY;
-        if (bound.mode == BodyMode.STATIC || bound.mode == BodyMode.KINEMATIC) {
+        bound.character = characterBody;
+        bound.area = areaBody;
+        if (characterBody != null) {
+            characterBody.body = bound.body;
+            bound.body.setLinearVelocity(characterBody.velocityX, characterBody.velocityY);
             pushSimPose(bound.simPose, world, offsetX, offsetY);
+        } else if (bound.mode == BodyMode.STATIC || bound.mode == BodyMode.KINEMATIC) {
+            pushSimPose(bound.simPose, world, offsetX, offsetY);
+        }
+        if (areaBody != null) {
+            areaBody.body = bound.body;
         }
     }
 
     private static Body2DConfig configFor(
-            StaticBody2D staticBody, RigidBody2D rigidBody, CollisionShape2D shape) {
+            StaticBody2D staticBody,
+            RigidBody2D rigidBody,
+            CharacterBody2D characterBody,
+            Area2D areaBody,
+            CollisionShape2D shape) {
         BodyMode mode;
         int layer;
         int mask;
-        if (staticBody != null) {
+        boolean character = false;
+        boolean sensor = false;
+        if (characterBody != null) {
+            mode = BodyMode.DYNAMIC;
+            layer = characterBody.layer;
+            mask = characterBody.mask;
+            character = true;
+        } else if (areaBody != null) {
+            mode = BodyMode.STATIC;
+            layer = areaBody.layer;
+            mask = areaBody.mask;
+            sensor = true;
+        } else if (staticBody != null) {
             mode = BodyMode.STATIC;
             layer = staticBody.layer;
             mask = staticBody.mask;
@@ -263,7 +315,14 @@ public final class ScenePhysicsBinder {
             layer = rigidBody.layer;
             mask = rigidBody.mask;
         }
-        Body2DConfig config = new Body2DConfig().mode(mode).density(1f).layer(layer).mask(mask);
+        Body2DConfig config =
+                new Body2DConfig()
+                        .mode(mode)
+                        .density(1f)
+                        .layer(layer)
+                        .mask(mask)
+                        .character(character)
+                        .sensor(sensor);
         if (shape.kind == CollisionShapeKind.CIRCLE) {
             config.circle(shape.radius);
         } else if (shape.kind == null || shape.kind == CollisionShapeKind.BOX) {
@@ -313,6 +372,35 @@ public final class ScenePhysicsBinder {
         local.rotation = rotation - parent.rotation;
     }
 
+    private void pollArea(Bound areaBound) {
+        Set<Body2D> current =
+                Collections.newSetFromMap(new IdentityHashMap<Body2D, Boolean>());
+        for (Body2D other : liveBodiesForPoll()) {
+            if (other == areaBound.body) {
+                continue;
+            }
+            if (physics.overlapping(areaBound.body, other)) {
+                current.add(other);
+            }
+        }
+        areaBound.area.applyOverlap(current, areaBound.previousOverlap);
+        areaBound.previousOverlap.clear();
+        areaBound.previousOverlap.addAll(current);
+        areaBound.area.body = areaBound.body;
+    }
+
+    /** Live set for Area2D poll: every physics body, including imperative {@code createBody2D}. */
+    private List<Body2D> liveBodiesForPoll() {
+        if (physics instanceof PhysicsLiveBodies) {
+            return ((PhysicsLiveBodies) physics).liveBodies();
+        }
+        List<Body2D> owned = new ArrayList<Body2D>();
+        for (Bound bound : bodies.values()) {
+            owned.add(bound.body);
+        }
+        return owned;
+    }
+
     private void logMissingTransformOnce(Node node) {
         if (log == null || !loggedMissingTransform.add(node)) {
             return;
@@ -326,11 +414,27 @@ public final class ScenePhysicsBinder {
         if (bound == null) {
             return;
         }
+        if (bound.character != null) {
+            bound.character.body = null;
+            bound.character.grounded = false;
+        }
+        if (bound.area != null) {
+            bound.area.body = null;
+            bound.area.clearOverlap();
+        }
         bound.body.dispose();
     }
 
     private void disposeOwnedBodies() {
         for (Bound bound : bodies.values()) {
+            if (bound.character != null) {
+                bound.character.body = null;
+                bound.character.grounded = false;
+            }
+            if (bound.area != null) {
+                bound.area.body = null;
+                bound.area.clearOverlap();
+            }
             bound.body.dispose();
         }
         bodies.clear();
@@ -342,13 +446,26 @@ public final class ScenePhysicsBinder {
         final BodyMode mode;
         float offsetX;
         float offsetY;
+        CharacterBody2D character;
+        Area2D area;
+        final Set<Body2D> previousOverlap =
+                Collections.newSetFromMap(new IdentityHashMap<Body2D, Boolean>());
 
-        Bound(Body2D body, Transform2D simPose, BodyMode mode, float offsetX, float offsetY) {
+        Bound(
+                Body2D body,
+                Transform2D simPose,
+                BodyMode mode,
+                float offsetX,
+                float offsetY,
+                CharacterBody2D character,
+                Area2D area) {
             this.body = body;
             this.simPose = simPose;
             this.mode = mode;
             this.offsetX = offsetX;
             this.offsetY = offsetY;
+            this.character = character;
+            this.area = area;
         }
     }
 }

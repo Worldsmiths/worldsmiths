@@ -17,7 +17,7 @@ import java.util.Set;
  * STATIC and KINEMATIC transforms each substep; applies {@code metersPerCell} to force/impulse like
  * GDX.
  */
-public final class FakePhysics implements Physics {
+public final class FakePhysics implements Physics, PhysicsLiveBodies {
     private final FakeScheduleSeq scheduleSeq;
     private final List<Command> commands = new ArrayList<Command>();
     private final List<FakeBody2D> live = new ArrayList<FakeBody2D>();
@@ -98,7 +98,7 @@ public final class FakePhysics implements Physics {
         float bestNy = 0f;
         for (int i = 0; i < live.size(); i++) {
             FakeBody2D body = live.get(i);
-            if (body.disposed) {
+            if (body.disposed || body.sensor) {
                 continue;
             }
             if ((layerBit(body.layer) & mask) == 0) {
@@ -132,7 +132,7 @@ public final class FakePhysics implements Physics {
         List<Body2D> hits = new ArrayList<Body2D>();
         for (int i = 0; i < live.size(); i++) {
             FakeBody2D body = live.get(i);
-            if (body.disposed) {
+            if (body.disposed || body.sensor) {
                 continue;
             }
             if ((layerBit(body.layer) & mask) == 0) {
@@ -143,6 +143,21 @@ public final class FakePhysics implements Physics {
             }
         }
         return hits;
+    }
+
+    @Override
+    public boolean overlapping(Body2D first, Body2D second) {
+        if (!(first instanceof FakeBody2D) || !(second instanceof FakeBody2D)) {
+            return false;
+        }
+        FakeBody2D a = (FakeBody2D) first;
+        FakeBody2D b = (FakeBody2D) second;
+        if (a.disposed || b.disposed) {
+            return false;
+        }
+        return a.collidesWith(b)
+                && Math.abs(b.x - a.x) < a.halfW + b.halfW
+                && Math.abs(b.y - a.y) < a.halfH + b.halfH;
     }
 
     @Override
@@ -196,6 +211,9 @@ public final class FakePhysics implements Physics {
         }
         resolveCollisions();
         for (int i = 0; i < live.size(); i++) {
+            live.get(i).updateGrounded();
+        }
+        for (int i = 0; i < live.size(); i++) {
             live.get(i).writeback();
         }
     }
@@ -226,7 +244,7 @@ public final class FakePhysics implements Physics {
             }
             for (int j = 0; j < live.size(); j++) {
                 FakeBody2D other = live.get(j);
-                if (other.disposed || other.mode != BodyMode.DYNAMIC) {
+                if (other.disposed || !other.movable() || other.sensor) {
                     continue;
                 }
                 if (other.collidesWith(mover) && other.touches(mover)) {
@@ -242,7 +260,7 @@ public final class FakePhysics implements Physics {
             FakeBody2D a = live.get(i);
             for (int j = i + 1; j < live.size(); j++) {
                 FakeBody2D b = live.get(j);
-                if (!a.collidesWith(b)) {
+                if (a.sensor || b.sensor || !a.collidesWith(b)) {
                     continue;
                 }
                 separate(a, b);
@@ -258,8 +276,8 @@ public final class FakePhysics implements Physics {
         if (overlapX <= 0f || overlapY <= 0f) {
             return;
         }
-        boolean aDynamic = a.mode == BodyMode.DYNAMIC;
-        boolean bDynamic = b.mode == BodyMode.DYNAMIC;
+        boolean aDynamic = a.movable();
+        boolean bDynamic = b.movable();
         if (!aDynamic && !bDynamic) {
             return;
         }
@@ -269,16 +287,22 @@ public final class FakePhysics implements Physics {
             if (aDynamic && bDynamic) {
                 a.x -= sign * push * 0.5f;
                 b.x += sign * push * 0.5f;
-                float av = a.vx;
-                float bv = b.vx;
-                a.vx = bv;
-                b.vx = av;
+                if (!a.character && !b.character) {
+                    float av = a.vx;
+                    float bv = b.vx;
+                    a.vx = bv;
+                    b.vx = av;
+                }
             } else if (aDynamic) {
                 a.x -= sign * push;
-                a.vx = 0f;
+                if (!a.character) {
+                    a.vx = 0f;
+                }
             } else {
                 b.x += sign * push;
-                b.vx = 0f;
+                if (!b.character) {
+                    b.vx = 0f;
+                }
             }
         } else {
             float sign = dy < 0f ? -1f : 1f;
@@ -344,6 +368,11 @@ public final class FakePhysics implements Physics {
         return live.size();
     }
 
+    @Override
+    public List<Body2D> liveBodies() {
+        return Collections.unmodifiableList(new ArrayList<Body2D>(live));
+    }
+
     /** Test helper: set the simulated DYNAMIC angle in degrees before the next writeback. */
     public void setSimulatedRotationDegrees(Body2D body, float degrees) {
         if (!(body instanceof FakeBody2D)) {
@@ -360,13 +389,18 @@ public final class FakePhysics implements Physics {
         private final int layer;
         private final int mask;
         private final float invMass;
+        private final boolean character;
+        private final boolean sensor;
         private float x;
         private float y;
         private float rotationDegrees;
         private float vx;
         private float vy;
+        private float authorVx;
+        private float authorVy;
         private float forceX;
         private float forceY;
+        private boolean grounded;
         private boolean disposed;
 
         FakeBody2D(Body2DConfig config, Transform2D transform) {
@@ -374,6 +408,8 @@ public final class FakePhysics implements Physics {
             this.transform = transform;
             this.layer = config.layer();
             this.mask = config.mask();
+            this.character = config.character();
+            this.sensor = config.sensor();
             if (config.isCircle()) {
                 this.halfW = config.circleRadius();
                 this.halfH = config.circleRadius();
@@ -388,14 +424,36 @@ public final class FakePhysics implements Physics {
                                     * config.circleRadius()
                                     * config.circleRadius()
                             : config.density() * config.boxWidth() * config.boxHeight();
-            this.invMass = mode == BodyMode.DYNAMIC && mass > 0f ? 1f / mass : 0f;
+            this.invMass =
+                    (mode == BodyMode.DYNAMIC || character) && mass > 0f ? 1f / mass : 0f;
             this.x = transform.x;
             this.y = transform.y;
             this.rotationDegrees = transform.rotation;
         }
 
+        boolean movable() {
+            return character || mode == BodyMode.DYNAMIC;
+        }
+
+        void applyCharacterVelocity(float velocityX, float velocityY) {
+            if (disposed || !character) {
+                return;
+            }
+            authorVx = velocityX;
+            authorVy = velocityY;
+        }
+
         void syncAuthorOwnedFromTransform() {
-            if (disposed || (mode != BodyMode.STATIC && mode != BodyMode.KINEMATIC)) {
+            if (disposed) {
+                return;
+            }
+            if (character) {
+                x = transform.x;
+                y = transform.y;
+                rotationDegrees = transform.rotation;
+                return;
+            }
+            if (mode != BodyMode.STATIC && mode != BodyMode.KINEMATIC) {
                 return;
             }
             x = transform.x;
@@ -507,7 +565,20 @@ public final class FakePhysics implements Physics {
         }
 
         void integrate(float dt, float gx, float gy) {
-            if (disposed || mode != BodyMode.DYNAMIC) {
+            if (disposed || sensor) {
+                return;
+            }
+            if (character) {
+                vx = authorVx;
+                if (authorVy != 0f) {
+                    vy = authorVy;
+                }
+                vy += gy * dt;
+                x += vx * dt;
+                y += vy * dt;
+                return;
+            }
+            if (mode != BodyMode.DYNAMIC) {
                 return;
             }
             // Match Gdx author-space: Box2D mass ∝ metersPerCell²; gravity stays cell/s².
@@ -520,8 +591,32 @@ public final class FakePhysics implements Physics {
             y += vy * dt;
         }
 
+        void updateGrounded() {
+            grounded = false;
+            if (disposed || !character) {
+                return;
+            }
+            float slop = 0.05f;
+            for (int i = 0; i < live.size(); i++) {
+                FakeBody2D other = live.get(i);
+                if (other == this || other.disposed || other.sensor || !collidesWith(other)) {
+                    continue;
+                }
+                boolean horizontal = Math.abs(other.x - x) < halfW + other.halfW;
+                float characterBottom = y - halfH;
+                float otherTop = other.y + other.halfH;
+                if (horizontal
+                        && other.y < y
+                        && Math.abs(characterBottom - otherTop) <= slop
+                        && vy <= 0.05f) {
+                    grounded = true;
+                    return;
+                }
+            }
+        }
+
         void writeback() {
-            if (disposed || mode != BodyMode.DYNAMIC) {
+            if (disposed || (!character && mode != BodyMode.DYNAMIC)) {
                 return;
             }
             transform.x = x;
@@ -535,7 +630,7 @@ public final class FakePhysics implements Physics {
 
         @Override
         public void applyForce(float fx, float fy) {
-            if (disposed || mode != BodyMode.DYNAMIC) {
+            if (disposed || character || mode != BodyMode.DYNAMIC) {
                 return;
             }
             forceX += fx;
@@ -545,7 +640,7 @@ public final class FakePhysics implements Physics {
 
         @Override
         public void applyImpulse(float impulseX, float impulseY) {
-            if (disposed || mode != BodyMode.DYNAMIC) {
+            if (disposed || character || mode != BodyMode.DYNAMIC) {
                 return;
             }
             float invScale = 1f / (metersPerCell * metersPerCell);
@@ -556,7 +651,15 @@ public final class FakePhysics implements Physics {
 
         @Override
         public void setLinearVelocity(float velocityX, float velocityY) {
-            if (disposed || mode != BodyMode.DYNAMIC) {
+            if (disposed) {
+                return;
+            }
+            if (character) {
+                applyCharacterVelocity(velocityX, velocityY);
+                commands.add(Command.setLinearVelocity(velocityX, velocityY));
+                return;
+            }
+            if (mode != BodyMode.DYNAMIC) {
                 return;
             }
             vx = velocityX;
@@ -584,13 +687,20 @@ public final class FakePhysics implements Physics {
                 return false;
             }
             boolean touching =
-                    collidesWith(o)
+                    !sensor
+                            && !o.sensor
+                            && collidesWith(o)
                             && Math.abs(o.x - x) < halfW + o.halfW
                             && Math.abs(o.y - y) < halfH + o.halfH;
             if (touching) {
                 commands.add(Command.contact());
             }
             return touching;
+        }
+
+        @Override
+        public boolean grounded() {
+            return !disposed && character && grounded;
         }
 
         @Override

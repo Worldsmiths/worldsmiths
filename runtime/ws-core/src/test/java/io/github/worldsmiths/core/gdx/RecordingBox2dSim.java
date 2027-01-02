@@ -74,7 +74,7 @@ final class RecordingBox2dSim implements GdxPhysics.Box2dSim {
         for (int i = 0; i < live.size(); i++) {
             SimBodyRec body = live.get(i);
             int bit = 1 << body.layer;
-            if ((bit & mask) == 0) {
+            if (body.sensor || (bit & mask) == 0) {
                 continue;
             }
             float[] hit = body.rayAabb(fromXMeters, fromYMeters, dx, dy);
@@ -102,7 +102,7 @@ final class RecordingBox2dSim implements GdxPhysics.Box2dSim {
         }
         for (int i = 0; i < live.size(); i++) {
             SimBodyRec body = live.get(i);
-            if ((1 << body.layer & mask) == 0) {
+            if (body.sensor || (1 << body.layer & mask) == 0) {
                 continue;
             }
             if (body.overlapsCircle(centerXMeters, centerYMeters, radiusMeters)) {
@@ -190,7 +190,10 @@ final class RecordingBox2dSim implements GdxPhysics.Box2dSim {
         stepCount++;
         for (int i = 0; i < live.size(); i++) {
             SimBodyRec body = live.get(i);
-            if (body.mode == BodyMode.DYNAMIC) {
+            if (body.sensor) {
+                continue;
+            }
+            if (body.mode == BodyMode.DYNAMIC || body.character) {
                 body.vx += (gravityX + body.forceX) * fixedDt;
                 body.vy += (gravityY + body.forceY) * fixedDt;
                 body.forceX = 0f;
@@ -203,7 +206,7 @@ final class RecordingBox2dSim implements GdxPhysics.Box2dSim {
             for (int j = i + 1; j < live.size(); j++) {
                 SimBodyRec a = live.get(i);
                 SimBodyRec b = live.get(j);
-                if (!a.collidesWith(b)) {
+                if (a.sensor || b.sensor || !a.collidesWith(b)) {
                     continue;
                 }
                 separate(a, b);
@@ -277,6 +280,49 @@ final class RecordingBox2dSim implements GdxPhysics.Box2dSim {
     }
 
     @Override
+    public void setCharacter(GdxPhysics.SimBody body, boolean character) {
+        ((SimBodyRec) body).character = character;
+    }
+
+    @Override
+    public void setSensor(GdxPhysics.SimBody body, boolean sensor) {
+        ((SimBodyRec) body).sensor = sensor;
+    }
+
+    @Override
+    public boolean grounded(GdxPhysics.SimBody body) {
+        SimBodyRec character = (SimBodyRec) body;
+        if (!character.character) {
+            return false;
+        }
+        float slop = 0.05f;
+        for (int i = 0; i < live.size(); i++) {
+            SimBodyRec other = live.get(i);
+            if (other == character || other.sensor || !character.collidesWith(other)) {
+                continue;
+            }
+            boolean horizontal = Math.abs(other.x - character.x) < character.halfW + other.halfW;
+            float characterBottom = character.y - character.halfH;
+            float otherTop = other.y + other.halfH;
+            if (horizontal
+                    && other.y < character.y
+                    && Math.abs(characterBottom - otherTop) <= slop
+                    && character.vy <= 0.05f) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean overlaps(GdxPhysics.SimBody a, GdxPhysics.SimBody b) {
+        SimBodyRec left = (SimBodyRec) a;
+        SimBodyRec right = (SimBodyRec) b;
+        return Math.abs(right.x - left.x) < left.halfW + right.halfW
+                && Math.abs(right.y - left.y) < left.halfH + right.halfH;
+    }
+
+    @Override
     public void dispose() {
         disposeCount++;
         destroyAll();
@@ -295,6 +341,8 @@ final class RecordingBox2dSim implements GdxPhysics.Box2dSim {
         float forceY;
         int layer;
         int mask = -1;
+        boolean character;
+        boolean sensor;
 
         SimBodyRec(
                 BodyMode mode,

@@ -58,6 +58,8 @@ defaults **true**; omitted JSON keys keep that default. `Camera2D.zoom` defaults
 `Camera3D` defaults: `current` false, `visible` true, `fov` 55, `near` 0.1, `far` 100. Pose lives
 on a sibling `Transform3D`. `SceneEnvironment` defaults match the bag WorldSeats lights;
 `visible` defaults **true**. The type tag is `SceneEnvironment`, not `Environment`.
+`CharacterBody2D` serializes `velocityX` / `velocityY` / `layer` / `mask`; `grounded` is runtime
+state. `Area2D` serializes `layer` / `mask`; overlap flags are runtime state.
 
 ## Skipped fields
 
