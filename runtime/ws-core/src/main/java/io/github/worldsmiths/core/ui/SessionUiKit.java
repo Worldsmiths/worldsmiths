@@ -4,6 +4,7 @@ import io.github.worldsmiths.core.Actions;
 import io.github.worldsmiths.core.EngineException;
 import io.github.worldsmiths.core.Files;
 import io.github.worldsmiths.core.Input;
+import java.util.IdentityHashMap;
 
 /** Package seam so pointer polling reaches the session without branching on Fake vs Default. */
 abstract class SessionUiKit implements UiKit {
@@ -178,6 +179,53 @@ abstract class SessionUiKit implements UiKit {
   }
 
   @Override
+  public UiInstance add(String path) {
+    if (files == null) {
+      throw new EngineException("UiKit Files are not wired");
+    }
+    if (path == null || path.isEmpty()) {
+      throw new EngineException("UI document path must be non-empty");
+    }
+    String json;
+    try {
+      json = files.readString(path);
+    } catch (EngineException e) {
+      throw wrapAddFailure(path, e);
+    } catch (RuntimeException e) {
+      throw wrapAddFailure(path, e);
+    }
+    UiSession scratch = new UiSession(null, UiRecorder.NONE);
+    try {
+      UiCodec.instantiate(json, scratch);
+      session.requireJoinable(scratch);
+    } catch (EngineException e) {
+      scratch.clear();
+      throw wrapAddFailure(path, e);
+    } catch (RuntimeException e) {
+      scratch.clear();
+      throw wrapAddFailure(path, e);
+    }
+    IdentityHashMap<UiSession.SessionRoot, Boolean> before = session.snapshotRoots();
+    try {
+      UiCodec.instantiate(json, session);
+    } catch (RuntimeException e) {
+      session.rollbackRootsNotIn(before);
+      scratch.clear();
+      throw wrapAddFailure(path, e);
+    }
+    scratch.clear();
+    final java.util.List<UiSession.SessionRoot> attached = session.rootsNotIn(before);
+    return new UiInstance(
+        new UiInstance.Disposer() {
+          @Override
+          public void dispose(UiInstance instance) {
+            session.disposeAttachedRoots(instance.roots);
+          }
+        },
+        attached);
+  }
+
+  @Override
   public void loadTheme(String path) {
     Theme decoded = readTheme(path);
     session.setTheme(decoded);
@@ -205,6 +253,20 @@ abstract class SessionUiKit implements UiKit {
     } catch (RuntimeException e) {
       throw wrapThemeFailure(path, e);
     }
+  }
+
+  private static EngineException wrapAddFailure(String path, RuntimeException cause) {
+    if (cause instanceof EngineException
+        && cause.getMessage() != null
+        && cause.getMessage().contains(String.valueOf(path))) {
+      return (EngineException) cause;
+    }
+    String message =
+        cause.getMessage() == null ? "Failed to add UI document: " + path : cause.getMessage();
+    if (!message.contains(String.valueOf(path))) {
+      message = message + ": " + path;
+    }
+    return new EngineException(message, cause);
   }
 
   private static EngineException wrapLoadFailure(String path, RuntimeException cause) {

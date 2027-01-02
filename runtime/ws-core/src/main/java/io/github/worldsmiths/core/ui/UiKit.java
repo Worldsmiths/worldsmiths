@@ -51,6 +51,13 @@ public interface UiKit {
   void load(String path);
 
   /**
+   * Join a packaged UI document from {@code path} onto the live widget tree and return a handle
+   * for that attach. Document ids stay. Document {@code theme} is ignored. Failed add keeps the
+   * live tree. Missing path names the path.
+   */
+  UiInstance add(String path);
+
+  /**
    * Load a packaged Theme asset from {@code path} and replace the session Theme on success. Decode
    * starts from {@link Theme#defaults()}; omitted roles keep those defaults. Failed load keeps the
    * previous Theme.

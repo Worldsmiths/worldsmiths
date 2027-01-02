@@ -98,6 +98,7 @@ Call `kit.setViewport(width, height, graphics.safeInsets(), uiScale)` from overl
 | `find(id)` | Live widget by id, walking roots then nested children. Miss, `null`, or blank id returns `null`. Hidden widgets still match |
 | `findButton(id)` / `findToggle(id)` / `findLabel(id)` / `findSlider(id)` / `findCheckBox(id)` / `findDropdown(id)` / `findPanel(id)` / `findVBox(id)` / `findHBox(id)` / `findGrid(id)` / `findModal(id)` / `findImage(id)` / `findColorRect(id)` / `findProgress(id)` / `findTextField(id)` / `findRadioGroup(id)` / `findRadio(id)` / `findScroll(id)` / `findList(id)` / `findTabs(id)` / `findSpacer(id)` | Typed lookup. Matching type on a hit; `null` on a miss or wrong type |
 | `load(path)` | Read a packaged UI document and replace the live widget tree on success. Failed load keeps the previous tree. Does not unbind measure. A document that names `theme` applies that Theme asset |
+| `add(path)` | Join a second packaged UI document onto the live tree and return a `UiInstance`. Document ids stay. Document `theme` is ignored. Failed add keeps the live tree. Missing path names the path |
 | `loadTheme(path)` | Read a packaged Theme asset and replace the session Theme on success. Decode starts from `Theme.defaults()`. Failed load keeps the previous Theme |
 
 ### Find by id
@@ -128,6 +129,27 @@ kit.bindMeasure(hudFont);
 kit.load("ui/menu.json");
 kit.refreshLocalized(services.localization());
 Button play = kit.findButton("play");
+```
+
+### Add a UI document
+
+`kit.add(path)` reads a second packaged JSON document through the kit `Files` and **joins** its roots onto the live tree. Previous widgets stay, including object identity: after load of `ui/menu.json` and add of `ui/settings.json`, `find("play")` is the same live Button and `find("music-toggle")` hits. Document ids stay, so Settings can keep `music-toggle`. `add` returns a `UiInstance` handle. A kit with no Files fails closed.
+
+Failed add throws `EngineException` and **keeps the live tree**. Missing `ui/missing.json` names that path. Unknown widget `type`, duplicate id against the live tree, a second Modal, a second root Panel, nested Modal, illegal dock, and unbound Files all fail closed. Decode builds a scratch tree first. A document that is legal alone still fails when joining would create a second live root Panel or Modal, or when an id already lives. No extra widget from the bad document attaches.
+
+A document that names `theme` is ignored on `add`. The session Theme from `setTheme`, `loadTheme`, or `Theme.defaults()` stays. Opening Settings must not restyle the HUD. `load` still applies a named document Theme.
+
+Key-bound labels on the attached tree stay empty until `refreshLocalized`, same as load.
+
+`UiInstance.dispose()` drops only the widgets that handle attached. After Settings dispose, `find("play")` still hits and `find("music-toggle")` misses. Dispose is idempotent, including after `clear()` or replace-`load`. After those, the handle is spent and a later `dispose()` is a no-op. `load` still **replaces** the tree and drops attached ids.
+
+```java
+UiKit kit = services.uiKit();
+kit.load("ui/menu.json");
+UiInstance settings = kit.add("ui/settings.json");
+Button play = kit.findButton("play");
+Toggle music = kit.findToggle("music-toggle");
+settings.dispose();
 ```
 
 ### Load a Theme asset
